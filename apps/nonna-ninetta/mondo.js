@@ -36,9 +36,12 @@ THREE.ColorManagement.legacyMode=false;
 const V3=THREE.Vector3,col=c=>new THREE.Color(c);
 const canvas=$("#c");
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!leggera,powerPreference:leggera?"low-power":"high-performance"});
-renderer.setPixelRatio(leggera?1:Math.min(devicePixelRatio,1.75));
+// sul telefono (tocco e lato corto sotto i 700 px) in piena il tetto è 1,5: con 1,75 e l'antialiasing i pixel da riempire
+// sono un terzo di più e a occhio non si nota; tablet e PC restano a 1,75
+const TELEFONO=matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<700;
+renderer.setPixelRatio(leggera?1:Math.min(devicePixelRatio,TELEFONO?1.5:1.75));
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
-renderer.shadowMap.enabled=!leggera;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=!leggera;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;   // lo decide passo(), a ogni fotogramma
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xbfd8e8,60,620);
 const camera=new THREE.PerspectiveCamera(48,1,.1,2000);camera.position.set(40,30,60);
 // fuori (masseria, campagna, mare, animali) e dentro (interni) non si vedono mai insieme: si accende solo quello dove sta la nonna
@@ -91,11 +94,12 @@ sky.renderOrder=-10;scene.add(sky);
 /* riflessi: un cielo semplice (azzurro in alto, chiaro all'orizzonte, terra sotto) filtrato una volta con PMREM, solo
    per i materiali lucidi (rame, ferro, acqua, mare): gli altri restano come sono. La forza segue il giorno. */
 const RIFL={tex:null,mat:[]};
-{const g=new THREE.SphereGeometry(10,32,16),c=[],p=g.attributes.position,top=col(0x5f96d8),hor=col(0xd9e6ef),ter=col(0x7a6a52),t=new THREE.Color();
+function riflessiCielo(){const g=new THREE.SphereGeometry(10,32,16),c=[],p=g.attributes.position,top=col(0x5f96d8),hor=col(0xd9e6ef),ter=col(0x7a6a52),t=new THREE.Color();
  for(let i=0;i<p.count;i++){const y=p.getY(i)/10;if(y>=0)t.copy(hor).lerp(top,Math.pow(y,.6));else t.copy(hor).lerp(ter,Math.min(1,-y*4));c.push(t.r,t.g,t.b)}
  g.setAttribute("color",new THREE.Float32BufferAttribute(c,3));
  const es=new THREE.Scene();es.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
  try{const pm=new THREE.PMREMGenerator(renderer);RIFL.tex=pm.fromScene(es,0).texture;pm.dispose()}catch(e){}g.dispose()}
+riflessiCielo();
 function riflette(m,k){if(!RIFL.tex||!m)return;m.envMap=RIFL.tex;m.userData.rifl=k;m.envMapIntensity=k;m.needsUpdate=true;RIFL.mat.push(m)}
 const starGeo=new THREE.BufferGeometry(),sp=[];for(let i=0;i<1200;i++){const u=R0()*2*Math.PI,v=Math.acos(R0()*.95);sp.push(Math.sin(v)*Math.cos(u)*850,Math.cos(v)*850,Math.sin(v)*Math.sin(u)*850)}
 starGeo.setAttribute("position",new THREE.Float32BufferAttribute(sp,3));
@@ -835,8 +839,12 @@ function centra(){const w=innerWidth,h=innerHeight,sh=$("#sheet"),r=sh&&sh.getCl
  if(r&&r.width<w*.8)ox=Math.min(w*.3,Math.max(0,w-r.left)/2);   // pannello laterale a destra
  else if(r)oy=Math.min(h*.3,Math.max(0,h-r.top)/2);               // foglio che sale dal basso
  camera.setViewOffset(w,h,ox,oy,w,h);camera.updateProjectionMatrix()}
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?56:44;centra()}
-addEventListener("resize",resize);addEventListener("nn:pannello",centra);resize();
+// cambiare la misura della tela la svuota e ricrea i buffer: se la misura è quella di prima (la barra degli indirizzi
+// che si muove, un evento ripetuto) non si tocca niente
+let tw=0,th=0;
+function resize(){const w=innerWidth,h=innerHeight;if(w===tw&&h===th)return;tw=w;th=h;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?56:44;centra()}
+// ruotando il telefono la misura giusta arriva in ritardo (soprattutto su iPhone): si ricontrolla dopo un attimo
+addEventListener("resize",resize);addEventListener("orientationchange",()=>setTimeout(resize,200));addEventListener("nn:pannello",centra);resize();
 
 /* =========================================================
    CICLO PRINCIPALE
@@ -850,7 +858,7 @@ function camVoluta(out){
  if(NS.moving||!s){fwd.set(Math.sin(N.rotation.y),0,Math.cos(N.rotation.y));const dietro=NS.dentro?2.3:3.4,lato=NS.dentro?.9:1.6;
   offV.copy(fwd).multiplyScalar(dietro).add(tmpV2.set(fwd.z*lato,NS.dentro?1.6:1.75,-fwd.x*lato))}
  else offV.copy(s.cam);
- offV.applyAxisAngle(new V3(0,1,0),camS.yaw);offV.multiplyScalar(camS.zoom);offV.y+=camS.pitch*2;
+ offV.applyAxisAngle(ASSE_Y,camS.yaw);offV.multiplyScalar(camS.zoom);offV.y+=camS.pitch*2;
  out.copy(NS.pos).add(offV);
  if(NS.dentro){const r=stanzaDi(NS.pos.x);out.x=Math.max(r.x0+.25,Math.min(r.x1-.25,out.x));out.z=Math.max(-2.55,Math.min(2.55,out.z));out.y=Math.max(INT_Y+.5,Math.min(INT_Y+3.2,out.y))}
  else out.y=Math.max(out.y,altezza(out.x,out.z)+.7,NS.pos.y+.4);
@@ -887,7 +895,11 @@ const CONTA=/[?&]prova=1/.test(location.search)?(()=>{
   const r=renderer.info.render;
   el.textContent=`${fps.toFixed(0)} fps · ${(r.triangles/1000).toFixed(0)}k triangoli · ${r.calls} chiamate · immagini ~${mem.toFixed(0)} MB · scaricati ${scaricati().toFixed(1)} MB`}
 })():null;
+// ombre del sole: la mappa da 2048 la ridisegno io (autoUpdate spento) solo quando la luce che la usa conta: vedi passo()
+let ombreAgg=true,ombreN=0;
 const LUCE_GIORNO=new THREE.Color(1,1,1),LUCE_CREP=new THREE.Color(1,.62,.42);
+// oggetti di lavoro di passo() e camVoluta(): costanti a livello di modulo, così a ogni fotogramma non se ne crea nessuno
+const BIANCO=new THREE.Color(1,1,1),SOLE_DIR=new V3(),VENTO_DA=new V3(),LOC_V=new V3(),ASSE_Y=new V3(0,1,0);
 const TW_SUOLO=new THREE.Color(0xc4a07a);   // luce rimandata dal suolo caldo all'alba e al tramonto
 function passo(){
  const dv=Math.min(clock.getDelta(),.05),dt=DT_FISSO||dv;T+=dt;frame++;
@@ -898,7 +910,7 @@ function passo(){
  if(D.ff!=null){D.t+=dt*.18;if(D.t>=D.ff){D.t=D.ff;D.ff=null}}else D.t+=dt/480;
  if(D.t>=1){D.t-=1;D.day++;if(D.ff!=null)D.ff-=1}   // senza questo, passando dalla notte all'alba il tempo correva per sempre
  const ang=(D.t-.25)*Math.PI*2,el=Math.sin(ang);
- const sd=new V3(-Math.cos(ang),Math.max(-1,el)*.85,-.55).normalize();
+ const sd=SOLE_DIR.set(-Math.cos(ang),Math.max(-1,el)*.85,-.55).normalize();
  skyU.sunDir.value.copy(sd);skyU.moonDir.value.copy(sd).multiplyScalar(-1).setY(Math.abs(sd.y)*.9+.12).normalize();
  const dayK=THREE.MathUtils.smoothstep(el,-.05,.35),twK=1-Math.min(1,Math.abs(el)/.3),nightK=THREE.MathUtils.smoothstep(-el,-.02,.2);
  const morning=D.t<.5,tw=morning?KC.dawn:KC.dusk;
@@ -919,7 +931,7 @@ function passo(){
  sun.color.setHSL(isSun?.08+dayK*.03:.62,isSun?.85-dayK*.45:.4,isSun?.62+dayK*.25:.75);
  // all'alba e al tramonto (E5, D-62) il sole è basso e la luce del cielo deve tenere leggibili le ombre vicino alla camera
  const twL=twK*(1-nightK);
- hemi.color.copy(tc1).lerp(col(0xffffff),.5);hemi.groundColor.set(0x9a8462).lerp(TW_SUOLO,twL);hemi.intensity=.25+dayK*.38+nightK*.12+twL*.5;
+ hemi.color.copy(tc1).lerp(BIANCO,.5);hemi.groundColor.set(0x9a8462).lerp(TW_SUOLO,twL);hemi.intensity=.25+dayK*.38+nightK*.12+twL*.5;
  for(const m of RIFL.mat)m.envMapIntensity=m.userData.rifl*(.12+.88*dayK);
  renderer.toneMappingExposure=.9+dayK*.12+nightK*.35+twL*.3;
  const lampK=THREE.MathUtils.smoothstep(-el,-.15,.1);
@@ -931,16 +943,20 @@ function passo(){
   const f=.8+.25*Math.sin(T*17)+.15*Math.sin(T*29);LI.fuoco.intensity=LI.fuoco.userData.base*(1+lampK*.3)*f;FUOCO_U.uT.value=T%600;FUOCO_U.uK.value=f;
   LI.cucina.intensity=LI.cucina.userData.base*(.75+lampK*.5);LI.sala.intensity=LI.sala.userData.base*(.75+lampK*.5);LI.cantina.intensity=LI.cantina.userData.base;
   LI.porta.intensity=LI.porta.userData.base*dayK;LI.porta.color.copy(tc2);
-  if(INTERNI.luceGiorno){for(const m of INTERNI.luceGiorno){m.emissive.copy(tc2).lerp(col(0xffffff),dayK*.4);m.emissiveIntensity=.25+dayK*1.6}}
+  if(INTERNI.luceGiorno){for(const m of INTERNI.luceGiorno){m.emissive.copy(tc2).lerp(BIANCO,dayK*.4);m.emissiveIntensity=.25+dayK*1.6}}
  }
+ // la mappa delle ombre si ridisegna solo se la luce del sole (o della luna) conta: ai crepuscoli, quando scende quasi a
+ // zero, resta l'ultima, che con quella luce non si vede. Isteresi (si spegne sotto .02, si riaccende sopra .04) perché
+ // non oscilli; ai primi due fotogrammi si disegna comunque. castShadow non si tocca: ricompilerebbe gli shader.
+ ombreAgg=sun.intensity>(ombreAgg?.02:.04)||ombreN<2;if(ombreAgg)ombreN++;renderer.shadowMap.needsUpdate=ombreAgg;
 
  /* vento */
  const wi=D.day%VENTI.length;windName=VENTI[wi][0];const wa=VENTI[wi][1]*Math.PI/180;
  windStr=.45+.3*Math.sin(T*.13)+.15*Math.sin(T*.71);VEG.U.uT.value=T;VEG.U.uVento.value=windStr;
- const from=new V3(-Math.cos(wa),0,-Math.sin(wa)).normalize();windVec.copy(from).multiplyScalar(-windStr);
+ const from=VENTO_DA.set(-Math.cos(wa),0,-Math.sin(wa)).normalize();windVec.copy(from).multiplyScalar(-windStr);
  // le nuvole scorrono col vento (il disegno si sposta al contrario del punto da cui si guarda), schiarite dal giorno
  {const u=skyU.uDeriva.value;u.x=(u.x-windVec.x*dt*.004)%300;u.y=(u.y-windVec.z*dt*.004)%300;
-  const pio=AMB.tempo==="pioggia";skyU.nubeL.value.copy(tc2).lerp(col(0xffffff),(pio?.18:.42)*dayK+.12);
+  const pio=AMB.tempo==="pioggia";skyU.nubeL.value.copy(tc2).lerp(BIANCO,(pio?.18:.42)*dayK+.12);
   if(twK>0)skyU.nubeL.value.lerp(skyU.sunCol.value,twK*.35);
   nubeT.copy(skyU.nubeL.value).multiplyScalar(pio?.55:.7);skyU.nubeO.value.copy(nubeT).lerp(tc1,.12)}
 
@@ -977,7 +993,7 @@ function passo(){
   if(talk&&(!busy||cyc<.62)){NS.gestT-=dt;if(NS.gestT<=0){NS.gest=GESTI[Math.floor(Math.random()*GESTI.length)];NS.gestT=1.2+Math.random()*1.1}gesture(tgt,NS.gest,T,false)}
   else actPose(tgt,NS.act,tA,1);}
  // sguardo
- camera.getWorldPosition(tmpV);const loc=N.worldToLocal(tmpV.clone());let hy=Math.atan2(loc.x,loc.z);const lookC=talk||NS.lookCamT>0;if(NS.lookCamT>0)NS.lookCamT-=dt;
+ camera.getWorldPosition(tmpV);const loc=N.worldToLocal(LOC_V.copy(tmpV));let hy=Math.atan2(loc.x,loc.z);const lookC=talk||NS.lookCamT>0;if(NS.lookCamT>0)NS.lookCamT-=dt;
  const oltre=NS.oltreT>0;if(oltre)NS.oltreT-=dt;   // saluta col capo senza lasciare il lavoro: si gira di più, anche verso chi le sta dietro
  G.guarda=lookC?(oltre?2:Math.abs(hy)<1.75?1:0):0;G.annuisce=talk?.07*Math.sin(T*5.5):0;   // per la nonna vera: vedi sguardoTick
  if(lookC&&Math.abs(hy)<1.6){tgt.hy=Math.max(-.75,Math.min(.75,hy));tgt.hp+=G.annuisce-.05}
@@ -1836,12 +1852,20 @@ function cambia(){if(PORTA.attiva||!MAS.pronto)return"";const k=prossimoLuogo();
 /* =========================================================
    API PER IL GIOCO E AVVIO
    ========================================================= */
-let rafId=0,fermo=false,ultimo=0;
-function loop(ts){if(fermo||document.hidden){rafId=0;return}rafId=requestAnimationFrame(loop);
+let rafId=0,fermo=false,ultimo=0,perso=false;
+function loop(ts){if(fermo||perso||document.hidden){rafId=0;return}rafId=requestAnimationFrame(loop);
  if(leggera&&ts-ultimo<31)return; // in qualità leggera bastano ~30 fotogrammi al secondo
  ultimo=ts;passo()}
-function riparti(){if(!rafId&&!fermo&&!document.hidden){clock.getDelta();rafId=requestAnimationFrame(loop)}}
+function riparti(){if(!rafId&&!fermo&&!perso&&!document.hidden){clock.getDelta();rafId=requestAnimationFrame(loop)}}
 document.addEventListener("visibilitychange",riparti);
+// il telefono può togliere la scheda video alla pagina (memoria scarsa, scheda in secondo piano a lungo). three.js
+// rifà da solo programmi, texture e buffer quando il contesto torna (prima di questi due ascoltatori, che sono
+// registrati dopo i suoi); qui ci si ferma finché manca e, al ritorno, si rifanno i riflessi del cielo (sono un disegno
+// fatto una volta nella memoria della scheda, che si è persa) e si riparte
+canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();perso=true;cancelAnimationFrame(rafId);rafId=0},false);
+canvas.addEventListener("webglcontextrestored",()=>{perso=false;
+ const vecchia=RIFL.tex;riflessiCielo();if(RIFL.tex&&RIFL.tex!==vecchia){for(const m of RIFL.mat)m.envMap=RIFL.tex}
+ riparti()},false);
 const W={goTo:(k,act)=>goTo(k,act),cheer:()=>{NS.cheerT=1.8},boost:()=>{NS.boostT=1.2;(G.manoD&&G.pronta?G.manoD:armR.wr).getWorldPosition(handW);emitFlour(handW,8,.6)},lookCam:()=>{NS.lookCamT=6},
  // saluta(): saluta chi l'ha toccata (rende il nome del saluto scelto); cambia(): va in un altro luogo (rende quale)
  saluta,cambia,inCammino:()=>NS.moving||PORTA.attiva,
@@ -1861,6 +1885,8 @@ if(/[?&]prova=1/.test(location.search))window.__mondo=Object.assign({vista:(p,l)
  // clip(nome,t): ferma la nonna su un istante di una clip (per guardare un gesto fotogramma per fotogramma); clip() la libera
  clip:(nome,t)=>{G.forza=nome?{nome,t:t||0}:null},
  altezza:(x,z)=>altezza(x,z),
+ // rend(): il renderer di three (prove: ombre, perdita del contesto); sole(): luce e se le ombre si aggiornano
+ rend:()=>renderer,sole:()=>({i:sun.intensity,agg:ombreAgg,aggiornate:ombreN}),
  // fx(true): gli effetti misurano anche l'area che coprono; fx() dice quante particelle ci sono e quanta area
  fx:m=>{if(m!=null)MISURA_FX=!!m;return FX?{vive:FX.P.conta(),...FX.conti(),area:FX.P.area(),s:FXS}:null},
  ora:t=>{D.t=t;D.ff=null},

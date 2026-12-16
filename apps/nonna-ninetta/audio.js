@@ -22,8 +22,12 @@ const VER=(()=>{try{return new URL(document.currentScript.src).searchParams.get(
 
 /* ---------- contesto WebAudio: nasce solo dopo un gesto di chi gioca ---------- */
 const A={ctx:null,master:null,bus:{},noise:null};
+// il browser lascia partire l'audio solo dopo un gesto: creare o riprendere il contesto senza (come fa il primo
+// pointerdown di un tocco, che non conta) riempie la console di «AudioContext was not allowed to start»
+const gesto=()=>!navigator.userActivation||navigator.userActivation.isActive;
 function apri(){
- if(A.ctx){if(A.ctx.state==="suspended")A.ctx.resume();return true}
+ if(A.ctx){if(A.ctx.state==="suspended"&&gesto())A.ctx.resume();return true}
+ if(!gesto())return false;
  const C=window.AudioContext||window.webkitAudioContext;if(!C)return false;
  const c=A.ctx=new C();A.master=c.createGain();const comp=c.createDynamicsCompressor();A.master.connect(comp);comp.connect(c.destination);
  for(const k of["musica","ambiente","effetti"]){const g=c.createGain();g.gain.value=P[k].on?P[k].vol:0;g.connect(A.master);A.bus[k]=g}
@@ -111,8 +115,11 @@ function ambienteAvvia(){if(!apri())return;livello("ambiente");if(AM.nodi)return
  // pioggia: rumore alto, acceso solo quando piove
  const pio=sorg(),php=c.createBiquadFilter(),pg=c.createGain();php.type="highpass";php.frequency.value=2500;pg.gain.value=0;pio.connect(php);php.connect(pg);pg.connect(b);
  AM.nodi={vg,pg,mg};aggiornaAmbiente();
- AM.iv=setInterval(()=>{if(!P.ambiente.on||!A.ctx)return;const t=A.ctx.currentTime;
-  if(AM.fase==="notte"){if(Math.random()<.5)grillo(t)}else if(AM.tempo!=="pioggia"&&Math.random()<.12)gallina(t)},900)}
+ ambienteIntervallo(!document.hidden)}
+// grilli e galline: un colpo ogni 900 ms, solo mentre la scheda si vede (nascosta, l'intervallo si ferma)
+function ambienteColpo(){if(!P.ambiente.on||!A.ctx)return;const t=A.ctx.currentTime;
+ if(AM.fase==="notte"){if(Math.random()<.5)grillo(t)}else if(AM.tempo!=="pioggia"&&Math.random()<.12)gallina(t)}
+function ambienteIntervallo(si){clearInterval(AM.iv);AM.iv=si?setInterval(ambienteColpo,900):null}
 function aggiornaAmbiente(){if(!AM.nodi||!A.ctx)return;const t=A.ctx.currentTime;
  AM.nodi.vg.gain.setTargetAtTime(.025+AM.vento*.07,t,1);AM.nodi.pg.gain.setTargetAtTime(AM.tempo==="pioggia"?.09:0,t,1.5)}
 function gallina(t){const c=A.ctx;for(let i=0;i<2+Math.floor(Math.random()*3);i++){const o=c.createOscillator(),g=c.createGain(),tt=t+i*.16;o.type="sawtooth";
@@ -175,8 +182,24 @@ window.Suoni={BRANI,stato,imposta,effetto,parla,zitto,
  mondo(o){if(o.fase)MU.fase=AM.fase=o.fase;if(o.tempo)AM.tempo=o.tempo;if(o.vento!=null)AM.vento=o.vento;aggiornaAmbiente()},
  caricaFile(f){const vecchio=MU.fileUrl;MU.fileUrl=URL.createObjectURL(f);if(vecchio)setTimeout(()=>URL.revokeObjectURL(vecchio),4000);imposta("musica",{on:true,modo:"file"})},
  // dopo un ricaricamento i canali accesi ripartono solo al primo gesto (regola dei browser)
- sblocca(){if(P.musica.on||P.ambiente.on||P.effetti.on){apri();if(P.musica.on)musicaAvvia();if(P.ambiente.on)ambienteAvvia();["musica","ambiente","effetti"].forEach(livello)}}
+ sblocca(){if(!gesto())return;if(P.musica.on||P.ambiente.on||P.effetti.on){apri();if(P.musica.on)musicaAvvia();if(P.ambiente.on)ambienteAvvia();["musica","ambiente","effetti"].forEach(livello)}}
 };
+/* Scheda nascosta (altra scheda, schermo spento, app in secondo piano): niente deve suonare né consumare. Si sospende il
+   contesto WebAudio, si mettono in pausa i due lettori della musica e la voce, si ferma l'intervallo dell'ambiente; al
+   ritorno riparte solo ciò che girava prima di nascondersi (una musica spenta a mano resta spenta). */
+const SOSPESO={ctx:false,mu:[false,false],voce:false};
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden){
+  if(A.ctx&&A.ctx.state==="running"){SOSPESO.ctx=true;A.ctx.suspend().catch(()=>{})}
+  for(const i of[0,1]){const el=MU.el[i];if(el&&!el.paused&&el.src!==SILENZIO){SOSPESO.mu[i]=true;el.pause()}}
+  if(VO.parlando&&"speechSynthesis" in window){SOSPESO.voce=true;try{speechSynthesis.pause()}catch(e){}}
+  ambienteIntervallo(false)}
+ else{
+  if(SOSPESO.ctx&&A.ctx){A.ctx.resume().catch(()=>{})}
+  for(const i of[0,1]){const el=MU.el[i];if(SOSPESO.mu[i]&&el&&P.musica.on){const p=el.play();if(p)p.catch(()=>{})}}
+  if(SOSPESO.voce&&"speechSynthesis" in window){try{speechSynthesis.resume()}catch(e){}}
+  SOSPESO.ctx=false;SOSPESO.mu=[false,false];SOSPESO.voce=false;
+  if(AM.nodi)ambienteIntervallo(true)}});
 // Sul telefono il primo tocco (pointerdown, in gioco.js) non conta ancora come gesto per l'audio: lo sono il clic e
 // il tasto. Qui si riprova anche con quelli; sblocca() non fa niente se tutto suona già.
 for(const t of["click","keydown"])document.addEventListener(t,()=>{if(P.musica.on||P.ambiente.on)window.Suoni.sblocca()},{capture:true,passive:true});
