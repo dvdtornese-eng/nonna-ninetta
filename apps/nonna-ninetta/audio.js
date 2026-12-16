@@ -201,6 +201,7 @@ document.addEventListener("visibilitychange",()=>{
   SOSPESO.ctx=false;SOSPESO.mu=[false,false];SOSPESO.voce=false;
   if(AM.nodi)ambienteIntervallo(true)}});
 // Sul telefono il primo tocco (pointerdown, in gioco.js) non conta ancora come gesto per l'audio: lo sono il clic e
-// il tasto. Qui si riprova anche con quelli; sblocca() non fa niente se tutto suona già.
-for(const t of["click","keydown"])document.addEventListener(t,()=>{if(P.musica.on||P.ambiente.on)window.Suoni.sblocca()},{capture:true,passive:true});
+// il tasto, e la fine di un tocco o di un trascinamento (pointerup, touchend: girare la scena col dito basta). Qui si
+// riprova anche con quelli; sblocca() non fa niente se tutto suona già e parte solo con un gesto vero (userActivation).
+for(const t of["click","keydown","pointerup","touchend"])document.addEventListener(t,()=>{if(P.musica.on||P.ambiente.on)window.Suoni.sblocca()},{capture:true,passive:true});
 })();

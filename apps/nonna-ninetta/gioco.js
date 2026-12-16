@@ -610,6 +610,8 @@ CORTO.addEventListener("change",()=>chiediAperto(false));
 // Esc: prima chiude il campo «Chiedi»; poi il pannello va a «linea» (come «Solo nonna», senza spostare la camera)
 addEventListener("keydown",e=>{if(e.key!=="Escape"||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey)return;
  if(e.target.type==="search"&&e.target.value)return; // Esc svuota la ricerca: lascio fare al browser
+ // col fuoco nel campo «Chiedi alla nonna»: telefono girato → il campo si chiude (e il fuoco torna al tasto); altrove Esc toglie solo il fuoco, il pannello resta
+ if(e.target.id==="q"){if(SH.classList.contains("chiede")){chiediAperto(false);$("#chiedi").focus()}else e.target.blur();return}
  if(SH.classList.contains("chiede")){chiediAperto(false);$("#chiedi").focus();return}
  if(SH.dataset.stato==="linea")return;
  statoPannello("linea");if(LARGO.matches)$("#riapri").focus();else GRIP.focus()});
@@ -684,7 +686,7 @@ function posaFumetto(passo){const st=SH.dataset.stato,lim=FU.lim||(FU.lim=limiti
  if(posto==="testa")FU.el.style.setProperty("--coda",Math.max(18,Math.min(w-18,FU.tx-x)).toFixed(0)+"px")}
 // dopo 7 secondi di silenzio il fumetto sopra la scena sparisce, per lasciare la nonna in vista; torna quando parla
 function parla(){clearTimeout(FU.zT);const c=!!($("#say").textContent||"").trim()||FU.b.classList.contains("thinking");FU.el.classList.toggle("zitta",!c);
- if(c)FU.zT=setTimeout(function spegni(){if(FU.b.classList.contains("thinking")||document.activeElement===FU.b||Nonna.staParlando())return FU.zT=setTimeout(spegni,1500);FU.el.classList.add("zitta")},7000)}
+ if(c)FU.zT=setTimeout(function spegni(){if(FU.b.classList.contains("thinking")||FU.b.contains(document.activeElement)||Nonna.staParlando())return FU.zT=setTimeout(spegni,1500);FU.el.classList.add("zitta")},7000)}
 new MutationObserver(parla).observe($("#say"),{childList:true,characterData:true,subtree:true});
 new MutationObserver(parla).observe(FU.b,{attributes:true,attributeFilter:["class"]});
 LARGO.addEventListener("change",()=>{larghezza(larghezzaSalvata());misuraBarra();statoPannello(SH.dataset.stato,{subito:true})});
@@ -727,12 +729,13 @@ async function avvia(){
  daIndirizzo();
  if(S.vista!=="ricetta")Nonna.saluto({stagione:S.stagione,tempo:S.tempo==="sereno"?null:S.tempo,festa:S.festa})}
 // il chip della fase: «Giorno · 13:50» (nel telefono basta questo); il vento sta in #pvento (si vede da 600 px in su) e tutto, con stagione e
-// tempo, nel nome per il lettore di schermo e nel title. Il nome si riscrive solo quando cambia, non a ogni minuto del gioco
+// tempo, nel nome per il lettore di schermo e nel title. Il nome comincia col testo che si vede, «Giorno · 13:50» (WCAG 2.5.3: chi
+// comanda a voce dice quello che legge); si riscrive solo quando cambia qualcosa
 let hudChiave="";
 function hudFase(h){const t=`${h.nome} · ${h.ora}`,v=` · ${h.vento}`,P1=$("#pnome"),P2=$("#pvento");
  if(P1.textContent!==t)P1.textContent=t;if(P2.textContent!==v)P2.textContent=v;
- const k=h.nome+"|"+h.vento;if(k!==hudChiave){hudChiave=k;
-  const d=`Fai passare il tempo. Ora è ${h.nome.toLowerCase()}, vento di ${h.vento}. ${NOMI_STAGIONE[S.stagione]}, ${NOMI_TEMPO[S.tempo]}.`;
+ const k=h.nome+"|"+h.ora+"|"+h.vento;if(k!==hudChiave){hudChiave=k;
+  const d=`${t}${v}. Fai passare il tempo. ${NOMI_STAGIONE[S.stagione]}, ${NOMI_TEMPO[S.tempo]}.`;
   $("#phase").setAttribute("aria-label",d);$("#phase").title=d}}
 // per le prove automatiche: lo stato in sola lettura
 window.NinettaProva={stato:()=>({vista:S.vista,slug:S.slug,ricette:S.ricette.length,account:S.account,nonna:Nonna.stato(),qualita:QUALITA,stagione:S.stagione,tempo:S.tempo,festa:S.festa&&S.festa.chiave}),storia:()=>Nonna.storia()};

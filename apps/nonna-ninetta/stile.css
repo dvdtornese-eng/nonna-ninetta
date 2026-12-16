@@ -48,9 +48,10 @@ button{font-family:inherit}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:4;box-sizing:border-box;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:20px 20px 0 0;padding:6px 12px calc(8px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;box-shadow:0 -8px 28px rgba(15,54,70,.22)}
 
 /* fumetto della nonna: sopra la scena, vicino alla testa (gioco.js lo sposta); a schermo intero entra nel foglio */
-#fumetto{position:fixed;left:0;top:0;z-index:4;width:max-content;max-width:min(360px,calc(100vw - 16px));transition:opacity .35s ease;will-change:transform}
+#fumetto{position:fixed;left:0;top:0;z-index:4;width:max-content;max-width:min(360px,calc(100vw - 16px));transition:opacity .35s ease,visibility 0s;will-change:transform}
 #fumetto[data-posto="dentro"]{position:static;width:auto;max-width:none;flex:none;transform:none;will-change:auto}
-#fumetto.zitta:not([data-posto="dentro"]){opacity:0;pointer-events:none}
+/* spento: visibility:hidden (ritardata a fine dissolvenza) toglie il tasto «avanti» dal Tab e dal lettore di schermo; riacceso, torna visibile subito */
+#fumetto.zitta:not([data-posto="dentro"]){opacity:0;pointer-events:none;visibility:hidden;transition:opacity .35s ease,visibility 0s linear .35s}
 .bubble{position:relative;background:var(--paper);border-radius:16px;padding:8px 32px 8px 13px;cursor:pointer;box-shadow:0 6px 22px rgba(15,54,70,.28),0 1px 2px rgba(15,54,70,.2)}
 #fumetto[data-posto="dentro"] .bubble{box-shadow:0 1px 3px rgba(42,32,22,.14)}
 /* la punta del fumetto indica la testa della nonna (--coda: distanza dal bordo sinistro, la calcola gioco.js) */
@@ -107,6 +108,9 @@ button{font-family:inherit}
   .hud-l{min-width:0}
   #hud{gap:6px}
 }
+/* telefono molto stretto (320 px): «← tornil» diventa la sola freccia (il nome «Torna a tornil» resta), «♪ Suoni» il solo ♪ (il nome
+   «Suoni e voce» resta): così «Tramonto · 16:40» entra tutto e la barra sta su una riga */
+@media (max-width:339px){.home-testo,#mtxt{display:none}}
 @media (max-width:600px){#musicMenu{top:calc(92px + env(safe-area-inset-top,0px))}}
 #veil{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:rgba(15,54,70,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);cursor:pointer;padding:16px}
 #veil div{display:grid;gap:8px;text-align:center;padding:20px 26px;border-radius:18px;background:var(--paper);box-shadow:0 10px 30px rgba(15,54,70,.35)}
