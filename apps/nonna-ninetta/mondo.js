@@ -337,10 +337,15 @@ for(const[n,x,z]of[["piazza",5,.5],["verso_orto",-4.5,4],["sentiero",8,5],["sent
 arco("pozzo","piazza");arco("piazza","porta_fuori");arco("pozzo","verso_orto");arco("verso_orto","orto");arco("piazza","sentiero");
 arco("sentiero","sentiero_sud");arco("sentiero_sud","costa");arco("costa","uliveto");arco("costa","belvedere");
 for(const k in INT_ST){const[x0,z0,f,c]=INT_ST[k],v=VICINO[k]||0,l=LATO[k]||0,x=x0+Math.sin(f)*v+Math.cos(f)*l,z=z0+Math.cos(f)*v-Math.sin(f)*l;nodo(k,x,z,true);ST[k]={face:f,cam:CAM_GESTO[k]?new V3().fromArray(CAM_GESTO[k]):new V3(c[0]-x,c[1],c[2]-z),dentro:true}}
-for(const[n,x,z]of[["k_sud",0,1.7],["k_se",1.9,1.4],["k_ne",1.9,-1.1],["k_so",-1.8,1.5],["k_no",-1.5,-.4],["arco_est",3,0],["sala_ovest",4.6,0],["arco_ovest",-3,0],["cantina_est",-4.6,0]])nodo(n,x,z,true);
-arco("porta_dentro","k_sud");arco("k_sud","tavola");arco("k_sud","tagliere");arco("k_se","tagliere");arco("tavola","tagliere");arco("k_sud","k_se");arco("k_sud","k_so");arco("k_se","k_ne");arco("k_ne","focolare");
-arco("k_se","arco_est");arco("k_ne","arco_est");arco("arco_est","sala_ovest");arco("sala_ovest","sala");arco("k_so","dispensa");arco("k_so","k_no");
-arco("k_no","forno");arco("k_no","focolare");arco("k_so","arco_ovest");arco("k_no","arco_ovest");arco("arco_ovest","cantina_est");arco("cantina_est","cantina");
+// dentro casa il tavolo è un'isola: un anello gira intorno (k_so, k_sud, k_se, k_ne, k_n, k_no) e le postazioni sono diramazioni.
+// La corsia a nord del tavolo (k_ne, k_n, k_no) sta a 65 cm dal bordo, a metà fra il tavolo e lo sgabello; gli archi delle stanze
+// si infilano dove il passaggio è libero: l'arco ovest a nord della pignata, la sala dal lato sud del tavolo (D-100: prima
+// k_ne→focolare tagliava lo sgabello pieghevole e k_so→arco_ovest sfiorava la pignata; ora, fuori dai 90 cm intorno alle
+// postazioni, il centro della nonna resta ad almeno 29 cm da ogni mobile, misurato passo per passo su tutte le coppie).
+for(const[n,x,z]of[["k_sud",0,1.7],["k_se",1.9,1.4],["k_ne",1.9,-.65],["k_so",-1.8,1.5],["k_no",-1.8,-.65],["k_n",0,-.65],["arco_est",3,0],["sala_ovest",4.6,0],["sala_s",6.1,1],["k_ov",-2.2,-.3],["arco_ovest",-3,-.3],["cantina_est",-4.6,0]])nodo(n,x,z,true);
+arco("porta_dentro","k_sud");arco("k_sud","tavola");arco("k_sud","tagliere");arco("k_se","tagliere");arco("tavola","tagliere");arco("k_sud","k_se");arco("k_sud","k_so");arco("k_se","k_ne");
+arco("k_ne","k_n");arco("k_n","k_no");arco("k_n","focolare");arco("k_se","arco_est");arco("k_ne","arco_est");arco("arco_est","sala_ovest");arco("sala_ovest","sala_s");arco("sala_s","sala");arco("k_so","dispensa");arco("k_so","k_no");
+arco("k_no","forno");arco("k_so","k_ov");arco("k_no","k_ov");arco("k_ov","arco_ovest");arco("arco_ovest","cantina_est");arco("cantina_est","cantina");
 arco("porta_fuori","porta_dentro",true);
 delete ST.porta_fuori;delete ST.porta_dentro;   // sono passaggi, non postazioni
 function percorso(da,a){
