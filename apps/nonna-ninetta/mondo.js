@@ -244,24 +244,24 @@ for(const[x0,x1]of[[-500,MAS.x0-EXT+.1],[MAS.x1+EXT-.1,500]]){const g=new THREE.
 // del largo restano, le increspature le fa la luce
 const seaGeo=new THREE.PlaneGeometry(520,300,leggera?64:104,leggera?36:60);seaGeo.rotateX(-Math.PI/2);
 const seaMat=new THREE.MeshStandardMaterial({color:0x1f6f8f,roughness:.22,metalness:.15});
-const SEA_U={uT:{value:0},uA:{value:.3},uCosta:{value:null},uCostaR:{value:new THREE.Vector4(-500,MAS.costa-6,1/1000,1/300)}};
+const SEA_U={uT:{value:0},uA:{value:.3},uL:{value:1},uCosta:{value:null},uCostaR:{value:new THREE.Vector4(-500,MAS.costa-6,1/1000,1/300)}};
 {const t=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1,THREE.RGBAFormat);t.needsUpdate=true;SEA_U.uCosta.value=t}
 seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SEA_U);
  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aOnda;uniform float uT,uA;varying vec3 vMare;")
   .replace("#include <beginnormal_vertex>","float oA=uA*aOnda,o1=position.x*.15+uT*1.1+position.z*.08,o2=position.z*.37+uT*1.7+position.x*.05,o3=(position.x+position.z)*.6+uT*2.4;"+
    "float oc1=cos(o1)*.5,oc2=cos(o2)*.35,oc3=cos(o3)*.15;vec3 objectNormal=normalize(vec3(-oA*(oc1*.15+oc2*.05+oc3*.6),1.,-oA*(oc1*.08+oc2*.37+oc3*.6)));")
   .replace("#include <begin_vertex>","vec3 transformed=vec3(position);transformed.y+=oA*(sin(o1)*.5+sin(o2)*.35+sin(o3)*.15);vMare=(modelMatrix*vec4(transformed,1.)).xyz;");
- sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uT;uniform sampler2D uCosta;uniform vec4 uCostaR;varying vec3 vMare;"+
+ sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uT,uL;uniform sampler2D uCosta;uniform vec4 uCostaR;varying vec3 vMare;"+
    "float mh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}"+
    "float mn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mh(i),mh(i+vec2(1.,0.)),f.x),mix(mh(i+vec2(0.,1.)),mh(i+vec2(1.,1.)),f.x),f.y);}")
   .replace("#include <color_fragment>","#include <color_fragment>\n"+
    "vec2 cuv=(vMare.xz-uCostaR.xy)*uCostaR.zw;float dc=(cuv.x<0.||cuv.x>1.||cuv.y<0.||cuv.y>1.)?32.:texture2D(uCosta,cuv).r*31.9;"+
    "float n1=mn(vMare.xz*.35+vec2(uT*.13,uT*.07)),n2=mn(vMare.xz*1.7-vec2(uT*.31,uT*.19));"+
    "float fr=sin(dc*1.25-uT*1.5+n1*4.)*.5+.5;"+
-   "float sch=max((1.-smoothstep(.2,2.4+n1*1.5,dc))*(.55+.45*n2),smoothstep(.72,.97,fr)*(1.-smoothstep(1.5,10.,dc))*n2);"+
+   "float sch=max((1.-smoothstep(.2,2.4+n1*1.5,dc))*(.55+.45*n2),smoothstep(.72,.97,fr)*(1.-smoothstep(.6,4.2,dc))*n2);"+
    "sch*=smoothstep(.25,.55,n2*.7+n1*.5)*.95;"+
    "diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.85,1.32,1.22),diffuseColor.rgb*.62,smoothstep(1.,18.,dc));"+
-   "diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.92),sch);")
+   "diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.92)*uL,sch);")
   .replace("#include <roughnessmap_fragment>","#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.95,sch);")
   .replace("#include <metalnessmap_fragment>","#include <metalnessmap_fragment>\nmetalnessFactor*=1.-sch;")
   .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n"+
@@ -269,7 +269,7 @@ seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SEA_U);
    "g+=vec2(.8,.6)*cos(dot(w,vec2(.8,.6))*1.9+t*2.1)*.05;g+=vec2(-.5,.86)*cos(dot(w,vec2(-.5,.86))*3.1+t*2.9)*.04;"+
    "g+=vec2(.95,-.31)*cos(dot(w,vec2(.95,-.31))*5.3+t*3.7)*.035;g+=vec2(.2,.98)*cos(dot(w,vec2(.2,.98))*8.7+t*4.6)*.022;"+
    "g*=(.3+.9*n1)*(1.-sch)/(1.+length(vMare-cameraPosition)*.015);normal=normalize(normal-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);}")};
-seaMat.customProgramCacheKey=()=>"mare3";
+seaMat.customProgramCacheKey=()=>"mare4";
 const sea=mesh(seaGeo,seaMat,4,MARE_Y,MAS.costa+150-6,FUORI,{cast:false});riflette(seaMat,.55);
 {const p=seaGeo.attributes.position,k=new Float32Array(p.count);for(let i=0;i<p.count;i++){const x=p.getX(i)+4,z=p.getZ(i)+MAS.costa+144;
  const dx=Math.max(MAS.x0-x,0,x-MAS.x1),dz=Math.max(0,z-MAS.z1);k[i]=THREE.MathUtils.smoothstep(Math.hypot(dx,dz),3,40)}
@@ -962,6 +962,7 @@ function passo(){
 
  /* mare */
  SEA_U.uT.value=T%3600;SEA_U.uA.value=.18+windStr*.35;
+ SEA_U.uL.value=.16+.84*dayK;   // la schiuma prende la luce del giorno: di notte è scura come l'acqua (D-105)
 
  /* nonna: movimento */
  muovi(dt);
@@ -1273,8 +1274,14 @@ const LOD=leggera?[20,23.5]:[39,43];   // leggera: impostori da 20 m (erano 24, 
 const VEG={U:{uT:{value:0},uVento:{value:.5},uSecco:{value:0},uAutunno:{value:0},uLod:{value:new THREE.Vector2(LOD[0],LOD[1])},
  uErba:{value:new THREE.Vector2(leggera?26:55,leggera?62:120)}},parti:[]};
 const VEG_AMP={foglie:.022,foglie_vite:.05,erba:.28};
+const CORTECCIA_K=2.0;   // lo stesso per il legno, che ha il colore più scuro
+const CHIOMA_K=1.0;   // quanta luce di cielo senza direzione prende una foglia (1 = come una foglia rivolta al cielo)
 function materialeVeg(m){if(!m||m.userData.veg)return m;m.userData.veg=1;m.metalness=0;
  if(m.name==="corteccia_fico"){m.color.set(0xb4aea2);if(m.normalScale)m.normalScale.set(.35,.35)}
+ // la corteccia (fico e ulivo) vista da sotto la chioma restava nera: luce di cielo senza direzione anche sul legno (D-105)
+ if(/^corteccia/.test(m.name)){const prima=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{prima.call(m,sh,r);
+   sh.fragmentShader=sh.fragmentShader.replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n"+luceChioma(CORTECCIA_K,false))};
+  m.customProgramCacheKey=()=>"veg"+m.name+"-cielo";return m}
  const amp=VEG_AMP[m.name];if(amp===undefined)return m;
  m.transparent=false;m.alphaTest=.5;m.depthWrite=true;m.side=THREE.DoubleSide;m.roughness=m.name==="erba"?.95:.8;
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,VEG.U);sh.uniforms.uAmp={value:amp};
@@ -1299,12 +1306,17 @@ function materialeVeg(m){if(!m||m.userData.veg)return m;m.userData.veg=1;m.metal
    #endif
    mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);
   sh.fragmentShader="uniform float uSecco,uAutunno;varying float vAlt;\n"+sh.fragmentShader
-   .replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n"+traslucenza(m.name==="erba"?.08:m.name==="foglie_vite"?.09:.16,false))
+   .replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n"+traslucenza(m.name==="erba"?.08:m.name==="foglie_vite"?.09:.16,false)+
+    // l'erba non è uno specchio: con il sole basso di fronte alla camera il riflesso sui cartelli la sbiancava (alba, D-105)
+    "\n"+(m.name==="erba"?"reflectedLight.directSpecular=vec3(0.);":"")+(m.name==="foglie"?luceChioma(CHIOMA_K,false):""))
    .replace("#include <normal_fragment_begin>",THREE.ShaderChunk.normal_fragment_begin.replace("normal = normal * faceDirection;",""))
    .replace("#include <map_fragment>",`#include <map_fragment>
    float lu=dot(diffuseColor.rgb,vec3(.33));`+(m.name==="erba"?"diffuseColor.rgb=mix(diffuseColor.rgb,lu*vec3(1.45,1.22,.7),uSecco)*mix(vec3(.4,.47,.33),vec3(.74,.8,.56),vAlt);":
-    m.name==="foglie_vite"?"diffuseColor.rgb=mix(diffuseColor.rgb,lu*vec3(1.9,1.1,.32),uAutunno);":""))};
- m.customProgramCacheKey=()=>"veg"+m.name;return m}
+    m.name==="foglie_vite"?"diffuseColor.rgb=mix(diffuseColor.rgb,lu*vec3(1.9,1.1,.32),uAutunno);":"")+
+    // bordo delle foglie vicine: i pixel dove la trasparenza è ancora a metà hanno il colore sbiadito dello sfondo della
+    // tessitura e disegnavano un alone chiaro; li scurisco, solo da vicino (da lontano il bordo è già mescolato dal filtro) (D-105)
+    (m.name==="erba"?"":"\n{float bd=max(1.-smoothstep(.5,.98,diffuseColor.a),smoothstep(.05,.25,fwidth(diffuseColor.a)));diffuseColor.rgb*=1.-.5*bd*(1.-smoothstep(5.,16.,length(vViewPosition)));}"))};
+ m.customProgramCacheKey=()=>"veg"+m.name+(m.name==="erba"?"-opaca":m.name==="foglie"?"-chioma-bordo":"-bordo");return m}
 /* Foglie in controluce (B2.3): le foglie sono sottili e il sole che sta dietro passa attraverso. Dopo le luci aggiungo
    una luce dal retro: tanto più forte quanto più la camera guarda verso il sole attraverso la foglia, giallo-verde,
    già ombreggiata (directLight è il sole, con la sua ombra: il cuore della chioma resta scuro). Negli impostori conta
@@ -1344,6 +1356,13 @@ const LUCE_FICO=`#if NUM_DIR_LIGHTS > 0
  {float sa=clamp(dot(directLight.direction,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)),.14,.84),kd=1.-uFicoSole*(1.-sa/.84);
   reflectedLight.directDiffuse*=kd;reflectedLight.directSpecular*=kd;}
  #endif`;
+/* Luce di chioma (D-105): dentro una chioma il cielo arriva da ogni parte tra le foglie, ma il modello di luce vede solo
+   la normale della foglia: dal lato in ombra restava il solo cielo sulla foglia scura e la chioma lontana (impostore) o
+   vista dall'alto diventava una macchia nera, molto più scura del prato. Aggiungo un po' di luce del cielo senza
+   direzione (stessa emisferica, quindi segue ora e meteo) sul colore della foglia; negli impostori solo dove c'è foglia. */
+function luceChioma(k,soloVerde){return `#if NUM_HEMI_LIGHTS > 0
+ reflectedLight.indirectDiffuse+=diffuseColor.rgb*hemisphereLights[0].skyColor*(${k.toFixed(2)}*RECIPROCAL_PI)*${soloVerde?"FOGLIA(diffuseColor.rgb)":"1."};
+ #endif`}
 function traslucenza(k,soloVerde){return `#if NUM_DIR_LIGHTS > 0
  {float bk=saturate(dot(normalize(-vViewPosition),directLight.direction));bk=bk*bk*(.7+.3*bk)+.04;
   float vf=${soloVerde?"FOGLIA(diffuseColor.rgb)":"1."};
@@ -1449,9 +1468,9 @@ vec2 impUv(vec2 q,vec2 f){float e=.5/uImpG.y;q=clamp(q,e,1.-e);return (f+vec2(q.
      nl=normalize(nl+vec3(0.,1e-4,0.));
      normal=normalize(mat3(viewMatrix)*vec3(vImpR.x*nl.x+vImpR.y*nl.z,nl.y,-vImpR.y*nl.x+vImpR.x*nl.z));}
    #endif`);
-  if(ulivo)sh.fragmentShader=sh.fragmentShader.replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n"+traslucenza(.16,true)+"\n"+OMBRA_TRONCO);
+  if(ulivo)sh.fragmentShader=sh.fragmentShader.replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n"+traslucenza(.16,true)+"\n"+luceChioma(CHIOMA_K,true)+"\n"+OMBRA_TRONCO);
   if(fico&&FICO_LUCE.sole)sh.fragmentShader=sh.fragmentShader.replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n"+LUCE_FICO)};
- m.customProgramCacheKey=()=>ulivo?"imp-ulivo-tronco":fico?"imp-fico-sole":"imp";return m}
+ m.customProgramCacheKey=()=>ulivo?"imp-ulivo-chioma":fico?"imp-fico-sole":"imp";return m}
 /* gli ulivi della campagna: negli appezzamenti a uliveto (tipoCampo è la stessa formula dello shader del suolo), in
    file regolari. Quasi tutti sono lontani e quindi impostori: per questo ce ne sono tanti, anche in qualità leggera. */
 function tipoCampo(ci,ck){const a=ci*.1234+ck*.3871+.17,f=a-Math.floor(a),v=f*(37.7+ci*1.3-ck*.7);return v-Math.floor(v)}
