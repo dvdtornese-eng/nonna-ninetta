@@ -233,8 +233,11 @@ function nn_tabelle(): void
  */
 function nn_scrittura_esclusiva(callable $f): void
 {
+    // PDO::inTransaction() non vede un BEGIN dato con exec() (PHP 8.3, pdo_sqlite): la transazione nostra si segna a parte,
+    // altrimenti un errore dentro $f non la annullerebbe e la richiesta continuerebbe dentro una transazione aperta.
+    static $dentro = false;
     $pdo = db();
-    if ($pdo->inTransaction()) { $f(); return; }
+    if ($dentro || $pdo->inTransaction()) { $f(); return; }
     $attesa = (int) $pdo->query('PRAGMA busy_timeout')->fetchColumn();
     $pdo->exec('PRAGMA busy_timeout = 15000');
     try {
@@ -242,12 +245,15 @@ function nn_scrittura_esclusiva(callable $f): void
     } finally {
         $pdo->exec('PRAGMA busy_timeout = ' . $attesa);
     }
+    $dentro = true;
     try {
         $f();
         $pdo->exec('COMMIT');
     } catch (Throwable $e) {
-        if ($pdo->inTransaction()) $pdo->exec('ROLLBACK');
+        try { $pdo->exec('ROLLBACK'); } catch (Throwable) { /* già annullata da SQLite */ }
         throw $e;
+    } finally {
+        $dentro = false;
     }
 }
 
