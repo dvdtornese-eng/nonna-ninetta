@@ -244,19 +244,26 @@ for(const[x0,x1]of[[-500,MAS.x0-EXT+.1],[MAS.x1+EXT-.1,500]]){const g=new THREE.
 // del largo restano, le increspature le fa la luce
 const seaGeo=new THREE.PlaneGeometry(520,300,leggera?64:104,leggera?36:60);seaGeo.rotateX(-Math.PI/2);
 const seaMat=new THREE.MeshStandardMaterial({color:0x1f6f8f,roughness:.22,metalness:.15});
-const SEA_U={uT:{value:0},uA:{value:.3},uL:{value:1},uCosta:{value:null},uCostaR:{value:new THREE.Vector4(-500,MAS.costa-6,1/1000,1/300)}};
+// la tessitura della riva copre solo il plastico e 40 m ai lati, a celle di 25 cm (prima 1,56 m su 1 km: la schiuma usciva a
+// gradini); fuori la riva è dritta a z = MAS.costa e la distanza la calcola lo shader (D-110)
+const COSTA_T={x0:MAS.x0-40,x1:MAS.x1+40,z0:MAS.costa-6,z1:MAS.costa+54,passo:.25};
+const SEA_U={uT:{value:0},uA:{value:.3},uL:{value:1},uCosta:{value:null},uCostaZ:{value:MAS.costa},
+ uCostaR:{value:new THREE.Vector4(COSTA_T.x0,COSTA_T.z0,1/(COSTA_T.x1-COSTA_T.x0),1/(COSTA_T.z1-COSTA_T.z0))}};
 {const t=new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1,THREE.RGBAFormat);t.needsUpdate=true;SEA_U.uCosta.value=t}
 seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SEA_U);
  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nattribute float aOnda;uniform float uT,uA;varying vec3 vMare;")
   .replace("#include <beginnormal_vertex>","float oA=uA*aOnda,o1=position.x*.15+uT*1.1+position.z*.08,o2=position.z*.37+uT*1.7+position.x*.05,o3=(position.x+position.z)*.6+uT*2.4;"+
    "float oc1=cos(o1)*.5,oc2=cos(o2)*.35,oc3=cos(o3)*.15;vec3 objectNormal=normalize(vec3(-oA*(oc1*.15+oc2*.05+oc3*.6),1.,-oA*(oc1*.08+oc2*.37+oc3*.6)));")
   .replace("#include <begin_vertex>","vec3 transformed=vec3(position);transformed.y+=oA*(sin(o1)*.5+sin(o2)*.35+sin(o3)*.15);vMare=(modelMatrix*vec4(transformed,1.)).xyz;");
- sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uT,uL;uniform sampler2D uCosta;uniform vec4 uCostaR;varying vec3 vMare;"+
+ sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uT,uL,uCostaZ;uniform sampler2D uCosta;uniform vec4 uCostaR;varying vec3 vMare;"+
    "float mh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}"+
    "float mn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mh(i),mh(i+vec2(1.,0.)),f.x),mix(mh(i+vec2(0.,1.)),mh(i+vec2(1.,1.)),f.x),f.y);}")
   .replace("#include <color_fragment>","#include <color_fragment>\n"+
-   "vec2 cuv=(vMare.xz-uCostaR.xy)*uCostaR.zw;float dc=(cuv.x<0.||cuv.x>1.||cuv.y<0.||cuv.y>1.)?32.:texture2D(uCosta,cuv).r*31.9;"+
-   "float n1=mn(vMare.xz*.35+vec2(uT*.13,uT*.07)),n2=mn(vMare.xz*1.7-vec2(uT*.31,uT*.19));"+
+   "vec2 cuv=(vMare.xz-uCostaR.xy)*uCostaR.zw;float dc=(cuv.x<0.||cuv.x>1.||cuv.y<0.||cuv.y>1.)?clamp(vMare.z-uCostaZ,0.,31.9):texture2D(uCosta,cuv).r*31.9;"+
+   // rumore a valori: da solo disegna macchie squadrate lungo gli assi; n1 ruotato e n2 somma di due griglie
+   // ruotate fra loro, riportata al contrasto di una sola (D-110)
+   "float n1=mn(mat2(.8,-.6,.6,.8)*vMare.xz*.35+vec2(uT*.13,uT*.07)),"+
+   "n2=clamp((mn(vMare.xz*1.7-vec2(uT*.31,uT*.19))+mn(mat2(.6,.8,-.8,.6)*vMare.xz*2.1+vec2(uT*.23,-uT*.27))-1.)*1.4+.5,0.,1.);"+
    "float fr=sin(dc*1.25-uT*1.5+n1*4.)*.5+.5;"+
    "float sch=max((1.-smoothstep(.2,2.4+n1*1.5,dc))*(.55+.45*n2),smoothstep(.72,.97,fr)*(1.-smoothstep(.6,4.2,dc))*n2);"+
    "sch*=smoothstep(.25,.55,n2*.7+n1*.5)*.95;"+
@@ -269,16 +276,17 @@ seaMat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,SEA_U);
    "g+=vec2(.8,.6)*cos(dot(w,vec2(.8,.6))*1.9+t*2.1)*.05;g+=vec2(-.5,.86)*cos(dot(w,vec2(-.5,.86))*3.1+t*2.9)*.04;"+
    "g+=vec2(.95,-.31)*cos(dot(w,vec2(.95,-.31))*5.3+t*3.7)*.035;g+=vec2(.2,.98)*cos(dot(w,vec2(.2,.98))*8.7+t*4.6)*.022;"+
    "g*=(.3+.9*n1)*(1.-sch)/(1.+length(vMare-cameraPosition)*.015);normal=normalize(normal-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz);}")};
-seaMat.customProgramCacheKey=()=>"mare4";
+seaMat.customProgramCacheKey=()=>"mare5";
 const sea=mesh(seaGeo,seaMat,4,MARE_Y,MAS.costa+150-6,FUORI,{cast:false});riflette(seaMat,.55);
 {const p=seaGeo.attributes.position,k=new Float32Array(p.count);for(let i=0;i<p.count;i++){const x=p.getX(i)+4,z=p.getZ(i)+MAS.costa+144;
  const dx=Math.max(MAS.x0-x,0,x-MAS.x1),dz=Math.max(0,z-MAS.z1);k[i]=THREE.MathUtils.smoothstep(Math.hypot(dx,dz),3,40)}
  seaGeo.setAttribute("aOnda",new THREE.BufferAttribute(k,1))}
 {const g=new THREE.PlaneGeometry(3000,1700).rotateX(-Math.PI/2);g.setAttribute("aOnda",new THREE.BufferAttribute(new Float32Array(4),1));
  mesh(g,seaMat,0,MARE_Y-.3,MAS.costa-6+850,FUORI,{cast:false})}
-// la distanza dalla riva in metri (fino a 32), in una tessitura sopra il mare da x -500 a 500 e dalla costa per 300 m:
+// la distanza dalla riva in metri (fino a 32), in una tessitura sopra il mare (riquadro COSTA_T, celle di 25 cm):
 // terra è dove la mappa delle altezze sta sopra l'acqua. Due passate di distanza «a scacchiera» (chamfer) bastano.
-function costaTessitura(){const nx=640,nz=192,x0=-500,z0=MAS.costa-6,ax=1000/nx,az=300/nz,ad=Math.hypot(ax,az),N=nx*nz,D=new Float32Array(N);
+function costaTessitura(){const C=COSTA_T,nx=Math.round((C.x1-C.x0)/C.passo),nz=Math.round((C.z1-C.z0)/C.passo),x0=C.x0,z0=C.z0,
+ ax=(C.x1-C.x0)/nx,az=(C.z1-C.z0)/nz,ad=Math.hypot(ax,az),N=nx*nz,D=new Float32Array(N);
  for(let k=0;k<nz;k++)for(let i=0;i<nx;i++)D[k*nx+i]=altezza(x0+(i+.5)*ax,z0+(k+.5)*az)>MARE_Y+.15?0:1e9;
  for(let k=0;k<nz;k++)for(let i=0;i<nx;i++){const j=k*nx+i;let v=D[j];if(i>0)v=Math.min(v,D[j-1]+ax);
   if(k>0){v=Math.min(v,D[j-nx]+az);if(i>0)v=Math.min(v,D[j-nx-1]+ad);if(i<nx-1)v=Math.min(v,D[j-nx+1]+ad)}D[j]=v}
