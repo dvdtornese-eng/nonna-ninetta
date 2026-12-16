@@ -1238,9 +1238,10 @@ print("casa: facce di volta", int((vol > 0.5).sum()), "su", len(vol), "; dritte"
 bpy.ops.object.mode_set(mode="EDIT")
 for cl in range(8):
     if not (classe == cl).any(): continue
-    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.ops.mesh.select_mode(type="FACE"); bpy.ops.mesh.select_all(action="DESELECT")
     bm_uv = bmesh.from_edit_mesh(ob.data); bm_uv.faces.ensure_lookup_table()
-    for f in bm_uv.faces: f.select_set(bool(classe[f.index] == cl))
+    for f in bm_uv.faces:      # solo select_set(True): un select_set(False) sul vicino toglieva i vertici condivisi alle facce già scelte (D-106)
+        if classe[f.index] == cl: f.select_set(True)
     bm_uv.select_flush_mode(); bmesh.update_edit_mesh(ob.data)
     bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.002, area_weight=0.0, scale_to_bounds=False)
 bpy.ops.object.mode_set(mode="OBJECT")
