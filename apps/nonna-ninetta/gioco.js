@@ -151,12 +151,15 @@ function collegaCarte(el){el.querySelectorAll(".card[data-slug]").forEach(b=>{b.
  // se la miniatura non arriva (file mancante, rete) torna il piatto disegnato
  const i=b.querySelector(".card-f img");if(i)i.onerror=()=>{const r=S.ricette.find(x=>x.slug===b.dataset.slug);if(r)i.parentNode.innerHTML=piatto(r)}})}
 const P=()=>$("#pannello");
+// la scheda che resta «accesa» quando la vista è una sua figlia: ricetta, cucina e fine stanno sotto Ricette; proponi e luoghi sotto Casa
+const SCHEDA_DI={ricetta:"archivio",cucina:"archivio",fine:"archivio",proponi:"casa",mappa:"casa"};
 function mostra(html,dopo){const p=P();p.onscroll=null;p.innerHTML=html;p.scrollTop=0;collegaCarte(p);dopo&&dopo(p);
- document.querySelectorAll("#schede button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===S.vista||(S.vista==="ricetta"&&b.dataset.v==="archivio")?"page":"false"))}
+ document.querySelectorAll("#schede button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===(SCHEDA_DI[S.vista]||S.vista)?"page":"false"))}
 
 /* =========================================================
    NAVIGAZIONE (indirizzi stabili e condivisibili: #ricetta/frisa)
    ========================================================= */
+let primaVista=true;
 function apri(vista,slug,opz){
  Nonna.attivita();
  if(S.vista==="cucina"&&vista!=="cucina"&&vista!=="fine")fermaTimer();
@@ -165,6 +168,9 @@ function apri(vista,slug,opz){
  const h=vista==="ricetta"&&S.slug?"#ricetta/"+S.slug:vista==="casa"?"":"#"+vista;
  if(location.hash!==h&&!(opz&&opz.daIndirizzo))history.replaceState(null,"",h||location.pathname+location.search);
  ({casa:vCasa,archivio:vArchivio,ricetta:vRicetta,cucina:vCucina,fine:vFine,quaderno:vQuaderno,impostazioni:vImpostazioni,mappa:vMappa,proponi:vProponi}[vista]||vCasa)();
+ // chi usa il lettore di schermo o la tastiera: il fuoco passa al titolo della vista appena aperta (non all'avvio, non se sta scrivendo)
+ if(!primaVista&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){const t=P().querySelector("h2.t,.cucina-titolo");if(t){t.tabIndex=-1;t.focus({preventScroll:true})}}
+ primaVista=false;
  if(window.Suoni)Suoni.effetto("pagina")}
 function daIndirizzo(){const h=decodeURIComponent(location.hash.slice(1));const[v,s]=h.split("/");
  if(v==="ricetta"&&s&&S.ricette.some(r=>r.slug===s))return apri("ricetta",s,{daIndirizzo:true});
@@ -208,12 +214,24 @@ function vCasa(){
   ${sosp?`<div class="riprendi"><button class="btn hot" type="button" data-riprendi>Riprendi: ${esc(sosp.r.titolo)}, passo ${(Math.min(sosp.r.passi.length,(+sosp.v.passo||0)+1))}</button><button class="link" type="button" data-lascia>Non serve</button></div>`:""}
   <h2 class="t">Cosa cuciniamo?</h2>
   <div class="scelte"><button class="btn" data-v="archivio" type="button">Tutte le ricette</button><button class="btn alt" data-v="proponi" type="button">Nonna, cosa preparo?</button><button class="btn alt" data-v="mappa" type="button">I luoghi</button></div>
+  ${luoghiNonna()}
   ${S.ricette.length||S.rete==="errore"?"":`<p class="x muto">Il ricettario per ora è vuoto.</p>`}
   ${diStagione.length?`<h3 class="s">Di stagione · ${esc(NOMI_STAGIONE[st])}</h3><div class="lista">${diStagione.map(carta).join("")}</div>`:""}
   <p class="muto">Le ricette sono curate dalla redazione e ognuna ha le sue fonti. Quello che non è verificato è segnato.</p>`,
   p=>{p.querySelectorAll("button[data-v]").forEach(b=>b.onclick=()=>apri(b.dataset.v));collegaRete(p);
    const rp=p.querySelector("[data-riprendi]");if(rp)rp.onclick=()=>riprendiCucina(sosp);
    const ls=p.querySelector("[data-lascia]");if(ls)ls.onclick=()=>{cancellaCucina(sosp.slug);vCasa()}})}
+
+/* ---------- «Dove va la nonna»: per chi non usa il 3D col dito (tastiera, lettore di schermo) e per chi vuole vederla al lavoro ---------- */
+// i luoghi che mondo.js conosce davvero (W.stazioni), nell'ordine della masseria; il gesto è quello del giro libero (AZ_GIRO di mondo.js)
+const LUOGHI_NONNA=[["tavola","Tavola","sprinkle"],["focolare","Focolare","stir"],["forno","Forno","oven"],["dispensa","Dispensa","touch"],["sala","Sala","plate"],["cantina","Cantina","pour"],["pozzo","Pozzo","water"],["orto","Orto","pick"],["uliveto","Uliveto","pick"],["belvedere","Belvedere","wait"]];
+function luoghiNonna(){const st=W&&W.stazioni?W.stazioni():[];const l=LUOGHI_NONNA.filter(x=>st.includes(x[0]));if(!l.length)return"";
+ return`<h3 class="s" id="h-luoghi">Dove va la nonna</h3><div class="luoghi" role="group" aria-labelledby="h-luoghi">${l.map(([k,n])=>`<button class="cat" type="button" data-luogo="${k}">${n}</button>`).join("")}</div>`}
+// un solo ascolto sul pannello: i bottoni dei luoghi nascono a ogni disegno della Casa
+$("#pannello").addEventListener("click",e=>{const b=e.target.closest("button[data-luogo]");if(!b||!W)return;
+ const k=b.dataset.luogo,x=LUOGHI_NONNA.find(l=>l[0]===k);Nonna.attivita();W.goTo(k,x[2]);if(W.lookCam)W.lookCam();
+ const f=DIALOGHI.giro&&DIALOGHI.giro[k];if(f)Nonna.say(f[Math.floor(Math.random()*f.length)],{stato:"Interazione",perche:"va a "+k});
+ window.Suoni&&Suoni.effetto("tocco")});
 
 /* =========================================================
    ARCHIVIO CON FILTRI (nome, categoria, stagione, festività, tempo, difficoltà, tradizione)
@@ -494,9 +512,10 @@ function vImpostazioni(){const a=window.Suoni?Suoni.stato():{canali:{}};const c=
   ${canale("voce","Voce della nonna",a.voceDisponibile?"Legge il fumetto con la voce italiana del dispositivo. La voce registrata non è ancora attiva.":"Questo dispositivo non ha una voce italiana: resta il fumetto.")}
   <h3 class="s">Grafica</h3>
   <div class="azioni">${[["auto","Automatica"],["piena","Piena"],["leggera","Leggera"]].map(([k,t])=>`<button class="btn alt sm" type="button" data-q="${k}" aria-pressed="${PREF.qualita===k}">${t}</button>`).join("")}</div>
-  <p class="muto">Ora: ${QUALITA==="piena"?"piena (ombre e modelli 3D)":"leggera (meno effetti, consuma meno batteria)"}. Il cambio vale dal prossimo avvio.</p>
+  <p class="muto">Ora: ${QUALITA==="piena"?"piena (ombre e modelli 3D)":"leggera (meno effetti, consuma meno batteria)"}. Il cambio vale dal prossimo avvio del gioco.</p>
   <h3 class="s">Movimento</h3>
   <div class="azioni">${[["auto","Come il dispositivo"],["ridotto","Ridotto"],["normale","Normale"]].map(([k,t])=>`<button class="btn alt sm" type="button" data-m="${k}" aria-pressed="${PREF.movimento===k}">${t}</button>`).join("")}</div>
+  <p class="muto">Anche questo vale dal prossimo avvio del gioco.</p>
   <h3 class="s">La masseria oggi</h3>
   <p class="x">${esc(NOMI_STAGIONE[S.stagione])}, ${esc(NOMI_TEMPO[S.tempo])}${S.festa?", "+esc(S.festa.nome):""}. <span class="muto">Il tempo è inventato dal gioco, non è il meteo vero.</span></p>
   ${S.redazione?`<h3 class="s">Redazione</h3><p class="x"><a class="btn alt sm" href="redazione.html">Apri la redazione del ricettario</a></p>`:""}
@@ -506,8 +525,10 @@ function vImpostazioni(){const a=window.Suoni?Suoni.stato():{canali:{}};const c=
   p.querySelectorAll("[data-mus]").forEach(b=>b.onclick=()=>{Suoni.imposta("musica",{on:true,modo:b.dataset.mus});vImpostazioni();aggiornaAudioChip()});
   p.querySelector("#upBtn").onclick=()=>p.querySelector("#upFile").click();
   p.querySelector("#upFile").onchange=e=>{const f=e.target.files[0];if(f){Suoni.caricaFile(f);aggiornaAudioChip();vImpostazioni()}};
-  p.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{PREF.qualita=b.dataset.q;salvaPref();vImpostazioni();avviso("Vale dal prossimo avvio del gioco.")});
-  p.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{PREF.movimento=b.dataset.m;salvaPref();vImpostazioni();avviso("Vale dal prossimo avvio del gioco.")})})}
+  // la scelta si segna sul posto (la pagina non torna in cima) e l'avvertenza «dal prossimo avvio» sta già scritta sotto i tasti
+  const segnaScelta=b=>b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  p.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{PREF.qualita=b.dataset.q;salvaPref();segnaScelta(b)});
+  p.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{PREF.movimento=b.dataset.m;salvaPref();segnaScelta(b)})})}
 function aggiornaAudioChip(){if(!window.Suoni)return;const a=Suoni.stato(),c=a.canali;const n=["musica","ambiente","effetti","voce"].filter(k=>c[k].on).length;
  $("#mtxt").textContent=c.musica.on&&a.traccia?a.traccia:n?"Suoni":"Silenzio"}
 $("#btnAudio").onclick=()=>apri("impostazioni");
@@ -551,13 +572,16 @@ document.addEventListener("nonna:stato",e=>{if(e.detail.a!=="Interazione")etiche
    Il fumetto sta sopra la scena vicino alla testa della nonna (mondo.js dice dove con ctx.suTesta).
    ========================================================= */
 Nonna.elementi({bubble:$("#bubble"),say:$("#say"),pg:$("#pg")});
+// il tocco sul fumetto (anche sul tasto trasparente «avanti», che da tastiera si attiva con Invio e Spazio) fa andare avanti la nonna
 $("#bubble").onclick=()=>Nonna.salta();
-$("#bubble").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();Nonna.salta()}};
 const SH=$("#sheet"),GRIP=$("#grip"),BARRA=SH.querySelector(".barra"),BORDO=$("#bordo");
 // la stessa soglia è in stile.css (@media (min-width:600px)): da qui in su il pannello sta a destra
 const LARGO=matchMedia("(min-width:600px)");
-const STATI_PANNELLO={pieno:"ridotto",ridotto:"linea",linea:"pieno"},ORDINE=["linea","ridotto","pieno"],
- NOMI_PANNELLO={pieno:"Pannello a tutto schermo: tocca per ridurlo",ridotto:"Pannello a metà: tocca per nasconderlo",linea:"Pannello nascosto: tocca per aprirlo a tutto schermo"};
+// telefono girato (pannello a destra ma lo schermo è basso): il campo «Chiedi alla nonna» sta dietro il tasto «Chiedi»
+const CORTO=matchMedia("(min-width:600px) and (max-height:499px)");
+// il tocco sulla maniglia alterna metà e tutto schermo; da «linea» apre a metà. Per chiudere: trascinare, «Solo nonna», Esc (D-103)
+const STATI_PANNELLO={pieno:"ridotto",ridotto:"pieno",linea:"ridotto"},ORDINE=["linea","ridotto","pieno"],
+ NOMI_PANNELLO={pieno:"Pannello a tutto schermo: tocca per ridurlo a metà",ridotto:"Pannello a metà: tocca per aprirlo a tutto schermo",linea:"Pannello chiuso: tocca per aprirlo a metà"};
 /** avvisa mondo.js (centro della vista) e il fumetto che il pannello ha cambiato misura; per tutta la durata
     dell'animazione dell'altezza, un avviso a fotogramma */
 let seguiFino=0;
@@ -576,7 +600,19 @@ GRIP.onclick=()=>{if(DR.appena)return;statoPannello(STATI_PANNELLO[SH.dataset.st
 GRIP.onkeydown=e=>{const k=ORDINE.indexOf(SH.dataset.stato);
  if(e.key==="ArrowUp"&&k<2){e.preventDefault();statoPannello(ORDINE[k+1])}else if(e.key==="ArrowDown"&&k>0){e.preventDefault();statoPannello(ORDINE[k-1])}};
 // «Chiedi»: sul telefono apre il pannello pieno con il campo pronto; su tablet e PC il campo è sempre in vista
-$("#chiedi").onclick=()=>{statoPannello(LARGO.matches?(SH.dataset.stato==="linea"?"ridotto":SH.dataset.stato):"pieno");$("#q").focus()};
+function chiediAperto(a){SH.classList.toggle("chiede",!!a);$("#chiedi").setAttribute("aria-expanded",!!a)}
+$("#chiedi").onclick=()=>{
+ if(CORTO.matches){const a=!SH.classList.contains("chiede");chiediAperto(a);if(a)$("#q").focus();return}
+ statoPannello(LARGO.matches?(SH.dataset.stato==="linea"?"ridotto":SH.dataset.stato):"pieno");$("#q").focus()};
+// spedita la domanda, nel telefono girato il campo si richiude (la risposta è nel fumetto)
+$("#chat").addEventListener("submit",()=>{if(CORTO.matches)chiediAperto(false)});
+CORTO.addEventListener("change",()=>chiediAperto(false));
+// Esc: prima chiude il campo «Chiedi»; poi il pannello va a «linea» (come «Solo nonna», senza spostare la camera)
+addEventListener("keydown",e=>{if(e.key!=="Escape"||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.target.type==="search"&&e.target.value)return; // Esc svuota la ricerca: lascio fare al browser
+ if(SH.classList.contains("chiede")){chiediAperto(false);$("#chiedi").focus();return}
+ if(SH.dataset.stato==="linea")return;
+ statoPannello("linea");if(LARGO.matches)$("#riapri").focus();else GRIP.focus()});
 $("#solonna").onclick=()=>{statoPannello("linea");if(W&&W.inquadra)W.inquadra();Nonna.attivita();if(LARGO.matches)$("#riapri").focus()};
 $("#riapri").onclick=()=>{statoPannello("ridotto");P().focus({preventScroll:true})};
 
@@ -634,7 +670,7 @@ function posaFumetto(passo){const st=SH.dataset.stato,lim=FU.lim||(FU.lim=limiti
  if(posto==="alto"&&W&&FU.ok&&FU.ty>lim.t+FU.h*.5&&FU.ty<lim.b&&FU.tx>lim.l&&FU.tx<lim.r)posto="testa";
  if(posto!==FU.posto){
   // a schermo intero il fumetto entra nel foglio, sopra le ricette (come prima); altrimenti sta sopra la scena
-  if(posto==="dentro")SH.insertBefore(FU.el,P());else if(FU.posto==="dentro"||!FU.posto)document.body.insertBefore(FU.el,SH);
+  if(posto==="dentro")SH.insertBefore(FU.el,P());else if(FU.posto==="dentro"||!FU.posto)SH.parentNode.insertBefore(FU.el,SH);
   FU.el.dataset.posto=posto;FU.posto=posto;FU.w=FU.el.offsetWidth;FU.h=FU.el.offsetHeight;passo=false}
  if(posto==="dentro"){FU.el.style.transform="";FU.el.style.maxWidth="";FU.mw=0;return}
  // non più largo della parte libera (tablet stretto con il pannello aperto); al cambio il ResizeObserver lo rimisura
@@ -676,7 +712,7 @@ async function avvia(){
   ambiente:{stagione:S.stagione,tempo:S.tempo,festa:null},
   tick:dt=>Nonna.tick(dt),staParlando:()=>Nonna.staParlando(),boccaAperta:()=>Nonna.boccaAperta(),inCucina:()=>S.vista==="cucina",
   toccoNonna:()=>Nonna.tocco(),suGiro:k=>Nonna.suGiro(k),suTesta,
-  hud:h=>{$("#ptxt").textContent=`${h.nome} · ${h.ora} · ${h.vento}`;$("#pdot").style.background=h.fase==="notte"?"#9fb4ff":h.fase==="giorno"?"#f4c20d":"#f07b45";window.Suoni&&Suoni.mondo({fase:h.fase,tempo:S.tempo})},
+  hud:h=>{hudFase(h);$("#pdot").style.background=h.fase==="notte"?"#9fb4ff":h.fase==="giorno"?"#f4c20d":"#f07b45";window.Suoni&&Suoni.mondo({fase:h.fase,tempo:S.tempo})},
   ogniTanto:()=>{}})}catch(e){W=null}}
  if(!W){const l=$("#load");if(l){l.innerHTML="La masseria 3D non si apre su questo dispositivo.<small>Il ricettario funziona lo stesso.</small>";setTimeout(()=>l.classList.add("gone"),2500)}}
  if(W){$("#phase").onclick=()=>W.avanzaFase();if(CALMO)W.giro(false)}
@@ -690,6 +726,14 @@ async function avvia(){
  aggiornaAudioChip();
  daIndirizzo();
  if(S.vista!=="ricetta")Nonna.saluto({stagione:S.stagione,tempo:S.tempo==="sereno"?null:S.tempo,festa:S.festa})}
+// il chip della fase: «Giorno · 13:50» (nel telefono basta questo); il vento sta in #pvento (si vede da 600 px in su) e tutto, con stagione e
+// tempo, nel nome per il lettore di schermo e nel title. Il nome si riscrive solo quando cambia, non a ogni minuto del gioco
+let hudChiave="";
+function hudFase(h){const t=`${h.nome} · ${h.ora}`,v=` · ${h.vento}`,P1=$("#pnome"),P2=$("#pvento");
+ if(P1.textContent!==t)P1.textContent=t;if(P2.textContent!==v)P2.textContent=v;
+ const k=h.nome+"|"+h.vento;if(k!==hudChiave){hudChiave=k;
+  const d=`Fai passare il tempo. Ora è ${h.nome.toLowerCase()}, vento di ${h.vento}. ${NOMI_STAGIONE[S.stagione]}, ${NOMI_TEMPO[S.tempo]}.`;
+  $("#phase").setAttribute("aria-label",d);$("#phase").title=d}}
 // per le prove automatiche: lo stato in sola lettura
 window.NinettaProva={stato:()=>({vista:S.vista,slug:S.slug,ricette:S.ricette.length,account:S.account,nonna:Nonna.stato(),qualita:QUALITA,stagione:S.stagione,tempo:S.tempo,festa:S.festa&&S.festa.chiave}),storia:()=>Nonna.storia()};
 avvia();

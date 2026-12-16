@@ -14,7 +14,9 @@ body{margin:0}
   --stone:#f3e6c4; --stone-2:#e6d2a0; --stone-deep:#b8945a;
   --sea:#1d5a73; --sea-deep:#0f3646; --olive:#56653a; --fico:#b02f5a;
   --giallo:#f4c20d; --rosso:#c8102e;
-  --ink:#2a2016; --ink-soft:#6b5a43; --paper:#fbf4e3;
+  --ink:#2a2016; --ink-soft:#65563f; --paper:#fbf4e3;   /* ink-soft: da #6b5a43, 4,45 su stone-2 → 4,77 (D-103) */
+  --interr-off:#8f7040;   /* interruttore spento: 4,20 su paper, 3,71 su stone (prima stone-deep, 2,58) */
+  --giallo-chiaro:#ffe066;   /* il giallo scritto sull'oliva: 4,85 (il giallo pieno dava 3,79) */
   --glass:rgba(243,230,196,.93);
   --display:"Gloock", Georgia, serif;
   --body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -53,6 +55,9 @@ button{font-family:inherit}
 #fumetto[data-posto="dentro"] .bubble{box-shadow:0 1px 3px rgba(42,32,22,.14)}
 /* la punta del fumetto indica la testa della nonna (--coda: distanza dal bordo sinistro, la calcola gioco.js) */
 #fumetto[data-posto="testa"] .bubble::after{content:"";position:absolute;left:calc(var(--coda,50%) - 9px);bottom:-8px;border:9px solid transparent;border-bottom:0;border-top-color:var(--paper)}
+/* il tasto «avanti» è vero ma trasparente, sopra tutto il fumetto: il lettore di schermo trova il testo (role=status) e il tasto separati */
+.bubble .avanti{all:unset;position:absolute;inset:0;border-radius:16px;cursor:pointer}
+.bubble .avanti:focus-visible{outline:3px solid var(--fico);outline-offset:2px}
 .bubble .who{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;font:700 10px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--fico)}
 .bubble .who.ia{position:static;width:auto;height:auto;overflow:visible;clip:auto;display:block}
 #say{margin:0;font-family:var(--voice);font-size:16px;line-height:1.3;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:1.3em}
@@ -94,6 +99,14 @@ button{font-family:inherit}
 #fs svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #fs .out{display:none}:fullscreen #fs .in,body.fs #fs .in{display:none}:fullscreen #fs .out,body.fs #fs .out{display:block}
 .hud-l{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
+#mtxt{display:inline-block;max-width:14ch;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+/* telefono in piedi: il chip fase dice solo «Giorno · 13:50» (vento, stagione e tempo stanno nel suo nome e nel title) e la barra sta su una riga (D-103) */
+@media (max-width:599px){
+  #pvento,#meteo{display:none}
+  .hud-l,.hud-r{flex-wrap:nowrap}
+  .hud-l{min-width:0}
+  #hud{gap:6px}
+}
 @media (max-width:600px){#musicMenu{top:calc(92px + env(safe-area-inset-top,0px))}}
 #veil{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:rgba(15,54,70,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);cursor:pointer;padding:16px}
 #veil div{display:grid;gap:8px;text-align:center;padding:20px 26px;border-radius:18px;background:var(--paper);box-shadow:0 10px 30px rgba(15,54,70,.35)}
@@ -110,6 +123,7 @@ nav.schede{flex:1;min-width:0;display:flex;gap:2px;background:var(--stone-2);bor
 nav.schede button{all:unset;flex:1 1 0;min-width:0;text-align:center;cursor:pointer;font:600 12px var(--body);padding:8px 2px;border-radius:10px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 nav.schede button[aria-current="page"]{background:var(--paper);box-shadow:0 1px 0 var(--stone-deep)}
 nav.schede button:focus-visible{outline:3px solid var(--fico)}
+h2.t:focus,.cucina-titolo:focus{outline:0}   /* il titolo riceve il fuoco da apri() per il lettore di schermo: non è un comando */
 h2.t{font-family:var(--display);font-weight:400;font-size:21px;line-height:1.15;margin:0}
 h3.s{font:700 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);margin:6px 0 2px}
 p.x{margin:0;font-size:14px;line-height:1.45}
@@ -151,11 +165,11 @@ details.box{background:var(--paper);border-radius:12px;padding:7px 11px}
 details.box summary{cursor:pointer;font:700 13px var(--body)}
 .azioni{display:flex;gap:6px;flex-wrap:wrap}
 .btn[aria-pressed="true"]{background:var(--fico);color:var(--paper)}
-.canale{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 10px;background:var(--paper);border-radius:12px;padding:9px 11px}
+.canale{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 10px;background:var(--paper);border-radius:12px;padding:9px 11px}
 .canale .nome{font:700 14px var(--body)}
 .canale .nota{grid-column:1/-1;font-size:12px;color:var(--ink-soft)}
-.canale input[type=range]{width:100%;accent-color:var(--fico)}
-.interr{all:unset;cursor:pointer;width:46px;height:26px;border-radius:26px;background:var(--stone-deep);position:relative;box-sizing:border-box}
+.canale input[type=range]{grid-column:1/-1;width:100%;margin:0;accent-color:var(--fico)}
+.interr{all:unset;cursor:pointer;width:46px;height:26px;border-radius:26px;background:var(--interr-off);position:relative;box-sizing:border-box}
 .interr::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--paper);box-shadow:0 1px 2px rgba(42,32,22,.35);transition:left .15s}
 .interr[aria-checked="true"]{background:var(--olive)}
 .interr[aria-checked="true"]::after{left:23px}
@@ -188,8 +202,10 @@ details.box summary{cursor:pointer;font:700 13px var(--body)}
 .cat{all:unset;flex:none;cursor:pointer;font:600 12px var(--body);padding:7px 11px;border-radius:20px;background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--stone-2);white-space:nowrap}
 .cat b{color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .cat[aria-pressed="true"]{background:var(--olive);box-shadow:none;color:var(--paper)}
-.cat[aria-pressed="true"] b{color:var(--giallo)}
+.cat[aria-pressed="true"] b{color:var(--giallo-chiaro)}
 .filtri .btn{align-self:flex-start}
+/* casa: «Dove va la nonna», le stesse pillole delle categorie, a capo */
+.luoghi{display:flex;flex-wrap:wrap;gap:6px}
 /* filtri a chip (blocco 6): un gruppo per riga, che scorre di lato */
 .gruppo{display:flex;flex-direction:column;gap:4px;min-width:0}
 .g-t{font:700 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
@@ -233,6 +249,8 @@ h4.s2{font:700 13px var(--body);margin:4px 0 0}
 .barra-passi i.fatto{background:var(--olive)}
 .barra-passi i.ora{background:var(--fico)}
 .naviga{position:sticky;bottom:0;z-index:2;margin-top:auto;flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0 2px;background:var(--stone)}
+/* pannello largo (≥ 600 px, misura del pannello meno i margini): il testo del passo si legge da lontano */
+@container (min-width:568px){.passo{font-size:20px;line-height:1.5}.nota-nonna{font-size:18px}.passi li .x{font-size:17px}.cucina-titolo{font-size:20px}.eyebrow{font-size:12px}}
 .indietro:focus-visible,.cat:focus-visible,.indice button:focus-visible{outline:3px solid var(--fico);outline-offset:2px}
 
 /* contatore delle prove (solo con ?prova=1, lo crea mondo.js): non si tocca, non copre i comandi */
@@ -267,6 +285,52 @@ h4.s2{font:700 13px var(--body);margin:4px 0 0}
 /* la domanda alla nonna: nel telefono si scrive solo a pannello pieno; «Chiedi» nella barra ce lo porta */
 #sheet:not([data-stato="pieno"])>#chat{display:none}
 #sheet[data-stato="pieno"] #chiedi{display:none}
+
+/* =========================================================
+   TOCCO E SCHERMO BASSO (D-103). Le aree di tocco sono almeno 44 × 44 px sui dispositivi col dito (pointer:coarse);
+   dove il disegno deve restare piccolo (chip in alto, maniglia, interruttore) l'area si allarga con un ::after/::before invisibile.
+   Telefono girato (≥ 600 px di larghezza ma meno di 500 di altezza): margini stretti e «Chiedi» dietro un tasto.
+   Sta qui (e non in fondo) perché sia prima del blocco «tablet, PC»: dove serve più forza si usa «body #sheet».
+   ========================================================= */
+@media (pointer:coarse){
+  .chip{position:relative;box-sizing:border-box;min-height:32px}
+  .chip::after{content:"";position:absolute;inset:-6px}
+  #solonna,#fs{min-width:36px;justify-content:center}
+  #grip{position:relative}
+  #grip::after{content:"";position:absolute;left:0;right:0;top:-28px;bottom:0}
+  nav.schede button{min-height:44px;line-height:44px;padding:0 2px}
+  .tondo{width:44px;height:44px}
+  .btn,.btn.sm{min-height:44px}
+  .btn.sm{min-width:44px}
+  .bubble{min-height:44px;box-sizing:border-box}
+  .btn.ico{width:44px}
+  .serv button{width:44px;height:44px;line-height:44px}
+  .serv span{min-width:54px}
+  .cat{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center}
+  .indice button{min-height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding-top:0;padding-bottom:0}
+  .indietro{min-height:44px;display:inline-flex;align-items:center;padding-right:14px;margin-bottom:-6px}
+  .ingr li button{min-height:44px;align-items:center}
+  details.box summary{padding:12px 0}
+  .campo,#chat input{min-height:44px}
+  .interr::before{content:"";position:absolute;inset:-9px -4px}
+  .canale input[type=range]{height:44px}
+  .canale{row-gap:4px}
+}
+@media (min-width:600px) and (max-height:499px){
+  body #sheet[data-stato]{top:calc(52px + env(safe-area-inset-top,0px));bottom:8px;padding:8px 10px;gap:6px}
+  body #sheet #chiedi{display:grid}
+  body #sheet:not(.chiede)>#chat{display:none}
+  #pannello{gap:8px}
+  h2.t{font-size:18px}
+  #sheet .barra{gap:0}
+  nav.schede button{flex:1 1 auto;padding:0 6px}   /* col tasto «Chiedi» accanto, «Impostazioni» non si accorcia */
+}
+/* tablet e telefono girato col dito: il bordo da trascinare è largo 44 px, la metà dentro il pannello (che lascia a sinistra più margine) */
+@media (pointer:coarse) and (min-width:600px){
+  body #sheet[data-stato]{padding-left:24px}
+  body #bordo{left:-22px;width:44px}
+  body #bordo::before{left:20px}
+}
 
 /* tablet, PC, telefono girato */
 @media (min-width:600px){
