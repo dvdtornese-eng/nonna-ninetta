@@ -15,6 +15,17 @@ lav, dest = argomenti()[:2]
 TERRA_Y, COSTA = 0.12, 35.0
 X0, X1, Z0, Z1 = -31.75, 39.75, -50.5, 45.5          # il plastico
 
+def riva(x):
+    """La linea della riva (z del gioco, per ogni x): non più dritta a z = 35 ma con cale e promontori (D-107). Quattro onde
+    lente (37, 19, 9,5 e 4,6 m, fasi fisse: ogni rifacimento dà la stessa costa) spostano la riva di circa ±2 m; verso i
+    due fianchi si spengono e tornano a z = 35, dove il gioco ha le sue fasce di campagna con la riva dritta. Il suolo non
+    cambia: dove la riva rientra la terra finisce prima (la quota ai bordi è quella di sempre), dove esce il suolo continua
+    la sua discesa verso il mare. Le piante restano dove stavano: l'erba oltre la riva la toglie mondo.js (montaVegetazione)."""
+    x = np.asarray(x, float)
+    f = 1.1 * np.sin(x * 2 * np.pi / 37 + 0.7) + 0.8 * np.sin(x * 2 * np.pi / 19 + 2.1) + 0.45 * np.sin(x * 2 * np.pi / 9.5 + 4.0) + 0.2 * np.sin(x * 2 * np.pi / 4.6 + 1.3)
+    ss = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
+    return COSTA + 0.8 * f * ss(X0 - 12.0, X0 - 1.0, x) * (1 - ss(X1 + 1.0, X1 + 12.0, x))
+
 # ---- colore visto dall'alto: riempio i buchi (case, piante) dai bordi ----
 im = np.asarray(Image.open(os.path.join(lav, "suolo-colore.png")).convert("RGBA")).astype(np.float32) / 255
 rgb, a = im[..., :3], (im[..., 3] > 0.5).astype(np.float32)
@@ -69,6 +80,15 @@ chiaro = np.clip((lum - 0.42) / 0.12, 0, 1)
 resto = np.clip(1 - ch - te - st, 0, 1)
 st = st + resto * chiaro * 0.6 * np.clip(r2 + 0.5, 0, 1)
 te = te + resto * 0.35 * np.clip(-r2 - 0.4, 0, 1)
+# la riva (D-107): fra il prato e l'acqua una fascia di sterrato chiaro (sassolini e terra battuta), larga 1-3 m con il
+# bordo mosso dal rumore e ciuffi di prato che la rompono nella parte interna, così il prato non arriva più dritto
+# sull'acqua e la fascia non sembra un sentiero. d_riva = distanza dalla riva verso nord.
+d_riva = riva(gx_) - gz_
+larg = 1.9 + 0.9 * rumore(1.6, 5) + 0.35 * r1
+fa = np.clip((larg - d_riva) / 1.2, 0, 1) * (d_riva > -2.0)
+fa = fa * (1 - 0.7 * np.clip((rumore(0.9, 11) - 0.2) * 2.0, 0, 1) * np.clip((d_riva - 0.5) / 0.8, 0, 1))
+st = st + (1 - st) * fa
+te, ch = te * (1 - fa), ch * (1 - fa)
 pr = np.clip(1 - ch - te - st, 0, 1)
 W = np.stack([te, pr, ch, st], -1); W /= np.maximum(W.sum(-1, keepdims=True), 1e-4)
 W = np.stack([ndimage.gaussian_filter(W[..., c], 0.6) for c in range(4)], -1)
@@ -79,7 +99,7 @@ Image.fromarray((np.clip(pic, 0, 1) * 255).astype(np.uint8), "RGB").save(os.path
 # ---- quota: il suolo stimato dentro il plastico, che scende alla campagna fuori ----
 S = np.load(os.path.join(lav, "suolo.npz")); G, terra, gx0, gz0, P = S["G"], S["terra"], float(S["x0"]), float(S["z0"]), float(S["passo"])
 EX = 14.0                                   # quanto la maglia va oltre il plastico
-xs = np.arange(X0 - EX, X1 + EX + 1e-6, 0.5); zs = np.arange(Z0 - EX, COSTA + 0.01, 0.5)
+xs = np.arange(X0 - EX, X1 + EX + 1e-6, 0.5); zs = np.arange(Z0 - EX, COSTA + 3.5, 0.5)     # oltre la costa fino a 3,5 m: i promontori
 XX, ZZ = np.meshgrid(xs, zs)
 dentro = (XX >= X0) & (XX <= X1) & (ZZ >= Z0) & (ZZ <= Z1)
 Gb = bilineare(G, gx0, gz0, P, XX, ZZ)
@@ -90,11 +110,9 @@ Y = Gb * (1 - k) + TERRA_Y * k
 ti = np.clip(np.round((XX - gx0) / P).astype(int), 0, G.shape[1] - 1); tk = np.clip(np.round((ZZ - gz0) / P).astype(int), 0, G.shape[0] - 1)
 td = ndimage.binary_dilation(terra, iterations=2)
 land = np.where(dentro, td[tk, ti], ZZ < COSTA)
-# la costa come linea pulita: per ogni x l'ultimo punto di terra verso sud, smussato (niente denti né isolotti);
-# muri.py ci costruisce sotto la scogliera di roccia fino al mare
-from scipy.ndimage import gaussian_filter1d
-ultimo = np.array([zs[np.nonzero(land[:, j])[0].max()] if land[:, j].any() else COSTA for j in range(len(xs))])
-costa = np.minimum(gaussian_filter1d(np.minimum(ultimo, COSTA), 4, mode="nearest"), COSTA)
+# la costa: la linea riva() (cale e promontori); muri.py ci costruisce sotto la scogliera di roccia fino al mare.
+# (Prima era l'ultimo punto di terra di Meshy, smussato e tagliato a z = 35: dritta, con un dente dove Meshy aveva il bordo.)
+costa = riva(xs)
 land = land | (ZZ <= costa[None, :] + 1.0)      # anche le strisce ai bordi del plastico, dove il modello Meshy non aveva suolo
 land &= ZZ <= costa[None, :] + 1.0
 # i punti oltre la costa (fino a due passi) si schiacciano sulla linea: il bordo del terreno combacia con la cima

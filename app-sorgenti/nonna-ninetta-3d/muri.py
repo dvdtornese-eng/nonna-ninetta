@@ -145,8 +145,8 @@ nx = len(cx)
 for i in range(nx):
     sp = 0.6 * rum1(np.array([cx[i]]), 5, 0.7)[0] + 0.25 * rum1(np.array([cx[i]]), 6, 2.9)[0]
     for j, (av, giu) in enumerate(righe):
-        y = cy[i] - 0.06 + (giu if j < len(righe) - 1 else MARE_Y - 1.8 - cy[i])
-        a = av * (1 + sp) + (0.35 * rg.standard_normal() if 0 < j < len(righe) - 1 else 0)
+        y = cy[i] - (0.06 if j else 0.0) + (giu if j < len(righe) - 1 else MARE_Y - 1.8 - cy[i])   # la prima riga sta sul bordo del terreno: a 6 cm sotto lasciava una fessura di luce (D-107)
+        a = av * (1 + sp) + (0.4 * rum1(np.array([cx[i]]), 20 + j, 0.6)[0] if 0 < j < len(righe) - 1 else 0)   # onde lente e diverse per riga: il casuale a ogni 50 cm faceva i denti di sega visti dall'alto (D-107)
         V.append((cx[i], cz[i] + a, y)); UV.append((cx[i] / 4.0, (cy[i] - y) / 4.0 + 0.13 * j))
 nr = len(righe)
 for i in range(nx - 1):

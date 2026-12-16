@@ -1534,6 +1534,12 @@ function vegLod(){if(!ALB.length||!FUORI.visible)return;const c=camera.position;
    if(d>d0){I.set(riga,nl*16);nl++}}
   for(const p of a.parti){p.count=nv;p.instanceMatrix.needsUpdate=true}
   a.imp.count=nl;a.imp.instanceMatrix.needsUpdate=true}}
+// l'erba oltre la riva: i ciuffi del plastico sono stati messi con la costa di prima (dritta a z = 35); ora la riva ha cale e
+// promontori (terreno.py, D-107): dove rientra un ciuffo resterebbe sospeso sull'acqua, e sulla fascia di sterrato di riva
+// (1,5-3 m) l'erba è fuori posto. Si tiene solo quello che ha terra 1,8 m più a sud (la mappa delle altezze dice «mare» oltre la riva).
+function senzaErbaSulMare(o){if(!ALT.d||!o.isInstancedMesh||!/^erba/.test(o.name))return;const a=o.instanceMatrix.array;let k=0;
+ for(let i=0;i<o.count;i++){const b=i*16;if(altezza(a[b+12],a[b+14]+1.8)<MARE_Y+1.2)continue;if(k!==i)a.copyWithin(k*16,b,b+16);k++}
+ o.count=k;o.instanceMatrix.needsUpdate=true}
 function montaVegetazione(gl){FUORI.add(gl.scene);gl.scene.updateMatrixWorld(true);
  const gruppi={},tutte=[];gl.scene.traverse(o=>{if(o.isMesh)tutte.push(o)});
  for(const o of tutte){const n=o.name||"",t=o.isInstancedMesh&&(n.match(/^(ulivo\d|ficoindia\d)_/)||[])[1];
@@ -1543,6 +1549,7 @@ function montaVegetazione(gl){FUORI.add(gl.scene);gl.scene.updateMatrixWorld(tru
   // i tronchi delle viti non fanno ombra (D-70): 47 mila triangoli in meno nella passata delle ombre, e l'ombra di un
   // fusto alto un metro e grosso tre dita sotto le foglie non si vede
   o.castShadow=!leggera&&!/^erba|^orto_|^geranio|^vite\d_tronco/.test(n);o.receiveShadow=!carta;
+  senzaErbaSulMare(o);
   if(leggera&&o.isInstancedMesh){if(/^vite\d_/.test(n))alterna(o);const r=VEG_LEGGERA.find(([re])=>re.test(n));if(r)o.count=Math.ceil(o.count*r[1])}}
  montaAlberi(gruppi);erbaCampagna(tutte.find(o=>o.name==="erba"));vegStagione()}
 /* ---- la nonna vera (nonna-ninetta.glb) e i suoi gesti ----
