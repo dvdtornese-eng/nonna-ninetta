@@ -44,9 +44,12 @@ jobs:
         id: dove
         run: |
           if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
-            echo "::error::Mancano i Secrets FTP_SERVER, FTP_USERNAME, FTP_PASSWORD (Settings → Secrets and variables → Actions)."
-            exit 1
+            # Senza credenziali non si pubblica, ma il run resta verde: niente avvisi «run failed» a ogni push.
+            echo "pronto=no" >> "$GITHUB_OUTPUT"
+            echo "::warning::Mancano i Secrets FTP_SERVER, FTP_USERNAME o FTP_PASSWORD: controllato ma NON pubblicato."
+            exit 0
           fi
+          echo "pronto=si" >> "$GITHUB_OUTPUT"
           CARTELLA="${FTP_CARTELLA%/}/_privato/apps/nonna-ninetta/"
           echo "cartella=$CARTELLA" >> "$GITHUB_OUTPUT"
           SSL=(); [ "$FTP_PROTOCOLLO" = "ftp" ] || SSL=(--ssl-reqd -k)
@@ -59,9 +62,11 @@ jobs:
           echo "Cartella sul server trovata: $CARTELLA"
 
       - name: Segna la versione pubblicata
+        if: steps.dove.outputs.pronto == 'si'
         run: echo "$GITHUB_SHA" > apps/nonna-ninetta/versione.txt
 
       - name: Carica su Aruba via FTP
+        if: steps.dove.outputs.pronto == 'si'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -74,6 +79,7 @@ jobs:
           server-dir: ${{ steps.dove.outputs.cartella }}
 
       - name: Controlla che sul server ci sia questa versione
+        if: steps.dove.outputs.pronto == 'si'
         run: |
           SSL=(); [ "$FTP_PROTOCOLLO" = "ftp" ] || SSL=(--ssl-reqd -k)
           LETTA=$(curl -sS "${SSL[@]}" --max-time 60 -u "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$FTP_SERVER${{ steps.dove.outputs.cartella }}versione.txt" | tr -d '\r\n ')
