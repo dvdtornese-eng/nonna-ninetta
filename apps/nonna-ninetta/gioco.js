@@ -530,7 +530,9 @@ function vImpostazioni(){const a=window.Suoni?Suoni.stato():{canali:{}};const c=
   p.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{PREF.qualita=b.dataset.q;salvaPref();segnaScelta(b)});
   p.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{PREF.movimento=b.dataset.m;salvaPref();segnaScelta(b)})})}
 function aggiornaAudioChip(){if(!window.Suoni)return;const a=Suoni.stato(),c=a.canali;const n=["musica","ambiente","effetti","voce"].filter(k=>c[k].on).length;
- $("#mtxt").textContent=c.musica.on&&a.traccia?a.traccia:n?"Suoni":"Silenzio"}
+ const mt=c.musica.on&&a.traccia?a.traccia:n?"Suoni":"Silenzio";$("#mtxt").textContent=mt;
+ // il nome letto comincia con il testo che si vede (WCAG 2.5.3, come il chip fase)
+ $("#btnAudio").setAttribute("aria-label",mt+": suoni e voce")}
 $("#btnAudio").onclick=()=>apri("impostazioni");
 if(window.Suoni)Suoni.suCambio(()=>aggiornaAudioChip()); // il brano cambia da solo (fine pezzo, ora del giorno)
 
