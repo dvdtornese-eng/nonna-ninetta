@@ -36,8 +36,8 @@
 
 <!-- il fumetto sta sopra la scena, vicino alla testa della nonna (gioco.js lo sposta con mondo.js) -->
 <div id="fumetto" data-posto="alto">
-  <!-- il testo è un messaggio che il lettore di schermo legge da solo (role=status); «avanti» è un tasto vero, trasparente, sopra tutto il fumetto -->
-  <div class="bubble" id="bubble"><span class="who" id="who">Nonna Ninetta</span><p id="say" role="status" aria-live="polite"></p><span id="pg" aria-hidden="true"></span><button type="button" class="avanti" id="avanti" aria-label="Avanti: la nonna continua a parlare" title="Avanti"></button></div>
+  <!-- il testo che si scrive lettera per lettera è nascosto al lettore di schermo (aria-hidden): legge #sayLetto (role=status), che nonna.js riempie con la frase intera, una volta; «avanti» è un tasto vero, trasparente, sopra tutto il fumetto -->
+  <div class="bubble" id="bubble"><span class="who" id="who">Nonna Ninetta</span><p id="say" aria-hidden="true"></p><span class="sr" id="sayLetto" role="status" aria-live="polite"></span><span id="pg" aria-hidden="true"></span><button type="button" class="avanti" id="avanti" aria-label="Avanti: la nonna continua a parlare" title="Avanti"></button></div>
 </div>
 
 <div id="sheet" data-stato="ridotto">

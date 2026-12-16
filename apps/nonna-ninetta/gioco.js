@@ -571,7 +571,7 @@ document.addEventListener("nonna:stato",e=>{if(e.detail.a!=="Interazione")etiche
    allarga dal bordo sinistro, misura ricordata in «nn-larghezza». «Solo nonna» chiude il pannello e inquadra la nonna.
    Il fumetto sta sopra la scena vicino alla testa della nonna (mondo.js dice dove con ctx.suTesta).
    ========================================================= */
-Nonna.elementi({bubble:$("#bubble"),say:$("#say"),pg:$("#pg")});
+Nonna.elementi({bubble:$("#bubble"),say:$("#say"),pg:$("#pg"),letto:$("#sayLetto")});
 // il tocco sul fumetto (anche sul tasto trasparente «avanti», che da tastiera si attiva con Invio e Spazio) fa andare avanti la nonna
 $("#bubble").onclick=()=>Nonna.salta();
 const SH=$("#sheet"),GRIP=$("#grip"),BARRA=SH.querySelector(".barra"),BORDO=$("#bordo");

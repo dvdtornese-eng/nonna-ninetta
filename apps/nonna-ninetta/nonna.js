@@ -50,7 +50,8 @@ function say(txt,o){o=o||{};if(!txt)return;
  N.W&&N.W.lookCam();prossimo()}
 function prossimo(){
  if(!SP.q.length){SP.typing=false;SP.hold=0;const f=SP.onDone;SP.onDone=null;if(N.el.pg)N.el.pg.textContent="";torna();f&&f();return}
- SP.cur=SP.q.shift();SP.idx++;SP.shown=reduce?SP.cur.length:0;SP.typing=true;if(N.el.pg)N.el.pg.textContent=SP.total>1?SP.idx+"/"+SP.total:""}
+ SP.cur=SP.q.shift();SP.idx++;if(N.el.letto)N.el.letto.textContent=SP.cur; // il lettore di schermo legge la frase intera, non le lettere che compaiono
+SP.shown=reduce?SP.cur.length:0;SP.typing=true;if(N.el.pg)N.el.pg.textContent=SP.total>1?SP.idx+"/"+SP.total:""}
 function tick(dt){N.t+=dt;N.fermo+=dt;
  if(SP.typing){SP.shown+=dt*36;N.el.say.textContent=SP.cur.slice(0,Math.floor(SP.shown));
   if(SP.shown>=SP.cur.length){SP.typing=false;SP.hold=1.3+SP.cur.length*.04;N.el.say.textContent=SP.cur}}
@@ -59,7 +60,7 @@ function tick(dt){N.t+=dt;N.fermo+=dt;
  if(N.fermo>RIPOSO_DOPO&&N.stato==="AttivitaQuotidiana"&&!staParlando()){say(caso(DIALOGHI.riposo),{stato:"Riposo",perche:"nessun tocco da "+RIPOSO_DOPO+" s"})}}
 const staParlando=()=>SP.typing||(SP.hold>0&&SP.q.length>0);
 function salta(){if(SP.typing){SP.shown=SP.cur.length}else prossimo()}
-function pensa(testo){SP.q=[];SP.typing=false;SP.hold=0;N.el.say.textContent=testo||"Fammi pensare";if(N.el.pg)N.el.pg.textContent="";N.el.bubble.classList.add("thinking")}
+function pensa(testo){SP.q=[];SP.typing=false;SP.hold=0;N.el.say.textContent=testo||"Fammi pensare";if(N.el.letto)N.el.letto.textContent=testo||"Fammi pensare";if(N.el.pg)N.el.pg.textContent="";N.el.bubble.classList.add("thinking")}
 
 /* ---------- comportamenti ---------- */
 function fascia(h){return h>=5&&h<12?"mattina":h>=12&&h<18?"pomeriggio":h>=18&&h<23?"sera":"notte"}
