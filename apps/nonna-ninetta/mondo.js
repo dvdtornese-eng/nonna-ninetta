@@ -1274,7 +1274,7 @@ const LOD=leggera?[20,23.5]:[39,43];   // leggera: impostori da 20 m (erano 24, 
 const VEG={U:{uT:{value:0},uVento:{value:.5},uSecco:{value:0},uAutunno:{value:0},uLod:{value:new THREE.Vector2(LOD[0],LOD[1])},
  uErba:{value:new THREE.Vector2(leggera?26:55,leggera?62:120)}},parti:[]};
 const VEG_AMP={foglie:.022,foglie_vite:.05,erba:.28};
-const CORTECCIA_K=2.0;   // lo stesso per il legno, che ha il colore più scuro
+const CORTECCIA_K=1.0;   // lo stesso per il legno: 1,0 come la chioma (con 2,0 i tronchi diventavano chiari e pallidi di notte)
 const CHIOMA_K=1.0;   // quanta luce di cielo senza direzione prende una foglia (1 = come una foglia rivolta al cielo)
 function materialeVeg(m){if(!m||m.userData.veg)return m;m.userData.veg=1;m.metalness=0;
  if(m.name==="corteccia_fico"){m.color.set(0xb4aea2);if(m.normalScale)m.normalScale.set(.35,.35)}
