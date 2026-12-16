@@ -737,8 +737,9 @@ def b9_cassetta(x0, x1, y0, y1, z0, h=0.22):
             tornio([(0, 0), (0.032, 0), (0.034, 0.1), (0.03, 0.16), (0.012, 0.2), (0.01, 0.3), (0, 0.3)],
                    (x0 + ix, y0 + iy, z0 + 0.02), "vetro_verde", n=8, densita=0.5)
 
-# 1. cucina: mazzo di erbe appeso alla volta sopra il tavolo (la vista del tavolo lo ha in alto)
-b9_erbe(-0.9, -0.9, 2.62, 0.55)
+# 1. cucina: mazzo di erbe appeso alla volta sopra il piano del tavolo (x da -1,35 a 1,35, y da -0,69 a 0,29: D-100; prima
+# pendeva 21 cm oltre il bordo sud, sul passaggio della nonna)
+b9_erbe(-0.9, -0.25, 2.62, 0.55)
 # 2. cucina: mensola sul muro sud, a est della porta, con tre vasi di conserva
 scatola(2.5, 3.4, -2.8, -2.55, 1.5, 1.53, "legno", senza=("s",), densita=0.6)
 b9_vaso(2.75, -2.66, 1.53, 0.085, 0.22, "terracotta")
@@ -746,8 +747,12 @@ b9_vaso(3.05, -2.66, 1.53, 0.07, 0.17, "terracotta")
 b9_vaso(3.2, -2.64, 1.53, 0.065, 0.14, "smalto")
 # 3. cucina: zerbino davanti alla porta e scopa di saggina appoggiata alla parete, a ovest della porta
 scatola(-0.6, 0.6, -2.62, -2.3, 0, 0.025, "stuoia", densita=0.6)     # fino a -2,3: la sosta della porta è a -2,2
-tornio([(0, 0), (0.06, 0), (0.075, 0.14), (0.05, 0.3), (0, 0.3)], (-1.3, -2.45, 0), "vimini", n=10, densita=0.6)
-tornio([(0, 0), (0.011, 0), (0.011, 1.1), (0, 1.1)], (-1.3, -2.45, 0.28), "legno", n=6, densita=0.6)
+# la scopa sta inclinata di 12° con la cima sul muro sud (D-100): prima era dritta a 35 cm dal muro e non si appoggiava a niente.
+# Ruota intorno a x (la cima va verso -y, il muro); il bordo basso della testa tocca il pavimento (raggio 6 cm × sen 12°)
+# e la cima del manico (1,38 m dalla testa) arriva a 4 mm dal muro, a 1,36 m da terra.
+_inc = math.radians(12); _Rs = Matrix.Rotation(_inc, 3, "X"); _bs = Vector((-1.3, -2.5, 0.06 * math.sin(_inc)))
+tornio([(0, 0), (0.06, 0), (0.075, 0.14), (0.05, 0.3), (0, 0.3)], tuple(_bs), "vimini", n=10, ruota=_Rs, densita=0.6)
+tornio([(0, 0), (0.011, 0), (0.011, 1.1), (0, 1.1)], tuple(_bs + _Rs @ Vector((0, 0, 0.28))), "legno", n=6, ruota=_Rs, densita=0.6)
 # 4. focolare: catasta di legna sul pavimento, a est del camino, contro il muro nord (fuori dalla sosta della nonna)
 for (x, y, z) in [(2.35, 2.43, 0.06), (2.55, 2.43, 0.06), (2.75, 2.43, 0.06), (2.95, 2.43, 0.06),
                   (2.45, 2.43, 0.126), (2.65, 2.43, 0.126), (2.85, 2.43, 0.126)]:   # quelli di sopra posano nel vallo tra due di sotto
@@ -787,13 +792,29 @@ def d97_secchio(x, y):
                (x, y, z), "ferro", n=12, densita=0.3)
 
 def d97_soffietto(x, z):
-    """soffietto da fuoco appeso al muro nord: due assi, cuoio fra le pieghe e il beccuccio di ferro verso la stanza"""
-    y = B
-    scatola(x - 0.09, x + 0.09, y - 0.015, y, z, z + 0.22, "legno", densita=0.6)                 # asse sul muro: tocca il muro nord
-    scatola(x - 0.085, x + 0.085, y - 0.045, y - 0.015, z + 0.01, z + 0.21, "buio", densita=0.6)  # cuoio fra gli assi
-    scatola(x - 0.09, x + 0.09, y - 0.06, y - 0.045, z, z + 0.22, "legno", densita=0.6)          # asse davanti, verso la stanza
-    tornio([(0, 0), (0.02, 0), (0.012, 0.06), (0.008, 0.12)], (x, y - 0.06, z + 0.03), "ferro", n=8,
-           ruota=Matrix.Rotation(math.pi / 2, 3, "X"), densita=0.5)                              # il beccuccio, sull'asse davanti, punta nella stanza
+    """soffietto da fuoco appeso a un chiodo sul muro nord, di taglio (D-100: prima era una scatola piatta, col beccuccio che
+    puntava nella stanza): due assi a goccia, larghe in alto e strette verso il beccuccio, il cuoio a pieghe fra le assi,
+    il manico in cima e il beccuccio di ferro in basso. z = il bordo basso delle assi; l'asse di dietro tocca il muro."""
+    r1, r2, d = 0.03, 0.095, 0.17                    # raggi dei due archi della goccia (stretto in basso, largo in alto) e distanza dei centri
+    v1 = z + r1; v2 = v1 + d; vc = v1 + d / 2
+    sn = (r1 - r2) / d; be = math.atan2(sn, math.sqrt(1 - sn * sn))          # le due tangenti comuni ai due archi
+    goccia = [(r2 * math.cos(a), v2 + r2 * math.sin(a)) for a in (be + (math.pi - 2 * be) * k / 12 for k in range(13))]
+    goccia += [(r1 * math.cos(a), v1 + r1 * math.sin(a)) for a in (math.pi - be + (math.pi + 2 * be) * k / 5 for k in range(6))]
+    def prisma(k, w0, w1, mat):
+        """la goccia scalata di k intorno al suo centro, fra le distanze w0 e w1 dal muro, in metri (i coperchi sono a ventaglio)"""
+        n = len(goccia)
+        v = [(x + k * s, B - w, vc + k * (q - vc)) for w in (w0, w1) for s, q in goccia]
+        f = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+        f += [(0, i, i + 1) for i in range(1, n - 1)] + [(n, n + i + 1, n + i) for i in range(1, n - 1)]
+        pezzo(v, f, mat, "chiuso", 0.6)
+    prisma(1.0, 0, 0.018, "legno")                                       # asse di dietro, sul muro
+    for i, k in enumerate((0.94, 0.86, 0.94, 0.86, 0.94)):               # il cuoio: tre pieghe in fuori e due in dentro
+        prisma(k, 0.018 + 0.0068 * i, 0.018 + 0.0068 * (i + 1), "buio")
+    prisma(1.0, 0.052, 0.07, "legno")                                    # asse davanti, a 7 cm dal muro
+    tornio([(0, 0), (0.016, 0), (0.0145, 0.02), (0.008, 0.1), (0.0065, 0.115), (0, 0.115)], (x, B - 0.035, z + 0.008), "ferro", n=8,
+           ruota=Matrix.Rotation(math.pi, 3, "X"), densita=0.5)          # il beccuccio, in basso fra le due assi, punta giù
+    scatola(x - 0.014, x + 0.014, B - 0.018, B, v2 + r2 - 0.012, v2 + r2 + 0.085, "legno", senza=("n",), densita=0.6)   # il manico, nel piano dell'asse di dietro
+    scatola(x - 0.006, x + 0.006, B - 0.024, B - 0.018, v2 + r2 + 0.052, v2 + r2 + 0.064, "ferro", densita=0.3)       # la testa del chiodo
 
 def d97_mestolo(x, z, lungo, r_coppa):
     """mestolo o cucchiaio di legno appeso con un chiodo al muro nord: manico verticale e coppa in fondo"""
@@ -811,11 +832,13 @@ def d97_sacco(x, y):
     tornio([(0.07, 0.362), (0.094, 0.362), (0.094, 0.378), (0.07, 0.378)], (x, y, 0), "spago", n=12, densita=0.4)
 
 d97_secchio(1.45, 2.42)
-d97_soffietto(1.5, 1.2)
+d97_soffietto(1.3, 1.12)                           # a est dello stipite (1,05) e a 18 cm dal paiolo appeso (D-100: era a 2 cm)
 d97_mestolo(-1.5, 1.62, 0.30, 0.045)
 d97_mestolo(-1.72, 1.6, 0.24, 0.035)               # cucchiaio di legno
-d97_sacco(-3.1, -1.8)
-b9_vaso(-3.2, -1.25, 0, 0.16, 0.42, "terracotta")  # orcio di terracotta a terra, accanto al sacco e lontano dalla postazione della dispensa
+# sacco e orcio stavano dentro la credenza (che occupa x da -3,46 a -2,91, y da -1,9 a -0,7): ora stanno nell'angolo sud-ovest, a
+# terra e contro i muri (D-100). Il sacco a 7 cm dal muro ovest e a 5 dal sud; l'orcio a 4 cm dalla fine della credenza e a 9 cm dal sacco
+d97_sacco(-3.33, -2.55)
+b9_vaso(-3.38, -2.1, 0, 0.16, 0.42, "terracotta")
 # quadretto sul muro est, nell'angolo sud-est (l'arco verso la sala è a y -0,7..0,7, la piattaia a nord)
 scatola(3.56, 3.6, -2.70, -2.30, 1.20, 1.50, "legno", densita=0.6)
 scatola(3.552, 3.56, -2.66, -2.34, 1.24, 1.46, "smalto", densita=0.5)
@@ -842,16 +865,26 @@ def d98_lampada(x, y, z0):
     tornio([(0, 0.02), (0.035, 0.02), (0.04, 0.1), (0.03, 0.13), (0, 0.13)], (x, y, z0), "smalto", n=16, densita=0.5)
     tornio([(0.02, 0.13), (0.03, 0.13), (0.03, 0.22), (0.02, 0.22)], (x, y, z0), "vetro_verde", n=12, densita=0.4)
 
+def cesto_pieno(x, y, frutto, mat):
+    """cesto di vimini aperto con la frutta a mucchio dentro (D-100: prima i frutti, a dieci lati, stavano su un coperchio piatto):
+    la parete di fuori, il bordo, la parete di dentro fino al fondo a 5 cm; sul fondo sette frutti a 7,5 cm l'uno dall'altro,
+    tre nei vani sopra, uno in cima che esce di 2 cm dal bordo. frutto = profilo di rotazione del frutto, alto circa 7 cm"""
+    tornio([(0, 0), (0.12, 0), (0.16, 0.2), (0.162, 0.21), (0.147, 0.21), (0.115, 0.05), (0, 0.05)], (x, y, 0), "vimini", n=16, densita=0.6)
+    a = 0.075
+    posti = [(0, 0, 0.05)] + [(a * math.cos(t), a * math.sin(t), 0.05) for t in (0.2 + k * math.pi / 3 for k in range(6))]
+    posti += [(0.0433 * math.cos(t), 0.0433 * math.sin(t), 0.105) for t in (0.2 + math.pi / 6 + k * 2 * math.pi / 3 for k in range(3))]
+    posti.append((0, 0, 0.16))
+    for dx, dy, z in posti:
+        tornio(frutto, (x + dx, y + dy, z), mat, n=14, densita=0.5)
+
 def d98_cesto(x, y):
-    """cesto di vimini a terra con tre pomodori sopra il bordo piatto"""
-    tornio([(0, 0), (0.12, 0), (0.16, 0.2), (0.15, 0.21), (0, 0.21)], (x, y, 0), "vimini", n=12, densita=0.6)
-    for dx, dy in ((-0.05, 0.02), (0.04, -0.03), (0.0, 0.06)):
-        tornio([(0, 0), (0.028, 0.005), (0.035, 0.035), (0.028, 0.065), (0, 0.07)], (x + dx, y + dy, 0.21), "pomodoro",
-               n=10, densita=0.5)
+    """cesto di vimini a terra, aperto, pieno di pomodori"""
+    r = 0.035                                      # il pomodoro è una sfera: sette punti sul mezzo giro
+    cesto_pieno(x, y, [(r * math.sin(t), r - r * math.cos(t)) for t in (k * math.pi / 6 for k in range(7))], "pomodoro")
 
 d98_crocifisso(4.9, 1.65)            # muro sud, a ovest della finestra
 d98_orologio(8.2, 1.75)              # muro sud, a est della finestra
-d98_lampada(8.9, 1.5, 0.89)          # sul mobile basso dell'angolo nord-est
+d98_lampada(8.9, 1.5, 0.481)         # sul sedile della panca dell'angolo nord-est (sedile a 48,2 cm, misurato con un raggio dall'alto: D-100)
 d98_cesto(8.0, -1.9)                 # a terra, nell'angolo sud-est
 
 # ------------------------------------------------------------------ dettagli della cantina (16/12/2026, D-99)
@@ -873,11 +906,9 @@ def d99_rastrello(x, z):
         scatola(x + dx - 0.004, x + dx + 0.004, y0, y1, z - 0.17, z - 0.05, "ferro", densita=0.3)
 
 def d99_aglio_cesto(x, y):
-    """cesto di vimini con quattro teste d'aglio sopra il bordo"""
-    tornio([(0, 0), (0.12, 0), (0.16, 0.2), (0.15, 0.21), (0, 0.21)], (x, y, 0), "vimini", n=12, densita=0.6)
-    for dx, dy in ((-0.05, 0.02), (0.04, -0.03), (0.0, 0.06), (0.05, 0.05)):
-        tornio([(0, 0), (0.03, 0.005), (0.04, 0.03), (0.03, 0.06), (0, 0.065)], (x + dx, y + dy, 0.21), "aglio",
-               n=10, densita=0.5)
+    """cesto di vimini aperto con le teste d'aglio a mucchio dentro: bulbo con il collo stretto in cima"""
+    cesto_pieno(x, y, [(0, 0), (0.014, 0.002), (0.028, 0.011), (0.036, 0.027), (0.033, 0.044), (0.019, 0.056), (0.007, 0.065),
+                       (0.0045, 0.074), (0, 0.078)], "aglio")
 
 d99_tino(-7.9, 0.85)                  # a terra, nell'angolo ovest, tra il mobile a nord e lo sgabello a sud
 d99_rastrello(-4.3, 0.9)              # muro sud, a est della finestra
