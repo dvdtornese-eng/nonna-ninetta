@@ -91,7 +91,7 @@ async function caricaRicettario(){
 /** «Riprova»: richiama il caricamento e ridisegna la vista in cui si è (o apre la ricetta dell'indirizzo, se era quella la richiesta) */
 async function riprova(){if(S.caricando)return;S.caricando=true;
  document.querySelectorAll("[data-riprova]").forEach(b=>{b.disabled=true;b.textContent="Provo…"});
- await caricaRicettario();S.caricando=false;
+ try{await caricaRicettario()}finally{S.caricando=false}
  if(W)W.imposta({stagione:S.stagione,tempo:S.tempo,festa:festaMondo(OGGI,S.festa)});
  $("#meteo").textContent=NOMI_STAGIONE[S.stagione]+" · "+NOMI_TEMPO[S.tempo];
  if(S.rete==="ok")avviso("Ricettario aggiornato.");else if(S.rete==="errore")avviso("Ancora niente: riprova tra poco.");
@@ -187,9 +187,9 @@ function scriviCucina(slug,o){try{const v=Object.assign(leggiCucina(slug)||{},o,
 function cancellaCucina(slug){try{localStorage.removeItem(CUC_K+slug)}catch(e){}}
 /** la cucina iniziata e non finita più recente (e ancora valida), se la ricetta esiste ancora */
 function cucinaInSospeso(){let meglio=null;
- try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||k.indexOf(CUC_K)!==0)continue;
-  const slug=k.slice(CUC_K.length),v=leggiCucina(slug),r=S.ricette.find(x=>x.slug===slug);
-  if(v&&v.cucina&&r&&(r.passi||[]).length&&(!meglio||v.t>meglio.v.t))meglio={slug,v,r}}}catch(e){}
+ try{const chiavi=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(CUC_K)===0)chiavi.push(k)} // prima l'elenco: leggiCucina toglie le scadute e gli indici scorrerebbero
+  for(const k of chiavi){const slug=k.slice(CUC_K.length),v=leggiCucina(slug),r=S.ricette.find(x=>x.slug===slug);
+   if(v&&v.cucina&&r&&(r.passi||[]).length&&(!meglio||v.t>meglio.v.t))meglio={slug,v,r}}}catch(e){}
  return meglio}
 /** riapre la cucina dove era rimasta */
 function riprendiCucina(c){S.slug=c.slug;S.serv=c.v.serv||c.r.porzioni||4;S._servPer=c.slug;S.got=c.v.got||{};
@@ -409,18 +409,19 @@ function suonaTimer(){window.Suoni&&Suoni.effetto("timer");try{navigator.vibrate
 function fermaTimer(){clearInterval(S.timer);S.timer=null;S.tm=null}
 
 /* --- lo schermo resta acceso mentre si cucina (con le mani sporche non si tocca il telefono), dove il browser lo permette --- */
-let schermo=null,schermoVoluto=false;
-async function richiediSchermo(){schermoVoluto=true;if(schermo||!navigator.wakeLock||document.hidden)return;
+let schermo=null,schermoVoluto=false,schermoChiesto=false;
+async function richiediSchermo(){schermoVoluto=true;if(schermo||schermoChiesto||!navigator.wakeLock||document.hidden)return;
+ schermoChiesto=true; // una sola richiesta alla volta: a ogni passo si richiama, e due richieste insieme lascerebbero uno schermo acceso per sempre
  try{const l=await navigator.wakeLock.request("screen");
   if(!schermoVoluto||document.hidden){l.release().catch(()=>{});return} // nel frattempo si è usciti dalla cucina
-  schermo=l;l.addEventListener("release",()=>{if(schermo===l)schermo=null})}catch(e){}}
+  schermo=l;l.addEventListener("release",()=>{if(schermo===l)schermo=null})}catch(e){}finally{schermoChiesto=false}}
 function rilasciaSchermo(){schermoVoluto=false;const l=schermo;schermo=null;if(l)l.release().catch(()=>{})}
 // a scheda nascosta il browser lo toglie da solo: lo rilascio io e lo richiedo al ritorno
 document.addEventListener("visibilitychange",()=>{if(document.hidden)rilasciaSchermoSenzaVoglia();else if(S.vista==="cucina")richiediSchermo()});
 function rilasciaSchermoSenzaVoglia(){const l=schermo;schermo=null;if(l)l.release().catch(()=>{})}
 
 /* --- frecce della tastiera in cucina: sinistra indietro, destra avanti (non finisce la ricetta da sola) --- */
-addEventListener("keydown",e=>{if(S.vista!=="cucina"||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+addEventListener("keydown",e=>{if(S.vista!=="cucina"||e.repeat||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
  if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
  const t=e.target;if(t&&t.closest&&(t.closest("input,select,textarea,[contenteditable],#bordo,#grip")||t.isContentEditable))return;
  const b=$(e.key==="ArrowLeft"?"#prima":"#dopo");if(!b||b.disabled)return;
