@@ -1,0 +1,49 @@
+# Controlli veloci del gioco: girano su ogni pull request e prima di ogni pubblicazione.
+# Il repository è pubblico, quindi i minuti di GitHub Actions sono gratuiti.
+name: Verifica
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  verifica:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Scarica il codice
+        uses: actions/checkout@v5
+
+      - name: Prepara Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Sintassi JavaScript
+        run: |
+          ERRORI=0
+          while IFS= read -r -d '' f; do
+            node --check "$f" || { echo "::error file=$f::sintassi JavaScript non valida"; ERRORI=1; }
+          done < <(find apps strumenti app-sorgenti -type f \( -name '*.js' -o -name '*.mjs' \) -not -name '*.min.js' -print0)
+          exit $ERRORI
+
+      - name: Sintassi PHP
+        run: |
+          ERRORI=$(find apps -name '*.php' -print0 | xargs -0 -n1 php -l 2>&1 | grep -v '^No syntax errors' || true)
+          if [ -n "$ERRORI" ]; then echo "$ERRORI"; echo "::error::Errori di sintassi PHP"; exit 1; fi
+          echo "PHP corretto in $(find apps -name '*.php' | wc -l) file."
+
+      - name: File JSON leggibili
+        run: |
+          find apps app-sorgenti -name '*.json' -print0 | xargs -0 -n1 node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))'
+          echo "JSON corretti."
+
+      - name: Nessun file troppo grande
+        run: |
+          # GitHub rifiuta i file sopra 100 MB; sopra 50 MB avvisa. Nel gioco un file così sarebbe comunque troppo pesante.
+          GRANDI=$(find apps app-sorgenti -type f -size +50M)
+          if [ -n "$GRANDI" ]; then echo "$GRANDI"; echo "::error::File sopra 50 MB"; exit 1; fi

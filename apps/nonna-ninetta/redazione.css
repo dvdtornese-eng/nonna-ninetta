@@ -1,0 +1,27 @@
+/* Redazione del ricettario: pagina di lavoro, semplice e leggibile anche dal telefono */
+body.redazione{overflow:auto;background:var(--paper);height:auto;min-height:100%}
+.rtesta{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:2px solid var(--stone-deep);position:sticky;top:0;background:var(--paper);z-index:2}
+.rtesta h1{font-family:var(--display);font-weight:400;font-size:22px;margin:0}
+main#r{max-width:880px;margin:0 auto;padding:14px 16px 60px;display:flex;flex-direction:column;gap:12px}
+.rcampi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:640px){.rcampi{grid-template-columns:1fr}}
+.rcampi label,.rblocco label{display:flex;flex-direction:column;gap:3px;font:600 12px var(--body);color:var(--ink-soft)}
+.rcampi .largo{grid-column:1/-1}
+.redazione input,.redazione select,.redazione textarea{font:15px var(--body);border:2px solid var(--ink);border-radius:9px;padding:6px 8px;background:#fff;color:var(--ink);box-sizing:border-box;width:100%}
+.redazione textarea{min-height:70px;resize:vertical}
+.rblocco{border:2px solid var(--stone-deep);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--stone)}
+.rblocco h2{font:700 12px var(--body);letter-spacing:.12em;text-transform:uppercase;margin:0;color:var(--ink-soft)}
+.rpasso{display:grid;grid-template-columns:1fr 1fr 110px 90px auto;gap:6px;align-items:end;border-top:1px dashed var(--stone-deep);padding-top:6px}
+.rpasso .largo{grid-column:1/-1}
+@media (max-width:640px){.rpasso{grid-template-columns:1fr 1fr}}
+.rtab{width:100%;border-collapse:collapse;font-size:14px}
+.rtab td,.rtab th{border-bottom:1px solid var(--stone-2);padding:6px 4px;text-align:left;vertical-align:top}
+.stato{font:700 11px var(--body);padding:2px 7px;border-radius:12px;background:var(--stone-2)}
+.stato.pubblicata{background:var(--olive);color:var(--paper)}.stato.revisione{background:var(--giallo)}.stato.archiviata{background:#ccc}
+.errore{color:var(--rosso);font-weight:700}
+/* caselle di spunta: larghe quanto serve (la regola dei campi le allargherebbe a tutta riga) */
+.rcampi input[type=checkbox]{width:auto;flex:none}
+.rcampi label span{display:flex;gap:6px;align-items:flex-start}
+/* niente stili scritti nell'HTML (CSP style-src 'self'): la tendina dei filtri e le miniature delle immagini */
+#filtro.stretto{width:auto}
+.rmini{max-width:120px;vertical-align:middle;border-radius:8px}

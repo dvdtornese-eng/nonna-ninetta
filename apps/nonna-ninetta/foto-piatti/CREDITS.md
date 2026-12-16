@@ -1,0 +1,33 @@
+# Foto dei piatti (D-96)
+
+Ventisette foto libere, una per ricetta, solo per il piatto esatto. Vengono tutte da Wikimedia Commons: la licenza è stata letta sulla pagina di ogni file il 16/12/2026 (Broth hg compresa, ricontrollata quel giorno). Nessuna foto è generata con l'IA, e nessuna è CC BY-SA, NC o ND.
+
+Le foto CC BY richiedono l'attribuzione, il link alla licenza e la nota della modifica: sono ridotte e convertite in WebP. Il gioco mostra la didascalia e l'attribuzione sotto ogni foto; qui sotto sono tutte.
+
+- `frisa.webp` · Frisa salentina: «Lyon 7e - Restaurant Veronatuti - Frisella pugliese (antipasti originaire des Pouilles).jpg» di Romainbehar, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Lyon_7e_-_Restaurant_Veronatuti_-_Frisella_pugliese_(antipasti_originaire_des_Pouilles).jpg)
+- `pittule.webp` · Pittule: «Pettole Pugliesi.jpg» di DinaBenedettoFerrandina, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Pettole_Pugliesi.jpg)
+- `ciceri-e-tria.webp` · Ciceri e tria: «Piatto ciceri e tria.jpg» di Florixc, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Piatto_ciceri_e_tria.jpg)
+- `zuppa-ceci-salentina.webp` · Zuppa di ceci alla salentina: «Pastaececisenzaglutinespot.jpg» di Mgdongarra, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Pastaececisenzaglutinespot.jpg)
+- `marmellata-di-fichi.webp` · Marmellata di fichi: «Mermelada de higos (España).jpg» di Juan Emilio Prades Bel, CC BY 4.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Mermelada_de_higos_(Espa%C3%B1a).jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/4.0/
+- `caffe-in-ghiaccio.webp` · Caffè in ghiaccio: «Caffè in ghiaccio, l'originale di Quarta Caffè.jpg» di Quarta Caffè, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Caff%C3%A8_in_ghiaccio,_l%27originale_di_Quarta_Caff%C3%A8.jpg)
+- `torta-di-mele.webp` · Torta di mele: «Apple Cake.jpg» di Scarlet Skye, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Apple_Cake.jpg)
+- `salame-cioccolato-freddo.webp` · Salame al cioccolato freddo: «Salamecioccolatomascarponespot.jpeg» di Mgdongarra, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Salamecioccolatomascarponespot.jpeg)
+- `buche-de-noel.webp` · Bûche de Noël: «Bûche de Noël chocolat framboise maison.jpg» di Jebulon, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:B%C3%BBche_de_No%C3%ABl_chocolat_framboise_maison.jpg)
+- `brodo-artusi.webp` · Brodo: «Broth hg.jpg» di Hannes Grobe, CC BY 3.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Broth_hg.jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/3.0/
+- `minestra-di-passatelli.webp` · Minestra di passatelli: «Passatelli.jpg» di Popo le Chien, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Passatelli.jpg)
+- `minestrone-artusi.webp` · Minestrone: «Minestrone -365photo (22529519967).jpg» di terri_bateman, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Minestrone_-365photo_(22529519967).jpg)
+- `zuppa-di-lenticchie-artusi.webp` · Zuppa di lenticchie: «Aux Quatre Épices (Pamplemousses) - soupe de lentilles.jpg» di Benoît Prieur, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Aux_Quatre_%C3%89pices_(Pamplemousses)_-_soupe_de_lentilles.jpg)
+- `zuppa-di-acetosa.webp` · Zuppa di acetosa: «Sorrel soup with egg and croutons (Zupa szczawiowa z jajkiem i grzankami).jpg» di Michał Sulik, CC BY 3.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Sorrel_soup_with_egg_and_croutons_(Zupa_szczawiowa_z_jajkiem_i_grzankami).jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/3.0/
+- `pasticcio-di-maccheroni.webp` · Pasticcio di maccheroni: «Pasticcio di maccheroni alla ferrarese, al pastiz.jpg» di Regione Emilia-Romagna, CC BY 4.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Pasticcio_di_maccheroni_alla_ferrarese,_al_pastiz.jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/4.0/
+- `sugo-di-pomodoro-artusi.webp` · Sugo di pomodoro: «Fresh Tomato Sauce (Unsplash).jpg» di Dennis Klein klein2, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Fresh_Tomato_Sauce_(Unsplash).jpg)
+- `salsa-verde.webp` · Salsa verde: «20171225 Salsa verde.jpg» di Melancholia~itwiki, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:20171225_Salsa_verde.jpg)
+- `salsa-maionese.webp` · Salsa maionese: «Mayonnaise.JPG» di Miansari66, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Mayonnaise.JPG)
+- `osso-buco.webp` · Osso buco: «Osso buco, Breckenheim.jpg» di Gerda Arendt, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Osso_buco,_Breckenheim.jpg)
+- `bistecca-alla-fiorentina.webp` · Bistecca alla fiorentina: «Grigliata di fiorentina e peperoni.jpg» di Stefano Travasci, CC BY 4.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Grigliata_di_fiorentina_e_peperoni.jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/4.0/
+- `vitello-tonnato.webp` · Vitello tonnato: «Vitello tonnato 2015.jpg» di Xocolatl, CC BY 3.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Vitello_tonnato_2015.jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/3.0/
+- `insalata-russa.webp` · Insalata russa: «Russian Salad..JPG» di Miansari66, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Russian_Salad..JPG)
+- `crocchette-di-patate.webp` · Crocchette di patate: «Potato croquettes 001.jpg» di Ocdp, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Potato_croquettes_001.jpg)
+- `ricciarelli-di-siena.webp` · Ricciarelli di Siena: «Ricciarelli di Pomarance.jpg» di Ricciarally, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Ricciarelli_di_Pomarance.jpg)
+- `amaretti.webp` · Amaretti: «Amaretti morbidi di Mombaruzzo 03.jpg» di Superchilum, CC BY 4.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Amaretti_morbidi_di_Mombaruzzo_03.jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/4.0/
+- `zuppa-inglese.webp` · Zuppa inglese: «Zuppa inglese.jpg» di GastRomagna, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Zuppa_inglese.jpg)
+- `crostate.webp` · Crostate: «Crostata di pesche.jpg» di DinaBenedettoFerrandina, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Crostata_di_pesche.jpg)

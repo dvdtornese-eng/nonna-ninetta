@@ -1,0 +1,285 @@
+/* NONNA NINETTA — fogli di stile. Font in locale (SIL OFL 1.1, vedi font/LICENZA-*.txt). Niente CDN. */
+
+/* Font in locale: Gloock, Figtree, Kalam (SIL Open Font License 1.1, vedi font/LICENZA-*.txt) */
+@font-face{font-family:"Gloock";font-weight:400;font-display:swap;src:url(font/gloock-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:400;font-display:swap;src:url(font/figtree-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:600;font-display:swap;src:url(font/figtree-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:700;font-display:swap;src:url(font/figtree-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Kalam";font-weight:400;font-display:swap;src:url(font/kalam-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Kalam";font-weight:700;font-display:swap;src:url(font/kalam-latin-700-normal.woff2) format("woff2")}
+body{margin:0}
+[hidden]{display:none!important}
+/* Layout: 3D masseria a tutto schermo; sopra, un foglio compatto in basso (telefono) o a destra (tablet/PC ≥900px). */
+:root{
+  --stone:#f3e6c4; --stone-2:#e6d2a0; --stone-deep:#b8945a;
+  --sea:#1d5a73; --sea-deep:#0f3646; --olive:#56653a; --fico:#b02f5a;
+  --giallo:#f4c20d; --rosso:#c8102e;
+  --ink:#2a2016; --ink-soft:#6b5a43; --paper:#fbf4e3;
+  --glass:rgba(243,230,196,.93);
+  --display:"Gloock", Georgia, serif;
+  --body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --voice:"Kalam", "Comic Sans MS", cursive;
+  color-scheme:light;
+}
+html,body{height:100%}
+body{background:var(--sea-deep);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font-family:inherit}
+
+/* HUD */
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0;display:flex;justify-content:space-between;gap:8px;pointer-events:none;z-index:3}
+#hud > *{pointer-events:auto}
+.chip{border:0;background:rgba(15,54,70,.78);color:var(--paper);font:600 12px var(--body);padding:7px 11px;border-radius:20px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.chip .dot{width:9px;height:9px;border-radius:50%;background:var(--giallo);box-shadow:0 0 6px var(--giallo)}
+.hud-r{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.flagmini{display:inline-block;width:14px;height:10px;background:linear-gradient(90deg,var(--giallo) 50%,var(--rosso) 50%);border-radius:2px}
+
+#musicMenu{position:fixed;right:12px;top:calc(48px + env(safe-area-inset-top,0px));z-index:5;background:var(--paper);border-radius:16px;padding:10px;width:230px;box-shadow:0 10px 30px rgba(15,54,70,.3);display:flex;flex-direction:column;gap:6px}
+#musicMenu[hidden]{display:none}
+#musicMenu .opt{all:unset;cursor:pointer;padding:7px 10px;border-radius:9px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+#musicMenu .opt[aria-pressed="true"]{background:var(--sea);color:var(--paper)}
+#musicMenu .opt small{opacity:.7}
+#musicMenu label{font-size:12px;color:var(--ink-soft);display:flex;align-items:center;gap:8px}
+#musicMenu input[type=range]{flex:1;accent-color:var(--fico)}
+
+/* foglio (le regole complete del pannello sono più giù, «PANNELLO DELLE RICETTE, versione 4») */
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:4;box-sizing:border-box;background:var(--glass);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-radius:20px 20px 0 0;padding:6px 12px calc(8px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;box-shadow:0 -8px 28px rgba(15,54,70,.22)}
+
+/* fumetto della nonna: sopra la scena, vicino alla testa (gioco.js lo sposta); a schermo intero entra nel foglio */
+#fumetto{position:fixed;left:0;top:0;z-index:4;width:max-content;max-width:min(360px,calc(100vw - 16px));transition:opacity .35s ease;will-change:transform}
+#fumetto[data-posto="dentro"]{position:static;width:auto;max-width:none;flex:none;transform:none;will-change:auto}
+#fumetto.zitta:not([data-posto="dentro"]){opacity:0;pointer-events:none}
+.bubble{position:relative;background:var(--paper);border-radius:16px;padding:8px 32px 8px 13px;cursor:pointer;box-shadow:0 6px 22px rgba(15,54,70,.28),0 1px 2px rgba(15,54,70,.2)}
+#fumetto[data-posto="dentro"] .bubble{box-shadow:0 1px 3px rgba(42,32,22,.14)}
+/* la punta del fumetto indica la testa della nonna (--coda: distanza dal bordo sinistro, la calcola gioco.js) */
+#fumetto[data-posto="testa"] .bubble::after{content:"";position:absolute;left:calc(var(--coda,50%) - 9px);bottom:-8px;border:9px solid transparent;border-bottom:0;border-top-color:var(--paper)}
+.bubble .who{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;font:700 10px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--fico)}
+.bubble .who.ia{position:static;width:auto;height:auto;overflow:visible;clip:auto;display:block}
+#say{margin:0;font-family:var(--voice);font-size:16px;line-height:1.3;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:1.3em}
+#fumetto[data-posto="dentro"] #say{min-height:2.6em}
+#pg{position:absolute;right:9px;bottom:7px;font:700 11px var(--body);color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.bubble.thinking #say::after{content:" …";animation:dots 1s steps(3) infinite}
+@keyframes dots{50%{opacity:.2}}
+
+.eyebrow{margin:0;font:700 10px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* pulsanti: senza bordo spesso né ombra dura (blocco 6, «meno rettangoli»); il secondario si distingue per lo sfondo */
+.btn{font:600 14px var(--body);border:0;background:var(--sea);color:var(--paper);padding:9px 14px;border-radius:12px;cursor:pointer;box-shadow:0 1px 2px rgba(15,54,70,.25);white-space:nowrap;transition:transform .1s}
+.btn:active{transform:scale(.97)}
+.btn.alt{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(42,32,22,.16)}
+.btn.hot{background:var(--fico)}
+.btn.sm{padding:6px 10px;font-size:12px;border-radius:10px}
+.btn:disabled{opacity:.4}
+:focus-visible{outline:3px solid var(--fico);outline-offset:2px}
+
+.serv{display:inline-flex;align-items:center;gap:4px;background:var(--stone-2);border-radius:12px;padding:3px}
+.serv button{all:unset;width:28px;height:28px;text-align:center;font-weight:700;cursor:pointer;border-radius:9px;background:var(--paper)}
+.serv span{font:700 12px var(--body);font-variant-numeric:tabular-nums;min-width:62px;text-align:center}
+
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row .grow{flex:1}
+.timer{display:inline-flex;align-items:center;gap:6px;background:var(--sea-deep);color:var(--paper);border-radius:10px;padding:4px 4px 4px 9px;font:700 14px var(--body);font-variant-numeric:tabular-nums}
+.timer.ring{animation:ring .5s 8}
+@keyframes ring{50%{background:var(--fico)}}
+
+#chat{display:flex;gap:6px}
+#chat input{flex:1;min-width:0;font:16px var(--body);border:0;border-radius:12px;padding:8px 11px;background:var(--paper);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--stone-2)}
+
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--sea-deep);color:var(--paper);z-index:9;font-family:var(--display);font-size:22px;text-align:center;padding:24px;transition:opacity .6s}
+#load small{display:block;font:14px var(--body);opacity:.7;margin-top:8px}
+#load.gone{opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Integrazione con tornil: torna al portale, schermo intero, velo del link pubblico */
+.chip.home{text-decoration:none}
+#fs svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#fs .out{display:none}:fullscreen #fs .in,body.fs #fs .in{display:none}:fullscreen #fs .out,body.fs #fs .out{display:block}
+.hud-l{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}
+@media (max-width:600px){#musicMenu{top:calc(92px + env(safe-area-inset-top,0px))}}
+#veil{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:rgba(15,54,70,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);cursor:pointer;padding:16px}
+#veil div{display:grid;gap:8px;text-align:center;padding:20px 26px;border-radius:18px;background:var(--paper);box-shadow:0 10px 30px rgba(15,54,70,.35)}
+#veil b{font-family:var(--display);font-weight:400;font-size:26px;color:var(--ink)}#veil span{font:600 14px var(--body);color:var(--fico)}
+
+/* =========================================================
+   VERSIONE 2: pannello che si allarga, archivio, scheda, quaderno, impostazioni
+   ========================================================= */
+#pannello{position:relative;overflow-y:auto;overscroll-behavior:contain;min-height:0;flex:1 1 auto;display:flex;flex-direction:column;gap:12px;padding:2px;container-type:inline-size}
+#pannello:focus{outline:0}
+.bubble .who.ia{color:var(--sea)}
+.bubble .who .tag{font-weight:600;letter-spacing:.04em;text-transform:none;margin-left:6px;color:var(--ink-soft)}
+nav.schede{flex:1;min-width:0;display:flex;gap:2px;background:var(--stone-2);border-radius:13px;padding:3px}
+nav.schede button{all:unset;flex:1 1 0;min-width:0;text-align:center;cursor:pointer;font:600 12px var(--body);padding:8px 2px;border-radius:10px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav.schede button[aria-current="page"]{background:var(--paper);box-shadow:0 1px 0 var(--stone-deep)}
+nav.schede button:focus-visible{outline:3px solid var(--fico)}
+h2.t{font-family:var(--display);font-weight:400;font-size:21px;line-height:1.15;margin:0}
+h3.s{font:700 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-soft);margin:6px 0 2px}
+p.x{margin:0;font-size:14px;line-height:1.45}
+.muto{color:var(--ink-soft);font-size:13px}
+.badges{display:flex;flex-wrap:wrap;gap:5px}
+.badge{font:700 11px var(--body);padding:3px 8px;border-radius:20px;background:var(--stone-2);color:var(--ink);white-space:nowrap}
+.badge.tradizionale{background:var(--olive);color:var(--paper)}
+.badge.variante{background:var(--sea);color:var(--paper)}
+.badge.moderna{background:var(--fico);color:var(--paper)}
+.badge.verifica{background:#fff6d6;border:1.5px dashed var(--stone-deep)}
+/* carta di una ricetta (blocco 6): foto in alto, nome e una riga di dati; niente bordo, la separa lo spazio */
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;min-width:0;background:var(--paper);border-radius:14px;overflow:hidden;cursor:pointer;box-shadow:0 1px 3px rgba(42,32,22,.14);transition:transform .12s}
+.card:active{transform:scale(.98)}
+.card:focus-visible{outline:3px solid var(--fico);outline-offset:2px}
+.card-f{position:relative;display:block;aspect-ratio:16/10;background:#2f6f96;overflow:hidden}
+.card-f img,.card-f svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.card-f img{object-fit:cover}
+.illu{position:absolute;left:6px;bottom:6px;font:700 10px var(--body);letter-spacing:.04em;padding:2px 7px;border-radius:10px;background:rgba(42,32,22,.72);color:var(--paper)}
+.card-t{display:flex;flex-direction:column;gap:3px;min-width:0;padding:8px 10px 10px}
+.card .n{font:700 14px/1.2 var(--body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.4em}
+.card .d{font-size:12px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* liste di carte: 2 colonne nel telefono, 3 o 4 quando il pannello è largo (misura del pannello, non dello schermo) */
+.lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lista>.x{grid-column:1/-1}
+@container (min-width:520px){.lista{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (min-width:760px){.lista{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.filtri{display:flex;flex-direction:column;gap:8px}
+.campo{font:14px var(--body);border:0;border-radius:12px;padding:8px 11px;background:var(--paper);color:var(--ink);min-width:0;width:100%;box-sizing:border-box;box-shadow:inset 0 0 0 1.5px var(--stone-2)}
+.campo{font-size:16px}
+.ingr{display:flex;flex-direction:column;gap:3px;margin:0;padding:0;list-style:none}
+.ingr li button{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;padding:7px 11px;border-radius:11px;background:var(--paper);font-size:14px}
+.ingr li button[aria-pressed="true"]{background:var(--olive);color:var(--paper);border-color:var(--olive)}
+.ingr li button b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ingr li small{display:block;color:inherit;opacity:.75;font-size:12px}
+.fonti{margin:0;padding-left:18px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.fonti a{color:var(--sea);font-weight:600;word-break:break-word}
+.fonti q{display:block;color:var(--ink-soft);quotes:none;font-style:italic}
+details.box{background:var(--paper);border-radius:12px;padding:7px 11px}
+details.box summary{cursor:pointer;font:700 13px var(--body)}
+.azioni{display:flex;gap:6px;flex-wrap:wrap}
+.btn[aria-pressed="true"]{background:var(--fico);color:var(--paper)}
+.canale{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 10px;background:var(--paper);border-radius:12px;padding:9px 11px}
+.canale .nome{font:700 14px var(--body)}
+.canale .nota{grid-column:1/-1;font-size:12px;color:var(--ink-soft)}
+.canale input[type=range]{width:100%;accent-color:var(--fico)}
+.interr{all:unset;cursor:pointer;width:46px;height:26px;border-radius:26px;background:var(--stone-deep);position:relative;box-sizing:border-box}
+.interr::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--paper);box-shadow:0 1px 2px rgba(42,32,22,.35);transition:left .15s}
+.interr[aria-checked="true"]{background:var(--olive)}
+.interr[aria-checked="true"]::after{left:23px}
+.interr:focus-visible{outline:3px solid var(--fico);outline-offset:2px}
+.mappa svg{width:100%;height:auto;display:block;background:#cfe3ea;border-radius:14px}
+.mappa text{font:600 11px var(--body);fill:var(--ink)}
+.collezione{display:flex;flex-wrap:wrap;gap:5px}
+#avviso{position:fixed;left:50%;transform:translateX(-50%);top:calc(56px + env(safe-area-inset-top,0px));z-index:8;background:var(--ink);color:var(--paper);font:600 13px var(--body);padding:8px 14px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .25s;max-width:86vw;text-align:center}
+#avviso.su{opacity:1}
+.passo{font-size:17px;line-height:1.45;margin:0}
+.nota-nonna{font-family:var(--voice);font-size:15px;color:var(--ink-soft);margin:0}
+.festa{background:linear-gradient(90deg,#fff3c4,#ffe3ea);border-radius:14px;padding:9px 12px;font-size:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* =========================================================
+   PANNELLO DELLE RICETTE, versione 3 (10/12): più contenuto nel ridotto, ricettario a categorie,
+   scheda con indice e procedimento, cucina con Indietro e Avanti sempre in vista
+   ========================================================= */
+/* casa: le tre strade in una riga */
+.scelte{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.scelte .btn{white-space:normal;line-height:1.15;padding:7px 6px;font-size:13px}
+/* ricettario */
+.testa-lista{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cerca-riga{display:flex;gap:6px;align-items:center}
+.cerca-riga .campo{flex:1;min-width:0}
+.btn.attivo{background:var(--sea);color:var(--paper)}
+.categorie,.indice{flex:none;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.categorie::-webkit-scrollbar,.indice::-webkit-scrollbar{display:none}
+.categorie{padding:2px 2px 4px;margin:0 -2px}
+.cat{all:unset;flex:none;cursor:pointer;font:600 12px var(--body);padding:7px 11px;border-radius:20px;background:var(--paper);box-shadow:inset 0 0 0 1.5px var(--stone-2);white-space:nowrap}
+.cat b{color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.cat[aria-pressed="true"]{background:var(--olive);box-shadow:none;color:var(--paper)}
+.cat[aria-pressed="true"] b{color:var(--giallo)}
+.filtri .btn{align-self:flex-start}
+/* filtri a chip (blocco 6): un gruppo per riga, che scorre di lato */
+.gruppo{display:flex;flex-direction:column;gap:4px;min-width:0}
+.g-t{font:700 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px;margin:0 -2px}
+.chips::-webkit-scrollbar{display:none}
+/* scheda */
+.indietro{all:unset;cursor:pointer;align-self:flex-start;font:600 13px var(--body);color:var(--sea);padding:2px 0}
+.testa-scheda{display:flex;flex-direction:column;gap:4px}
+.dialetto{margin:0;font-family:var(--voice);font-size:15px;color:var(--ink-soft)}
+.dati{margin:0;font-size:13px;color:var(--ink-soft);display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.azioni-scheda{display:flex;gap:6px}
+.azioni-scheda .hot{flex:1}
+.btn.ico{padding:0;width:40px;flex:none;display:grid;place-items:center}
+.btn.ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.btn.ico[aria-pressed="true"] svg{fill:currentColor}
+/* indice della scheda: resta in alto mentre si scorre; è a righello, non a pillole, per non confondersi con le schede del gioco */
+.indice{position:sticky;top:0;z-index:2;gap:2px;background:var(--stone);border-bottom:1.5px solid var(--stone-deep);margin:0 -2px;padding:0 2px}
+.indice button{all:unset;flex:1 0 auto;cursor:pointer;text-align:center;font:700 12px var(--body);color:var(--ink-soft);padding:8px 6px 5px;border-bottom:3px solid transparent;white-space:nowrap}
+.indice button[aria-current="true"]{color:var(--ink);border-bottom-color:var(--fico)}
+.sez{display:flex;flex-direction:column;gap:6px}
+.sez p{margin:0}
+.sez-testa{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sez-testa h3.s{margin:6px 0 0}
+h4.s2{font:700 13px var(--body);margin:4px 0 0}
+.passi{margin:0;padding:0;list-style:none;counter-reset:passo;display:flex;flex-direction:column;gap:10px}
+.passi li{counter-increment:passo;position:relative;padding-left:34px;display:flex;flex-direction:column;gap:3px}
+.passi li::before{content:counter(passo);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:var(--sea);color:var(--paper);font:700 12px/24px var(--body);text-align:center}
+.consiglio{margin:0;background:var(--paper);border-left:4px solid var(--olive);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.4}
+.consiglio b{display:block;font:700 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--olive);margin-bottom:2px}
+.foto{margin:0}.foto img{max-width:100%;border-radius:12px}
+/* foto grande in cima alla ricetta (B6.4); sotto, «Illustrazione» se è fatta con l'IA (B6.6) */
+.foto-grande{margin:0 -2px;display:flex;flex-direction:column;gap:4px}
+.foto-grande img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:16px;display:block;background:var(--stone-2)}
+.foto-grande figcaption{font-size:12px;color:var(--ink-soft)}
+/* cucina */
+.cucina-testa{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.cucina-testa .t{flex:1;min-width:0}
+.cucina-titolo{margin:0;font-family:var(--display);font-size:17px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra-passi{flex:none;display:flex;gap:3px}
+.barra-passi i{flex:1;height:5px;border-radius:5px;background:var(--stone-2)}
+.barra-passi i.fatto{background:var(--olive)}
+.barra-passi i.ora{background:var(--fico)}
+.naviga{position:sticky;bottom:0;z-index:2;margin-top:auto;flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0 2px;background:var(--stone)}
+.indietro:focus-visible,.cat:focus-visible,.indice button:focus-visible{outline:3px solid var(--fico);outline-offset:2px}
+
+/* contatore delle prove (solo con ?prova=1, lo crea mondo.js): non si tocca, non copre i comandi */
+#contatore{position:fixed;left:8px;top:calc(98px + env(safe-area-inset-top,0px));z-index:9;background:rgba(15,20,25,.72);color:#fff;font:600 11px/1.35 system-ui,sans-serif;padding:4px 8px;border-radius:6px;pointer-events:none;max-width:calc(100vw - 16px);font-variant-numeric:tabular-nums}
+
+/* =========================================================
+   PANNELLO DELLE RICETTE, versione 4 (blocco 6, D-84, 15/12/2026)
+   Telefono: foglio dal basso, tre altezze (linea, metà, tutto schermo) e si trascina dalla barra in cima.
+   Da 600 px (tablet, PC, telefono girato): pannello a destra largo --largo, che si cambia dal bordo sinistro.
+   La soglia dei 600 px è anche in gioco.js (LARGO).
+   ========================================================= */
+.barra{flex:none;display:flex;flex-direction:column;gap:4px;touch-action:none;user-select:none;-webkit-user-select:none}
+.barra-riga{display:flex;gap:6px;align-items:center;min-width:0}
+#grip{all:unset;cursor:grab;align-self:stretch;height:16px;display:grid;place-items:center;touch-action:none}
+#grip::before{content:"";width:44px;height:5px;border-radius:5px;background:var(--stone-deep)}
+#grip:focus-visible::before{outline:2px solid var(--ink);outline-offset:3px}
+.tondo{all:unset;box-sizing:border-box;flex:none;cursor:pointer;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(42,32,22,.16)}
+.tondo svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.tondo:focus-visible{outline:3px solid var(--fico);outline-offset:2px}
+.chip svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+#solonna .testo{display:none}
+#bordo{display:none}
+
+/* telefono */
+#sheet{height:max(260px,50vh);height:max(260px,50dvh);transition:height .28s cubic-bezier(.2,.8,.2,1)}
+#sheet[data-stato="pieno"]{height:calc(100vh - env(safe-area-inset-top,0px));height:calc(100dvh - env(safe-area-inset-top,0px));border-radius:0}
+/* linea: resta solo la barra (--h-barra la misura gioco.js); la scena 3D si vede tutta sopra */
+#sheet[data-stato="linea"]{height:calc(var(--h-barra,56px) + 14px + env(safe-area-inset-bottom,0px))}
+#sheet[data-stato="linea"]:not(.trascina)>#pannello{display:none}
+#sheet.trascina{transition:none}
+#sheet.trascina #grip{cursor:grabbing}
+/* la domanda alla nonna: nel telefono si scrive solo a pannello pieno; «Chiedi» nella barra ce lo porta */
+#sheet:not([data-stato="pieno"])>#chat{display:none}
+#sheet[data-stato="pieno"] #chiedi{display:none}
+
+/* tablet, PC, telefono girato */
+@media (min-width:600px){
+  #sheet,#sheet[data-stato]{left:auto;right:14px;top:calc(60px + env(safe-area-inset-top,0px));bottom:14px;width:var(--largo,380px);max-width:calc(100vw - 28px);height:auto;border-radius:20px;padding:12px 14px;box-shadow:0 10px 34px rgba(15,54,70,.28);transition:none}
+  #sheet[data-stato="linea"]{display:none}
+  #sheet>#chat,#sheet[data-stato]>#chat{display:flex}
+  #grip,#chiedi{display:none}
+  .barra{touch-action:auto}
+  #solonna .testo{display:inline}
+  /* bordo sinistro: si trascina per allargare o stringere il pannello (anche con le frecce quando ha il fuoco) */
+  #bordo{display:block;position:absolute;left:-8px;top:18px;bottom:18px;width:16px;cursor:ew-resize;touch-action:none;z-index:1}
+  #bordo::before{content:"";position:absolute;left:6px;top:50%;width:4px;height:44px;margin-top:-22px;border-radius:4px;background:var(--stone-deep);opacity:.55;transition:opacity .15s}
+  #bordo:hover::before,#bordo:focus-visible::before,#sheet.trascina #bordo::before{opacity:1}
+  #bordo:focus-visible{outline:0}
+  #bordo:focus-visible::before{outline:3px solid var(--fico);outline-offset:2px}
+}

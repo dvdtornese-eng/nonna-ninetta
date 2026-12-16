@@ -1,0 +1,4 @@
+node_modules/
+.DS_Store
+# scritto dalla pubblicazione, non si salva nel repository
+apps/nonna-ninetta/versione.txt

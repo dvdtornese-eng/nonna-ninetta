@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3646">
+<title>Cucina di Nonna Ninetta</title>
+<link rel="stylesheet" href="stile.css?v=2026-12-15-dashboard">
+</head>
+<body>
+
+<canvas id="c" aria-label="La masseria di Nonna Ninetta in 3D: trascina per girare, pizzica per avvicinarti, tocca la nonna per parlarle"></canvas>
+<div id="load">Nonna Ninetta sta aprendo la masseria…<small>Un momento, sto accendendo il focolare</small></div>
+
+<div id="hud">
+  <div class="hud-l">
+    <a class="chip home" id="home" href="/dashboard" hidden>← tornil</a>
+    <button class="chip" id="phase" type="button" title="Fai passare il tempo nella masseria"><span class="dot" id="pdot"></span><span id="ptxt">Giorno</span></button>
+    <span class="chip" id="meteo" title="Il tempo della masseria è inventato dal gioco: non è il meteo vero"></span>
+  </div>
+  <div class="hud-r">
+    <!-- «Solo nonna» chiude il pannello e inquadra la nonna; «Ricette» lo riapre (blocco 6, D-84) -->
+    <button class="chip" id="solonna" type="button" aria-label="Solo nonna: chiudi il pannello e guarda la nonna" title="Solo nonna"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="testo">Solo nonna</span></button>
+    <button class="chip" id="riapri" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Ricette</button>
+    <button class="chip" id="btnAudio" type="button" aria-label="Suoni e voce">♪ <span id="mtxt">Suoni</span></button>
+    <button class="chip" id="fs" type="button" title="Schermo intero (F)" aria-label="Schermo intero" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
+  </div>
+</div>
+
+<div id="veil" hidden><div><b>Cucina di Nonna Ninetta</b><span>Tocca per giocare a schermo intero</span></div></div>
+<div id="avviso" role="status" aria-live="polite"></div>
+
+<!-- il fumetto sta sopra la scena, vicino alla testa della nonna (gioco.js lo sposta con mondo.js) -->
+<div id="fumetto" data-posto="alto">
+  <div class="bubble" id="bubble" role="button" tabindex="0" aria-live="polite" aria-label="Fumetto della nonna: tocca per andare avanti"><span class="who" id="who">Nonna Ninetta</span><p id="say"></p><span id="pg"></span></div>
+</div>
+
+<div id="sheet" data-stato="ridotto">
+  <div id="bordo" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Larghezza del pannello: trascina o usa le frecce"></div>
+  <div class="barra">
+    <button id="grip" type="button" aria-label="Allarga o stringi il pannello" aria-expanded="false"></button>
+    <div class="barra-riga">
+      <nav class="schede" id="schede" aria-label="Sezioni del gioco">
+        <button type="button" data-v="casa">Casa</button>
+        <button type="button" data-v="archivio">Ricette</button>
+        <button type="button" data-v="quaderno">Quaderno</button>
+        <button type="button" data-v="impostazioni">Impostazioni</button>
+      </nav>
+      <button class="tondo" id="chiedi" type="button" aria-label="Fai una domanda alla nonna" title="Chiedi alla nonna"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
+    </div>
+  </div>
+  <div id="pannello" tabindex="-1"></div>
+  <form id="chat"><input id="q" autocomplete="off" placeholder="Chiedi alla nonna…" maxlength="400" aria-label="Domanda per la nonna"><button class="btn" id="send" type="submit">Chiedi</button></form>
+</div>
+
+<script src="three.min.js"></script>
+<script src="gltf-loader.js?v=2026-12-12-arredi"></script>
+<script src="meshopt-decoder.js?v=2026-12-12-arredi"></script>
+<script src="ktx2/ktx2.js?v=2026-12-13-ktx2"></script>
+<script src="audio.js?v=2026-12-16-tarantelle"></script>
+<script src="dialoghi.js?v=2026-12-12-arredi"></script>
+<script src="nonna.js?v=2026-12-12-arredi"></script>
+<script src="effetti.js?v=2026-12-16-b10"></script>
+<script src="mondo.js?v=2026-12-16-cantina-d99"></script>
+<script src="gioco.js?v=2026-12-16-tarantelle"></script>
+</body>
+</html>
