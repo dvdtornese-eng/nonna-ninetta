@@ -87,6 +87,13 @@ _o.matrix_world = Matrix.Translation(_cp) @ Matrix.Rotation(math.radians(-90), 4
 bpy.context.view_layer.update()
 _mn, _mx = _ingombro("piatto_pizza-margherita"); _sposta("piatto_pizza-margherita", Vector((0, 0, _tmx.z - _mn.z)))
 bpy.context.view_layer.update()
+# la panca dell'angolo nord-est (rimpicciolita a 0,74) stava a 32 cm dal muro est (x = 9,4), in mezzo al nulla (D-106):
+# la accosto, lasciando 7 mm per l'ombra di contatto. La lampada a petrolio che ci sta sopra (d98_lampada) si sposta
+# di PANCA_DX anche lei. Misurato sui 56 cammini veri della nonna: nessun centro dentro un mobile e nessuno a meno di 15 cm da una scatola. Non tocca CAM_sala
+# (x 8,3, z 2,4, nell'angolo opposto)
+PANCA_DX = round(9.4 - 0.007 - _ingombro("panca")[1].x, 3)
+_sposta("panca", Vector((PANCA_DX, 0, 0)))
+bpy.context.view_layer.update()
 
 B = 2.8          # metà profondità delle stanze (da y = -2,8 a 2,8)
 T = 0.35         # spessore dei muri
@@ -387,15 +394,81 @@ def volta(nome, X, Y):
     f = np.maximum(f, np.where(np.abs(v) < 2.1, S + 1.1 * r(v / 2.1), S))      # lunette est e ovest
     return f
 
-def fai_volta(nome, passo=0.05, fuori=0.03):
-    x0, x1, S, _ = STANZE[nome]
-    xs = np.arange(x0 - fuori, x1 + fuori + 1e-6, passo); ys = np.arange(-B - fuori, B + fuori + 1e-6, passo)
-    X, Y = np.meshgrid(xs, ys); Z = volta(nome, X, Y)
-    nx = len(xs); v = np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)
-    f = [(j * nx + i, j * nx + i + 1, (j + 1) * nx + i + 1, (j + 1) * nx + i) for j in range(len(ys) - 1) for i in range(nx - 1)]
+# Le volte si disegnano per solidi (D-106). Prima erano una griglia a passo fisso di 5 cm in pianta, poi sfoltita con il
+# Decimate: sui fianchi ripidi delle lunette il passo in pianta non basta (gradini orizzontali nella luce) e gli
+# spigoli fra vela e lunetta uscivano a denti di sega, con triangoli lunghi un metro. Ora ogni botte e ogni vela è una
+# superficie campionata a lunghezza d'arco, chiusa in un solido; i solidi si uniscono con un booleano ESATTO (l'unione
+# è il massimo delle altezze, come in volta()) e di ogni solido si tiene solo la faccia di sotto. Gli spigoli escono
+# precisi e la maglia è regolare: 2.900 triangoli per le tre volte (cucina 2.520, sala 320, cantina 80), prima 17.350.
+def _solido(X, Y, Z, zb):
+    """solido chiuso: la griglia (ni x nj) di punti è la faccia di sopra, il perimetro scende fino alla quota zb"""
+    ni, nj = X.shape
+    idx = lambda i, j: i * nj + j
+    V = [(X[i, j], Y[i, j], Z[i, j]) for i in range(ni) for j in range(nj)]
+    F = [(idx(i, j), idx(i + 1, j), idx(i + 1, j + 1), idx(i, j + 1)) for i in range(ni - 1) for j in range(nj - 1)]
+    per = [(i, 0) for i in range(ni)] + [(ni - 1, j) for j in range(1, nj)] + [(i, nj - 1) for i in range(ni - 2, -1, -1)] + \
+          [(0, j) for j in range(nj - 2, 0, -1)]
+    base = len(V); k = len(per)
+    V += [(X[i, j], Y[i, j], zb) for (i, j) in per]
+    F += [(idx(*per[a]), base + a, base + (a + 1) % k, idx(*per[(a + 1) % k])) for a in range(k)]
+    F.append(tuple(base + a for a in range(k - 1, -1, -1)))                      # il fondo: un poligono solo
+    me = bpy.data.meshes.new("solido"); me.from_pydata([tuple(map(float, v)) for v in V], [], F)
+    ob = bpy.data.objects.new("solido", me); bpy.context.collection.objects.link(ob)
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)                      # i poli e gli angoli della griglia
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me); bm.free()
+    return ob
+
+def _archi(n):
+    """n+1 angoli da -90 a +90 gradi: i passi sono uguali sull'arco, non in pianta"""
+    f = np.linspace(-math.pi / 2, math.pi / 2, n + 1); f[0] = -math.pi / 2; f[-1] = math.pi / 2
+    return f
+
+def _botte_x(x0, x1, semi, S, alza, n, zb):
+    """botte con l'asse lungo x, larga ±semi, da x0 a x1: y = semi sen(f), z = S + alza cos(f)"""
+    f = _archi(n); Z = np.stack([S + alza * np.cos(f)] * 2, 0); Z[:, [0, -1]] = S
+    return _solido(np.stack([np.full_like(f, x0), np.full_like(f, x1)], 0), np.stack([semi * np.sin(f)] * 2, 0), Z, zb)
+
+def _botte_y(cx, semi, y0, y1, S, alza, n, zb):
+    """botte con l'asse lungo y, larga ±semi intorno a cx, da y0 a y1"""
+    f = _archi(n); Z = np.stack([S + alza * np.cos(f)] * 2, 0); Z[:, [0, -1]] = S
+    return _solido(np.stack([cx + semi * np.sin(f)] * 2, 0), np.stack([np.full_like(f, y0), np.full_like(f, y1)], 0), Z, zb)
+
+def _vela(cx, a_, S, alza, n):
+    """la vela della cucina: z = S + alza cos(t) cos(p), x = cx + a sen(t), y = B sen(p); sul perimetro scende a S"""
+    t = _archi(n); p = _archi(n)
+    T, P = np.meshgrid(t, p, indexing="ij")
+    Z = S + alza * np.cos(T) * np.cos(P); Z[0, :] = S; Z[-1, :] = S; Z[:, 0] = S; Z[:, -1] = S
+    return _solido(cx + a_ * np.sin(T), B * np.sin(P), Z, S - 0.7)
+
+def fai_volta(nome, n=40, fuori=0.03):
+    x0, x1, S, alza = STANZE[nome]; cx = (x0 + x1) / 2; a_ = (x1 - x0) / 2; zb = S - 0.7
+    xa, xb = x0 - fuori, x1 + fuori                                              # i muri hanno 3 cm di volta dietro
+    if nome == "cantina":                                                        # botte con l'asse lungo x
+        sol = [_botte_x(xa, xb, B, S, alza, n, zb)]
+    elif nome == "sala":                                                         # crociera: due botti che si incrociano
+        sol = [_botte_x(xa, xb, B, S, alza, n, zb), _botte_y(cx, a_, -B - fuori, B + fuori, S, alza, n, zb - 0.05)]
+    else:                                                                        # cucina: la vela e quattro lunette
+        sol = [_vela(cx, a_, S, alza, n),
+               _botte_y(cx, 2.9, -B - fuori, B + fuori, S, 1.2, n, zb - 0.05),   # lunette nord e sud
+               _botte_x(xa - 0.005, xb + 0.005, 2.1, S, 1.1, n, zb - 0.1)]       # lunette est e ovest
+    ob = sol[0]
+    for o in sol[1:]:
+        md = ob.modifiers.new("unione", "BOOLEAN"); md.operation = "UNION"; md.solver = "EXACT"; md.object = o
+        bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier=md.name)
+        me = o.data; bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < 0.01], context="FACES")     # via fianchi e fondo
+    bmesh.ops.reverse_faces(bm, faces=bm.faces)                                  # la volta si guarda da sotto
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    bm.verts.ensure_lookup_table(); v = [tuple(p.co) for p in bm.verts]
+    f = [tuple(q.index for q in fc.verts) for fc in bm.faces]
+    bm.free(); me = ob.data; bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
     mat = {"cucina": "calce_volta", "sala": "calce_volta", "cantina": "tufo_volta"}[nome]
-    pezzo(v, f, mat, (0, (0, 0, -1)), densita=0.75)
-    pezzi[-1]["decima"] = 0.22
+    pezzo(v, f, mat, "scritto", densita=0.75)
+    pezzi[-1]["spigoli"] = 12      # spigoli vivi dove le facce si piegano più di 12 gradi: le vele e le lunette si incontrano netti
 
 # ---- muri: un poligono per lato, con il bordo in alto che segue la volta, e le aperture
 PIANO = {"N": lambda c, u, z: (u, c, z), "S": lambda c, u, z: (u, c, z), "E": lambda c, u, z: (c, u, z), "O": lambda c, u, z: (c, u, z)}
@@ -865,15 +938,18 @@ def d98_lampada(x, y, z0):
     tornio([(0, 0.02), (0.035, 0.02), (0.04, 0.1), (0.03, 0.13), (0, 0.13)], (x, y, z0), "smalto", n=16, densita=0.5)
     tornio([(0.02, 0.13), (0.03, 0.13), (0.03, 0.22), (0.02, 0.22)], (x, y, z0), "vetro_verde", n=12, densita=0.4)
 
-def cesto_pieno(x, y, frutto, mat):
+def cesto_pieno(x, y, frutto, mat, fondo=0.05):
     """cesto di vimini aperto con la frutta a mucchio dentro (D-100: prima i frutti, a dieci lati, stavano su un coperchio piatto):
-    la parete di fuori, il bordo, la parete di dentro fino al fondo a 5 cm; sul fondo sette frutti a 7,5 cm l'uno dall'altro,
-    tre nei vani sopra, uno in cima che esce di 2 cm dal bordo. frutto = profilo di rotazione del frutto, alto circa 7 cm"""
-    tornio([(0, 0), (0.12, 0), (0.16, 0.2), (0.162, 0.21), (0.147, 0.21), (0.115, 0.05), (0, 0.05)], (x, y, 0), "vimini", n=16, densita=0.6)
+    la parete di fuori, il bordo, la parete di dentro fino al fondo; sul fondo sette frutti a 7,5 cm l'uno dall'altro,
+    tre nei vani sopra, uno in cima. frutto = profilo di rotazione del frutto, alto circa 7 cm.
+    fondo = quota del fondo di dentro (5 cm). D-106: per l'aglio, che è basso, sale a 10 cm (come un letto di paglia sul
+    fondo) e il mucchio sale con lui, così da fuori si vede sopra il bordo (21 cm) invece del solo bulbo in cima"""
+    r_in = 0.115 + (0.147 - 0.115) * (fondo - 0.05) / (0.21 - 0.05)      # la parete di dentro scende da 0,147 a 0,115 fra 21 e 5 cm
+    tornio([(0, 0), (0.12, 0), (0.16, 0.2), (0.162, 0.21), (0.147, 0.21), (r_in, fondo), (0, fondo)], (x, y, 0), "vimini", n=16, densita=0.6)
     a = 0.075
-    posti = [(0, 0, 0.05)] + [(a * math.cos(t), a * math.sin(t), 0.05) for t in (0.2 + k * math.pi / 3 for k in range(6))]
-    posti += [(0.0433 * math.cos(t), 0.0433 * math.sin(t), 0.105) for t in (0.2 + math.pi / 6 + k * 2 * math.pi / 3 for k in range(3))]
-    posti.append((0, 0, 0.16))
+    posti = [(0, 0, fondo)] + [(a * math.cos(t), a * math.sin(t), fondo) for t in (0.2 + k * math.pi / 3 for k in range(6))]
+    posti += [(0.0433 * math.cos(t), 0.0433 * math.sin(t), fondo + 0.055) for t in (0.2 + math.pi / 6 + k * 2 * math.pi / 3 for k in range(3))]
+    posti.append((0, 0, fondo + 0.11))
     for dx, dy, z in posti:
         tornio(frutto, (x + dx, y + dy, z), mat, n=14, densita=0.5)
 
@@ -884,7 +960,7 @@ def d98_cesto(x, y):
 
 d98_crocifisso(4.9, 1.65)            # muro sud, a ovest della finestra
 d98_orologio(8.2, 1.75)              # muro sud, a est della finestra
-d98_lampada(8.9, 1.5, 0.481)         # sul sedile della panca dell'angolo nord-est (sedile a 48,2 cm, misurato con un raggio dall'alto: D-100)
+d98_lampada(8.9 + PANCA_DX, 1.5, 0.481)   # sul sedile della panca dell'angolo nord-est (sedile a 48,2 cm, misurato con un raggio dall'alto: D-100), si sposta con lei (D-106)
 d98_cesto(8.0, -1.9)                 # a terra, nell'angolo sud-est
 
 # ------------------------------------------------------------------ dettagli della cantina (16/12/2026, D-99)
@@ -908,11 +984,25 @@ def d99_rastrello(x, z):
 def d99_aglio_cesto(x, y):
     """cesto di vimini aperto con le teste d'aglio a mucchio dentro: bulbo con il collo stretto in cima"""
     cesto_pieno(x, y, [(0, 0), (0.014, 0.002), (0.028, 0.011), (0.036, 0.027), (0.033, 0.044), (0.019, 0.056), (0.007, 0.065),
-                       (0.0045, 0.074), (0, 0.078)], "aglio")
+                       (0.0045, 0.074), (0, 0.078)], "aglio", fondo=0.10)
 
 d99_tino(-7.9, 0.85)                  # a terra, nell'angolo ovest, tra il mobile a nord e lo sgabello a sud
 d99_rastrello(-4.3, 0.9)              # muro sud, a est della finestra
 d99_aglio_cesto(-4.4, -1.15)          # a terra, accanto all'arco verso la cucina
+
+# ------------------------------------------------------------------ il fondo della cesta di vimini (D-106)
+# La cesta aperta accanto alla legna (wicker_basket_01, Poly Haven) ha il fondo a trama larga: fra le strisce si vede il
+# pavimento chiaro, a macchie bianche, e da lontano fa moiré. Non è alfa né mipmap: il materiale è opaco, sono buchi veri
+# della geometria (3.500 facce sfoltite a suo tempo). Sotto la trama metto un fondo pieno, scuro come le strisce (stuoia):
+# è un pezzo della casa, quindi nessuna chiamata di disegno in più. Segue la posizione e la rotazione della cesta (22,9°).
+def d106_fondo_cesta(hx=0.158, hy=0.118, h=0.006):
+    """scatola ruotata: mezze misure sotto la trama (34,6 x 26,4 cm la trama sotto i 2 cm) meno 1 cm di margine, alta h"""
+    cesta = bpy.data.objects["wicker_basket_01"]; c = cesta.matrix_world.translation
+    R = Matrix.Rotation(cesta.matrix_world.to_euler().z, 3, "Z")
+    v = [tuple(Vector((c.x, c.y, 0)) + R @ Vector((sx * hx, sy * hy, z))) for z in (0, h) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    pezzo(v, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "stuoia", "scritto", 0.5)    # senza il fondo: sta a terra
+
+d106_fondo_cesta()
 
 # ------------------------------------------------------------------ dai pezzi alle maglie
 def crea(nome, p):
@@ -935,8 +1025,16 @@ def crea(nome, p):
         else:
             voluto = Vector(vs[1])
         if f0.normal.dot(voluto) < 0: bmesh.ops.reverse_faces(bm, faces=bm.faces)
+    if p.get("spigoli"):
+        # spigoli vivi: shade_smooth_by_angle (34°) rispetta quelli già segnati. Così sulle volte la piega da 12 a 34 gradi
+        # fra una vela e una lunetta non si sfuma sui triangoli lunghi vicini
+        bm.normal_update()
+        for e in bm.edges:
+            if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > math.radians(p["spigoli"]): e.smooth = False
     bm.to_mesh(me); bm.free()
     at = me.attributes.new("densita", "FLOAT", "FACE"); at.data.foreach_set("value", [p["densita"]] * len(me.polygons))
+    if p.get("spigoli"):     # le volte: si srotolano a parte (vedi «un oggetto solo, UV, cottura»)
+        av = me.attributes.new("volta", "FLOAT", "FACE"); av.data.foreach_set("value", [1.0] * len(me.polygons))
     if p.get("decima"):
         md = ob.modifiers.new("decima", "DECIMATE"); md.ratio = p["decima"]; md.use_collapse_triangulate = True
         bpy.context.view_layer.objects.active = ob; bpy.ops.object.modifier_apply(modifier=md.name)
@@ -1091,7 +1189,11 @@ OB_BRACE = oggetto("brace", [(v, f, uv)], materiale("brace", (0.05, 0.02, 0.01),
 def sfondo_png(percorso, porta):
     h = 128; im = np.zeros((h, 64, 3))
     t = np.linspace(1, 0, h)[:, None]
-    cielo = np.array([0.80, 0.88, 1.0]); orizzonte = np.array([1.0, 0.97, 0.92]); terra = np.array([0.92, 0.86, 0.74])
+    # D-106: il cielo del giorno usciva bianco piatto. Il pannello è tutto emissione e il tone mapping (ACES) schiaccia verso il
+    # bianco le tinte chiare: con lo zenit a (0,80, 0,88, 1,0) e l'emissione a 1,85 dava (229-241) in tutti i canali. Dalla porta
+    # poi si vede solo il 74% del salto fra orizzonte e zenit. Lo zenit ora è un azzurro vero e mondo.js abbassa l'emissione:
+    # a mezzogiorno zenit (139,189,231), orizzonte (229,229,227), terra (221,216,201); la sera il pannello prende le tinte dell'ora
+    cielo = np.array([0.38, 0.63, 0.97]); orizzonte = np.array([1.0, 0.96, 0.90]); terra = np.array([0.89, 0.81, 0.66])
     if porta:   # dalla porta si vede il cortile: sotto i 2/3 muri bianchi e terra
         c = np.where(t > 0.62, orizzonte + (cielo - orizzonte) * ((t - 0.62) / 0.38), terra + (orizzonte - terra) * (t / 0.62))
     else:
@@ -1121,8 +1223,27 @@ for o in oggetti: o.select_set(True)
 bpy.context.view_layer.objects.active = oggetti[0]
 bpy.ops.object.join(); ob = bpy.context.active_object; ob.name = "casa"
 print("casa: vertici", len(ob.data.vertices), "facce", len(ob.data.polygons))
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.002, area_weight=0.0, scale_to_bounds=False)
+# smart_project raggruppa le facce per direzione della normale in tutta la casa, senza guardare chi è attaccato a chi, e proietta ogni
+# gruppo lungo la normale media: bastano poche facce inclinate nel gruppo di un muro (una volta liscia, una stuoia ruotata) perché
+# il muro venga proiettato di sbieco e la sua tessitura resti schiacciata di un terzo (rapporto 0,71-0,79), con le fughe dei mattoni
+# a gradini (D-106). Per questo ogni passata prende una classe sola: le facce dritte lungo ciascun semiasse (muri, pavimenti, piani),
+# poi le volte, poi tutto il resto
+vol = np.zeros(len(ob.data.polygons)); ob.data.attributes["volta"].data.foreach_get("value", vol)
+classe = np.full(len(vol), 7)
+for poly in ob.data.polygons:
+    n = poly.normal; k = int(np.argmax(np.abs(n)))
+    if vol[poly.index] > 0.5: classe[poly.index] = 6
+    elif abs(n[k]) > 0.9995: classe[poly.index] = 2 * k + (1 if n[k] < 0 else 0)
+print("casa: facce di volta", int((vol > 0.5).sum()), "su", len(vol), "; dritte", int((classe < 6).sum()))
+bpy.ops.object.mode_set(mode="EDIT")
+for cl in range(8):
+    if not (classe == cl).any(): continue
+    bpy.ops.mesh.select_mode(type="FACE"); bpy.ops.mesh.select_all(action="DESELECT")
+    bm_uv = bmesh.from_edit_mesh(ob.data); bm_uv.faces.ensure_lookup_table()
+    for f in bm_uv.faces:      # solo select_set(True): un select_set(False) sul vicino toglieva i vertici condivisi alle facce già scelte (D-106)
+        if classe[f.index] == cl: f.select_set(True)
+    bm_uv.select_flush_mode(); bmesh.update_edit_mesh(ob.data)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.002, area_weight=0.0, scale_to_bounds=False)
 bpy.ops.object.mode_set(mode="OBJECT")
 # densità della tessitura: i pavimenti di più (ci si guarda sempre), le volte di meno
 me = ob.data; uvl = me.uv_layers.active

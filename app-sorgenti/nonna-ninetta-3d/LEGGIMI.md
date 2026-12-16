@@ -31,11 +31,11 @@ forme con Blender. Niente licenze da rispettare oltre a quelle dei modelli Meshy
 |---|---|---|---|
 | 1 | `masseria_separa.py sorgenti/masseria.glb sorgenti/masseria-altezze-meshy.json LAV` | il plastico Meshy | `masseria-edifici.blend`, `masseria-suolo.blend`, `suolo.npz`, `classi.png` |
 | 2 | `suolo_colore.py LAV/masseria-suolo.blend LAV/suolo-colore.png 12` | il terreno Meshy | il colore del suolo visto dall'alto |
-| 3 | `terreno.py LAV M` (riempie anche le strisce ai bordi del plastico, dove Meshy non aveva suolo) | `suolo.npz`, `suolo-colore.png` | `terreno.glb`, `suolo-colore.webp`, `suolo-miscela.webp`; in LAV `costa.npz`, `suolo-miscela.png` |
+| 3 | `terreno.py LAV M` (riempie anche le strisce ai bordi del plastico, dove Meshy non aveva suolo) | `suolo.npz`, `suolo-colore.png` | `terreno.glb`, `suolo-colore.webp`, `suolo-miscela.webp`; in LAV `costa.npz`, `suolo-miscela.png`. Dal 16/12 (D-107) la riva non è più dritta: `riva(x)` dà cale e promontori (±2 m, ferma ai fianchi) e nella miscela corre una fascia di sterrato chiaro lungo l'acqua; dopo questo passo vanno rifatti l'8, il 13 e l'18 |
 | 4 | `python3 tessiture.py M` | | `suolo-0…3.webp`, `suolo-l0…l3.webp`, `suolo-n01.webp`, `suolo-n23.webp` |
 | 6 | `muri_traccia.py LAV` | `masseria-edifici.blend`, `suolo.npz` | `masseria-edifici-pulita.blend` (solo case), `muri.json`, `muri.png` |
 | 7 | `python3 tessiture_pietra.py LAV` | | `muro.webp` (colore), `muro-n.webp` (normali con l'altezza nell'alfa, per il rilievo), `sasso.webp`, `sasso-n.webp`, `roccia.webp`, `roccia-n.webp` |
-| 8 | `muri.py LAV M` | `disegno.json`, `suolo.npz`, `costa.npz`, tessiture di pietra | `muri.glb` (muretti, pietre di copertura ripetute, scogliera) |
+| 8 | `muri.py LAV M` | `disegno.json`, `suolo.npz`, `costa.npz`, tessiture di pietra | `muri.glb` (muretti, pietre di copertura ripetute, scogliera; la scogliera segue `costa.npz` con onde lente, non più a caso ogni 50 cm: dall'alto faceva i denti di sega) |
 | 9a | `case_rilievo.py LAV` (solo per riprendere le misure) | `masseria-edifici-pulita.blend` | `rilievo.npz`, `rilievo-*.png`, `rilievo.json` |
 | 9 | `case.py LAV M [px]` (cottura Cycles, ~5 min a 4096) | | `masseria-edifici.glb` (4096 px), `masseria-edifici-leggera.glb` (2048 px); in LAV `case.blend` |
 | 9b | `piante_tessiture.py LAV/piante` | | atlante delle foglie, cortecce, pala del fico d'India |

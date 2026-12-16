@@ -61,6 +61,20 @@ di attribuzione: li citiamo per correttezza).
   `wicker_basket_01`, `wicker_basket_02`, `wine_barrel_01`, `wine_bottles_01`, `Lantern_01`, `antique_ceramic_vase_01`,
   `planter_pot_clay`.
 
+Controllo del 16/12/2026 (D-108): ho letto i nomi dei nodi, dei materiali e delle immagini di `sorgenti/interni-arredi.glb`
+(da lì `interni.py` prende i mobili: `tavolo_lavoro` = `WoodenTable_01`, `tavola_sala` = `painted_wooden_table`, `credenza` =
+`painted_wooden_cabinet`, `mensole`, `mensola_ricordi` e `scaffale_cantina` = `painted_wooden_shelves`, `panca` =
+`painted_wooden_bench`, `sgabello` = `folding_wooden_stool`, `tagliere` = `carved_wooden_plate`, `paiolo_rame` = `brass_pot_01`,
+`pentola_fuoco` = `pot_enamel_01`, `pignata` = `ceramic_pot`, `vaso_antico` = `antique_ceramic_vase_01`, `vaso_coccio` =
+`planter_pot_clay`, `lanterna` = `Lantern_01`, e così via): i 21 modelli di terzi che si vedono in casa sono tutti nell'elenco qui sopra,
+nessuno manca. Il resto è nostro o Meshy di Davide (elenco in cima).
+- La licenza CC0 è quella che Poly Haven dichiara per tutti i suoi modelli e le sue texture (https://polyhaven.com/license).
+  [DA VERIFICARE] la rilettura della pagina di ognuno dei 21 modelli: il 16/12/2026 il sito non era raggiungibile da dove si lavorava.
+- [DA VERIFICARE] le quattro texture (`white_plaster_rough_01`, `monastery_stone_floor`, `white_sandstone_blocks_02`, `medieval_wood`):
+  i nomi vengono dall'elenco di prima; negli script e nei file di oggi non compaiono più (le pareti usano `interni-colore`, una
+  tessitura cotta da noi), quindi non si può dire da qui quali sono ancora sotto la cotta. Se un modello o una texture nuova entra in
+  casa va aggiunta qui con fonte, autore e licenza letta; se la licenza non è verificata si scrive [DA VERIFICARE].
+
 ## Strumenti
 
 Blender 5.3 (anche come modulo Python `bpy`, con Cycles per le viste degli alberi lontani), numpy, scipy e Pillow;

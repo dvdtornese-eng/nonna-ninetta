@@ -943,7 +943,9 @@ function passo(){
   const f=.8+.25*Math.sin(T*17)+.15*Math.sin(T*29);LI.fuoco.intensity=LI.fuoco.userData.base*(1+lampK*.3)*f;FUOCO_U.uT.value=T%600;FUOCO_U.uK.value=f;
   LI.cucina.intensity=LI.cucina.userData.base*(.75+lampK*.5);LI.sala.intensity=LI.sala.userData.base*(.75+lampK*.5);LI.cantina.intensity=LI.cantina.userData.base;
   LI.porta.intensity=LI.porta.userData.base*dayK;LI.porta.color.copy(tc2);
-  if(INTERNI.luceGiorno){for(const m of INTERNI.luceGiorno){m.emissive.copy(tc2).lerp(BIANCO,dayK*.4);m.emissiveIntensity=.25+dayK*1.6}}
+  // porta e finestre (D-106): l'emissione a 1,85 con il 40% di bianco bruciava il cielo in un bianco piatto; ora 1,3 al massimo
+  // e il 15% di bianco, e il cielo azzurro del pannello (interni.py, sfondo_png) si legge a tutte le ore
+  if(INTERNI.luceGiorno){for(const m of INTERNI.luceGiorno){m.emissive.copy(tc2).lerp(BIANCO,dayK*.15);m.emissiveIntensity=.25+dayK*1.05}}
  }
  // la mappa delle ombre si ridisegna solo se la luce del sole (o della luna) conta: ai crepuscoli, quando scende quasi a
  // zero, resta l'ultima, che con quella luce non si vede. Isteresi (si spegne sotto .02, si riaccende sopra .04) perché
@@ -1112,6 +1114,24 @@ function conFuliggine(mm,pos){if(mm.userData.fuliggine)return;mm.userData.fuligg
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.032,.028,.025),f);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.46,.44,.42),cen*.55);}`)};
  const k=mm.customProgramCacheKey?mm.customProgramCacheKey():"";mm.customProgramCacheKey=()=>k+"fuliggine";mm.needsUpdate=true}
+/* Il rimbalzo del pavimento (D-106). Sotto le mensole, i vasi e i ripiani il lato di sotto guarda in giù: nessuna luce
+   della casa lo prende (i punti luce stanno più in alto e la luce del cielo, per chi guarda in giù, è quella del suolo,
+   quasi zero), così usciva nero pieno. Le facce che guardano in giù, sotto l'imposta delle volte (2,15-2,45 m da terra:
+   sopra, le volte hanno già la loro luce), prendono un po' della luce che risale dal pavimento: il colore del cielo di
+   dentro, in proporzione, perciò di notte è poca. Muri e pavimenti non guardano in giù, le volte stanno più in alto:
+   il resto della casa resta com'era. Nessun disegno in più: è un'aggiunta allo shader di interni_casa. */
+const RIMB_U={uRimb:{value:.7}};
+function conRimbalzo(mm){if(mm.userData.rimbalzo)return;mm.userData.rimbalzo=1;const prima=mm.onBeforeCompile;
+ mm.onBeforeCompile=(sh,r)=>{if(prima)prima.call(mm,sh,r);sh.uniforms.uRimb=RIMB_U.uRimb;
+  sh.vertexShader=sh.vertexShader.replace("#include <common>","#include <common>\nvarying float vQRb;")
+   .replace("#include <worldpos_vertex>","#include <worldpos_vertex>\nvQRb=(modelMatrix*vec4(transformed,1.)).y-("+INT_Y.toFixed(1)+");");
+  sh.fragmentShader=sh.fragmentShader.replace("#include <common>","#include <common>\nuniform float uRimb;varying float vQRb;")
+   .replace("#include <lights_fragment_end>",`#include <lights_fragment_end>
+ #if NUM_HEMI_LIGHTS>0
+ {float giu=clamp(-dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)),0.,1.);
+  reflectedLight.indirectDiffuse+=diffuseColor.rgb*hemisphereLights[0].skyColor*(RECIPROCAL_PI*uRimb*giu*giu*(1.-smoothstep(2.15,2.45,vQRb)));}
+ #endif`)};
+ const k=mm.customProgramCacheKey?mm.customProgramCacheKey():"";mm.customProgramCacheKey=()=>k+"rimbalzo";mm.needsUpdate=true}
 const risparmio=!!(navigator.connection&&navigator.connection.saveData);
 /* ---- effetti (B4.7, D-77): vapore, fumo dei comignoli e del forno, scintille e braci, farina, polvere dei passi,
    lucciole e gocce del pozzo in UN solo disegno (effetti.js). FXS è quello che il mondo gli racconta a ogni fotogramma. */
@@ -1534,6 +1554,12 @@ function vegLod(){if(!ALB.length||!FUORI.visible)return;const c=camera.position;
    if(d>d0){I.set(riga,nl*16);nl++}}
   for(const p of a.parti){p.count=nv;p.instanceMatrix.needsUpdate=true}
   a.imp.count=nl;a.imp.instanceMatrix.needsUpdate=true}}
+// l'erba oltre la riva: i ciuffi del plastico sono stati messi con la costa di prima (dritta a z = 35); ora la riva ha cale e
+// promontori (terreno.py, D-107): dove rientra un ciuffo resterebbe sospeso sull'acqua, e sulla fascia di sterrato di riva
+// (1,5-3 m) l'erba è fuori posto. Si tiene solo quello che ha terra 1,8 m più a sud (la mappa delle altezze dice «mare» oltre la riva).
+function senzaErbaSulMare(o){if(!ALT.d||!o.isInstancedMesh||!/^erba/.test(o.name))return;const a=o.instanceMatrix.array;let k=0;
+ for(let i=0;i<o.count;i++){const b=i*16;if(altezza(a[b+12],a[b+14]+1.8)<MARE_Y+1.2)continue;if(k!==i)a.copyWithin(k*16,b,b+16);k++}
+ o.count=k;o.instanceMatrix.needsUpdate=true}
 function montaVegetazione(gl){FUORI.add(gl.scene);gl.scene.updateMatrixWorld(true);
  const gruppi={},tutte=[];gl.scene.traverse(o=>{if(o.isMesh)tutte.push(o)});
  for(const o of tutte){const n=o.name||"",t=o.isInstancedMesh&&(n.match(/^(ulivo\d|ficoindia\d)_/)||[])[1];
@@ -1543,6 +1569,7 @@ function montaVegetazione(gl){FUORI.add(gl.scene);gl.scene.updateMatrixWorld(tru
   // i tronchi delle viti non fanno ombra (D-70): 47 mila triangoli in meno nella passata delle ombre, e l'ombra di un
   // fusto alto un metro e grosso tre dita sotto le foglie non si vede
   o.castShadow=!leggera&&!/^erba|^orto_|^geranio|^vite\d_tronco/.test(n);o.receiveShadow=!carta;
+  senzaErbaSulMare(o);
   if(leggera&&o.isInstancedMesh){if(/^vite\d_/.test(n))alterna(o);const r=VEG_LEGGERA.find(([re])=>re.test(n));if(r)o.count=Math.ceil(o.count*r[1])}}
  montaAlberi(gruppi);erbaCampagna(tutte.find(o=>o.name==="erba"));vegStagione()}
 /* ---- la nonna vera (nonna-ninetta.glb) e i suoi gesti ----
@@ -1612,7 +1639,7 @@ function ancoreTick(){for(const k in ANCORE){const a=ANCORE[k],s=ST[k],q=NODI[k]
   a.position.set(q.x,s.dentro?INT_Y:altezza(q.x,q.z),q.z);a.rotation.y=s.face}}
 function montaInterni(gl){const m=gl.scene;INT.add(m);INT.updateMatrixWorld(true);
  const luci=new Set();
- m.traverse(o=>{if(o.isMesh){o.castShadow=!leggera;o.receiveShadow=!leggera;const mm=o.material;if(mm&&/luce_porta|cielo_finestra/.test(mm.name||""))luci.add(mm);if(mm&&mm.name==="rame"&&!mm.envMap)riflette(mm,.45)}});
+ m.traverse(o=>{if(o.isMesh){o.castShadow=!leggera;o.receiveShadow=!leggera;const mm=o.material;if(mm&&/luce_porta|cielo_finestra/.test(mm.name||""))luci.add(mm);if(mm&&mm.name==="interni_casa")conRimbalzo(mm);if(mm&&mm.name==="rame"&&!mm.envMap)riflette(mm,.45)}});
  INTERNI.luceGiorno=[...luci];
  const loc=(o,out)=>INT.worldToLocal(o.getWorldPosition(out)),q=new THREE.Quaternion(),d=new V3();
  // postazioni e camere dagli Empty ST_* e CAM_* (la nonna guarda verso il +Y di Blender, che qui è -Z locale)
