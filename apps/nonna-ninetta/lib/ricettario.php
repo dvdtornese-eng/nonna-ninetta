@@ -24,6 +24,22 @@ const NN_LUOGHI = ['tavola', 'focolare', 'forno', 'orto', 'pozzo', 'belvedere', 
 const NN_AZIONI = ['wait', 'water', 'pick', 'cut', 'plate', 'pour', 'stir', 'knead', 'roll', 'shape', 'fry', 'taste', 'oven', 'cheer', 'sprinkle'];
 const NN_MEDIA_MAX = 8 * 1024 * 1024;   // 8 MB per immagine
 const NN_MIME_MEDIA = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+const NN_MEDIA_MAX_PIXEL = 24_000_000;  // oltre i 24 milioni di pixel (circa 5500×4400) l'immagine non si accetta
+const NN_MINIATURA_MAX_PIXEL = 12_000_000; // oltre i 12 milioni di pixel GD non apre l'immagine per la miniatura: si serve l'originale
+
+/**
+ * La tabella delle scoperte (storie, oggetti, feste e territori trovati da chi gioca). Una sola definizione, usata dal
+ * database nuovo e dalla correzione una tantum dei database già in uso: così il risultato è lo stesso.
+ */
+const NN_SQL_SCOPERTE = <<<'SQL'
+    nn_scoperte (
+        utente_id INTEGER NOT NULL REFERENCES utenti(id) ON DELETE CASCADE,
+        tipo      TEXT NOT NULL CHECK (tipo IN ('storia','oggetto','festa','territorio')),
+        chiave    TEXT NOT NULL,
+        creato    TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (utente_id, tipo, chiave)
+    )
+    SQL;
 
 /* ------------------------------------------------------------------ tabelle */
 
@@ -196,14 +212,9 @@ function nn_tabelle(): void
             quando     TEXT NOT NULL DEFAULT (datetime('now'))
         );
         CREATE INDEX IF NOT EXISTS nn_preparazioni_utente ON nn_preparazioni (utente_id, quando);
-        CREATE TABLE IF NOT EXISTS nn_scoperte (
-            utente_id INTEGER NOT NULL REFERENCES utenti(id) ON DELETE CASCADE,
-            tipo      TEXT NOT NULL CHECK (tipo IN ('storia','oggetto','festa')),
-            chiave    TEXT NOT NULL,
-            creato    TEXT NOT NULL DEFAULT (datetime('now')),
-            PRIMARY KEY (utente_id, tipo, chiave)
-        );
     SQL);
+    db()->exec('CREATE TABLE IF NOT EXISTS ' . NN_SQL_SCOPERTE);
+    nn_correggi_scoperte();
     nn_semina();
     nn_semina_aggiunte();
     nn_semina_salento_2();
@@ -213,14 +224,83 @@ function nn_tabelle(): void
     nn_semina_foto_piatti();
 }
 
+/**
+ * Esegue $f in una transazione che prende subito il blocco di scrittura (BEGIN IMMEDIATE). Serve alle funzioni «una
+ * tantum» (semine e correzioni): dopo una pubblicazione due richieste simultanee le trovano entrambe da fare; con una
+ * transazione normale la seconda scopre il blocco solo alla prima scrittura e salta fuori SQLITE_BUSY (errore 500).
+ * Così la seconda aspetta (fino a 15 secondi) e poi, riletta la marca dentro $f, non trova più niente da fare.
+ * Se una transazione è già aperta (la redazione che salva) $f gira dentro quella, che resta di chi l'ha aperta.
+ */
+function nn_scrittura_esclusiva(callable $f): void
+{
+    // PDO::inTransaction() non vede un BEGIN dato con exec() (PHP 8.3, pdo_sqlite): la transazione nostra si segna a parte,
+    // altrimenti un errore dentro $f non la annullerebbe e la richiesta continuerebbe dentro una transazione aperta.
+    static $dentro = false;
+    $pdo = db();
+    if ($dentro || $pdo->inTransaction()) { $f(); return; }
+    $attesa = (int) $pdo->query('PRAGMA busy_timeout')->fetchColumn();
+    $pdo->exec('PRAGMA busy_timeout = 15000');
+    try {
+        $pdo->exec('BEGIN IMMEDIATE');
+    } finally {
+        $pdo->exec('PRAGMA busy_timeout = ' . $attesa);
+    }
+    $dentro = true;
+    try {
+        $f();
+        $pdo->exec('COMMIT');
+    } catch (Throwable $e) {
+        try { $pdo->exec('ROLLBACK'); } catch (Throwable) { /* già annullata da SQLite */ }
+        throw $e;
+    } finally {
+        $dentro = false;
+    }
+}
+
+/** Il valore di una marca in nn_meta, o null se non c'è (la tabella nn_meta nasce al bisogno). */
+function nn_marca(string $chiave): ?string
+{
+    db()->exec('CREATE TABLE IF NOT EXISTS nn_meta (chiave TEXT PRIMARY KEY, valore TEXT NOT NULL)');
+    $r = db_uno('SELECT valore FROM nn_meta WHERE chiave = ?', [$chiave]);
+    return $r ? (string) $r['valore'] : null;
+}
+
+/** Marca della correzione di nn_scoperte (16/12): la tabella accetta anche il tipo «territorio». */
+const NN_CORREZIONE_SCOPERTE = '1';
+
+/**
+ * Le prime tabelle nn_scoperte avevano CHECK (tipo IN ('storia','oggetto','festa')): le scoperte di territorio che il
+ * gioco manda venivano scartate in silenzio da INSERT OR IGNORE. SQLite non cambia un CHECK sul posto: la tabella si
+ * rifà (la vecchia prende un altro nome, la nuova nasce con la stessa definizione dei database nuovi, i dati si copiano,
+ * la vecchia si toglie). Una volta sola (nn_meta.correzione_scoperte), in una transazione: o tutto o niente.
+ * Se la tabella ha già il CHECK giusto (database nuovo) si segna soltanto la marca.
+ */
+function nn_correggi_scoperte(): void
+{
+    if (nn_marca('correzione_scoperte') === NN_CORREZIONE_SCOPERTE) return;
+    nn_scrittura_esclusiva(function () {
+        if (nn_marca('correzione_scoperte') === NN_CORREZIONE_SCOPERTE) return;
+        $sql = (string) (db_uno("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'nn_scoperte'")['sql'] ?? '');
+        if ($sql !== '' && !str_contains($sql, "'territorio'")) {
+            $pdo = db();
+            // un resto di una prova interrotta non può esserci (la transazione lo avrebbe annullato), ma non costa controllare
+            $pdo->exec('DROP TABLE IF EXISTS nn_scoperte_vecchia');
+            $pdo->exec('ALTER TABLE nn_scoperte RENAME TO nn_scoperte_vecchia');
+            $pdo->exec('CREATE TABLE ' . NN_SQL_SCOPERTE);
+            $pdo->exec('INSERT INTO nn_scoperte (utente_id, tipo, chiave, creato) SELECT utente_id, tipo, chiave, creato FROM nn_scoperte_vecchia');
+            $pdo->exec('DROP TABLE nn_scoperte_vecchia');
+        }
+        db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_scoperte', NN_CORREZIONE_SCOPERTE]);
+    });
+}
+
 /** Prima volta: categorie, fonti, territori, ingredienti e ricette iniziali (lib/semi.php). Non riscrive mai ciò che c'è. */
 function nn_semina(): void
 {
     if (db_uno('SELECT 1 FROM nn_categorie LIMIT 1')) return;
-    $semi = require __DIR__ . '/semi.php';
-    $pdo = db();
-    $pdo->beginTransaction();
-    try {
+    nn_scrittura_esclusiva(function () {
+        if (db_uno('SELECT 1 FROM nn_categorie LIMIT 1')) return;   // riletto dentro il blocco: un'altra richiesta può averla fatta
+        $semi = require __DIR__ . '/semi.php';
         foreach ($semi['categorie'] as $i => [$slug, $nome]) {
             db_esegui('INSERT INTO nn_categorie (slug, nome, ordine) VALUES (?, ?, ?)', [$slug, $nome, $i]);
         }
@@ -232,11 +312,7 @@ function nn_semina(): void
             db_esegui("UPDATE nn_ricette SET stato = ?, pubblicata_il = CASE WHEN ? = 'pubblicata' THEN datetime('now') END WHERE id = ?",
                 [$r['stato'], $r['stato'], $id]);
         }
-        $pdo->commit();
-    } catch (Throwable $e) {
-        $pdo->rollBack();
-        throw $e;
-    }
+    });
 }
 
 
@@ -248,13 +324,10 @@ function nn_semina(): void
 const NN_SEMI_SALENTO = '2026-12-06a';
 function nn_semina_aggiunte(): void
 {
-    db()->exec('CREATE TABLE IF NOT EXISTS nn_meta (chiave TEXT PRIMARY KEY, valore TEXT NOT NULL)');
-    $fatta = db_uno("SELECT valore FROM nn_meta WHERE chiave = 'semi_salento'");
-    if ($fatta && $fatta['valore'] === NN_SEMI_SALENTO) return;
-    $semi = require __DIR__ . '/semi-salento.php';
-    $pdo = db();
-    $pdo->beginTransaction();
-    try {
+    if (nn_marca('semi_salento') === NN_SEMI_SALENTO) return;
+    nn_scrittura_esclusiva(function () {
+        if (nn_marca('semi_salento') === NN_SEMI_SALENTO) return;   // riletta dentro il blocco
+        $semi = require __DIR__ . '/semi-salento.php';
         $ordine = (int) (db_uno('SELECT COALESCE(MAX(ordine), 0) AS m FROM nn_categorie')['m'] ?? 0);
         foreach ($semi['categorie'] as [$slug, $nome]) {
             if (!db_uno('SELECT 1 FROM nn_categorie WHERE slug = ?', [$slug])) db_esegui('INSERT INTO nn_categorie (slug, nome, ordine) VALUES (?, ?, ?)', [$slug, $nome, ++$ordine]);
@@ -268,11 +341,7 @@ function nn_semina_aggiunte(): void
                 [$r['stato'], $r['stato'], $id]);
         }
         db_esegui("INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES ('semi_salento', ?)", [NN_SEMI_SALENTO]);
-        $pdo->commit();
-    } catch (Throwable $e) {
-        $pdo->rollBack();
-        throw $e;
-    }
+    });
 }
 
 /**
@@ -282,13 +351,10 @@ function nn_semina_aggiunte(): void
  */
 function nn_semina_lotto(string $file, string $chiave, string $marca): void
 {
-    db()->exec('CREATE TABLE IF NOT EXISTS nn_meta (chiave TEXT PRIMARY KEY, valore TEXT NOT NULL)');
-    $fatta = db_uno('SELECT valore FROM nn_meta WHERE chiave = ?', [$chiave]);
-    if ($fatta && $fatta['valore'] === $marca) return;
-    $semi = require __DIR__ . '/' . $file;
-    $pdo = db();
-    $pdo->beginTransaction();
-    try {
+    if (nn_marca($chiave) === $marca) return;
+    nn_scrittura_esclusiva(function () use ($file, $chiave, $marca) {
+        if (nn_marca($chiave) === $marca) return;   // riletta dentro il blocco
+        $semi = require __DIR__ . '/' . $file;
         $ordine = (int) (db_uno('SELECT COALESCE(MAX(ordine), 0) AS m FROM nn_categorie')['m'] ?? 0);
         foreach ($semi['categorie'] as [$slug, $nome]) {
             if (!db_uno('SELECT 1 FROM nn_categorie WHERE slug = ?', [$slug])) db_esegui('INSERT INTO nn_categorie (slug, nome, ordine) VALUES (?, ?, ?)', [$slug, $nome, ++$ordine]);
@@ -303,11 +369,7 @@ function nn_semina_lotto(string $file, string $chiave, string $marca): void
                 [$r['stato'], $r['stato'], $id]);
         }
         db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', [$chiave, $marca]);
-        $pdo->commit();
-    } catch (Throwable $e) {
-        $pdo->rollBack();
-        throw $e;
-    }
+    });
 }
 
 /**
@@ -319,29 +381,27 @@ const NN_VERSIONE_FOTO_PIATTI = '1';
 
 function nn_semina_foto_piatti(): void
 {
-    db()->exec('CREATE TABLE IF NOT EXISTS nn_meta (chiave TEXT PRIMARY KEY, valore TEXT NOT NULL)');
-    $fatta = db_uno('SELECT valore FROM nn_meta WHERE chiave = ?', ['foto_piatti']);
-    if ($fatta && $fatta['valore'] === NN_VERSIONE_FOTO_PIATTI) return;
-    $pdo = db();
-    $pdo->beginTransaction();
+    if (nn_marca('foto_piatti') === NN_VERSIONE_FOTO_PIATTI) return;
     try {
-        foreach (require __DIR__ . '/foto-piatti.php' as $f) {
-            $ricetta = db_uno('SELECT id, immagine_id FROM nn_ricette WHERE slug = ?', [$f['ricetta']]);
-            if (!$ricetta) { error_log('Foto dei piatti: ricetta assente, ' . $f['ricetta']); continue; }
-            $nome = 'piatto-' . $f['file'];
-            if (db_uno('SELECT 1 FROM nn_media WHERE archivio = ?', [$nome])) continue;
-            db_esegui('INSERT INTO nn_media (tipo, archivio, mime, titolo, didascalia, alt, licenza, attribuzione, entita, entita_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                ['foto', $nome, 'image/webp', $f['titolo'], $f['didascalia'], $f['alt'], $f['licenza'], $f['attribuzione'], 'ricetta', $ricetta['id']]);
-            $id = (int) $pdo->lastInsertId();
-            // la copia viene dopo la riga: se fallisce, il rollback toglie anche la riga
-            if (!copy(__DIR__ . '/../foto-piatti/' . $f['file'], nn_cartella_media() . '/' . $nome)) throw new RuntimeException('copia non riuscita: ' . $f['file']);
-            if ($ricetta['immagine_id'] === null) db_esegui('UPDATE nn_ricette SET immagine_id = ? WHERE id = ?', [$id, $ricetta['id']]);
-        }
-        db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['foto_piatti', NN_VERSIONE_FOTO_PIATTI]);
-        $pdo->commit();
+        nn_scrittura_esclusiva(function () {
+            if (nn_marca('foto_piatti') === NN_VERSIONE_FOTO_PIATTI) return;   // riletta dentro il blocco
+            $pdo = db();
+            foreach (require __DIR__ . '/foto-piatti.php' as $f) {
+                $ricetta = db_uno('SELECT id, immagine_id FROM nn_ricette WHERE slug = ?', [$f['ricetta']]);
+                if (!$ricetta) { error_log('Foto dei piatti: ricetta assente, ' . $f['ricetta']); continue; }
+                $nome = 'piatto-' . $f['file'];
+                if (db_uno('SELECT 1 FROM nn_media WHERE archivio = ?', [$nome])) continue;
+                db_esegui('INSERT INTO nn_media (tipo, archivio, mime, titolo, didascalia, alt, licenza, attribuzione, entita, entita_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    ['foto', $nome, 'image/webp', $f['titolo'], $f['didascalia'], $f['alt'], $f['licenza'], $f['attribuzione'], 'ricetta', $ricetta['id']]);
+                $id = (int) $pdo->lastInsertId();
+                // la copia viene dopo la riga: se fallisce, il rollback toglie anche la riga
+                if (!copy(__DIR__ . '/../foto-piatti/' . $f['file'], nn_cartella_media() . '/' . $nome)) throw new RuntimeException('copia non riuscita: ' . $f['file']);
+                if ($ricetta['immagine_id'] === null) db_esegui('UPDATE nn_ricette SET immagine_id = ? WHERE id = ?', [$id, $ricetta['id']]);
+            }
+            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['foto_piatti', NN_VERSIONE_FOTO_PIATTI]);
+        });
     } catch (Throwable $e) {
-        // una foto mancante non deve fermare il ricettario: si riprova alla richiesta successiva
-        $pdo->rollBack();
+        // una foto mancante non deve fermare il ricettario: la transazione è annullata, si riprova alla richiesta successiva
         error_log('Foto dei piatti non salvate: ' . $e->getMessage());
     }
 }
@@ -374,12 +434,9 @@ const NN_CORREZIONE_ARTUSI = '2026-12-16b';
  */
 function nn_correggi_artusi(): void
 {
-    db()->exec('CREATE TABLE IF NOT EXISTS nn_meta (chiave TEXT PRIMARY KEY, valore TEXT NOT NULL)');
-    $fatta = db_uno('SELECT valore FROM nn_meta WHERE chiave = ?', ['correzione_artusi']);
-    if ($fatta && $fatta['valore'] === NN_CORREZIONE_ARTUSI) return;
-    $pdo = db();
-    $pdo->beginTransaction();
-    try {
+    if (nn_marca('correzione_artusi') === NN_CORREZIONE_ARTUSI) return;
+    nn_scrittura_esclusiva(function () {
+        if (nn_marca('correzione_artusi') === NN_CORREZIONE_ARTUSI) return;   // riletta dentro il blocco
         $esito = [
             'torta-di-ricotta' => nn_corr_torta_ricotta(),
             'torta-di-zucca-gialla' => nn_corr_torta_zucca(),
@@ -387,11 +444,7 @@ function nn_correggi_artusi(): void
         ];
         db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_artusi_esito', nn_json($esito)]);
         db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_artusi', NN_CORREZIONE_ARTUSI]);
-        $pdo->commit();
-    } catch (Throwable $e) {
-        $pdo->rollBack();
-        throw $e;
-    }
+    });
 }
 
 /** Cambia un campo solo se vale ancora il testo del seme. Ritorna 'ok', 'gia' (già nuovo) o 'saltato'. */
@@ -664,6 +717,7 @@ function nn_salva_ricetta(array $d, ?array $u, string $nota = ''): int
     $classe = in_array($d['classificazione'] ?? '', NN_CLASSI, true) ? $d['classificazione'] : 'tradizionale';
     $passi = [];
     foreach (is_array($d['passi'] ?? null) ? $d['passi'] : [] as $p) {
+        if (!is_array($p)) continue;   // un corpo malformato (un passo che è un testo, un numero) si salta
         $t = nn_testo($p['testo'] ?? '', 600);
         if ($t === '') continue;
         $passi[] = [
@@ -722,6 +776,7 @@ function nn_salva_ricetta(array $d, ?array $u, string $nota = ''): int
         db_esegui('DELETE FROM nn_ricetta_ingredienti WHERE ricetta_id = ?', [$id]);
         $ordine = 0;
         foreach (is_array($d['ingredienti']) ? $d['ingredienti'] : [] as $i) {
+            if (!is_array($i)) continue;
             $nome = nn_testo($i['nome'] ?? '', 80);
             $islug = nn_slug(nn_testo($i['slug'] ?? '', 80) ?: $nome);
             if ($islug === 'voce' && $nome === '') continue;
@@ -738,6 +793,7 @@ function nn_salva_ricetta(array $d, ?array $u, string $nota = ''): int
     if (array_key_exists('fonti', $d)) {
         db_esegui('DELETE FROM nn_ricetta_fonti WHERE ricetta_id = ?', [$id]);
         foreach (is_array($d['fonti']) ? $d['fonti'] : [] as $f) {
+            if (!is_array($f)) continue;
             $fonte = db_uno('SELECT id FROM nn_fonti WHERE chiave = ?', [nn_testo($f['chiave'] ?? '', 60)]);
             if (!$fonte) nn_errore('Fonte sconosciuta: ' . nn_testo($f['chiave'] ?? '', 60));
             db_esegui('INSERT OR REPLACE INTO nn_ricetta_fonti (ricetta_id, fonte_id, supporta) VALUES (?, ?, ?)',
@@ -747,6 +803,7 @@ function nn_salva_ricetta(array $d, ?array $u, string $nota = ''): int
     if (array_key_exists('territori', $d)) {
         db_esegui('DELETE FROM nn_ricetta_territori WHERE ricetta_id = ?', [$id]);
         foreach (is_array($d['territori']) ? $d['territori'] : [] as $t) {
+            if (!is_array($t)) continue;
             $ter = db_uno('SELECT id FROM nn_territori WHERE slug = ?', [nn_testo($t['slug'] ?? '', 60)]);
             if (!$ter) nn_errore('Territorio sconosciuto: ' . nn_testo($t['slug'] ?? '', 60));
             $legame = in_array($t['legame'] ?? '', ['origine', 'origine attribuita', 'diffusione'], true) ? $t['legame'] : 'diffusione';
@@ -755,7 +812,7 @@ function nn_salva_ricetta(array $d, ?array $u, string $nota = ''): int
         }
     }
     if (array_key_exists('varianti', $d)) {
-        foreach (is_array($d['varianti']) ? $d['varianti'] : [] as $v) nn_salva_variante($v + ['ricetta_id' => $id], $u);
+        foreach (is_array($d['varianti']) ? $d['varianti'] : [] as $v) if (is_array($v)) nn_salva_variante($v + ['ricetta_id' => $id], $u);
     }
     nn_revisione('ricetta', $id, $d, $u, $nota);
     return $id;
@@ -894,6 +951,7 @@ function nn_salva_variante(array $d, ?array $u): int
     }
     db_esegui('DELETE FROM nn_variante_fonti WHERE variante_id = ?', [$id]);
     foreach ($fonti as $f) {
+        if (!is_array($f)) continue;
         $fonte = db_uno('SELECT id FROM nn_fonti WHERE chiave = ?', [nn_testo($f['chiave'] ?? '', 60)]);
         if (!$fonte) nn_errore('Fonte sconosciuta: ' . nn_testo($f['chiave'] ?? '', 60));
         db_esegui('INSERT OR REPLACE INTO nn_variante_fonti (variante_id, fonte_id, supporta) VALUES (?, ?, ?)', [$id, $fonte['id'], nn_testo($f['supporta'] ?? '', 1000)]);
@@ -917,7 +975,12 @@ function nn_carica_media(array $file, array $d, array $u): int
     if (($file['size'] ?? 0) > NN_MEDIA_MAX) nn_errore('Immagine troppo grande (al massimo 8 MB).');
     $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']) ?: '';
     if (!isset(NN_MIME_MEDIA[$mime])) nn_errore('Formato non ammesso: servono JPG, PNG o WebP.');
-    if (@getimagesize($file['tmp_name']) === false) nn_errore('Il file non è un\'immagine valida.');
+    $misure = @getimagesize($file['tmp_name']);
+    if ($misure === false) nn_errore('Il file non è un\'immagine valida.');
+    // un PNG di 20000×20000 pesa pochi MB ma aprirlo in memoria ne vuole più di un gigabyte: si rifiuta subito
+    if ($misure[0] * $misure[1] > NN_MEDIA_MAX_PIXEL) {
+        nn_errore('Immagine troppo grande: ' . $misure[0] . '×' . $misure[1] . ' pixel. Al massimo 24 milioni di pixel (circa 5500×4400): riducila e riprova.');
+    }
     $licenza = nn_testo($d['licenza'] ?? '', 120);
     // illustrazione fatta con l'IA (scelta di Davide del 12/12, regole in B6.6 della specifica): il gioco la riconosce
     // dalla licenza che comincia con «Illustrazione» e la scrive sotto l'immagine. Caricarla è l'approvazione della redazione.
@@ -948,6 +1011,7 @@ function nn_elimina_media(int $id, array $u): void
     $file = nn_cartella_media() . '/' . basename((string) $m['archivio']);
     @unlink($file);
     @unlink(nn_nome_miniatura($file));
+    @unlink(preg_replace('/\.webp$/', '.fallito', nn_nome_miniatura($file)));
     nn_revisione('media', $id, ['eliminata' => true] + $m, $u);
 }
 
@@ -960,36 +1024,53 @@ function nn_nome_miniatura(string $file): string
 /**
  * Miniatura larga 400 px in WebP per le carte del gioco (blocco 6, B6.6). Si fa la prima volta che serve e poi si
  * riusa. Torna null (e si serve l'originale) se il server non ha GD con WebP o se l'immagine è troppo grande da aprire
- * in memoria: oltre 24 milioni di pixel GD userebbe più di 100 MB.
+ * in memoria: oltre 12 milioni di pixel (NN_MINIATURA_MAX_PIXEL) GD userebbe più di 48 MB e con memory_limit 128M
+ * un'immagine più grande può far finire lo script in errore fatale.
+ *
+ * Un file-marca «<nome>-400.fallito» si crea PRIMA di aprire l'immagine e si toglie solo a miniatura riuscita: se GD
+ * fallisce o lo script muore per la memoria, la marca resta e le richieste dopo servono subito l'originale invece di
+ * riprovare (e morire) a ogni apertura. Una marca più vecchia dell'originale non conta: se il file è cambiato si riprova.
+ * Per non tenere due copie in memoria si riduce prima e si ruota dopo (la ruotata è già piccola).
  */
 function nn_miniatura_media(string $file): ?string
 {
     $dest = nn_nome_miniatura($file);
     if (is_file($dest) && filemtime($dest) >= filemtime($file)) return $dest;
     if (!function_exists('imagewebp') || !function_exists('imagecreatefromstring')) return null;
+    $marca = preg_replace('/\.webp$/', '.fallito', $dest);
+    if (is_file($marca) && filemtime($marca) >= filemtime($file)) return null;
     $info = @getimagesize($file);
-    if ($info === false || $info[0] * $info[1] > 24_000_000) return null;
-    $img = @imagecreatefromstring((string) @file_get_contents($file));
+    if ($info === false || $info[0] * $info[1] > NN_MINIATURA_MAX_PIXEL) return null;
+    @touch($marca);
+    $img = false;
+    $bin = @file_get_contents($file);
+    if ($bin !== false) { $img = @imagecreatefromstring($bin); unset($bin); }
     if ($img === false) return null;
     // le foto del telefono dicono nei dati EXIF come vanno girate: GD non lo fa da solo
+    $giro = 0;
     if (($info[2] ?? 0) === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
         $o = (int) ((@exif_read_data($file) ?: [])['Orientation'] ?? 1);
         $giro = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
-        if ($giro && ($g = imagerotate($img, $giro, 0)) !== false) { imagedestroy($img); $img = $g; }
     }
     imagepalettetotruecolor($img);
-    if (imagesx($img) > 400) {
-        $s = imagescale($img, 400, max(1, (int) round(imagesy($img) * 400 / imagesx($img))), IMG_BICUBIC);
+    // la larghezza di 400 px vale per l'immagine già girata: con un giro di 90 gradi è l'altezza di quella non girata
+    $lato = abs($giro) === 90 ? imagesy($img) : imagesx($img);
+    if ($lato > 400) {
+        $s = abs($giro) === 90
+            ? imagescale($img, max(1, (int) round(imagesx($img) * 400 / imagesy($img))), 400, IMG_BICUBIC)
+            : imagescale($img, 400, max(1, (int) round(imagesy($img) * 400 / imagesx($img))), IMG_BICUBIC);
         imagedestroy($img);
         if ($s === false) return null;
         $img = $s;
     }
+    if ($giro && ($g = imagerotate($img, $giro, 0)) !== false) { imagedestroy($img); $img = $g; }
     imagealphablending($img, false);
     imagesavealpha($img, true);
     $tmp = $dest . '.' . bin2hex(random_bytes(4)) . '.tmp';
     $ok = @imagewebp($img, $tmp, 78);
     imagedestroy($img);
     if (!$ok || !@rename($tmp, $dest)) { @unlink($tmp); return null; }
+    @unlink($marca);
     return $dest;
 }
 
@@ -1078,11 +1159,14 @@ function nn_proponi(string $richiesta, ?string $stagioneOggi = null, int $quante
     $veloce = preg_match('/veloc|presto|fretta|poco tempo|subito/u', $q) === 1;
     $dolce = preg_match('/dolce|dolci|colazione|merenda/u', $q) === 1;
     $festa = preg_match('/natal|immacolat|giuseppe|festa|pasqua/u', $q) === 1;
+    // i nomi degli ingredienti di tutte le ricette in una sola query (prima ce n'era una per ricetta)
+    $nomi = array_column(db_tutti("SELECT ri.ricetta_id, GROUP_CONCAT(i.nome, ' ') AS nomi FROM nn_ricetta_ingredienti ri
+                                   JOIN nn_ingredienti i ON i.id = ri.ingrediente_id JOIN nn_ricette r ON r.id = ri.ricetta_id
+                                   WHERE r.stato = 'pubblicata' GROUP BY ri.ricetta_id"), 'nomi', 'ricetta_id');
     $classifica = [];
     foreach ($ricette as $r) {
         $testo = mb_strtolower($r['titolo'] . ' ' . ($r['titolo_dialetto'] ?? '') . ' ' . $r['descrizione'] . ' ' . $r['categoria'] . ' '
-            . implode(' ', array_column($r['festivita'], 'nome')) . ' '
-            . implode(' ', array_column(db_tutti('SELECT i.nome FROM nn_ricetta_ingredienti ri JOIN nn_ingredienti i ON i.id = ri.ingrediente_id WHERE ri.ricetta_id = ?', [$r['id']]), 'nome')));
+            . implode(' ', array_column($r['festivita'], 'nome')) . ' ' . ($nomi[$r['id']] ?? ''));
         $punti = 0;
         foreach ($parole as $w) if (str_contains($testo, mb_substr($w, 0, max(4, mb_strlen($w) - 2)))) $punti += 2;
         $tempo = ($r['tempo_preparazione'] ?? 0) + ($r['tempo_cottura'] ?? 0);
@@ -1134,23 +1218,16 @@ const NN_CORREZIONE_SALENTO_2 = '2026-12-16c';
  */
 function nn_correggi_salento_2(): void
 {
-    db()->exec('CREATE TABLE IF NOT EXISTS nn_meta (chiave TEXT PRIMARY KEY, valore TEXT NOT NULL)');
-    $fatta = db_uno('SELECT valore FROM nn_meta WHERE chiave = ?', ['correzione_salento_2']);
-    if ($fatta && $fatta['valore'] === NN_CORREZIONE_SALENTO_2) return;
-    $pdo = db();
-    $pdo->beginTransaction();
-    try {
+    if (nn_marca('correzione_salento_2') === NN_CORREZIONE_SALENTO_2) return;
+    nn_scrittura_esclusiva(function () {
+        if (nn_marca('correzione_salento_2') === NN_CORREZIONE_SALENTO_2) return;   // riletta dentro il blocco
         $esito = ['composta-di-castagne' => nn_corr_composta_marroni()];
         foreach (nn_corr_salento_2_voci() as $slug => $voci) {
             $esito[$slug] = nn_corr_salento_2_ricetta($slug, $voci);
         }
         db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_salento_2_esito', nn_json($esito)]);
         db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_salento_2', NN_CORREZIONE_SALENTO_2]);
-        $pdo->commit();
-    } catch (Throwable $e) {
-        $pdo->rollBack();
-        throw $e;
-    }
+    });
 }
 
 /** Le voci per ricetta: 'da' è il testo del seme, 'a' quello corretto. Passi: 'passo' => true cerca il testo tra i passi. */

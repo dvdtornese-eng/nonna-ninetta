@@ -55,7 +55,7 @@ const NOMI_LUOGO={tavola:"la tavola",focolare:"il focolare",forno:"il forno",ort
    STATO DEL GIOCO
    ========================================================= */
 const S={vista:"casa",dati:null,ricette:[],categorie:[],account:false,redazione:false,csrf:"",
- slug:null,serv:null,got:{},passo:0,timer:null,chat:[],filtri:{q:"",categoria:"",classificazione:"",stagione:"",festivita:"",tempo:"",difficolta:""},filtriAperti:false,
+ slug:null,serv:null,got:{},passo:0,timer:null,rete:"ok",cache:0,caricando:false,chat:[],filtri:{q:"",categoria:"",classificazione:"",stagione:"",festivita:"",tempo:"",difficolta:""},filtriAperti:false,
  mio:{preferite:[],salvate:[],viste:[],preparate:[],cronologia:[],scoperte:[]},festa:null,stagione:stagioneDi(OGGI),tempo:tempoDi(OGGI)};
 const rec=()=>S.ricette.find(r=>r.slug===S.slug);
 let W=null;
@@ -76,13 +76,35 @@ async function scrivi(azione,corpo){
  const d=await r.json().catch(()=>({ok:false}));if(!r.ok||!d.ok)throw new Error(d.errore||"Non sono riuscita a salvare.");return d}
 async function sessione(){if(PUBLIC)return;try{const s=await fetch("/api/sessione.php",{credentials:"same-origin"}).then(r=>r.json());S.csrf=s&&s.csrf||""}catch(e){}}
 
+/** Carica il ricettario. S.rete dice com'è andata: «ok» (dal server), «cache» (rete assente, uso la copia salvata su questo
+    dispositivo, S.cache è il giorno in cui è stata salvata) o «errore» (né rete né copia: lista vuota che NON è «nessun risultato»). */
 async function caricaRicettario(){
- try{const d=await leggi("tutte");S.dati=d;try{localStorage.setItem("ninetta-cache",JSON.stringify({quando:Date.now(),d}))}catch(e){}}
- catch(e){try{const c=JSON.parse(localStorage.getItem("ninetta-cache")||"null");if(c&&c.d){S.dati=c.d;avviso("Senza rete: uso il ricettario salvato su questo dispositivo.")}}catch(_){}}
- if(!S.dati){S.dati={ricette:[],categorie:[],account:false,redazione:false}}
+ let dati=null;S.rete="ok";S.cache=0;
+ try{dati=await leggi("tutte");try{localStorage.setItem("ninetta-cache",JSON.stringify({quando:Date.now(),d:dati}))}catch(e){}}
+ catch(e){S.rete="errore";try{const c=JSON.parse(localStorage.getItem("ninetta-cache")||"null");if(c&&c.d){dati=c.d;S.rete="cache";S.cache=c.quando||0;avviso("Senza rete: uso il ricettario salvato su questo dispositivo.")}}catch(_){}}
+ // se un nuovo tentativo fallisce non butto via quello che avevo già
+ if(!dati&&S.dati&&(S.dati.ricette||[]).length)dati=S.dati,S.rete="cache";
+ S.dati=dati||{ricette:[],categorie:[],account:false,redazione:false};
  S.ricette=(S.dati.ricette||[]).slice().sort((a,b)=>a.titolo.localeCompare(b.titolo,"it"));S.categorie=S.dati.categorie||[];
  S.account=!!S.dati.account&&!PUBLIC;S.redazione=!!S.dati.redazione&&!PUBLIC;if(S.dati.stagione_oggi&&!new URLSearchParams(location.search).get("giorno"))S.stagione=S.dati.stagione_oggi;
  S.festa=festaDi(OGGI,S.ricette)}
+/** «Riprova»: richiama il caricamento e ridisegna la vista in cui si è (o apre la ricetta dell'indirizzo, se era quella la richiesta) */
+async function riprova(){if(S.caricando)return;S.caricando=true;
+ document.querySelectorAll("[data-riprova]").forEach(b=>{b.disabled=true;b.textContent="Provo…"});
+ try{await caricaRicettario()}finally{S.caricando=false}
+ if(W)W.imposta({stagione:S.stagione,tempo:S.tempo,festa:festaMondo(OGGI,S.festa)});
+ $("#meteo").textContent=NOMI_STAGIONE[S.stagione]+" · "+NOMI_TEMPO[S.tempo];
+ if(S.rete==="ok")avviso("Ricettario aggiornato.");else if(S.rete==="errore")avviso("Ancora niente: riprova tra poco.");
+ if(S.vista==="casa"&&/^#ricetta\//.test(location.hash))daIndirizzo();
+ else if(S.vista==="casa"||S.vista==="archivio")({casa:vCasa,archivio:vArchivio}[S.vista])();
+ await caricaMio()} // le mie preferite arrivano dopo, senza far aspettare la lista
+/** Il riquadro che si mette in cima a Casa e all'archivio quando il ricettario non è quello fresco del server. */
+function boxRete(){
+ if(S.rete==="errore")return`<div class="rete" role="alert"><p class="x"><b>Non riesco a raggiungere il ricettario.</b> Controlla la connessione: le ricette non sono sparite, non riesco solo a leggerle.</p><button class="btn" type="button" data-riprova>Riprova</button></div>`;
+ if(S.rete==="cache"){const g=S.cache?new Date(S.cache).toLocaleDateString("it-IT",{day:"numeric",month:"long"}):"";
+  return`<p class="muto rete-cache">Senza rete: ricettario salvato su questo dispositivo${g?" il "+esc(g):""}. <button class="link" type="button" data-riprova>Aggiorna</button></p>`}
+ return""}
+const collegaRete=el=>el.querySelectorAll("[data-riprova]").forEach(b=>b.onclick=riprova);
 async function caricaMio(){
  if(S.account){try{const d=await leggi("mio");S.mio=Object.assign(S.mio,d.mio||d);await migraVecchio()}catch(e){S.mio=Object.assign(S.mio,locale())}}
  else S.mio=Object.assign(S.mio,locale())}
@@ -129,19 +151,26 @@ function collegaCarte(el){el.querySelectorAll(".card[data-slug]").forEach(b=>{b.
  // se la miniatura non arriva (file mancante, rete) torna il piatto disegnato
  const i=b.querySelector(".card-f img");if(i)i.onerror=()=>{const r=S.ricette.find(x=>x.slug===b.dataset.slug);if(r)i.parentNode.innerHTML=piatto(r)}})}
 const P=()=>$("#pannello");
+// la scheda che resta «accesa» quando la vista è una sua figlia: ricetta, cucina e fine stanno sotto Ricette; proponi e luoghi sotto Casa
+const SCHEDA_DI={ricetta:"archivio",cucina:"archivio",fine:"archivio",proponi:"casa",mappa:"casa"};
 function mostra(html,dopo){const p=P();p.onscroll=null;p.innerHTML=html;p.scrollTop=0;collegaCarte(p);dopo&&dopo(p);
- document.querySelectorAll("#schede button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===S.vista||(S.vista==="ricetta"&&b.dataset.v==="archivio")?"page":"false"))}
+ document.querySelectorAll("#schede button").forEach(b=>b.setAttribute("aria-current",b.dataset.v===(SCHEDA_DI[S.vista]||S.vista)?"page":"false"))}
 
 /* =========================================================
    NAVIGAZIONE (indirizzi stabili e condivisibili: #ricetta/frisa)
    ========================================================= */
+let primaVista=true;
 function apri(vista,slug,opz){
  Nonna.attivita();
  if(S.vista==="cucina"&&vista!=="cucina"&&vista!=="fine")fermaTimer();
+ if(S.vista==="cucina"&&vista!=="cucina")rilasciaSchermo();
  S.vista=vista;if(slug!==undefined)S.slug=slug;
  const h=vista==="ricetta"&&S.slug?"#ricetta/"+S.slug:vista==="casa"?"":"#"+vista;
  if(location.hash!==h&&!(opz&&opz.daIndirizzo))history.replaceState(null,"",h||location.pathname+location.search);
  ({casa:vCasa,archivio:vArchivio,ricetta:vRicetta,cucina:vCucina,fine:vFine,quaderno:vQuaderno,impostazioni:vImpostazioni,mappa:vMappa,proponi:vProponi}[vista]||vCasa)();
+ // chi usa il lettore di schermo o la tastiera: il fuoco passa al titolo della vista appena aperta (non all'avvio, non se sta scrivendo)
+ if(!primaVista&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){const t=P().querySelector("h2.t,.cucina-titolo");if(t){t.tabIndex=-1;t.focus({preventScroll:true})}}
+ primaVista=false;
  if(window.Suoni)Suoni.effetto("pagina")}
 function daIndirizzo(){const h=decodeURIComponent(location.hash.slice(1));const[v,s]=h.split("/");
  if(v==="ricetta"&&s&&S.ricette.some(r=>r.slug===s))return apri("ricetta",s,{daIndirizzo:true});
@@ -152,25 +181,68 @@ addEventListener("hashchange",daIndirizzo);
 $("#schede").onclick=e=>{const b=e.target.closest("button[data-v]");if(!b)return;if($("#sheet").dataset.stato==="linea")statoPannello("ridotto");apri(b.dataset.v)};
 
 /* =========================================================
+   CUCINA A METÀ: ingredienti spuntati, porzioni e passo si ricordano su questo dispositivo (chiave nn-cucina-<ricetta>),
+   per due giorni; si cancellano a fine ricetta. Così una ricarica o una telefonata non fanno perdere il punto.
+   ========================================================= */
+const CUC_K="nn-cucina-",CUC_SCADE=2*24*3600*1000;
+function leggiCucina(slug){try{const v=JSON.parse(localStorage.getItem(CUC_K+slug)||"null");
+ if(!v||typeof v!=="object"||Date.now()-(+v.t||0)>CUC_SCADE){if(v)localStorage.removeItem(CUC_K+slug);return null}return v}catch(e){return null}}
+function scriviCucina(slug,o){try{const v=Object.assign(leggiCucina(slug)||{},o,{t:Date.now()});
+ const spuntati=Object.keys(v.got||{}).some(k=>v.got[k]);
+ if(!spuntati&&!v.cucina)localStorage.removeItem(CUC_K+slug);else localStorage.setItem(CUC_K+slug,JSON.stringify(v))}catch(e){}}
+function cancellaCucina(slug){try{localStorage.removeItem(CUC_K+slug)}catch(e){}}
+/** la cucina iniziata e non finita più recente (e ancora valida), se la ricetta esiste ancora */
+function cucinaInSospeso(){let meglio=null;
+ try{const chiavi=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(CUC_K)===0)chiavi.push(k)} // prima l'elenco: leggiCucina toglie le scadute e gli indici scorrerebbero
+  for(const k of chiavi){const slug=k.slice(CUC_K.length),v=leggiCucina(slug),r=S.ricette.find(x=>x.slug===slug);
+   if(v&&v.cucina&&r&&(r.passi||[]).length&&(!meglio||v.t>meglio.v.t))meglio={slug,v,r}}}catch(e){}
+ return meglio}
+/** riapre la cucina dove era rimasta */
+function riprendiCucina(c){S.slug=c.slug;S.serv=c.v.serv||c.r.porzioni||4;S._servPer=c.slug;S.got=c.v.got||{};
+ S.passo=Math.max(0,Math.min((c.r.passi||[]).length-1,+c.v.passo||0));
+ Nonna.vai("Cucina","riprende a cucinare");Nonna.say("Rieccoci: eravamo al passo "+(S.passo+1)+".",{stato:"Spiegazione",perche:"riprende la cucina"});apri("cucina")}
+
+/* =========================================================
    CASA
    ========================================================= */
 function vCasa(){
+ const sosp=S.rete==="errore"?null:cucinaInSospeso();
  const st=S.stagione;const diStagione=S.ricette.filter(r=>(r.stagioni||[]).includes(st));
  const festa=S.festa?`<div class="festa"><b>Oggi è ${esc(S.festa.nome)}.</b> Nel ricettario: ${S.festa.ricette.map(r=>`<a href="#ricetta/${esc(r.slug)}">${esc(r.titolo)}</a>`).join(", ")}.</div>`:"";
  mostra(`${festa}
+  ${boxRete()}
+  ${sosp?`<div class="riprendi"><button class="btn hot" type="button" data-riprendi>Riprendi: ${esc(sosp.r.titolo)}, passo ${(Math.min(sosp.r.passi.length,(+sosp.v.passo||0)+1))}</button><button class="link" type="button" data-lascia>Non serve</button></div>`:""}
   <h2 class="t">Cosa cuciniamo?</h2>
   <div class="scelte"><button class="btn" data-v="archivio" type="button">Tutte le ricette</button><button class="btn alt" data-v="proponi" type="button">Nonna, cosa preparo?</button><button class="btn alt" data-v="mappa" type="button">I luoghi</button></div>
-  ${S.ricette.length?"":`<p class="x muto">Il ricettario è vuoto o non raggiungibile. Riprova tra poco.</p>`}
+  ${luoghiNonna()}
+  ${S.ricette.length||S.rete==="errore"?"":`<p class="x muto">Il ricettario per ora è vuoto.</p>`}
   ${diStagione.length?`<h3 class="s">Di stagione · ${esc(NOMI_STAGIONE[st])}</h3><div class="lista">${diStagione.map(carta).join("")}</div>`:""}
   <p class="muto">Le ricette sono curate dalla redazione e ognuna ha le sue fonti. Quello che non è verificato è segnato.</p>`,
-  p=>p.querySelectorAll("button[data-v]").forEach(b=>b.onclick=()=>apri(b.dataset.v)))}
+  p=>{p.querySelectorAll("button[data-v]").forEach(b=>b.onclick=()=>apri(b.dataset.v));collegaRete(p);
+   const rp=p.querySelector("[data-riprendi]");if(rp)rp.onclick=()=>riprendiCucina(sosp);
+   const ls=p.querySelector("[data-lascia]");if(ls)ls.onclick=()=>{cancellaCucina(sosp.slug);vCasa()}})}
+
+/* ---------- «Dove va la nonna»: per chi non usa il 3D col dito (tastiera, lettore di schermo) e per chi vuole vederla al lavoro ---------- */
+// i luoghi che mondo.js conosce davvero (W.stazioni), nell'ordine della masseria; il gesto è quello del giro libero (AZ_GIRO di mondo.js)
+const LUOGHI_NONNA=[["tavola","Tavola","sprinkle"],["focolare","Focolare","stir"],["forno","Forno","oven"],["dispensa","Dispensa","touch"],["sala","Sala","plate"],["cantina","Cantina","pour"],["pozzo","Pozzo","water"],["orto","Orto","pick"],["uliveto","Uliveto","pick"],["belvedere","Belvedere","wait"]];
+function luoghiNonna(){const st=W&&W.stazioni?W.stazioni():[];const l=LUOGHI_NONNA.filter(x=>st.includes(x[0]));if(!l.length)return"";
+ return`<h3 class="s" id="h-luoghi">Dove va la nonna</h3><div class="luoghi" role="group" aria-labelledby="h-luoghi">${l.map(([k,n])=>`<button class="cat" type="button" data-luogo="${k}">${n}</button>`).join("")}</div>`}
+// un solo ascolto sul pannello: i bottoni dei luoghi nascono a ogni disegno della Casa
+$("#pannello").addEventListener("click",e=>{const b=e.target.closest("button[data-luogo]");if(!b||!W)return;
+ const k=b.dataset.luogo,x=LUOGHI_NONNA.find(l=>l[0]===k);Nonna.attivita();W.goTo(k,x[2]);if(W.lookCam)W.lookCam();
+ const f=DIALOGHI.giro&&DIALOGHI.giro[k];if(f)Nonna.say(f[Math.floor(Math.random()*f.length)],{stato:"Interazione",perche:"va a "+k});
+ window.Suoni&&Suoni.effetto("tocco")});
 
 /* =========================================================
    ARCHIVIO CON FILTRI (nome, categoria, stagione, festività, tempo, difficoltà, tradizione)
    ========================================================= */
-function filtra(){const f=S.filtri,q=f.q.trim().toLowerCase();
+/** minuscolo e senza accenti: «cèci» e «ceci», «Pèsce» e «pesce» sono la stessa cosa per chi cerca */
+const senzaAccenti=t=>String(t==null?"":t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+/** il testo in cui si cerca: nome, nome in dialetto, descrizione e ingredienti (calcolato una volta per ricetta) */
+const paglia=r=>r._p||(r._p=senzaAccenti([r.titolo,r.titolo_dialetto,r.descrizione,...(r.ingredienti||[]).map(i=>i.nome)].filter(Boolean).join(" ")));
+function filtra(){const f=S.filtri,parole=senzaAccenti(f.q).split(/\s+/).filter(Boolean);
  return S.ricette.filter(r=>{
-  if(q&&!(r.titolo+" "+(r.titolo_dialetto||"")+" "+(r.descrizione||"")).toLowerCase().includes(q))return false;
+  if(parole.length){const h=paglia(r);if(!parole.every(w=>h.includes(w)))return false}
   if(f.categoria&&r.categoria!==f.categoria)return false;
   if(f.classificazione&&r.classificazione!==f.classificazione)return false;
   if(f.stagione&&!(r.stagioni||[]).includes(f.stagione))return false;
@@ -179,9 +251,12 @@ function filtra(){const f=S.filtri,q=f.q.trim().toLowerCase();
   if(f.tempo){const m=minuti(r)+(r.tempo_attesa||0);if(f.tempo==="30"&&m>30)return false;if(f.tempo==="60"&&m>60)return false;if(f.tempo==="lungo"&&m<=60)return false}
   return true})}
 const FILTRI_VUOTI=()=>({q:"",categoria:"",classificazione:"",stagione:"",festivita:"",tempo:"",difficolta:""});
+const NOMI_TEMPI={"30":"Fino a 30 minuti","60":"Fino a un'ora","lungo":"Più di un'ora"};
 /** Il ricettario: ricerca, una riga di categorie che scorre, gli altri filtri dietro un tasto, la lista.
     Toccare una categoria o un filtro aggiorna solo la lista: la riga delle categorie non torna all'inizio. */
 function vArchivio(){const f=S.filtri;
+ // ricettario non raggiunto: non è «nessun risultato», è un'altra cosa, e va detto
+ if(S.rete==="errore"&&!S.ricette.length){mostra(`<div class="testa-lista"><h2 class="t">Il ricettario</h2></div>${boxRete()}`,collegaRete);return}
  const conta={};S.ricette.forEach(r=>{conta[r.categoria]=(conta[r.categoria]||0)+1});
  const cats=S.categorie.filter(c=>conta[c.slug]);
  const feste={};S.ricette.forEach(r=>(r.festivita||[]).forEach(x=>feste[x.chiave]=x.nome));
@@ -189,21 +264,26 @@ function vArchivio(){const f=S.filtri;
  const gruppo=(k,titolo,lista)=>lista.length?`<div class="gruppo" role="group" aria-label="${esc(titolo)}"><span class="g-t">${esc(titolo)}</span><div class="chips">${lista.map(([v,t])=>`<button class="cat" type="button" data-f="${k}" data-v="${esc(v)}" aria-pressed="${f[k]===String(v)}">${esc(t)}</button>`).join("")}</div></div>`:"";
  const chip=(slug,nome,n)=>`<button class="cat" type="button" data-c="${esc(slug)}" aria-pressed="${f.categoria===slug}">${esc(nome)} <b>${n}</b></button>`;
  mostra(`<div class="testa-lista"><h2 class="t">Il ricettario</h2><span class="muto" id="quante" aria-live="polite"></span></div>
-  <div class="cerca-riga"><input class="campo" id="cerca" type="search" placeholder="Cerca per nome" value="${esc(f.q)}" aria-label="Cerca una ricetta per nome">
+  ${boxRete()}
+  <div class="cerca-riga"><input class="campo" id="cerca" type="search" placeholder="Cerca per nome o ingrediente" value="${esc(f.q)}" aria-label="Cerca una ricetta per nome o per ingrediente">
    <button class="btn alt sm" id="apriFiltri" type="button" aria-controls="filtri" aria-expanded="${!!S.filtriAperti}"></button></div>
   <div class="categorie" role="group" aria-label="Categorie">${chip("","Tutte",S.ricette.length)}${cats.map(c=>chip(c.slug,c.nome,conta[c.slug])).join("")}</div>
   <div class="filtri" id="filtri"${S.filtriAperti?"":" hidden"}>
    ${gruppo("classificazione","Tradizione",[["tradizionale","Tradizionale"],["variante","Variante"],["moderna","Moderna"]])}
    ${gruppo("stagione","Stagione",Object.entries(NOMI_STAGIONE))}
    ${gruppo("festivita","Festa",Object.entries(feste))}
-   ${gruppo("tempo","Tempo",[["30","Fino a 30 minuti"],["60","Fino a un'ora"],["lungo","Più di un'ora"]])}
+   ${gruppo("tempo","Tempo",Object.entries(NOMI_TEMPI))}
    ${gruppo("difficolta","Difficoltà",[["1","Facile"],["2","Media"],["3","Impegnativa"]])}
    <button class="btn alt sm" id="azzera" type="button">Togli i filtri</button>
   </div>
   <div class="lista" id="risultati"></div>`,p=>{
   const bf=p.querySelector("#apriFiltri"),box=p.querySelector("#filtri");
+  // nessun risultato: dice che cosa è attivo e offre di toglierlo
+  const vuoti=()=>{const c=S.categorie.find(x=>x.slug===f.categoria),att=[f.q.trim()?"«"+f.q.trim()+"»":"",c?c.nome:f.categoria,NOMI_CLASSE[f.classificazione],NOMI_STAGIONE[f.stagione],feste[f.festivita],NOMI_TEMPI[f.tempo],f.difficolta?NOMI_DIFF[f.difficolta]:""].filter(Boolean);
+   return`<div class="vuoto"><p class="x muto">Nessuna ricetta con questi filtri.</p>${att.length?`<p class="x muto">Hai scelto: ${att.map(a=>`<span class="badge">${esc(a)}</span>`).join(" ")}</p>`:""}<button class="btn alt sm" type="button" data-togli>Togli i filtri</button></div>`};
   const aggiorna=()=>{const l=filtra(),el=p.querySelector("#risultati");
-   el.innerHTML=l.length?l.map(carta).join(""):`<p class="x muto">Nessuna ricetta con questi filtri.</p>`;collegaCarte(el);
+   el.innerHTML=l.length?l.map(carta).join(""):vuoti();collegaCarte(el);
+   const tg=el.querySelector("[data-togli]");if(tg)tg.onclick=()=>{S.filtri=FILTRI_VUOTI();vArchivio();const c=$("#cerca");if(c)c.focus({preventScroll:true})};
    p.querySelector("#quante").textContent=l.length===1?"1 ricetta":l.length+" ricette";
    const altri=["classificazione","stagione","festivita","tempo","difficolta"].filter(k=>f[k]).length;
    bf.textContent=altri?"Filtri · "+altri:"Filtri";bf.classList.toggle("attivo",!!altri);
@@ -214,7 +294,7 @@ function vArchivio(){const f=S.filtri;
   bf.onclick=()=>{S.filtriAperti=!S.filtriAperti;box.hidden=!S.filtriAperti;bf.setAttribute("aria-expanded",S.filtriAperti)};
   p.querySelectorAll(".cat[data-f]").forEach(c=>c.onclick=()=>{const k=c.dataset.f;f[k]=f[k]===c.dataset.v?"":c.dataset.v;aggiorna();window.Suoni&&Suoni.effetto("tocco")});
   p.querySelector("#azzera").onclick=()=>{S.filtri=FILTRI_VUOTI();vArchivio()};
-  aggiorna();
+  aggiorna();collegaRete(p);
   const scelta=p.querySelector('.cat[data-c][aria-pressed="true"]');if(scelta&&scelta.dataset.c)scelta.scrollIntoView({block:"nearest",inline:"center"})})}
 
 /* =========================================================
@@ -229,7 +309,8 @@ const fonte=fo=>`<li>${sicuro(fo.url)?`<a href="${esc(fo.url)}" target="_blank" 
     indice che resta in vista mentre si scorre (Ingredienti, Procedimento, Storia, Fonti). Porzioni, preferita e
     salvata si aggiornano sul posto, senza ridisegnare la scheda: chi legge non perde il punto. */
 function vRicetta(){const r=rec();if(!r)return apri("archivio");
- if(S.serv==null||S._servPer!==r.slug){S.serv=r.porzioni||4;S._servPer=r.slug;S.got={}}
+ if(S.serv==null||S._servPer!==r.slug){S.serv=r.porzioni||4;S._servPer=r.slug;S.got={};
+  const sv=leggiCucina(r.slug);if(sv){S.got=sv.got||{};if(sv.serv)S.serv=sv.serv}} // ingredienti già spuntati e porzioni di prima
  const pref=S.mio.preferite.includes(r.slug),salv=S.mio.salvate.includes(r.slug);
  const ter=(r.territori||[]).map(t=>`${esc(t.comune||t.localita||t.provincia)}${t.legame?` <span class="muto">(${esc(t.legame.replace("_"," "))})</span>`:""}`).join(", ");
  const feste=(r.festivita||[]).map(x=>esc(x.nome)).join(", ");
@@ -274,9 +355,9 @@ function vRicetta(){const r=rec();if(!r)return apri("archivio");
   dosi();
   p.querySelector("#indietro").onclick=()=>apri("archivio");
   p.querySelector("#cucina").onclick=()=>avviaCucina();
-  p.querySelector("#meno").onclick=()=>{S.serv=Math.max(1,S.serv-1);dosi()};
-  p.querySelector("#piu").onclick=()=>{S.serv=Math.min(40,S.serv+1);dosi()};
-  p.querySelectorAll(".ingr button").forEach(b=>b.onclick=()=>{const k=b.dataset.k;S.got[k]=!S.got[k];b.setAttribute("aria-pressed",!!S.got[k]);window.Suoni&&Suoni.effetto("tocco")});
+  p.querySelector("#meno").onclick=()=>{S.serv=Math.max(1,S.serv-1);dosi();scriviCucina(r.slug,{serv:S.serv,got:S.got})};
+  p.querySelector("#piu").onclick=()=>{S.serv=Math.min(40,S.serv+1);dosi();scriviCucina(r.slug,{serv:S.serv,got:S.got})};
+  p.querySelectorAll(".ingr button").forEach(b=>b.onclick=()=>{const k=b.dataset.k;S.got[k]=!S.got[k];b.setAttribute("aria-pressed",!!S.got[k]);window.Suoni&&Suoni.effetto("tocco");scriviCucina(r.slug,{serv:S.serv,got:S.got})});
   const tasto=(id,stato,lista)=>{const b=p.querySelector(id);b.onclick=async()=>{await segna(r.slug,stato,!S.mio[lista].includes(r.slug));b.setAttribute("aria-pressed",S.mio[lista].includes(r.slug))}};
   tasto("#pref","preferita","preferite");tasto("#salv","salvata","salvate");
   p.querySelector("#cond").onclick=()=>condividi(r);
@@ -300,31 +381,72 @@ async function condividi(r){const url=location.origin+location.pathname+"#ricett
 /* =========================================================
    CUCINA PASSO PASSO
    ========================================================= */
-function avviaCucina(){const r=rec();if(!r||!(r.passi||[]).length)return;S.passo=0;Nonna.vai("Cucina","inizia a cucinare");S.vista="cucina";
+function avviaCucina(){const r=rec();if(!r||!(r.passi||[]).length)return;S.passo=0;scriviCucina(r.slug,{cucina:true,passo:0,serv:S.serv,got:S.got});Nonna.vai("Cucina","inizia a cucinare");S.vista="cucina";
  Nonna.say(DIALOGHI.cucina.inizio,{stato:"Spiegazione",perche:"inizio cucina"});apri("cucina")}
 /** Cucina passo passo: Indietro e Avanti stanno sempre in fondo al pannello, anche quando è ridotto. */
 function vCucina(){const r=rec();if(!r)return apri("archivio");const ps=r.passi||[],i=S.passo,p=ps[i];if(!p)return apri("fine");
  const ultimo=i===ps.length-1;
- mostra(`<div class="cucina-testa"><div class="t"><p class="eyebrow">Passo ${i+1} di ${ps.length}${DOVE[p.luogo]?" · "+esc(DOVE[p.luogo]):""}</p><p class="cucina-titolo">${esc(r.titolo)}</p></div><button class="btn alt sm" id="aiuto" type="button">Fammi vedere</button><button class="btn alt sm" id="esci" type="button">Esci</button></div>
+ scriviCucina(r.slug,{cucina:true,passo:i,serv:S.serv,got:S.got});richiediSchermo();
+ mostra(`<div class="cucina-testa"><div class="t"><p class="eyebrow">Passo ${i+1} di ${ps.length}${DOVE[p.luogo]?" · "+esc(DOVE[p.luogo]):""}</p><p class="cucina-titolo">${esc(r.titolo)}</p></div><button class="btn alt sm" id="aiuto" type="button" title="La nonna ti rifà vedere il gesto di questo passo" aria-label="Fammi vedere: la nonna rifà il gesto di questo passo">Fammi vedere</button><button class="btn alt sm" id="esci" type="button">Esci</button></div>
   <div class="barra-passi" aria-hidden="true">${ps.map((_,k)=>`<i class="${k<i?"fatto":k===i?"ora":""}"></i>`).join("")}</div>
   <p class="passo">${esc(p.testo)}</p>
   ${p.nota?`<p class="nota-nonna">${esc(p.nota)}</p>`:""}
-  ${p.timer?`<div class="row"><span class="timer" id="timer"><span id="tt">${fmtTimer(p.timer)}</span><button class="btn sm" id="tgo" type="button">Avvia</button></span></div>`:""}
-  <div class="naviga"><button class="btn alt" id="prima" type="button"${i?"":" disabled"}>Indietro</button><button class="btn${ultimo?" hot":""}" id="dopo" type="button">${ultimo?"Servi in tavola":"Avanti"}</button></div>`,
+  ${p.timer?`<div class="row"><span class="timer" id="timer" role="group"><span id="tt">${fmtTimer(p.timer)}</span><button class="btn sm" id="tgo" type="button">Avvia</button><button class="btn alt sm" id="tzero" type="button" hidden>Azzera</button></span><span class="muto">${esc(fmtSec(p.timer))}</span></div>`:""}
+  <div class="naviga"><button class="btn alt" id="prima" type="button" title="Passo precedente (freccia sinistra)" aria-keyshortcuts="ArrowLeft"${i?"":" disabled"}>Indietro</button><button class="btn${ultimo?" hot":""}" id="dopo" type="button" title="${ultimo?"Finisci la ricetta":"Passo successivo (freccia destra)"}" aria-keyshortcuts="ArrowRight">${ultimo?"Servi in tavola":"Avanti"}</button></div>`,
  el=>{el.querySelector("#esci").onclick=()=>{fermaTimer();Nonna.vai("AttivitaQuotidiana","esce dalla cucina");apri("ricetta")};
   el.querySelector("#prima").onclick=()=>{fermaTimer();S.passo=Math.max(0,i-1);vCucina()};
   el.querySelector("#dopo").onclick=()=>{fermaTimer();if(ultimo){W&&W.goTo("sala","plate");apri("fine")}else{S.passo=i+1;vCucina()}};
   el.querySelector("#aiuto").onclick=()=>{W&&W.boost();Nonna.say(DIALOGHI.cucina.aiuto[Math.floor(Math.random()*DIALOGHI.cucina.aiuto.length)],{stato:"Spiegazione"})};
-  const tg=el.querySelector("#tgo");if(tg)tg.onclick=()=>avviaTimer(p.timer)});
+  const tg=el.querySelector("#tgo");if(tg){tg.onclick=()=>timerTocco(p.timer);el.querySelector("#tzero").onclick=()=>azzeraTimer(p.timer)}});
  if(W&&p.luogo)W.goTo(p.luogo,p.azione||"wait");
  if(p.azione==="fry"&&window.Suoni)Suoni.effetto("sfrigolio");
  if(i>0&&p.nota)Nonna.say(p.nota,{stato:"Spiegazione",perche:"passo "+(i+1)})}
 
-const fmtTimer=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
-function avviaTimer(sec){fermaTimer();let rest=sec;const t=$("#tt");S.timer=setInterval(()=>{rest--;if(t)t.textContent=fmtTimer(Math.max(0,rest));
- if(rest<=0){fermaTimer();const el=$("#timer");el&&el.classList.add("ring");window.Suoni&&Suoni.effetto("timer");Nonna.say(DIALOGHI.cucina.timer,{stato:"Spiegazione"})}},1000);const b=$("#tgo");if(b)b.disabled=true}
-function fermaTimer(){clearInterval(S.timer);S.timer=null}
+/** il tempo che resta, leggibile: sotto l'ora «12:30», da un'ora in su «2 h 00 min» (i secondi, su una cottura lunga, sono rumore) */
+function fmtTimer(s){s=Math.max(0,Math.ceil(s));if(s>=3600){const m=Math.ceil(s/60);return Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min"}
+ return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
+/** Il timer conta con l'orologio (Date.now), non con i colpi dell'intervallo: se la scheda va in secondo piano e il browser
+    rallenta, il tempo non si sbaglia. S.tm = {tot, resta (secondi, quando è fermo), fine (ms, quando corre), stato: ferma|corre|pausa|finito} */
+function timerTocco(tot){const m=S.tm;
+ if(m&&m.stato==="corre")pausaTimer();else if(m&&m.stato==="pausa")riprendiTimer();else avviaTimer(tot)}
+function mostraTimer(){const m=S.tm,t=$("#tt"),b=$("#tgo"),z=$("#tzero"),box=$("#timer");if(!m||!t)return;
+ const resta=m.stato==="corre"?(m.fine-Date.now())/1000:m.resta;
+ t.textContent=fmtTimer(resta);
+ if(b){b.textContent={ferma:"Avvia",corre:"Pausa",pausa:"Riprendi",finito:"Rifai"}[m.stato];b.disabled=false}
+ if(z)z.hidden=m.stato==="ferma";
+ if(box){box.classList.toggle("ring",m.stato==="finito");box.setAttribute("aria-label","Timer di "+fmtSec(m.tot)+": "+(m.stato==="finito"?"finito":m.stato==="corre"?"in corso":m.stato==="pausa"?"in pausa":"fermo"))}}
+function avviaTimer(sec){fermaTimer();S.tm={tot:sec,resta:sec,fine:Date.now()+sec*1000,stato:"corre"};conta();mostraTimer()}
+function pausaTimer(){const m=S.tm;if(!m||m.stato!=="corre")return;m.resta=Math.max(0,(m.fine-Date.now())/1000);m.stato="pausa";clearInterval(S.timer);S.timer=null;mostraTimer()}
+function riprendiTimer(){const m=S.tm;if(!m||m.stato!=="pausa")return;m.fine=Date.now()+m.resta*1000;m.stato="corre";conta();mostraTimer()}
+function azzeraTimer(sec){fermaTimer();S.tm={tot:sec,resta:sec,fine:0,stato:"ferma"};mostraTimer()}
+function conta(){clearInterval(S.timer);S.timer=setInterval(()=>{const m=S.tm;if(!m||m.stato!=="corre")return fermaTimer();
+ if(m.fine-Date.now()<=0){clearInterval(S.timer);S.timer=null;m.resta=0;m.stato="finito";mostraTimer();suonaTimer()}else mostraTimer()},250)}
+/** fine del timer: il suono del gioco (se i suoni sono accesi), un colpo di vibrazione dove c'è, e la nonna lo dice */
+function suonaTimer(){window.Suoni&&Suoni.effetto("timer");try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}
+ Nonna.say(DIALOGHI.cucina.timer,{stato:"Spiegazione"})}
+function fermaTimer(){clearInterval(S.timer);S.timer=null;S.tm=null}
+
+/* --- lo schermo resta acceso mentre si cucina (con le mani sporche non si tocca il telefono), dove il browser lo permette --- */
+let schermo=null,schermoVoluto=false,schermoChiesto=false;
+async function richiediSchermo(){schermoVoluto=true;if(schermo||schermoChiesto||!navigator.wakeLock||document.hidden)return;
+ schermoChiesto=true; // una sola richiesta alla volta: a ogni passo si richiama, e due richieste insieme lascerebbero uno schermo acceso per sempre
+ try{const l=await navigator.wakeLock.request("screen");
+  if(!schermoVoluto||document.hidden){l.release().catch(()=>{});return} // nel frattempo si è usciti dalla cucina
+  schermo=l;l.addEventListener("release",()=>{if(schermo===l)schermo=null})}catch(e){}finally{schermoChiesto=false}}
+function rilasciaSchermo(){schermoVoluto=false;const l=schermo;schermo=null;if(l)l.release().catch(()=>{})}
+// a scheda nascosta il browser lo toglie da solo: lo rilascio io e lo richiedo al ritorno
+document.addEventListener("visibilitychange",()=>{if(document.hidden)rilasciaSchermoSenzaVoglia();else if(S.vista==="cucina")richiediSchermo()});
+function rilasciaSchermoSenzaVoglia(){const l=schermo;schermo=null;if(l)l.release().catch(()=>{})}
+
+/* --- frecce della tastiera in cucina: sinistra indietro, destra avanti (non finisce la ricetta da sola) --- */
+addEventListener("keydown",e=>{if(S.vista!=="cucina"||e.repeat||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+ if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;
+ const t=e.target;if(t&&t.closest&&(t.closest("input,select,textarea,[contenteditable],#bordo,#grip")||t.isContentEditable))return;
+ const b=$(e.key==="ArrowLeft"?"#prima":"#dopo");if(!b||b.disabled)return;
+ if(e.key==="ArrowRight"&&b.classList.contains("hot"))return;
+ e.preventDefault();b.click()});
 function vFine(){const r=rec();if(!r)return apri("casa");
+ rilasciaSchermo();cancellaCucina(r.slug);
  mostra(`<h2 class="t">${esc(r.titolo)} è pronta!</h2><p class="nota-nonna">${esc(r.frase_fine||DIALOGHI.cucina.fine)}</p>
   <p class="muto">L'ho segnata nel tuo quaderno${S.account?"":" (su questo dispositivo)"}.</p>
   <div class="azioni"><button class="btn" id="altra" type="button">Un'altra ricetta</button><button class="btn alt" id="scheda" type="button">Torna alla scheda</button><button class="btn alt" id="cond" type="button">Condividi</button></div>`,
@@ -390,9 +512,10 @@ function vImpostazioni(){const a=window.Suoni?Suoni.stato():{canali:{}};const c=
   ${canale("voce","Voce della nonna",a.voceDisponibile?"Legge il fumetto con la voce italiana del dispositivo. La voce registrata non è ancora attiva.":"Questo dispositivo non ha una voce italiana: resta il fumetto.")}
   <h3 class="s">Grafica</h3>
   <div class="azioni">${[["auto","Automatica"],["piena","Piena"],["leggera","Leggera"]].map(([k,t])=>`<button class="btn alt sm" type="button" data-q="${k}" aria-pressed="${PREF.qualita===k}">${t}</button>`).join("")}</div>
-  <p class="muto">Ora: ${QUALITA==="piena"?"piena (ombre e modelli 3D)":"leggera (meno effetti, consuma meno batteria)"}. Il cambio vale dal prossimo avvio.</p>
+  <p class="muto">Ora: ${QUALITA==="piena"?"piena (ombre e modelli 3D)":"leggera (meno effetti, consuma meno batteria)"}. Il cambio vale dal prossimo avvio del gioco.</p>
   <h3 class="s">Movimento</h3>
   <div class="azioni">${[["auto","Come il dispositivo"],["ridotto","Ridotto"],["normale","Normale"]].map(([k,t])=>`<button class="btn alt sm" type="button" data-m="${k}" aria-pressed="${PREF.movimento===k}">${t}</button>`).join("")}</div>
+  <p class="muto">Anche questo vale dal prossimo avvio del gioco.</p>
   <h3 class="s">La masseria oggi</h3>
   <p class="x">${esc(NOMI_STAGIONE[S.stagione])}, ${esc(NOMI_TEMPO[S.tempo])}${S.festa?", "+esc(S.festa.nome):""}. <span class="muto">Il tempo è inventato dal gioco, non è il meteo vero.</span></p>
   ${S.redazione?`<h3 class="s">Redazione</h3><p class="x"><a class="btn alt sm" href="redazione.html">Apri la redazione del ricettario</a></p>`:""}
@@ -402,8 +525,10 @@ function vImpostazioni(){const a=window.Suoni?Suoni.stato():{canali:{}};const c=
   p.querySelectorAll("[data-mus]").forEach(b=>b.onclick=()=>{Suoni.imposta("musica",{on:true,modo:b.dataset.mus});vImpostazioni();aggiornaAudioChip()});
   p.querySelector("#upBtn").onclick=()=>p.querySelector("#upFile").click();
   p.querySelector("#upFile").onchange=e=>{const f=e.target.files[0];if(f){Suoni.caricaFile(f);aggiornaAudioChip();vImpostazioni()}};
-  p.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{PREF.qualita=b.dataset.q;salvaPref();vImpostazioni();avviso("Vale dal prossimo avvio del gioco.")});
-  p.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{PREF.movimento=b.dataset.m;salvaPref();vImpostazioni();avviso("Vale dal prossimo avvio del gioco.")})})}
+  // la scelta si segna sul posto (la pagina non torna in cima) e l'avvertenza «dal prossimo avvio» sta già scritta sotto i tasti
+  const segnaScelta=b=>b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  p.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{PREF.qualita=b.dataset.q;salvaPref();segnaScelta(b)});
+  p.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{PREF.movimento=b.dataset.m;salvaPref();segnaScelta(b)})})}
 function aggiornaAudioChip(){if(!window.Suoni)return;const a=Suoni.stato(),c=a.canali;const n=["musica","ambiente","effetti","voce"].filter(k=>c[k].on).length;
  $("#mtxt").textContent=c.musica.on&&a.traccia?a.traccia:n?"Suoni":"Silenzio"}
 $("#btnAudio").onclick=()=>apri("impostazioni");
@@ -446,14 +571,17 @@ document.addEventListener("nonna:stato",e=>{if(e.detail.a!=="Interazione")etiche
    allarga dal bordo sinistro, misura ricordata in «nn-larghezza». «Solo nonna» chiude il pannello e inquadra la nonna.
    Il fumetto sta sopra la scena vicino alla testa della nonna (mondo.js dice dove con ctx.suTesta).
    ========================================================= */
-Nonna.elementi({bubble:$("#bubble"),say:$("#say"),pg:$("#pg")});
+Nonna.elementi({bubble:$("#bubble"),say:$("#say"),pg:$("#pg"),letto:$("#sayLetto")});
+// il tocco sul fumetto (anche sul tasto trasparente «avanti», che da tastiera si attiva con Invio e Spazio) fa andare avanti la nonna
 $("#bubble").onclick=()=>Nonna.salta();
-$("#bubble").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();Nonna.salta()}};
 const SH=$("#sheet"),GRIP=$("#grip"),BARRA=SH.querySelector(".barra"),BORDO=$("#bordo");
 // la stessa soglia è in stile.css (@media (min-width:600px)): da qui in su il pannello sta a destra
 const LARGO=matchMedia("(min-width:600px)");
-const STATI_PANNELLO={pieno:"ridotto",ridotto:"linea",linea:"pieno"},ORDINE=["linea","ridotto","pieno"],
- NOMI_PANNELLO={pieno:"Pannello a tutto schermo: tocca per ridurlo",ridotto:"Pannello a metà: tocca per nasconderlo",linea:"Pannello nascosto: tocca per aprirlo a tutto schermo"};
+// telefono girato (pannello a destra ma lo schermo è basso): il campo «Chiedi alla nonna» sta dietro il tasto «Chiedi»
+const CORTO=matchMedia("(min-width:600px) and (max-height:499px)");
+// il tocco sulla maniglia alterna metà e tutto schermo; da «linea» apre a metà. Per chiudere: trascinare, «Solo nonna», Esc (D-103)
+const STATI_PANNELLO={pieno:"ridotto",ridotto:"pieno",linea:"ridotto"},ORDINE=["linea","ridotto","pieno"],
+ NOMI_PANNELLO={pieno:"Pannello a tutto schermo: tocca per ridurlo a metà",ridotto:"Pannello a metà: tocca per aprirlo a tutto schermo",linea:"Pannello chiuso: tocca per aprirlo a metà"};
 /** avvisa mondo.js (centro della vista) e il fumetto che il pannello ha cambiato misura; per tutta la durata
     dell'animazione dell'altezza, un avviso a fotogramma */
 let seguiFino=0;
@@ -472,7 +600,19 @@ GRIP.onclick=()=>{if(DR.appena)return;statoPannello(STATI_PANNELLO[SH.dataset.st
 GRIP.onkeydown=e=>{const k=ORDINE.indexOf(SH.dataset.stato);
  if(e.key==="ArrowUp"&&k<2){e.preventDefault();statoPannello(ORDINE[k+1])}else if(e.key==="ArrowDown"&&k>0){e.preventDefault();statoPannello(ORDINE[k-1])}};
 // «Chiedi»: sul telefono apre il pannello pieno con il campo pronto; su tablet e PC il campo è sempre in vista
-$("#chiedi").onclick=()=>{statoPannello(LARGO.matches?(SH.dataset.stato==="linea"?"ridotto":SH.dataset.stato):"pieno");$("#q").focus()};
+function chiediAperto(a){SH.classList.toggle("chiede",!!a);$("#chiedi").setAttribute("aria-expanded",!!a)}
+$("#chiedi").onclick=()=>{
+ if(CORTO.matches){const a=!SH.classList.contains("chiede");chiediAperto(a);if(a)$("#q").focus();return}
+ statoPannello(LARGO.matches?(SH.dataset.stato==="linea"?"ridotto":SH.dataset.stato):"pieno");$("#q").focus()};
+// spedita la domanda, nel telefono girato il campo si richiude (la risposta è nel fumetto)
+$("#chat").addEventListener("submit",()=>{if(CORTO.matches)chiediAperto(false)});
+CORTO.addEventListener("change",()=>chiediAperto(false));
+// Esc: prima chiude il campo «Chiedi»; poi il pannello va a «linea» (come «Solo nonna», senza spostare la camera)
+addEventListener("keydown",e=>{if(e.key!=="Escape"||e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.target.type==="search"&&e.target.value)return; // Esc svuota la ricerca: lascio fare al browser
+ if(SH.classList.contains("chiede")){chiediAperto(false);$("#chiedi").focus();return}
+ if(SH.dataset.stato==="linea")return;
+ statoPannello("linea");if(LARGO.matches)$("#riapri").focus();else GRIP.focus()});
 $("#solonna").onclick=()=>{statoPannello("linea");if(W&&W.inquadra)W.inquadra();Nonna.attivita();if(LARGO.matches)$("#riapri").focus()};
 $("#riapri").onclick=()=>{statoPannello("ridotto");P().focus({preventScroll:true})};
 
@@ -530,7 +670,7 @@ function posaFumetto(passo){const st=SH.dataset.stato,lim=FU.lim||(FU.lim=limiti
  if(posto==="alto"&&W&&FU.ok&&FU.ty>lim.t+FU.h*.5&&FU.ty<lim.b&&FU.tx>lim.l&&FU.tx<lim.r)posto="testa";
  if(posto!==FU.posto){
   // a schermo intero il fumetto entra nel foglio, sopra le ricette (come prima); altrimenti sta sopra la scena
-  if(posto==="dentro")SH.insertBefore(FU.el,P());else if(FU.posto==="dentro"||!FU.posto)document.body.insertBefore(FU.el,SH);
+  if(posto==="dentro")SH.insertBefore(FU.el,P());else if(FU.posto==="dentro"||!FU.posto)SH.parentNode.insertBefore(FU.el,SH);
   FU.el.dataset.posto=posto;FU.posto=posto;FU.w=FU.el.offsetWidth;FU.h=FU.el.offsetHeight;passo=false}
  if(posto==="dentro"){FU.el.style.transform="";FU.el.style.maxWidth="";FU.mw=0;return}
  // non più largo della parte libera (tablet stretto con il pannello aperto); al cambio il ResizeObserver lo rimisura
@@ -572,7 +712,7 @@ async function avvia(){
   ambiente:{stagione:S.stagione,tempo:S.tempo,festa:null},
   tick:dt=>Nonna.tick(dt),staParlando:()=>Nonna.staParlando(),boccaAperta:()=>Nonna.boccaAperta(),inCucina:()=>S.vista==="cucina",
   toccoNonna:()=>Nonna.tocco(),suGiro:k=>Nonna.suGiro(k),suTesta,
-  hud:h=>{$("#ptxt").textContent=`${h.nome} · ${h.ora} · ${h.vento}`;$("#pdot").style.background=h.fase==="notte"?"#9fb4ff":h.fase==="giorno"?"#f4c20d":"#f07b45";window.Suoni&&Suoni.mondo({fase:h.fase,tempo:S.tempo})},
+  hud:h=>{hudFase(h);$("#pdot").style.background=h.fase==="notte"?"#9fb4ff":h.fase==="giorno"?"#f4c20d":"#f07b45";window.Suoni&&Suoni.mondo({fase:h.fase,tempo:S.tempo})},
   ogniTanto:()=>{}})}catch(e){W=null}}
  if(!W){const l=$("#load");if(l){l.innerHTML="La masseria 3D non si apre su questo dispositivo.<small>Il ricettario funziona lo stesso.</small>";setTimeout(()=>l.classList.add("gone"),2500)}}
  if(W){$("#phase").onclick=()=>W.avanzaFase();if(CALMO)W.giro(false)}
@@ -586,6 +726,14 @@ async function avvia(){
  aggiornaAudioChip();
  daIndirizzo();
  if(S.vista!=="ricetta")Nonna.saluto({stagione:S.stagione,tempo:S.tempo==="sereno"?null:S.tempo,festa:S.festa})}
+// il chip della fase: «Giorno · 13:50» (nel telefono basta questo); il vento sta in #pvento (si vede da 600 px in su) e tutto, con stagione e
+// tempo, nel nome per il lettore di schermo e nel title. Il nome si riscrive solo quando cambia, non a ogni minuto del gioco
+let hudChiave="";
+function hudFase(h){const t=`${h.nome} · ${h.ora}`,v=` · ${h.vento}`,P1=$("#pnome"),P2=$("#pvento");
+ if(P1.textContent!==t)P1.textContent=t;if(P2.textContent!==v)P2.textContent=v;
+ const k=h.nome+"|"+h.vento;if(k!==hudChiave){hudChiave=k;
+  const d=`Fai passare il tempo. Ora è ${h.nome.toLowerCase()}, vento di ${h.vento}. ${NOMI_STAGIONE[S.stagione]}, ${NOMI_TEMPO[S.tempo]}.`;
+  $("#phase").setAttribute("aria-label",d);$("#phase").title=d}}
 // per le prove automatiche: lo stato in sola lettura
 window.NinettaProva={stato:()=>({vista:S.vista,slug:S.slug,ricette:S.ricette.length,account:S.account,nonna:Nonna.stato(),qualita:QUALITA,stagione:S.stagione,tempo:S.tempo,festa:S.festa&&S.festa.chiave}),storia:()=>Nonna.storia()};
 avvia();

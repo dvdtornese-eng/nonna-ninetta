@@ -28,6 +28,11 @@ const NONNA_ISTRUZIONI = "Sei Nonna Ninetta, nonna cuoca del Salento che vive in
     . "Se ti chiedono se sei una persona o un programma, rispondi con sincerità che sei un personaggio del gioco e che le risposte le scrive un'intelligenza artificiale.";
 const NONNA_LIMITE_MINUTO = 6;
 const NONNA_LIMITE_GIORNO = 80;
+// tetto di tutto il gioco in 24 ore, per tutti gli utenti insieme: protegge la quota gratuita dell'IA, che è una sola
+// (D-104; il numero è una scelta prudente, da rivedere guardando il consumo vero della quota)
+const NONNA_LIMITE_GLOBALE_GIORNO = 300;
+// secondi che si aspetta ogni modello: due modelli in fila fanno al massimo ~40 s (prima 45 s × 2)
+const NONNA_ATTESA_IA = 20;
 
 $u = utente_corrente();
 if ($u === null) {
@@ -48,6 +53,10 @@ ia_controlla_richiesta();                       // origine e token CSRF
 if (!$attiva) {
     ia_json_err(503, 'L\'IA del portale non è configurata.');
 }
+// La sessione si tiene aperta (e bloccata) finché lo script non la chiude: aspettando l'IA per decine di secondi ogni
+// altra richiesta della stessa persona (ricettario, salvataggi) resterebbe in coda. Utente e token sono già letti:
+// da qui in poi la sessione non serve più.
+session_write_close();
 
 /** Testo pulito dai caratteri di controllo e tagliato a $max caratteri. */
 function nonna_testo(mixed $v, int $max): string
@@ -90,11 +99,15 @@ if (ia_eventi_recenti($db, $chiave, 60) >= NONNA_LIMITE_MINUTO
     || ia_eventi_recenti($db, $chiave, 86400) >= NONNA_LIMITE_GIORNO) {
     ia_json_err(429, 'Troppe domande in poco tempo.');
 }
+// tetto globale: tutte le domande del gioco nelle ultime 24 ore (le chiavi «nonna:<utente>» di eventi_limite)
+if ((int) ia_q($db, "SELECT COUNT(*) FROM eventi_limite WHERE chiave LIKE 'nonna:%' AND ts > ?", [time() - 86400])->fetchColumn() >= NONNA_LIMITE_GLOBALE_GIORNO) {
+    ia_json_err(429, 'La nonna oggi ha risposto a tante domande ed è un po\' stanca: riprova domani, beddhu meu.');
+}
 ia_registra_evento($db, $chiave);
 
 $cfg['istruzioni'] = NONNA_ISTRUZIONI;
 $cfg['max_token_risposta'] = 4096; // margine per il ragionamento del modello: la risposta resta corta per le istruzioni
-$cfg['timeout'] = 45;
+$cfg['timeout'] = NONNA_ATTESA_IA;
 
 try {
     $esito = ia_chiama_ia($cfg, $storia);

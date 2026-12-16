@@ -38,6 +38,38 @@ function nn_controlla_post(): void
     }
 }
 
+/**
+ * Risposta JSON con ETag, solo per «tutte» (centinaia di KB rifatti a ogni apertura del gioco). L'impronta è quella del
+ * contenuto intero: cambia se cambia una ricetta, un'immagine, una fonte, ma anche se cambia l'account o la stagione
+ * (la risposta dice «account» e «redazione»). Se il browser la rimanda in If-None-Match si risponde 304 senza corpo.
+ * Cache-Control «private, no-cache»: il browser tiene la copia ma la fa sempre confermare, e una cache condivisa non
+ * la tiene. L'ETag è «debole» (W/) e si confronta senza i suffissi che alcuni server aggiungono comprimendo (-gzip).
+ * Il fetch del gioco (leggi() in gioco.js) non cambia: il browser aggiunge If-None-Match da solo e, su 304, consegna
+ * al gioco la copia che ha, con stato 200.
+ */
+function nn_rispondi_con_etag(array $dati): never
+{
+    $json = json_encode($dati, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $etag = 'W/"' . substr(sha1($json), 0, 32) . '"';
+    intestazioni_sicurezza();
+    header_remove('Pragma');
+    header_remove('Expires');
+    header('Cache-Control: private, no-cache');
+    header('Vary: Cookie');
+    header('ETag: ' . $etag);
+    $chiesti = preg_split('/\s*,\s*/', trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''))) ?: [];
+    foreach ($chiesti as $c) {
+        if (preg_replace('/-(gzip|br|deflate)"$/', '"', preg_replace('/^W\//', '', $c)) === substr($etag, 2)) {
+            http_response_code(304);
+            exit;
+        }
+    }
+    http_response_code(200);
+    header('Content-Type: application/json; charset=utf-8');
+    echo $json;
+    exit;
+}
+
 function nn_stagione_oggi(): string
 {
     $m = (int) date('n');
@@ -60,8 +92,8 @@ try {
             case 'tutte':
                 // Tutte le schede pubblicate in una volta: il gioco le tiene in memoria per cucinare senza attese.
                 $schede = array_values(array_filter(array_map(fn ($r) => nn_scheda($r['slug'], null), nn_elenco([]))));
-                rispondi_json(['ok' => true, 'ricette' => $schede, 'categorie' => nn_categorie(), 'stagione_oggi' => nn_stagione_oggi(),
-                               'account' => $u !== null, 'redazione' => nn_e_redazione($u)]);
+                nn_rispondi_con_etag(['ok' => true, 'ricette' => $schede, 'categorie' => nn_categorie(), 'stagione_oggi' => nn_stagione_oggi(),
+                                      'account' => $u !== null, 'redazione' => nn_e_redazione($u)]);
             case 'categorie':
                 rispondi_json(['ok' => true, 'categorie' => nn_categorie()]);
             case 'ingredienti':
@@ -114,10 +146,12 @@ try {
                 if (!$r) rispondi_json(['ok' => false, 'errore' => 'Ricetta non trovata.'], 404);
                 rispondi_json(['ok' => true, 'ricetta' => $r]);
             case 'red.salva_ricetta':
+                // un corpo come {"ricetta":"x"} non è una ricetta: errore chiaro (422) e non un TypeError
+                if (!is_array($d['ricetta'] ?? null)) nn_errore('La ricetta non è nel formato giusto.');
                 $pdo = db();
                 $pdo->beginTransaction();
                 try {
-                    $id = nn_salva_ricetta($d['ricetta'] ?? [], $u, nn_testo($d['nota'] ?? '', 300));
+                    $id = nn_salva_ricetta($d['ricetta'], $u, nn_testo($d['nota'] ?? '', 300));
                     $pdo->commit();
                 } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
                 rispondi_json(['ok' => true, 'id' => $id, 'slug' => db_uno('SELECT slug FROM nn_ricette WHERE id = ?', [$id])['slug']]);
@@ -169,7 +203,7 @@ try {
                        'sagne' => 'sagne-ncannulate', 'pasticciotto' => 'pasticciotto'];
             $fatte = 0;
             foreach (array_slice(is_array($d['fatte'] ?? null) ? $d['fatte'] : [], 0, 50) as $k) {
-                $slug = $vecchi[$k] ?? (is_string($k) ? nn_slug($k) : '');
+                $slug = is_string($k) ? ($vecchi[$k] ?? nn_slug($k)) : '';   // una voce che non è un testo si ignora (prima: TypeError)
                 $r = db_uno("SELECT id FROM nn_ricette WHERE slug = ? AND stato = 'pubblicata'", [$slug]);
                 if (!$r) continue;
                 db_esegui("INSERT OR IGNORE INTO nn_stato_utente (utente_id, ricetta_id, stato) VALUES (?, ?, 'preparata')", [$u['id'], $r['id']]);
@@ -180,4 +214,8 @@ try {
     rispondi_json(['ok' => false, 'errore' => 'Azione sconosciuta.'], 400);
 } catch (ErroreRicettario $e) {
     rispondi_json(['ok' => false, 'errore' => $e->getMessage()], 422);
+} catch (Throwable $e) {
+    // qualunque altro guasto (tipi sbagliati, database occupato…): i dettagli vanno nel registro del server, mai nella risposta
+    error_log('Nonna Ninetta, ricettario.php [' . $azione . ']: ' . get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+    rispondi_json(['ok' => false, 'errore' => 'Qualcosa non ha funzionato: riprova fra poco.'], 500);
 }
