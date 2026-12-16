@@ -1363,6 +1363,11 @@ const LUCE_FICO=`#if NUM_DIR_LIGHTS > 0
 function luceChioma(k,soloVerde){return `#if NUM_HEMI_LIGHTS > 0
  reflectedLight.indirectDiffuse+=diffuseColor.rgb*hemisphereLights[0].skyColor*(${k.toFixed(2)}*RECIPROCAL_PI)*${soloVerde?"FOGLIA(diffuseColor.rgb)":"1."};
  #endif`}
+// l'impostore dell'ulivo ha foglie e tronco nella stessa immagine: stessa luce dell'albero vero, CHIOMA_K sulle foglie e
+// CORTECCIA_K sul tronco, altrimenti al cambio fra pianta vera e impostore il tronco cambia colore
+function luceChiomaImp(){return `#if NUM_HEMI_LIGHTS > 0
+ reflectedLight.indirectDiffuse+=diffuseColor.rgb*hemisphereLights[0].skyColor*(RECIPROCAL_PI*mix(${CORTECCIA_K.toFixed(2)},${CHIOMA_K.toFixed(2)},FOGLIA(diffuseColor.rgb)));
+ #endif`}
 function traslucenza(k,soloVerde){return `#if NUM_DIR_LIGHTS > 0
  {float bk=saturate(dot(normalize(-vViewPosition),directLight.direction));bk=bk*bk*(.7+.3*bk)+.04;
   float vf=${soloVerde?"FOGLIA(diffuseColor.rgb)":"1."};
@@ -1468,9 +1473,9 @@ vec2 impUv(vec2 q,vec2 f){float e=.5/uImpG.y;q=clamp(q,e,1.-e);return (f+vec2(q.
      nl=normalize(nl+vec3(0.,1e-4,0.));
      normal=normalize(mat3(viewMatrix)*vec3(vImpR.x*nl.x+vImpR.y*nl.z,nl.y,-vImpR.y*nl.x+vImpR.x*nl.z));}
    #endif`);
-  if(ulivo)sh.fragmentShader=sh.fragmentShader.replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n"+traslucenza(.16,true)+"\n"+luceChioma(CHIOMA_K,true)+"\n"+OMBRA_TRONCO);
+  if(ulivo)sh.fragmentShader=sh.fragmentShader.replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n"+traslucenza(.16,true)+"\n"+luceChiomaImp()+"\n"+OMBRA_TRONCO);
   if(fico&&FICO_LUCE.sole)sh.fragmentShader=sh.fragmentShader.replace("#include <lights_fragment_end>","#include <lights_fragment_end>\n"+LUCE_FICO)};
- m.customProgramCacheKey=()=>ulivo?"imp-ulivo-chioma":fico?"imp-fico-sole":"imp";return m}
+ m.customProgramCacheKey=()=>ulivo?"imp-ulivo-chioma2":fico?"imp-fico-sole":"imp";return m}
 /* gli ulivi della campagna: negli appezzamenti a uliveto (tipoCampo è la stessa formula dello shader del suolo), in
    file regolari. Quasi tutti sono lontani e quindi impostori: per questo ce ne sono tanti, anche in qualità leggera. */
 function tipoCampo(ci,ck){const a=ci*.1234+ck*.3871+.17,f=a-Math.floor(a),v=f*(37.7+ci*1.3-ck*.7);return v-Math.floor(v)}
