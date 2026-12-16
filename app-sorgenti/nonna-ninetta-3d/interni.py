@@ -322,6 +322,8 @@ M = {
     "battuto": mat_rumore("battuto", (0.42, 0.37, 0.31), (0.55, 0.50, 0.43), scala=2.5, macchie=((0.33, 0.29, 0.25), 30)),
     "legno": mat_rumore("legno", (0.22, 0.14, 0.08), (0.36, 0.24, 0.14), scala=14.0, stira=(1, 1, 0.07)),
     "verde": mat_rumore("verde", (0.13, 0.24, 0.18), (0.24, 0.37, 0.29), scala=11.0, stira=(1, 1, 0.07)),
+    # erbe appese a seccare: verde oliva spento, quasi grigio, senza il turchese del «verde» dei mobili (D-109)
+    "erba_secca": mat_rumore("erba_secca", (0.17, 0.18, 0.09), (0.31, 0.31, 0.17), scala=30.0, dettaglio=4),
     "ciocco": mat_rumore("ciocco", (0.07, 0.045, 0.03), (0.21, 0.14, 0.085), scala=18.0, stira=(0.1, 1, 1)),
     "ferro": mat_rumore("ferro", (0.06, 0.055, 0.05), (0.16, 0.14, 0.12), scala=20.0),
     "terracotta": mat_rumore("terracotta", (0.58, 0.31, 0.18), (0.72, 0.42, 0.26), scala=7.0),
@@ -421,8 +423,12 @@ def _solido(X, Y, Z, zb):
     return ob
 
 def _archi(n):
-    """n+1 angoli da -90 a +90 gradi: i passi sono uguali sull'arco, non in pianta"""
-    f = np.linspace(-math.pi / 2, math.pi / 2, n + 1); f[0] = -math.pi / 2; f[-1] = math.pi / 2
+    """n+1 angoli da -90 a +90 gradi, più fitti ai due piedi (vedi sotto)"""
+    # I passi non sono uguali: sono più fitti verso il piede, dove la volta è quasi verticale. Con passi uguali
+    # (4,5 gradi) la normale dell'arco ellittico saltava di 18 gradi fra una faccia e l'altra vicino all'imposta:
+    # oltre la soglia degli spigoli vivi (12) e le facce si leggevano come gradini sul filo del muro (D-109)
+    s = np.linspace(-1.0, 1.0, n + 1)
+    f = (math.pi / 2) * (0.3 * s + 0.7 * np.sin(math.pi / 2 * s)); f[0] = -math.pi / 2; f[-1] = math.pi / 2
     return f
 
 def _botte_x(x0, x1, semi, S, alza, n, zb):
@@ -507,7 +513,17 @@ def fai_muro(stanza, lato, mat):
     anello = [(u0, 0.0)]
     for t in tacche: anello += t
     anello.append((u1, 0.0))
-    us = np.linspace(u1, u0, 90)
+    # il bordo alto segue la volta: oltre ai 90 punti a passo fisso si campionano, agli stessi angoli della volta, gli archi
+    # delle lunette e delle botti. Prima i 90 punti (8 cm) non vedevano il piede ripido delle lunette: il muro finiva
+    # a gradini e la lunetta usciva dal muro con tacche sul filo d'imposta (D-109)
+    cx = (x0 + x1) / 2
+    semi = ({"cucina": [2.9, (x1 - x0) / 2], "sala": [(x1 - x0) / 2]}.get(stanza, []) if lato in "NS" else
+            {"cucina": [2.1, B]}.get(stanza, [B]))
+    centro = cx if lato in "NS" else 0.0
+    fi = _archi(40)
+    extra = [centro + sm * np.sin(fi) for sm in semi]
+    us = np.concatenate([np.linspace(u1, u0, 90)] + extra)
+    us = us[(us >= u0) & (us <= u1)]; us = np.unique(np.round(us, 6))[::-1]
     if lato in "NS": top = volta(stanza, us, np.full_like(us, c))
     else: top = volta(stanza, np.full_like(us, c), us)
     anello += [(float(u), float(z) + 0.04) for u, z in zip(us, top)]
@@ -767,26 +783,43 @@ bpy.context.view_layer.update()
 # Coordinate di Blender: x come nel gioco, y = -z del gioco. Niente sul tavolo, sul piano del focolare, né su
 # pentola, tagliere, piatti e brocca: li usano le animazioni (animazioni/*.py) e i TOCCO_*.
 
-def b9_erbe(x, y, z0, lungo, n=9):
-    """mazzo di erbe appeso a un chiodo, che pende da un cordino fino alla volta: rametti di spago con foglie verdi"""
+def b9_erbe(x, y, z0, lungo, n=13):
+    """mazzo di erbe secche (origano, rosmarino, alloro) appeso a un chiodo, che pende da un cordino fino alla volta:
+    rametti di spago legati in cima con uno spago, coperti di foglie piatte e sottili di un verde spento (D-109).
+    Prima ogni foglia era un tornio a 4 lati da 8 cm: sembrava una nuvola di gemme. Ora sono lenti piatte (8 triangoli)."""
     scatola(x - 0.006, x + 0.006, y - 0.006, y + 0.006, z0, z0 + 0.05, "ferro", densita=0.3)
     # cordino dal chiodo alla volta: la volta della cucina in quel punto, +2 cm per entrare nella superficie
     cima = float(volta("cucina", x, y)) + 0.02 - (z0 + 0.05)
     tornio([(0, 0), (0.004, 0), (0.004, cima), (0, cima)], (x, y, z0 + 0.05), "spago", n=4, densita=0.4)
+    # legatura: un giro di spago sui gambi, 6 cm sotto il chiodo (i gambi partono tutti da qui)
+    tornio([(0, 0), (0.017, 0), (0.017, 0.035), (0, 0.035)], (x, y, z0 - 0.075), "spago", n=8, densita=0.4)
+    caso = lambda k: (math.sin(k * 12.9898) * 43758.5453) % 1.0     # numeri fissi, sempre gli stessi a ogni cottura
+    V = []; F = []
     for k in range(n):
         a = 2 * math.pi * k / n + 0.4
-        tilt = 0.16 + 0.12 * (k % 3)
+        tilt = 0.10 + 0.07 * (k % 4)
         d = Vector((math.cos(a) * math.sin(tilt), math.sin(a) * math.sin(tilt), -math.cos(tilt)))
-        base = Vector((x, y, z0 - 0.02))
-        L = lungo * (0.85 + 0.15 * (k % 2))
-        tornio([(0, 0), (0.004, 0), (0.004, L), (0, L)], tuple(base), "spago", n=4,
+        base = Vector((x, y, z0 - 0.04))
+        L = lungo * (0.80 + 0.2 * caso(k + 1))
+        tornio([(0, 0), (0.003, 0), (0.003, L), (0, L)], tuple(base), "spago", n=4,
                ruota=d.to_track_quat("Z", "Y").to_matrix(), densita=0.4)
-        side = Vector((-d.y, d.x, 0)).normalized()
-        for t, sg in ((0.35, 1), (0.6, -1), (0.85, 1)):
+        perp = Vector((-d.y, d.x, 0)).normalized(); perp2 = d.cross(perp).normalized()
+        for m in range(11):
+            t = 0.22 + 0.78 * (m + caso(k * 31 + m)) / 11
+            ang = 2 * math.pi * (m * 0.382 + caso(k + 7 * m))                          # giro intorno al gambo
+            fuori = perp * math.cos(ang) + perp2 * math.sin(ang)
+            ax = (d * 0.55 + fuori * 0.75 + Vector((0, 0, -0.25))).normalized()       # foglia che si stacca dal gambo
+            lat = ax.cross(Vector((0, 0, 1)))
+            if lat.length < 1e-3: lat = perp
+            lat.normalize()
+            lf = 0.022 + 0.016 * caso(k * 17 + m); wf = 0.005 + 0.004 * caso(k * 5 + m * 3)
             p = base + d * (L * t)
-            la = (side * sg + Vector((0, 0, 0.7))).normalized()
-            tornio([(0, 0), (0.03, 0.02), (0.024, 0.05), (0, 0.08)], tuple(p), "verde", n=4,
-                   ruota=la.to_track_quat("Z", "Y").to_matrix(), densita=0.4)
+            nor = ax.cross(lat).normalized() * 0.0007                                    # spessore: poco meno di 1,5 mm
+            q = [p, p + ax * lf * 0.4 + lat * wf, p + ax * lf, p + ax * lf * 0.4 - lat * wf]
+            o = len(V); V += [tuple(c) for c in q] + [tuple(p + ax * lf * 0.4 + nor), tuple(p + ax * lf * 0.4 - nor)]
+            F += [(o, o + 1, o + 4), (o + 1, o + 2, o + 4), (o + 2, o + 3, o + 4), (o + 3, o, o + 4),
+                  (o + 1, o, o + 5), (o + 2, o + 1, o + 5), (o + 3, o + 2, o + 5), (o, o + 3, o + 5)]
+    pezzo(V, F, "erba_secca", "chiuso", 0.4)
 
 def b9_vaso(x, y, z0, r, h, mat):
     """vaso di conserva: profilo a spalla, senza coperchio (il coperchio di tela non si vede dalla stanza)"""
