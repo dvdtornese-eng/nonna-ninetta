@@ -14,7 +14,7 @@ for id in ${NN_FOTO:-1 2 3 4 5}; do
 done
 D=1; for a in "$@"; do case "$a" in --densita=*) D="${a#*=}";; esac; done
 L=$(( ${MISURA%x*} * D )); A=$(( ${MISURA#*x} * D ))
-exec 9>/tmp/ninetta-prova-1.lock; flock 9
+for n in 2 3 1; do exec 9>"/tmp/ninetta-prova-$n.lock"; flock -n 9 && break; [ "$n" = 1 ] && flock 9; done
 timeout "${ATTESA:-110}" xvfb-run -a -s "-screen 0 ${L}x${A}x24" "${GODOT:-godot}" --path . --rendering-driver opengl3 --audio-driver Dummy \
   --resolution "${L}x${A}" --position 0,0 res://dati/banco.tscn -- "--prova=$F" "--cookie=$COOKIE" "--foto-dir=$FOTO" \
   "--server=$BASE/apps/nonna-ninetta/godot/" "$@" 2>&1 | grep -vE '^$|V-Sync|set_use_vsync|OpenGL API|Godot Engine v|XKB|bad value|LLVM' || true
