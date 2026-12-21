@@ -179,7 +179,8 @@ def scrivi_glb(a, mesh, file, nome):
     print(nome, sum(len(m[5]) for m in mesh.values()), "triangoli", len(bin_) // 1024, "KB")
 
 def lin(r, g, b):
-    return (np.array([r, g, b], float) / 255.0) ** 2.2
+    # colori in sRGB: il renderer Compatibility legge così il colore dei vertici
+    return np.array([r, g, b], float) / 255.0
 
 def sfuma(c, colore, m):
     return c + (colore - c) * np.clip(m, 0, 1)[:, None]
@@ -263,8 +264,8 @@ def asino():
 
     def colora(g, V, N):
         n1, n2 = rumore(V, 9), rumore(V, 55, 2)
-        c = np.tile(lin(74, 58, 47), (len(V), 1))
-        c = sfuma(c, lin(102, 78, 58), (n1 - 0.45) * 2.0)
+        c = np.tile(lin(54, 43, 36), (len(V), 1))
+        c = sfuma(c, lin(80, 60, 46), (n1 - 0.45) * 2.0)
         c *= (0.86 + 0.28 * n2)[:, None]
         chiaro = lin(196, 183, 166)
         if g == "corpo":

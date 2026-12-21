@@ -87,3 +87,16 @@ func _luce() -> void:
 	if _dentro.visible:
 		_amb.ambient_light_color = Color(0.5, 0.42, 0.36)
 		_amb.ambient_light_energy = 0.6
+
+
+## Per il regista: {"chiama":["ProvaEffetti.prova_gesto","x",["farina",0.5,-199.1,0.3]]}
+func prova_gesto(nome: String, x: float, y: float, z: float) -> void:
+	Eventi.gesto.emit(StringName(nome), Vector3(x, y, z))
+
+
+func prova_passo(x: float, z: float) -> void:
+	Eventi.passo_nonna.emit(Vector3(x, Quote.altezza(x, z), z), false)
+
+
+func prova_casa(si: bool) -> void:
+	Eventi.dentro_fuori.emit(si)

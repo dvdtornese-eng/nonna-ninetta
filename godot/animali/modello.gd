@@ -38,7 +38,7 @@ static func _fondi_cane(m: MeshInstance3D) -> ArrayMesh:
 	var I := PackedInt32Array()
 	for s in m.mesh.get_surface_count():
 		var a := m.mesh.surface_get_arrays(s)
-		var colore: Color = (m.mesh.surface_get_material(s) as BaseMaterial3D).albedo_color.srgb_to_linear()
+		var colore: Color = (m.mesh.surface_get_material(s) as BaseMaterial3D).albedo_color
 		var base := V.size()
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var ossa: PackedInt32Array = a[Mesh.ARRAY_BONES]
@@ -80,15 +80,15 @@ static func gallina(manto: Color, coda: Color) -> Node3D:
 	var m: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
 	var chiave := manto.to_html() + coda.to_html()
 	if not _galline.has(chiave):
-		_galline[chiave] = _colora_gallina(m, manto.srgb_to_linear(), coda.srgb_to_linear())
+		_galline[chiave] = _colora_gallina(m, manto, coda)
 	m.mesh = _galline[chiave]
 	return n
 
 
 static func _colora_gallina(m: MeshInstance3D, manto: Color, coda: Color) -> ArrayMesh:
 	var parti := {}
-	var rosso := Color(0.55, 0.035, 0.025)
-	var giallo := Color(0.62, 0.33, 0.04)
+	var rosso := Color(0.76, 0.2, 0.16)
+	var giallo := Color(0.8, 0.6, 0.22)
 	for gruppo: Array in [[["Bone_047", "Bone_048", "Bone_053", "Bone_052", "Bone_051", "Bone_050", "Bone_049"], rosso],
 			[["Bone_056", "Bone_055", "Bone_054"], giallo],
 			[["Bone_008", "Bone_007", "Bone_006", "piede_R", "Bone_013", "Bone_012", "Bone_011", "piede_L"], giallo],
@@ -118,7 +118,7 @@ static func _colora_gallina(m: MeshInstance3D, manto: Color, coda: Color) -> Arr
 		if c == rosso and v[i].y < 0.42 and v[i].z < 0.17:
 			c = manto
 		if absf(absf(v[i].x) - 0.022) < 0.011 and absf(v[i].y - 0.415) < 0.012 and absf(v[i].z - 0.17) < 0.014:
-			c = Color(0.01, 0.006, 0.004)
+			c = Color(0.09, 0.07, 0.05)
 		C[i] = c
 	a[Mesh.ARRAY_COLOR] = C
 	var mesh := ArrayMesh.new()
