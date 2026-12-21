@@ -1,0 +1,284 @@
+extends RefCounted
+## Dove sta la nonna e come ci va: esegue il piano di `percorso.gd`, cambia strada a metà, aspetta di avere le mani
+## libere prima di lasciare un gesto e passa la porta di casa dietro il velo.
+
+const Luoghi := preload("res://nonna/luoghi.gd")
+const Percorso := preload("res://nonna/percorso.gd")
+
+const BUIO_S := 0.36  ## quanto ci mette il velo a chiudersi
+const ATTESA_CASA_S := 25.0  ## oltre, se gli interni non arrivano, si torna al pozzo
+
+var pos := Vector3(0, 0, 0.7)
+var faccia := PI
+var nodo: StringName = &"pozzo"  ## l'ultimo nodo passato
+var luogo: StringName = &"pozzo"  ## la postazione dove sta o dove va
+var atto: StringName = &"water"
+var prima: StringName = &""
+var pezzi: Array = []
+var v := 0.0
+var in_moto := false
+var dentro := false
+var voluto: Dictionary = {}  ## {luogo, atto}: la meta che aspetta mani libere o la fine di un pezzo
+var piano := Percorso.new()
+
+## rende true se può lasciare adesso il gesto che sta facendo
+var mani_libere: Callable = func() -> bool: return true
+## rende true se gli interni ci sono
+var casa_pronta: Callable = func() -> bool: return true
+var velo: CanvasLayer
+
+var porta_attiva := false
+var _porta_fase := &""
+var _porta_t := 0.0
+
+
+func pezzo() -> Dictionary:
+	return {} if pezzi.is_empty() else pezzi[0]
+
+
+## La nonna si sta muovendo (cammina, si volta per partire o passa la porta)
+func occupata() -> bool:
+	return in_moto or porta_attiva
+
+
+func vai(nome: StringName, a: StringName) -> void:
+	if nome == &"tavola" and a == &"cut":
+		nome = &"tagliere"  # a tagliare si sposta al tagliere
+	var stazioni := Luoghi.stazioni()
+	if not stazioni.has(nome):
+		return
+	if a == &"":
+		a = Luoghi.ATTO_GIRO.get(nome, &"wait")
+	if luogo == nome and not in_moto and not porta_attiva:
+		atto = a
+		voluto = {}
+		return
+	var p := pezzo()
+	if (not in_moto and not mani_libere.call()) or (in_moto and not p.is_empty() and p.tipo != &"via") or porta_attiva:
+		voluto = {"luogo": nome, "atto": a}
+		return
+	voluto = {}
+	atto = a
+	if luogo != nome:
+		prima = luogo
+	var partiva := not in_moto
+	luogo = nome
+	_ripianifica()
+	if in_moto and partiva:
+		Eventi.nonna_partita.emit(nome)
+
+
+## Compare subito in un luogo
+func salta(nome: StringName, a: StringName) -> void:
+	var stazioni := Luoghi.stazioni()
+	if not stazioni.has(nome):
+		return
+	var n: Dictionary = Luoghi.nodi()[nome]
+	porta_attiva = false
+	if velo:
+		velo.buio(false, true)
+	luogo = nome
+	nodo = nome
+	atto = a if a != &"" else Luoghi.ATTO_GIRO.get(nome, &"wait")
+	pezzi = []
+	voluto = {}
+	v = 0.0
+	in_moto = false
+	_entra(n.dentro)
+	pos = n.p
+	faccia = stazioni[nome].faccia
+	Eventi.nonna_arrivata.emit(nome)
+
+
+func _entra(d: bool) -> void:
+	if dentro != d:
+		dentro = d
+		Eventi.dentro_fuori.emit(d)
+
+
+func _lungo(da: StringName, a: StringName) -> float:
+	var nodi := Luoghi.nodi()
+	var L := 0.0
+	var q: Vector3 = nodi[da].p
+	for n: StringName in Luoghi.percorso(da, a):
+		L += 2.0 if Luoghi.passa_porta(da, n) else (nodi[n].p as Vector3).distance_to(q)
+		q = nodi[n].p
+		da = n
+	return L
+
+
+## il prossimo nodo verso cui cammina (per cambiare strada a metà)
+func _verso(p: Dictionary) -> StringName:
+	if p.is_empty() or p.tipo != &"via":
+		return &""
+	for m: Array in p.marchi:
+		if p.S[m[0]] > p.s:
+			return m[1]
+	for i in range(1, pezzi.size()):
+		if pezzi[i].tipo == &"via" and not pezzi[i].marchi.is_empty():
+			return pezzi[i].marchi[0][1]
+	return luogo
+
+
+func _ripianifica() -> void:
+	var meta := luogo
+	var p := pezzo()
+	var nodi := Luoghi.nodi()
+	if not in_moto or p.is_empty() or p.tipo != &"via":
+		var strada: Array = [meta] if nodo == meta else Luoghi.percorso(nodo, meta)
+		pezzi = piano.pianifica({"x": pos.x, "z": pos.z, "h": faccia, "v": 0.0, "dentro": dentro, "da": nodo}, strada, meta)
+	else:  # sta camminando: avanti fino al prossimo nodo, o (se è molto più corto) frena, si volta e torna indietro
+		var verso := _verso(p)
+		if verso == &"":
+			verso = nodo
+		var q := Vector2(pos.x, pos.z)
+		var avanti := Vector2(nodi[verso].p.x, nodi[verso].p.z).distance_to(q) + (0.0 if verso == meta else _lungo(verso, meta))
+		var indietro := Vector2(nodi[nodo].p.x, nodi[nodo].p.z).distance_to(q) + (0.0 if nodo == meta else _lungo(nodo, meta))
+		if indietro < avanti - 1.0 and nodo != verso:
+			var db := v * v / (2.0 * Percorso.DEC)
+			var b := q + Vector2(sin(faccia), cos(faccia)) * db
+			var P: Array = []
+			piano._via(P, [[q.x, q.y, &""], [b.x, b.y, &""]], faccia, v, dentro, false)
+			var strada: Array = [nodo]
+			if nodo != meta:
+				strada.append_array(Luoghi.percorso(nodo, meta))
+			P.append_array(piano.pianifica({"x": b.x, "z": b.y, "h": faccia, "v": 0.0, "dentro": dentro, "da": nodo}, strada, meta))
+			pezzi = P
+		else:
+			var strada: Array = [] if verso == nodo else [verso]
+			if verso != meta:
+				strada.append_array(Luoghi.percorso(verso, meta))
+			pezzi = piano.pianifica({"x": pos.x, "z": pos.z, "h": faccia, "v": v, "dentro": dentro, "da": nodo}, strada, meta)
+	in_moto = not pezzi.is_empty()
+	if in_moto:
+		_avvia()
+	else:
+		faccia = Luoghi.stazioni()[meta].faccia
+
+
+func _avvia() -> void:
+	var p := pezzo()
+	if p.tipo == &"gira":
+		p.t = 0.0
+		p.h0 = faccia
+
+
+func _prossimo() -> void:
+	pezzi.pop_front()
+	if not pezzi.is_empty():
+		_avvia()
+		return
+	in_moto = false
+	v = 0.0
+	var st: Dictionary = Luoghi.stazioni().get(luogo, {})
+	if not st.is_empty():
+		faccia = st.faccia
+	Eventi.nonna_arrivata.emit(luogo)
+
+
+func _chiudi_porta() -> void:
+	porta_attiva = true
+	_porta_fase = &"buio"
+	_porta_t = 0.0
+	if velo:
+		velo.buio(true)
+
+
+func avanza(dt: float) -> void:
+	if porta_attiva and _porta_fase == &"luce":
+		_porta_t += dt
+		if _porta_t > BUIO_S:
+			porta_attiva = false
+	# la meta che aspettava: le mani libere nel gesto, la fine del giro sul posto o della porta
+	if not voluto.is_empty() and not porta_attiva:
+		var p0 := pezzo()
+		var si: bool = (not p0.is_empty() and p0.tipo == &"via") if in_moto else mani_libere.call()
+		if si:
+			var w := voluto
+			voluto = {}
+			vai(w.luogo, w.atto)
+	if in_moto and not pezzi.is_empty():
+		_muovi(dt)
+	else:
+		in_moto = false
+		v = 0.0
+		# ferma: si volta dove dice la postazione
+		var st: Dictionary = Luoghi.stazioni().get(luogo, {})
+		if not st.is_empty() and not porta_attiva:
+			faccia += Percorso.avvolgi(float(st.faccia) - faccia) * minf(1.0, dt * 6.0)
+	# quota: sul terreno fuori, sul pavimento dentro
+	var y := Quote.INTERNI_Y if dentro else Quote.altezza(pos.x, pos.z)
+	pos.y = y if absf(y - pos.y) > 3.0 else pos.y + (y - pos.y) * minf(1.0, dt * 12.0)
+
+
+func _muovi(dt: float) -> void:
+	var p := pezzo()
+	if p.tipo == &"gira":
+		v = 0.0
+		p.t += dt
+		faccia = Percorso.avvolgi(p.h0 + p.ang * Percorso.profilo_giro(minf(1.0, p.t / p.dur)))
+		if p.t >= p.dur:
+			_prossimo()
+		return
+	if p.tipo == &"porta":
+		v = 0.0
+		if not porta_attiva:
+			_chiudi_porta()
+		_porta_t += dt
+		var n: Dictionary = Luoghi.nodi()[p.verso]
+		if n.dentro and not casa_pronta.call():
+			if _porta_t > ATTESA_CASA_S:
+				porta_attiva = false
+				if velo:
+					velo.buio(false)
+				pezzi = []
+				in_moto = false
+				voluto = {}
+				luogo = &""
+				vai(&"pozzo", &"water")
+			return
+		if _porta_t < BUIO_S:
+			return
+		nodo = p.verso
+		pos = n.p
+		if pezzi.size() > 1 and pezzi[1].tipo == &"via":
+			faccia = pezzi[1].H[0]
+			v = pezzi[1].V[0]
+		_entra(n.dentro)
+		if velo:
+			velo.buio(false)
+		_porta_fase = &"luce"
+		_porta_t = 0.0
+		_prossimo()
+		return
+	# un tratto di strada
+	var S: PackedFloat32Array = p.S
+	var V: PackedFloat32Array = p.V
+	var j: int = p.j
+	var j1 := mini(j + 1, V.size() - 1)
+	v = maxf(Percorso.V_MIN, V[j] + (V[j1] - V[j]) * minf(1.0, (p.s - S[j]) / maxf(1e-6, S[j1] - S[j])))
+	p.s += v * dt
+	while p.j < S.size() - 2 and S[p.j + 1] <= p.s:
+		p.j += 1
+	for m: Array in p.marchi:
+		if m[0] <= p.j + 1 and S[m[0]] <= p.s:
+			nodo = m[1]
+	var dopo: Dictionary = pezzi[1] if pezzi.size() > 1 else {}
+	# il buio comincia mentre cammina verso la porta
+	if not dopo.is_empty() and dopo.tipo == &"porta" and not porta_attiva and float(p.L) - float(p.s) <= v * 0.4:
+		_chiudi_porta()
+	if p.s >= p.L:
+		var k: int = S.size() - 1
+		pos.x = p.X[k]
+		pos.z = p.Z[k]
+		faccia = p.H[k]
+		if not dopo.is_empty() and dopo.tipo == &"porta":
+			_porta_t = BUIO_S
+		_prossimo()
+		return
+	j = p.j
+	j1 = mini(j + 1, S.size() - 1)
+	var u := minf(1.0, (p.s - S[j]) / maxf(1e-6, S[j1] - S[j]))
+	pos.x = lerpf(p.X[j], p.X[j1], u)
+	pos.z = lerpf(p.Z[j], p.Z[j1], u)
+	faccia = Percorso.avvolgi(p.H[j] + Percorso.avvolgi(p.H[j1] - p.H[j]) * u)
