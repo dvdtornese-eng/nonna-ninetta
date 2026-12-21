@@ -301,16 +301,3 @@ func test_proposta_senza_rete() -> void:
 	p = await Ricettario.proponi("xyz")
 	assert_false(p.trovate)
 	assert_eq(p.ricette.size(), 3)
-
-
-func test_foto_scelta_e_immagine() -> void:
-	_con_ricette()
-	var vera := {"id": 1.0, "tipo": "foto", "licenza": "CC0"}
-	var finta_foto := {"id": 2.0, "tipo": "foto", "licenza": "Illustrazione fatta con l'IA"}
-	assert_eq(FotoRicette.scelta({"media": [finta_foto, vera], "immagine_id": 2.0}).id, 1.0)
-	assert_eq(FotoRicette.scelta({"media": [finta_foto]}).id, 2.0)
-	assert_eq(FotoRicette.scelta({"media": []}), {})
-	assert_null(FotoRicette.texture("non è un'immagine".to_utf8_buffer()))
-	var img := Image.create(1200, 800, false, Image.FORMAT_RGB8)
-	var t := FotoRicette.texture(img.save_png_to_buffer())
-	assert_eq(t.get_width(), FotoRicette.LARGHEZZA_MAX)

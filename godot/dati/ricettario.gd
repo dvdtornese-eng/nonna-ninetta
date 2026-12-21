@@ -31,17 +31,13 @@ var ia_attiva := false
 var storia_chat: Array = []  ## [{role, content}], solo le risposte dell'IA (contesto per chiedi.php)
 
 var http: RicettarioRete
-var foto: FotoRicette
 var _csrf := ""
 var _per_slug := {}
 
 
 func _init() -> void:
 	http = RicettarioRete.new()
-	foto = FotoRicette.new()
-	foto.rete = http
 	add_child(http)
-	add_child(foto)
 
 
 func _ready() -> void:
@@ -88,15 +84,6 @@ func ricetta(slug: String) -> Dictionary:
 ## Le ricette della stagione di adesso (vista Casa)
 func di_stagione() -> Array:
 	return ricette.filter(func(r: Dictionary) -> bool: return (r.get("stagioni", []) as Array).has(String(stagione)))
-
-
-## La foto di una scheda, pronta per una lista (mini) o in grande: `fatto(texture_o_null)`
-func foto_di(r: Dictionary, mini: bool, fatto: Callable) -> void:
-	var m := FotoRicette.scelta(r)
-	if m.is_empty():
-		fatto.call(null)
-	else:
-		foto.chiedi(int(float(m.id)), mini, fatto)
 
 
 ## Segna una ricetta: stato = preferita, salvata, vista, preparata

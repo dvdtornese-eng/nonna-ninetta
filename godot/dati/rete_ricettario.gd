@@ -37,21 +37,3 @@ func richiesta(url: String, corpo: Variant = null, intestazioni: PackedStringArr
 	var parser := JSON.new()
 	var ok := parser.parse((r[3] as PackedByteArray).get_string_from_utf8()) == OK
 	return {"rete": true, "codice": int(r[1]), "dati": parser.data if ok else null}
-
-
-## Immagine grezza (foto delle ricette); PackedByteArray vuoto se non arriva
-func scarica(url: String) -> PackedByteArray:
-	var h := HTTPRequest.new()
-	h.timeout = ATTESA_DATI
-	h.use_threads = false
-	h.accept_gzip = false
-	add_child(h)
-	var testa := PackedStringArray()
-	if not OS.has_feature("web") and Avvio.parametro("cookie") != "":
-		testa.append("Cookie: " + Avvio.parametro("cookie"))
-	if h.request(url, testa) != OK:
-		h.queue_free()
-		return PackedByteArray()
-	var r: Array = await h.request_completed
-	h.queue_free()
-	return r[3] if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200 else PackedByteArray()
