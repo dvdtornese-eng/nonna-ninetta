@@ -7,25 +7,52 @@
      che importa_modello.gd legge all'importazione.
    Uso: node strumenti/converti.mjs [nome…]   (serve npm: vedi strumenti/LEGGIMI.md) */
 import {createRequire} from 'node:module';
+import {execFileSync} from 'node:child_process';import os from 'node:os';
 import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';import {fileURLToPath,pathToFileURL} from 'node:url';
 const req=createRequire(path.join(process.env.GLTF_LIB||'/home/claude/gltft','x.js'));
 const imp=async n=>import(pathToFileURL(req.resolve(n)));
 const {NodeIO}=await imp('@gltf-transform/core');const {ALL_EXTENSIONS}=await imp('@gltf-transform/extensions');
 const {dequantize}=await imp('@gltf-transform/functions');const {MeshoptDecoder}=await imp('meshoptimizer');
 await MeshoptDecoder.ready;
+const sharp=(await imp('sharp')).default;
+const BASISU=path.join(process.env.GLTF_LIB||'/home/claude/gltft','node_modules/basisu/bin/linux/x64/basisu');
 const QUI=path.dirname(fileURLToPath(import.meta.url)),DA=path.join(QUI,'../../apps/nonna-ninetta/assets/models'),A=path.join(QUI,'../modelli');
 fs.mkdirSync(path.join(A,'tex'),{recursive:true});
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.decoder':MeshoptDecoder});
 const pulito=s=>s.replace(/[^A-Za-z0-9_-]+/g,'_');
 /** KTX2: il descrittore dei dati comincia al byte scritto in 48; dentro il primo blocco, transferFunction è il byte 14 */
 function ktxLineare(b){b=Buffer.from(b);const d=b.readUInt32LE(48);if(b[d+4+10]===2)b[d+4+10]=1;return b}
+/** Decodifica il livello grande di una KTX2 col programma basisu, riempie i colori sotto la trasparenza (senza, le mipmap
+ *  tirano dentro il colore dello sfondo e le foglie hanno il bordo sbiadito) e scrive un WebP con alfa. */
+async function webpDaKtx2(dati){
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ktx-'));fs.writeFileSync(path.join(tmp,'a.ktx2'),Buffer.from(dati));
+ execFileSync(BASISU,['-unpack','a.ktx2'],{cwd:tmp,stdio:'ignore'});
+ const f=fs.readdirSync(tmp).find(n=>/unpacked_rgba_BC7_RGBA_0_0000\.png$/.test(n));
+ const {data,info}=await sharp(path.join(tmp,f)).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+ fs.rmSync(tmp,{recursive:true,force:true});
+ riempi(data,info.width,info.height);
+ return sharp(data,{raw:{width:info.width,height:info.height,channels:4}}).webp({quality:92,alphaQuality:100,exact:true,effort:6}).toBuffer();
+}
+/** «push-pull»: a ogni pixel trasparente il colore medio dei pixel pieni più vicini, presi da copie sempre più piccole */
+function riempi(px,l,a){
+ const livelli=[{p:Float32Array.from({length:l*a*4},(_,i)=>{const k=i&~3,al=px[k+3]/255;return i%4===3?al:px[i]*al}),l,a}];
+ while(livelli.at(-1).l>1||livelli.at(-1).a>1){const g=livelli.at(-1),nl=Math.max(1,g.l>>1),na=Math.max(1,g.a>>1),p=new Float32Array(nl*na*4);
+  for(let y=0;y<na;y++)for(let x=0;x<nl;x++)for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const o=(Math.min(g.a-1,y*2+dy)*g.l+Math.min(g.l-1,x*2+dx))*4;for(let c=0;c<4;c++)p[(y*nl+x)*4+c]+=g.p[o+c]/4}
+  livelli.push({p,l:nl,a:na})}
+ for(let y=0;y<a;y++)for(let x=0;x<l;x++){const o=(y*l+x)*4;if(px[o+3]>=250)continue;
+  for(let n=1;n<livelli.length;n++){const g=livelli[n],q=(Math.min(g.a-1,y>>n)*g.l+Math.min(g.l-1,x>>n))*4,al=g.p[q+3];
+   if(al>.02){const t=px[o+3]/255;for(let c=0;c<3;c++)px[o+c]=Math.round(px[o+c]*t+g.p[q+c]/al*(1-t));break}}}
+}
 const FILTRI={9728:'vicino',9984:'vicino'};
 const elenco=fs.readdirSync(DA).filter(f=>f.endsWith('.glb')).map(f=>f.slice(0,-4)).filter(n=>process.argv.length<3||process.argv.slice(2).includes(n));
 for(const nome of elenco){
  const doc=await io.read(path.join(DA,nome+'.glb')),r=doc.getRoot(),info={materiali:{},istanze:{},extra:{}};
  const usi=new Map();
+ // le KTX2 con trasparenza (il fogliame) Godot 4.8 le espande male (ASTC_HDR→RGBAHalf): diventano WebP con alfa
+ const conAlfa=new Map();
+ for(const m of r.listMaterials()){const t=m.getBaseColorTexture();if(t&&m.getAlphaMode()!=='OPAQUE'&&t.getMimeType()==='image/ktx2')conAlfa.set(t,await webpDaKtx2(t.getImage()))}
  const img=(t,uso)=>{if(!t)return null;if(!usi.has(t)){
-   const ktx=t.getMimeType()==='image/ktx2',dati=ktx?ktxLineare(t.getImage()):Buffer.from(t.getImage());
+   const ktx=t.getMimeType()==='image/ktx2'&&!conAlfa.has(t),dati=conAlfa.get(t)??(ktx?ktxLineare(t.getImage()):Buffer.from(t.getImage()));
    const f=`${pulito(t.getName()||'img')}-${crypto.createHash('sha1').update(dati).digest('hex').slice(0,8)}.${ktx?'ktx2':'webp'}`;
    fs.writeFileSync(path.join(A,'tex',f),dati);usi.set(t,f)}
   return usi.get(t)};

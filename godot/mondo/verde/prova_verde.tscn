@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://mondo/verde/prova_verde.gd" id="1"]
+
+[node name="ProvaVerde" type="Node3D"]
+script = ExtResource("1")
