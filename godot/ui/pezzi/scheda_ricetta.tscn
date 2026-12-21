@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/pezzi/scheda_ricetta.gd" id="1"]
+
+[node name="SchedaRicetta" type="PanelContainer"]
+theme_type_variation = &"Carta"
+size_flags_horizontal = 3
+script = ExtResource("1")
