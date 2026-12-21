@@ -328,7 +328,7 @@ $R(['slug' => 'torta-di-mele', 'titolo' => 'Torta di mele', 'categoria' => 'dolc
 
 $R(['slug' => 'ciambella-ripiena', 'titolo' => 'Ciambella ripiena', 'categoria' => 'dolci', 'classificazione' => 'moderna',
     'porzioni' => 6, 'difficolta' => 1, 'tempo_cottura' => 40, 'stagioni' => [],
-    'verifica' => $verifica . ' La scheda dice che la dose di lievito è quella per mezzo chilo di farina; il tempo di preparazione non è dato.',
+    'verifica' => $verifica . ' La scheda dice che la dose di lievito è quella per mezzo chilo di farina; il tempo di preparazione non è dato. I tuorli nella crema di ricotta sono crudi.',
     'descrizione' => 'Ciambella cotta in stampo a ciambella, tagliata a metà in orizzontale e riempita con crema di ricotta, miele e tuorli.',
     'storia' => 'Ricetta di Felisia Milli pubblicata da Salentonline, senza legame dichiarato con la tradizione del Salento.', 'origine' => 'Salento.',
     'temperature' => ['forno 180 °C'], 'utensili' => ['stampo a ciambella', 'setaccio', 'forno'], 'tecniche' => ['farcitura'],
@@ -426,7 +426,7 @@ $R(['slug' => 'torta-al-cioccolato', 'titolo' => 'Torta al cioccolato farcita', 
 
 $R(['slug' => 'salame-cioccolato-freddo', 'titolo' => 'Salame al cioccolato freddo', 'categoria' => 'dolci', 'classificazione' => 'moderna',
     'porzioni' => 8, 'difficolta' => 1, 'tempo_preparazione' => 20, 'tempo_attesa' => 240, 'stagioni' => [],
-    'verifica' => $verificaPorz . ' Il burro è nell\'elenco della scheda ma non compare nel procedimento.',
+    'verifica' => $verificaPorz . ' Il burro è nell\'elenco della scheda ma non compare nel procedimento. I tuorli nell\'impasto sono crudi.',
     'descrizione' => 'Rotolo di biscotti sbriciolati, cacao e uova montate, avvolto nella stagnola e fatto raffreddare, da tagliare a fette.',
     'storia' => 'Ricetta di Mariangela Fanciullo pubblicata da Salentonline, senza legame dichiarato con la tradizione del Salento.', 'origine' => 'Salento.',
     'utensili' => ['frusta', 'stagnola'], 'tecniche' => ['rotolo freddo'],
@@ -442,7 +442,7 @@ $R(['slug' => 'salame-cioccolato-freddo', 'titolo' => 'Salame al cioccolato fred
 
 $R(['slug' => 'salame-di-nutella', 'titolo' => 'Salame di Nutella', 'categoria' => 'dolci', 'classificazione' => 'moderna',
     'porzioni' => 8, 'difficolta' => 2, 'tempo_preparazione' => 25, 'stagioni' => [],
-    'verifica' => $verificaPorz . ' La scheda mette l\'elenco degli ingredienti nel campo «Provenienza». Non dice quanto cioccolato si scioglie e quanto si taglia a pezzi.',
+    'verifica' => $verificaPorz . ' La scheda mette l\'elenco degli ingredienti nel campo «Provenienza». Non dice quanto cioccolato si scioglie e quanto si taglia a pezzi. Le uova nell\'impasto sono crude.',
     'descrizione' => 'Impasto di biscotti, nocciole, uova, cioccolato fuso e Nutella, arrotolato nelle briciole di biscotto e fatto rapprendere in frigorifero.',
     'storia' => 'Ricetta di Clarissa Quarta pubblicata da Salentonline, senza legame dichiarato con la tradizione del Salento.', 'origine' => 'Salento.',
     'utensili' => ['carta forno'], 'tecniche' => ['rotolo freddo'],
