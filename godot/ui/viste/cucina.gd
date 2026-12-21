@@ -27,6 +27,7 @@ func _exit_tree() -> void:
 
 
 func mostra(argomento: String) -> void:
+	size_flags_vertical = Control.SIZE_EXPAND_FILL  # così Indietro e Avanti stanno in fondo al pannello
 	_slug = argomento
 	Ricettario.assicura()
 	if not Ricettario.caricato.is_connected(_apri):
@@ -77,6 +78,10 @@ func _disegna() -> void:
 	_timer = null
 	if p.get("timer") != null and int(p.timer) > 0:
 		_riquadro_timer(int(p.timer))
+	var aria := Control.new()
+	aria.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	aria.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(aria)
 	_naviga(ultimo)
 	var dato := p.duplicate()
 	dato["stazione"] = str(p.get("luogo", ""))
