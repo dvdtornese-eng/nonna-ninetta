@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://mondo/cielo/cielo.gd" id="1"]
+[ext_resource type="Shader" path="res://mondo/cielo/cielo.gdshader" id="2"]
+[ext_resource type="Script" path="res://mondo/cielo/luci_festa.gd" id="3"]
+
+[sub_resource type="ShaderMaterial" id="mat"]
+shader = ExtResource("2")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("mat")
+process_mode = 2
+radiance_size = 1
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_sky_contribution = 0.55
+reflected_light_source = 2
+tonemap_mode = 3
+tonemap_white = 6.0
+glow_enabled = true
+glow_intensity = 0.4
+glow_bloom = 0.02
+glow_hdr_threshold = 1.1
+fog_enabled = true
+fog_mode = 1
+fog_density = 0.85
+fog_sky_affect = 0.0
+fog_depth_curve = 1.0
+fog_depth_begin = 28.0
+fog_depth_end = 520.0
+adjustment_enabled = true
+adjustment_contrast = 1.03
+adjustment_saturation = 1.06
+
+[node name="Cielo" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Aria" type="WorldEnvironment" parent="."]
+unique_name_in_owner = true
+environment = SubResource("env")
+
+[node name="Sole" type="DirectionalLight3D" parent="."]
+unique_name_in_owner = true
+shadow_enabled = true
+shadow_bias = 0.05
+shadow_normal_bias = 1.4
+shadow_blur = 1.2
+directional_shadow_mode = 0
+directional_shadow_fade_start = 0.85
+directional_shadow_max_distance = 42.0
+sky_mode = 1
+
+[node name="Feste" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="Lanterna" type="OmniLight3D" parent="Feste"]
+unique_name_in_owner = true
+light_color = Color(1, 0.702, 0.42, 1)
+omni_range = 11.0
+omni_attenuation = 1.4
