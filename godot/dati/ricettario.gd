@@ -1,38 +1,275 @@
 extends Node
-## Il ricettario e i dati di chi gioca (API ricettario.php). PROVVISORIO: solo i nomi concordati.
+## Il ricettario e i dati di chi gioca (API ricettario.php, stesse regole di gioco.js).
+## Qui ci sono lo stato e le regole; la rete è in rete_ricettario.gd, le liste personali in stato_personale.gd,
+## la ricerca in ricerca.gd. Le viste ascoltano `caricato` e `mio_cambiato`.
 
-signal caricato()  ## ricette pronte o aggiornate
+signal caricato()  ## ricette pronte o aggiornate (anche dopo un tentativo fallito: guardare `rete`)
 signal mio_cambiato()  ## preferite, salvate, preparate, scoperte
+
+const CACHE := "ninetta-cache"  ## {quando: ms, d: risposta di «tutte»}
+const ATTESA_IA := 45.0  ## secondi: il server aspetta al massimo due modelli da 20
 
 var ricette: Array = []  ## le schede intere, in ordine di titolo
 var categorie: Array = []
 var rete: StringName = &"attesa"  ## attesa, ok, cache, errore
+var quando_cache := 0.0  ## ms: il giorno della copia usata senza rete
 var account := false
 var redazione := false
-var mio := {"preferite": [], "salvate": [], "viste": [], "preparate": [], "cronologia": [], "scoperte": []}
+var mio := StatoPersonale.vuoto()
+var festa := {}  ## la festa di oggi: {chiave, nome, ricette: [{slug, titolo}]} oppure {}
+var stagione: StringName = &"estate"
+var caricando := false
+
+# stato delle viste che deve restare passando da una all'altra
+var filtri := Ricerca.filtri_vuoti()
+var filtri_aperti := false
+var aperta := ""  ## slug della ricetta sullo schermo (contesto per la chat)
+var passo_corrente := -1  ## indice del passo che si sta cucinando, −1 fuori dalla cucina
+var da_registrare := {}  ## {slug, porzioni}: la ricetta appena portata in tavola, la segna la vista «fine»
+
+var ia_attiva := false
+var storia_chat: Array = []  ## [{role, content}], solo le risposte dell'IA (contesto per chiedi.php)
+
+var http: RicettarioRete
+var foto: FotoRicette
+var _csrf := ""
+var _per_slug := {}
 
 
+func _init() -> void:
+	http = RicettarioRete.new()
+	foto = FotoRicette.new()
+	foto.rete = http
+	add_child(http)
+	add_child(foto)
+
+
+func _ready() -> void:
+	stagione = Ambiente.stagione
+	# nelle prove senza schermo (GUT) non si va in rete da soli
+	if DisplayServer.get_name() != "headless":
+		carica.call_deferred()
+
+
+## Carica se non è ancora stato fatto: le viste lo chiamano senza pensarci
+func assicura() -> void:
+	if rete == &"attesa" and not caricando:
+		carica()
+
+
+## Ricette, poi le cose di chi gioca, poi l'IA. «Riprova» richiama questa
 func carica() -> void:
-	pass
+	if caricando:
+		return
+	caricando = true
+	await _sessione()
+	await _carica_ricette()
+	caricando = false
+	_applica_mondo()
+	caricato.emit()
+	await _carica_mio()
+	await _inizia_ia()
+
+
+func riprova() -> void:
+	if caricando:
+		return
+	await carica()
+	if rete == &"ok":
+		Eventi.avviso.emit("Ricettario aggiornato.")
+	elif rete == &"errore":
+		Eventi.avviso.emit("Ancora niente: riprova tra poco.")
 
 
 func ricetta(slug: String) -> Dictionary:
-	for r: Dictionary in ricette:
-		if r.slug == slug:
-			return r
-	return {}
+	return _per_slug.get(slug, {})
+
+
+## Le ricette della stagione di adesso (vista Casa)
+func di_stagione() -> Array:
+	return ricette.filter(func(r: Dictionary) -> bool: return (r.get("stagioni", []) as Array).has(String(stagione)))
+
+
+## La foto di una scheda, pronta per una lista (mini) o in grande: `fatto(texture_o_null)`
+func foto_di(r: Dictionary, mini: bool, fatto: Callable) -> void:
+	var m := FotoRicette.scelta(r)
+	if m.is_empty():
+		fatto.call(null)
+	else:
+		foto.chiedi(int(float(m.id)), mini, fatto)
 
 
 ## Segna una ricetta: stato = preferita, salvata, vista, preparata
-func segna(_slug: String, _stato: String, _attivo: bool) -> void:
-	pass
+func segna(slug: String, stato: String, attivo: bool) -> void:
+	if not StatoPersonale.LISTE.has(stato):
+		return
+	var cambiato := StatoPersonale.segna(mio, slug, stato, attivo)
+	if cambiato:
+		mio_cambiato.emit()
+	if account:
+		var e := await _scrivi("stato", {"slug": slug, "stato": stato, "attivo": attivo})
+		if e != "":
+			Eventi.avviso.emit(e)
+	elif stato != "vista" and cambiato:
+		StatoPersonale.salva_locale(mio)
 
 
 ## Un luogo o una festa incontrati (vanno nel quaderno)
-func scopri(_tipo: String, _chiave: String) -> void:
-	pass
+func scopri(tipo: String, chiave: String) -> void:
+	if not StatoPersonale.scopri(mio, tipo, chiave):
+		return
+	mio_cambiato.emit()
+	if account:
+		await _scrivi("scoperta", {"tipo": tipo, "chiave": chiave})
+	else:
+		StatoPersonale.salva_locale(mio)
+
+
+## La ricetta portata in tavola: cronologia del quaderno, sul server o qui
+func registra_preparata(slug: String, porzioni: int) -> void:
+	var r := ricetta(slug)
+	if r.is_empty():
+		return
+	StatoPersonale.preparata(mio, slug, str(r.titolo), porzioni)
+	mio_cambiato.emit()
+	if account:
+		var e := await _scrivi("preparata", {"slug": slug, "porzioni": porzioni})
+		if e != "":
+			Eventi.avviso.emit(e)
+	else:
+		StatoPersonale.salva_locale(mio)
+
+
+## «Nonna, cosa preparo?»: {trovate, ricette: [slug]}
+func proponi(richiesta: String) -> Dictionary:
+	var r := await http.richiesta(Rete.gioco("ricettario.php?azione=proponi&q=" + richiesta.uri_encode()))
+	if _va_bene(r):
+		var slug: Array = (r.dati.get("ricette", []) as Array).map(func(x: Dictionary) -> String: return str(x.slug))
+		return {"trovate": bool(r.dati.get("trovate", false)), "ricette": slug.filter(func(s: String) -> bool: return _per_slug.has(s))}
+	return Ricerca.proponi(ricette, richiesta)
 
 
 ## Chiede alla nonna: rende {testo, ia: bool, ricette: [slug]}; senza IA cerca nel ricettario
-func chiedi(_domanda: String, _slug: String = "") -> Dictionary:
-	return {}
+func chiedi(domanda: String, slug: String = "") -> Dictionary:
+	var aperta_ora := ricetta(slug if slug != "" else aperta)
+	if not ia_attiva or Rete.pubblico():
+		return _offline(domanda, aperta_ora, "")
+	var r := await http.richiesta(Rete.gioco("chiedi.php"), {"domanda": domanda.left(400), "slug": slug,
+		"contesto": "Sta cucinando, passo %d." % (passo_corrente + 1) if passo_corrente >= 0 else "",
+		"storia": storia_chat.slice(-8)}, ["X-CSRF-Token: " + _csrf], ATTESA_IA)
+	if not r.rete:
+		return _offline(domanda, aperta_ora, Risposte.SENZA_RETE + " ")
+	var d: Variant = r.dati
+	if r.codice == 200 and d is Dictionary and d.get("ok", false) and str(d.get("testo", "")) != "":
+		storia_chat.append_array([{"role": "user", "content": domanda}, {"role": "assistant", "content": str(d.testo)}])
+		storia_chat = storia_chat.slice(-8)
+		return {"testo": str(d.testo), "ia": true, "ricette": []}
+	if r.codice in [401, 403, 503]:
+		ia_attiva = false
+	return _offline(domanda, aperta_ora, "Piano piano, mi gira la testa! " if r.codice == 429 else "")
+
+
+func _offline(domanda: String, aperta_ora: Dictionary, prima: String) -> Dictionary:
+	var e := Risposte.rispondi(domanda, ricette, aperta_ora, passo_corrente)
+	return {"testo": prima + str(e.testo), "ia": false, "ricette": e.ricette}
+
+
+static func _va_bene(r: Dictionary) -> bool:
+	return r.rete and r.codice == 200 and r.dati is Dictionary and r.dati.get("ok", false)
+
+
+## Il gettone per scrivere (CSRF): dal link pubblico non serve, si gioca in sola lettura
+func _sessione() -> void:
+	if Rete.pubblico():
+		return
+	var r := await http.richiesta(Rete.sito("/api/sessione.php"))
+	if r.dati is Dictionary:
+		_csrf = str(r.dati.get("csrf", ""))
+
+
+func _carica_ricette() -> void:
+	var r := await http.richiesta(Rete.gioco("ricettario.php?azione=tutte"))
+	var dati := {}
+	if _va_bene(r):
+		dati = r.dati
+		rete = &"ok"
+		quando_cache = 0.0
+		Memoria.scrivi(CACHE, {"quando": CucinaSalvata.adesso_ms(), "d": dati})
+	else:
+		var c: Variant = Memoria.leggi(CACHE)
+		if c is Dictionary and c.get("d") is Dictionary:
+			dati = c.d
+			rete = &"cache"
+			quando_cache = float(c.get("quando", 0))
+			Eventi.avviso.emit("Senza rete: uso il ricettario salvato su questo dispositivo.")
+		elif not ricette.is_empty():
+			rete = &"cache"  # un tentativo fallito non butta via quello che c'era
+			return
+		else:
+			rete = &"errore"
+	usa(dati)
+
+
+## Mette in memoria una risposta di «tutte» (usata anche dalle prove)
+func usa(dati: Dictionary) -> void:
+	ricette = (dati.get("ricette", []) as Array).duplicate()
+	var chiavi := {}
+	for x: Dictionary in ricette:
+		chiavi[x.slug] = Ricerca.piano(str(x.titolo))
+	ricette.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return chiavi[a.slug] < chiavi[b.slug])
+	_per_slug = {}
+	for x: Dictionary in ricette:
+		_per_slug[str(x.slug)] = x
+	categorie = dati.get("categorie", [])
+	account = bool(dati.get("account", false)) and not Rete.pubblico()
+	redazione = bool(dati.get("redazione", false)) and not Rete.pubblico()
+	var s := str(dati.get("stagione_oggi", ""))
+	stagione = StringName(s) if s != "" and Avvio.parametro("giorno") == "" and Avvio.parametro("stagione") == "" else Ambiente.stagione
+	festa = Calendario.festa(Calendario.oggi(), ricette)
+
+
+func _applica_mondo() -> void:
+	Ambiente.imposta(stagione, Ambiente.tempo, Calendario.festa_mondo(Calendario.oggi(), festa))
+
+
+func _carica_mio() -> void:
+	mio = StatoPersonale.vuoto()
+	if account:
+		var r := await http.richiesta(Rete.gioco("ricettario.php?azione=mio"))
+		if _va_bene(r):
+			StatoPersonale.unisci(mio, r.dati)
+			await _migra_vecchio()
+			mio_cambiato.emit()
+			return
+	StatoPersonale.unisci(mio, StatoPersonale.locale())
+	mio_cambiato.emit()
+
+
+## Le ricette finite nella versione 1 passano nel quaderno dell'account, una volta sola
+func _migra_vecchio() -> void:
+	var fatte := StatoPersonale.da_migrare()
+	if fatte.is_empty() or await _scrivi("importa_locale", {"fatte": fatte}) != "":
+		return
+	StatoPersonale.segna_migrata()
+	var r := await http.richiesta(Rete.gioco("ricettario.php?azione=mio"))
+	if _va_bene(r):
+		StatoPersonale.unisci(mio, r.dati)
+
+
+## Scrittura personale sul server; torna "" se è andata, altrimenti il messaggio da mostrare
+func _scrivi(azione: String, corpo: Dictionary) -> String:
+	if not account or _csrf == "":
+		return ""
+	var r := await http.richiesta(Rete.gioco("ricettario.php?azione=" + azione), corpo, ["X-CSRF-Token: " + _csrf])
+	if _va_bene(r):
+		return ""
+	var e := str(r.dati.get("errore", "")) if r.dati is Dictionary else ""
+	return e if e != "" else "Non sono riuscita a salvare."
+
+
+func _inizia_ia() -> void:
+	ia_attiva = false
+	if Rete.pubblico() or _csrf == "":
+		return
+	var r := await http.richiesta(Rete.gioco("chiedi.php"))
+	ia_attiva = _va_bene(r) and bool(r.dati.get("attiva", false))
