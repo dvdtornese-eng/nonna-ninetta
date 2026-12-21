@@ -54,6 +54,7 @@ directional_shadow_max_distance = 42.0
 sky_mode = 1
 
 [node name="Feste" type="Node3D" parent="."]
+unique_name_in_owner = true
 script = ExtResource("3")
 
 [node name="Lanterna" type="OmniLight3D" parent="Feste"]

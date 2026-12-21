@@ -14,7 +14,7 @@ uniform vec2 scorri = vec2(0.0);
 uniform vec3 luna_dir = vec3(0.0, -1.0, 0.0);
 uniform float notte = 0.0;
 uniform vec3 luce_acqua : source_color = vec3(1.0);
-uniform vec3 basso_fondale : source_color = vec3(0.16, 0.72, 0.68);
+uniform vec3 basso_fondale : source_color = vec3(0.13, 0.63, 0.62);
 uniform vec3 largo : source_color = vec3(0.02, 0.27, 0.43);
 
 global uniform vec3 vento;
@@ -88,7 +88,7 @@ void fragment() {
 	// macchie scure di posidonia e scogli sommersi sul basso fondale
 	corpo *= 1.0 - 0.38 * smoothstep(0.52, 0.66, texture(rumore, mondo.xz * 0.017).r) * (1.0 - fondo) * smoothstep(1.5, 5.0, distanza);
 	float onda_luce = 0.88 + 0.24 * clamp(dot(N, normalize(sole_dir + vec3(0.0, 0.6, 0.0))), 0.0, 1.0);
-	corpo *= luce_acqua * onda_luce;
+	corpo *= max(luce_acqua, vec3(0.04, 0.07, 0.13)) * onda_luce;  // di notte non diventa un buco nero
 
 	float nv = clamp(dot(N, V), 0.0, 1.0);
 	float fresnel = 0.02 + 0.98 * pow(1.0 - nv, 5.0);

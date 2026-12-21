@@ -40,7 +40,7 @@ float stelle(vec3 d, float scala, float soglia) {
 float densita(vec2 q) {
 	float grandi = texture(rumore, q * 0.085).r;
 	// le trame piccole, storte da quella grande, sfrangiano gli orli: senza, le nuvole sembrano macchie
-	vec2 torto = q + (grandi - 0.5) * 1.5;
+	vec2 torto = q + (grandi - 0.5) * (1.5 - 1.1 * velatura);
 	float medie = texture(rumore, torto * 0.27 + vec2(0.37, 0.11)).r;
 	float fini = texture(rumore, torto * 0.83 + vec2(0.71, 0.53)).r;
 	return grandi * 0.64 + medie * 0.25 + fini * 0.11;

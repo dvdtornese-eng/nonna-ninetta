@@ -11,6 +11,7 @@ const ALTEZZA_MINIMA_LUCE := 0.22  ## sotto, le ombre diventano lunghissime e sg
 
 @onready var _mondo: WorldEnvironment = %Aria
 @onready var _luce: DirectionalLight3D = %Sole
+@onready var _feste: LuciFesta = %Feste
 @onready var _cielo: ShaderMaterial = _mondo.environment.sky.sky_material
 
 var _attesa := 0.0
@@ -58,7 +59,8 @@ func _aggiorna_cielo(t: Dictionary) -> void:
 func _aggiorna_luce(t: Dictionary) -> void:
 	var di_giorno := Ambiente.alto > -0.04
 	var dir := Ambiente.sole_dir if di_giorno else Ambiente.luna_dir
-	dir.y = maxf(dir.y, ALTEZZA_MINIMA_LUCE)
+	# la luna bassa dà solo ombre a scalini: la si tiene più alta
+	dir.y = maxf(dir.y, ALTEZZA_MINIMA_LUCE if di_giorno else 0.45)
 	_luce.basis = Basis.looking_at(-dir.normalized())
 	_luce.light_color = t.luce
 	var energia: float = t.energia
@@ -67,13 +69,15 @@ func _aggiorna_luce(t: Dictionary) -> void:
 	_luce.light_energy = energia
 	_luce.visible = energia > 0.01
 	_luce.shadow_opacity = 0.86 - 0.55 * float(t.velatura)
-	_luce.light_angular_distance = 0.0
 
 
 func _aggiorna_aria(t: Dictionary) -> void:
 	var e := _mondo.environment
 	# l'ambiente è per la maggior parte il cielo, con un riempimento chiaro e azzurrino perché le ombre non si chiudano
-	e.ambient_light_color = (t.zenit as Color).lerp(t.orizzonte, 0.5).lerp(Color("fff1dc").lerp(Color("ffc08a"), Ambiente.crepuscolo_k), 0.35)
+	# al crepuscolo il riempimento si scalda di più: la calce in ombra prende il color pesca, non il grigio
+	var dorata := Ambiente.crepuscolo_k * (1.0 - float(t.velatura))
+	e.ambient_light_color = (t.zenit as Color).lerp(t.orizzonte, 0.5).lerp(Color("fff1dc").lerp(Color("ffb47a"), dorata), 0.35 + 0.3 * dorata)
+	e.ambient_light_sky_contribution = 0.55 - 0.25 * dorata
 	e.ambient_light_energy = t.ambiente
 	e.tonemap_exposure = t.esposizione
 	var velo: float = t.velatura
@@ -108,6 +112,10 @@ func _fase_luna() -> float:
 ## In casa il sole non c'è (ci pensa la casa) e il cielo smette di aggiornarsi
 func _dentro_fuori(dentro: bool) -> void:
 	_dentro = dentro
+	_feste.visible = not dentro
+	# la casa mette il suo ambiente sulla camera; intanto qui cielo e nebbia si spengono da sé
+	_mondo.environment.background_mode = Environment.BG_COLOR if dentro else Environment.BG_SKY
+	_mondo.environment.fog_enabled = not dentro
 	if dentro:
 		_luce.visible = false
 	else:

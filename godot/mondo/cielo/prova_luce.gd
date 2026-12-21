@@ -14,6 +14,8 @@ const SCATTI := {
 	"alto": [Vector3(28.0, 24.0, 34.0), Vector3(2.0, 0.0, -4.0)],
 	"luna": [],
 	"sole": [],
+	"su": [Vector3(0, 8, 0), Vector3(6, 20, 8)],
+	"campagna": [Vector3(-6, 14, -30), Vector3(10, 0, 40)],
 	"scia": [Vector3(2.0, 5.0, 30.0), Vector3(-7.0, -0.5, 52.0)],
 	"nonna": [Vector3(1.9, 1.7, 3.3), Vector3(0.6, 0.9, 1.0)],
 }
