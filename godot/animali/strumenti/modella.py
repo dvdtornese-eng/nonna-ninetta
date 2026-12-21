@@ -263,8 +263,8 @@ def asino():
 
     def colora(g, V, N):
         n1, n2 = rumore(V, 9), rumore(V, 55, 2)
-        c = np.tile(lin(58, 45, 37), (len(V), 1))
-        c = sfuma(c, lin(84, 63, 48), (n1 - 0.45) * 2.0)
+        c = np.tile(lin(74, 58, 47), (len(V), 1))
+        c = sfuma(c, lin(102, 78, 58), (n1 - 0.45) * 2.0)
         c *= (0.86 + 0.28 * n2)[:, None]
         chiaro = lin(196, 183, 166)
         if g == "corpo":
