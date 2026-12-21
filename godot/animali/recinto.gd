@@ -39,7 +39,8 @@ func _init(zona_: Rect2, raggio_: float) -> void:
 		for i in _n.x:
 			var c := Vector2i(i, k)
 			var m := _mondo(c)
-			var pieno := false
+			# le caselle a cavallo del bordo restano fuori
+			var pieno := not zona.grow(0.001).encloses(Rect2(m - Vector2(p, p) * 0.5, Vector2(p, p)))
 			for dk in range(-r, r + 1):
 				for di in range(-r, r + 1):
 					if Vector2(di, dk).length() * p <= raggio + 0.01 and ostacolo(m.x + di * p, m.y + dk * p):

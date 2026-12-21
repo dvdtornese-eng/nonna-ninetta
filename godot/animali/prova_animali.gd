@@ -89,7 +89,7 @@ func _luce() -> void:
 		_amb.ambient_light_energy = 0.6
 
 
-## Per il regista: {"chiama":["ProvaEffetti.prova_gesto","x",["farina",0.5,-199.1,0.3]]}
+## Per il regista: {"chiama":["ProvaEffetti","prova_gesto",["farina",0.5,-199.1,0.3]]}
 func prova_gesto(nome: String, x: float, y: float, z: float) -> void:
 	Eventi.gesto.emit(StringName(nome), Vector3(x, y, z))
 

@@ -49,6 +49,7 @@ var _adesso := {}
 var _fase := 0.0
 var _t := 0.0
 var _piantati := false
+var _abbassa_passo := 0.0
 var _ruolo: PackedInt32Array = []  ## 0 niente, 1 collo, 2 testa, 3 coda, 4 orecchio, 5 palpebra, 6 schiena, 7 bacino
 var _quanto: PackedInt32Array = []  ## posto nella catena
 var _lato: PackedFloat32Array = []
@@ -152,11 +153,39 @@ func aggiorna(dt: float) -> void:
 	if not _piantati:
 		pianta()
 	_t += dt
+	# scende svelto (la gamba non si deve stirare), risale morbido
+	var serve := _quanto_scendere()
+	_abbassa_passo = lerpf(_abbassa_passo, serve, 1.0 - exp(-(40.0 if serve > _abbassa_passo else 8.0) * dt))
 	for k: String in voglio:
 		var r := morbido * (3.0 if k == "occhi" else 1.0)
 		_adesso[k] = lerpf(_adesso[k], voglio[k], 1.0 - exp(-r * dt))
 	_passi(dt)
 	_posa()
+
+
+## Camminando il corpo scende quanto basta perché le gambe (a riposo quasi tese) arrivino agli zoccoli piantati
+func _quanto_scendere() -> float:
+	if velocita < 0.01:
+		return 0.0
+	var meta_passo := velocita * clampf(passo_lungo / velocita, 0.55, 1.6) * PASSO_DURATA_APPOGGIO * 0.5
+	var giu := 0.0
+	var dentro := global_transform.affine_inverse()
+	for g in gambe:
+		var anca: Vector3 = _rp[g.ossa[0]]
+		var fine: Vector3 = g.fine
+		var lungo: float = float(g.l1) + float(g.l2)
+		if g.tre:
+			lungo += (fine - _rp[g.ossa[2]]).length() * 0.8
+		var alto := anca.y - fine.y
+		var lato := absf(anca.z - fine.z) + meta_passo
+		# al primo passo un piede parte da fermo e resta più indietro del solito: conta dove sta davvero
+		if _piantati and not g.in_volo:
+			lato = maxf(lato, absf(anca.z - (dentro * (g.pianta as Vector3)).z))
+		giu = maxf(giu, alto - sqrt(maxf(0.0, lungo * lungo * 0.99 - lato * lato)))
+	var h := float(_cfg.get("corpo_h", 0.5))
+	if giu > 0.0:
+		giu += h * 0.012  # il corpo nel passo dondola in su di altrettanto
+	return clampf(giu, 0.0, h * 0.15)
 
 
 ## Avanza il ciclo del passo e decide dove sta ogni piede nel mondo
@@ -201,7 +230,7 @@ func _posa() -> void:
 	var dondolio := 0.0
 	if velocita > 0.01:
 		dondolio = sin(_fase * TAU * 2.0) * corpo_h * 0.012
-	var giu: float = _adesso.abbassa + sdr * corpo_h * _cfg.get("sdraio", 0.55) - dondolio - respiro * corpo_h * 0.004
+	var giu: float = _adesso.abbassa + _abbassa_passo + sdr * corpo_h * _cfg.get("sdraio", 0.55) - dondolio - respiro * corpo_h * 0.004
 	var beccheggio: float = _adesso.beccheggio + sed * _cfg.get("seduta", 0.55)
 	var perno := Vector3(0, centro.y, _cfg.get("perno_z", 0.1))
 	var corpo := Basis(Vector3.RIGHT, -beccheggio)

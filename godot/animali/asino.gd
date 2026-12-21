@@ -15,7 +15,7 @@ func prepara() -> void:
 	corpo = Quadrupede.new()
 	add_child(corpo)
 	corpo.prepara(Modelli.scena("asino"), Ricette.asino())
-	corpo.passo_lungo = 0.85
+	corpo.passo_lungo = 0.68
 	corpo.alza_piede = 0.11
 	corpo.morbido = 2.2
 	metti(16.0, 28.5, 1.9)
