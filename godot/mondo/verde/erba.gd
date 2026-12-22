@@ -7,6 +7,7 @@ extends Node3D
 const G := preload("res://mondo/verde/geometrie.gd")
 const Campagna := preload("res://mondo/verde/campagna.gd")
 const Suolo := preload("res://mondo/verde/suolo_verde.gd")
+const Arredi := preload("res://mondo/terra/arredi.gd")
 const SHADER := preload("res://materiali/vegetazione/erba.gdshader")
 const BASSE := "res://materiali/vegetazione/basse.webp"
 const FILI := preload("res://materiali/vegetazione/erba_fili.gdshader")
@@ -194,7 +195,7 @@ func _plastico(posti: Array, leggera: bool, dove: Array[Transform3D], dati: Pack
 			var voglia := s.x * (0.35 + 0.75 * fitto) + s.y * 0.25 * fitto
 			if giro > 0:
 				voglia = s.x * fitto * 0.3
-			if _caso.randf() > voglia * (0.45 if leggera else 1.0):
+			if _caso.randf() > voglia * (0.45 if leggera else 1.0) or nelle_cose(p.x, p.z):
 				continue
 			var alto := (0.17 + 0.27 * fitto * s.x + 0.08 * _caso.randf()) * _caso.randf_range(0.75, 1.3)
 			if giro > 0:
@@ -204,6 +205,29 @@ func _plastico(posti: Array, leggera: bool, dove: Array[Transform3D], dati: Pack
 			var forma := _forma(p, s.y)
 			dove.append(Transform3D(Basis.from_scale(Vector3.ONE * alto), Vector3(p.x, x.origin.y - 0.015, p.z)))
 			dati.append(Color(forma, _caso.randf(), _caso.randf_range(1.0, 1.6) * (1.3 if forma == 1.0 else 1.0), s.x))
+
+
+## Vero dove sta una cosa posata a terra (cesti, cassette, giare, la rete delle olive: mondo/terra/arredi.gd):
+## lì l'erba non nasce, sennò la buca. Il margine è la mezza larghezza di un ciuffo.
+static func nelle_cose(x: float, z: float) -> bool:
+	for c: Array in Arredi.POSTI:
+		var cosa: StringName = c[1]
+		if cosa == &"appeso" or cosa == &"graticcio":
+			continue
+		var d := Vector2(x - float(c[2]), z - float(c[3]))
+		if cosa == &"rete":
+			if d.length() < float(c[5].r) * 0.8:
+				return true
+			continue
+		var mezzo: Vector2 = Arredi.INGOMBRI.get(cosa, Vector2(0.5, 0.5)) * 0.5 + Vector2(0.22, 0.22)
+		if cosa == &"panca":
+			mezzo.x = float(c[5].get("lunga", 1.5)) * 0.5 + 0.22
+		if d.length_squared() > 4.0:
+			continue
+		var qui := Basis(Vector3.UP, float(c[4])).inverse() * Vector3(d.x, 0, d.y)
+		if absf(qui.x) < mezzo.x and absf(qui.z) < mezzo.y:
+			return true
+	return false
 
 
 func _papaveri(erba: ShaderMaterial, base: Array[Transform3D], leggera: bool) -> void:

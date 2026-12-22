@@ -13,6 +13,7 @@ const Spogli := preload("res://mondo/verde/spogli.gd")
 const Frutteto := preload("res://mondo/verde/frutteto.gd")
 const FicoIndia := preload("res://mondo/verde/fico_india.gd")
 const Orto := preload("res://mondo/verde/orto.gd")
+const Macchia := preload("res://mondo/verde/macchia.gd")
 const MATERIALI := "res://materiali/vegetazione/"
 const CORTECCIA_CHIARA := {"tinta": Color(0.76, 0.68, 0.58), "cielo": 0.2, "forza_rilievo": 0.5}
 const STAGIONI := { # quando si vede; chi non c'è si vede sempre
@@ -41,6 +42,7 @@ func _ready() -> void:
 	Spogli.viti(_maglie)
 	_frutti_appesi()
 	_fichi_india()
+	_riva()
 	_monta_alberi()
 	_monta_fissi()
 	_monta_erba()
@@ -99,6 +101,22 @@ func _fichi_india() -> void:
 		_maglie[tipo + "_fiori"] = [parti.fiori, posti]
 
 
+## Le piante della riva (macchia.gd) entrano nelle liste che ci sono; le foglie secche stanno sotto tutti gli ulivi
+## della masseria in ogni stagione
+func _riva() -> void:
+	(_maglie["ulivo0_tronco"][1] as Array).append_array(Macchia.posti(Macchia.ULIVI))
+	(_maglie["ficoindia0_pale"][1] as Array).append_array(Macchia.posti(Macchia.FICHI))
+	(_maglie["agave"][1] as Array).append_array(Macchia.posti(Macchia.AGAVI))
+	for i in 2:
+		_maglie["macchia%d" % i] = [Macchia.cespuglio(i, _leggera), Macchia.cespugli(i)]
+	var ulivi: Array = []
+	for i in 3:
+		ulivi.append_array(_maglie["ulivo%d_tronco" % i][1])
+	# d'autunno ne aggiunge ancora il suolo del reparto terra (foglie_cadute)
+	var uno: Array[Transform3D] = [Transform3D.IDENTITY]
+	_maglie["secche"] = [Macchia.secche(ulivi, 34 if _leggera else 80), uno]
+
+
 func _materiale(nome: String, parametri := {}) -> ShaderMaterial:
 	var m := load(MATERIALI + nome + ".tres") as ShaderMaterial
 	if not parametri.is_empty():
@@ -142,6 +160,9 @@ func _monta_alberi() -> void:
 	for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"]:
 		for x: Transform3D in _maglie[nome][1]:
 			ombre.append(_ombra(x, 1.7 if nome == "mandorlo_tronco" else 2.4))
+	for i in 2:
+		for x: Transform3D in _maglie["macchia%d" % i][1]:
+			ombre.append(_ombra(x, 1.15))
 	_alberi.ombre(ombre, Vector2(-1, 0) if _leggera else Vector2(26.0, 36.0))
 
 
@@ -154,7 +175,7 @@ func _ombra(x: Transform3D, raggio: float) -> Transform3D:
 ## Le piante che non cambiano livello, unite per materiale
 func _monta_fissi() -> void:
 	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.1, "tinta": Color(0.96, 0.95, 0.9)}
-	_unita("chiome", ["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0", "fico_rami", "mandorlo_rami", "melograno_rami"], _materiale("foglie", albero), true, true)
+	_unita("chiome", ["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0", "fico_rami", "mandorlo_rami", "melograno_rami", "macchia0", "macchia1"], _materiale("foglie", albero), true, true)
 	_unita("frutti", ["fico_frutti", "mandorlo_frutti", "melograno_frutti_0", "melograno_fiori", "ficoindia0_frutti", "ficoindia1_frutti", "ficoindia0_fiori", "ficoindia1_fiori"], _materiale("frutti"), false)
 	_unita("orto_foglie", ["orto_{s}_foglie", "geranio_pianta"], _materiale("orto_foglie"), false)
 	_unita("orto_solidi", ["orto_{s}_solidi"], _materiale("frutti"), false)
@@ -163,7 +184,7 @@ func _monta_fissi() -> void:
 	# tutto ciò che è a tinta unita e c'è sempre (porche, vasi dei gerani, agavi) è una maglia sola
 	_maglie["agave_tinta"] = [_tinta(G.semplifica(_maglie["agave"][0], 0.1), "agave"), _maglie["agave"][1]]
 	_maglie["vaso_tinta"] = [_tinta(_maglie["geranio_vaso"][0], "vaso"), _maglie["geranio_vaso"][1]]
-	_unita("sodo", ["orto_{s}_terra", "agave_tinta", "vaso_tinta"], _materiale("frutti"), false)
+	_unita("sodo", ["orto_{s}_terra", "agave_tinta", "vaso_tinta", "secche"], _materiale("frutti"), false)
 	_unita("viti", ["vite0_foglie", "vite1_foglie", "vite2_foglie", "vite0_uva", "vite1_uva", "vite2_uva"], _materiale("foglie_vite", {"unite": true}), false)
 	# corteccia grigio-bruna chiara, la stessa per fico, mandorlo, melograno e viti
 	_unita("ceppi", ["vite0_tronco", "vite1_tronco", "vite2_tronco", "fico_tronco", "mandorlo_tronco", "melograno_tronco_0"],
@@ -265,7 +286,7 @@ func _rifai_unite(stagione: String) -> void:
 		nodo.visible = nodo.mesh.get_surface_count() > 0
 		# i rametti d'inverno non fanno ombra vera (c'è la macchia ai piedi): una chiamata in meno
 		if u.ombra:
-			var rami := scelti.all(func(n: String) -> bool: return n.ends_with("_rami"))
+			var rami := scelti.all(func(n: String) -> bool: return n.ends_with("_rami") or n.begins_with("macchia"))
 			nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if rami else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
 
