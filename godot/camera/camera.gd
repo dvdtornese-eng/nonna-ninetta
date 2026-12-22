@@ -219,12 +219,14 @@ func passo_camera(dt: float) -> void:
 		_proietta()
 	if _da_saltare:
 		salta_dietro()
-	_entrata = maxf(0.0, _entrata - dt)
+	if _entrata > 0.0:
+		_passo_entrata(dt)
+		return
 	var nonna := Gioco.nonna
 	var calmo := Preferenze.calmo()
 	var mira := nonna.mira_camera() != null
-	var k := 1.0 if calmo else 1.0 - exp(-dt * (0.9 if _entrata > 0.0 else (1.6 if nonna.in_cammino else 2.4)))
-	var ks := 1.0 if calmo else 1.0 - exp(-dt * (2.0 if _entrata > 0.0 else (2.5 if mira else 4.0)))
+	var k := 1.0 if calmo else 1.0 - exp(-dt * (1.6 if nonna.in_cammino else 2.4))
+	var ks := 1.0 if calmo else 1.0 - exp(-dt * (2.5 if mira else 4.0))
 	_verso(_voluta(), k)
 	_sguarda = _sguarda.lerp(_mira(), ks)
 	# si controlla dove la camera è davvero, non dove vorrebbe: mentre insegue resta indietro
@@ -234,8 +236,23 @@ func passo_camera(dt: float) -> void:
 	_applica()
 
 
+## L'entrata: dall'alto e da lontano scende fino all'inquadratura del luogo, e ci arriva proprio allo scadere
+func _passo_entrata(dt: float) -> void:
+	_entrata = maxf(0.0, _entrata - dt)
+	var u := 1.0 - _entrata / ENTRATA_S
+	u = u * u * (3.0 - 2.0 * u)
+	var rimane := _entrata
+	_entrata = 0.0  # la meta è l'inquadratura vera del luogo
+	var meta := _voluta()
+	var mira := _mira()
+	_entrata = rimane
+	_pos = (Gioco.nonna.global_position + ENTRATA_DA).lerp(meta, u)
+	_sguarda = Gioco.nonna.testa().lerp(mira, u)
+	_applica()
+
+
 func _quanto_alzare() -> float:
-	if Gioco.nonna.dentro or _entrata > 0.0:
+	if Gioco.nonna.dentro:
 		return 0.0
 	return _ostacoli.alzata(Gioco.nonna.global_position, _pos)
 
@@ -249,15 +266,24 @@ func _applica() -> void:
 ## dove guarda: la testa della nonna, o il punto scritto dalla scena del gesto (così mani e viso stanno insieme)
 func _mira() -> Vector3:
 	var m: Variant = Gioco.nonna.mira_camera()
-	return m if m != null else Gioco.nonna.testa() - Vector3(0, 0.12, 0)
+	# col pannello che copre mezzo schermo si mira più in basso: in quella striscia deve starci dal ginocchio alla testa
+	var coperto := 1.0 - _quota_libera()
+	if m != null:
+		return m - Vector3(0, 0.12 * coperto, 0)
+	return Gioco.nonna.testa() - Vector3(0, 0.12 + 0.55 * coperto, 0)
+
+
+## quanta parte dell'altezza dello schermo resta libera dal pannello (1 = tutta)
+func _quota_libera() -> float:
+	if not _libero.has_area():
+		return 1.0
+	return clampf(_libero.size.y / maxf(1.0, get_viewport().get_visible_rect().size.y), 0.3, 1.0)
 
 
 ## la posizione che la camera vorrebbe adesso, con i limiti di stanza, terreno e muri
 func _voluta() -> Vector3:
 	var nonna := Gioco.nonna
 	var p := nonna.global_position
-	if _entrata > 0.0:
-		return p + ENTRATA_DA
 	var st: Dictionary = Luoghi.stazioni().get(nonna.luogo, {})
 	var off: Vector3
 	if nonna.in_cammino or st.is_empty():
@@ -268,6 +294,10 @@ func _voluta() -> Vector3:
 		off = avanti * lontano + Vector3(avanti.z * lato, 1.6 if nonna.dentro else 1.75, -avanti.x * lato)
 	else:
 		off = st.camera
+	if not nonna.dentro:
+		# e si sta un poco più indietro, quanto serve perché ci stiano 1,35 m di altezza (al più un terzo in più)
+		var serve := 1.35 / (_quota_libera() * 2.0 * tan(deg_to_rad(_campo) / 2.0))
+		off *= clampf(serve / maxf(0.1, off.length()), 1.0, 1.33)
 	var out := p + _girata(off, 1.0)
 	if nonna.dentro:
 		out = _in_casa(p, off)
@@ -315,7 +345,7 @@ func _verso(voluta: Vector3, k: float) -> void:
 	var n := Gioco.nonna.global_position
 	var o := Vector2(_pos.x - n.x, _pos.z - n.z)
 	var w := Vector2(voluta.x - n.x, voluta.z - n.z)
-	if _entrata > 0.0 or k >= 1.0 or o.length() < 0.05 or w.length() < 0.05 or o.length() > 40.0:
+	if k >= 1.0 or o.length() < 0.05 or w.length() < 0.05 or o.length() > 40.0:
 		_pos = _pos.lerp(voluta, k)
 		return
 	var a0 := atan2(o.x, o.y)
