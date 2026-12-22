@@ -89,7 +89,7 @@ func testo_intero() -> String:
 func _battuta(testo: String, indice: int, totale: int) -> void:
 	_pensa = false
 	_testo.text = testo
-	_pagina.text = "%d/%d" % [indice + 1, totale] if totale > 1 else ""
+	_pagina.text = "%d/%d" % [indice, totale] if totale > 1 else ""  # la nonna conta le pagine da 1
 	_lettere = testo.length() if Preferenze.calmo() else 0.0
 	_scrive = not Preferenze.calmo()
 	_testo.visible_characters = -1 if Preferenze.calmo() else 0
@@ -200,6 +200,7 @@ func _misura() -> void:
 	var in_riga := una + conta + 90.0 <= (_limiti.size.x if _dentro else massimo)
 	var stretto := in_riga or _dentro  # nel foglio «Avanti» sta di fianco al testo, per non rubare righe
 	_corpo.vertical = not stretto
+	_corpo.add_theme_constant_override(&"separation", 10 if stretto else 0)
 	_testo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_testo.autowrap_mode = TextServer.AUTOWRAP_OFF if in_riga else TextServer.AUTOWRAP_WORD_SMART
 	_testo.size_flags_vertical = Control.SIZE_SHRINK_CENTER

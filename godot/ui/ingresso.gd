@@ -4,6 +4,7 @@ extends Control
 ## Un tocco o un tasto lo saltano; con il movimento ridotto non c'è.
 
 const DURA := 3.0  ## secondi di titolo (la discesa della camera ne dura cinque)
+const ATTESA_MASSIMA := 9.0  ## se la nonna non arriva, il gioco non resta velato
 const SFUMA := 0.45  ## secondi per lasciare il posto al gioco
 
 var _velati: Array[CanvasItem]
@@ -11,6 +12,8 @@ var _scritte: VBoxContainer
 var _uscita := false
 var _da := 0.0  ## da quanto si vede, contato a fotogrammi
 var _saltati := 3  ## i primi fotogrammi della masseria sono lenti: non contano
+var _scende := false  ## il mondo è pronto: la camera scende e il titolo si avvia a sparire
+var _attesa := 0.0
 var _tween: Tween
 
 
@@ -46,6 +49,9 @@ func _ready() -> void:
 	_posa()
 	_posa.call_deferred()
 	_scritte.modulate.a = 0.0
+	Eventi.mondo_pronto.connect(func() -> void:
+		_scende = true
+		_saltati = 3)
 
 
 ## Il tempo si conta qui: un fotogramma lentissimo (la prima volta nel browser) non si mangia il titolo
@@ -53,9 +59,11 @@ func _process(delta: float) -> void:
 	if _saltati > 0:
 		_saltati -= 1
 		return
-	_da += minf(delta, 0.1)
+	if _scende or _da < 1.0:
+		_da += minf(delta, 0.1)
 	_scritte.modulate.a = clampf(_da / 0.7, 0.0, 1.0)
-	if _da >= DURA:
+	_attesa += minf(delta, 0.1)
+	if (_scende and _da >= DURA) or _attesa >= ATTESA_MASSIMA:
 		esci()
 
 

@@ -124,7 +124,7 @@ func test_fumetto_dentro_lo_schermo_e_fuori_dal_pannello() -> void:
 		await _apri_a(m)
 		for stato: StringName in [&"ridotto", &"linea", &"pieno"]:
 			_ui.pannello.metti_stato(stato, true)
-			Eventi.battuta.emit(lungo, 0, 3)
+			Eventi.battuta.emit(lungo, 1, 3)
 			await wait_process_frames(5)
 			var f: Fumetto = _ui.fumetto
 			assert_true(f.visible, "si vede %s %s" % [m, stato])
@@ -149,7 +149,7 @@ func test_fumetto_sopra_la_testa_o_in_basso() -> void:
 
 func test_fumetto_corto_e_piccolo() -> void:
 	await _apri_a(Vector2i(390, 844))
-	Eventi.battuta.emit("Eccomi!", 0, 1)
+	Eventi.battuta.emit("Eccomi!", 1, 1)
 	await wait_process_frames(4)
 	assert_lt(_ui.fumetto.size.x, 220.0, "una frase corta sta in un fumetto piccolo")
 	assert_lt(_ui.fumetto.size.y, 110.0)
@@ -157,7 +157,7 @@ func test_fumetto_corto_e_piccolo() -> void:
 
 func test_fumetto_pagine_e_avanti() -> void:
 	await _apri_a(Vector2i(390, 844))
-	Eventi.battuta.emit("Prima pagina.", 0, 2)
+	Eventi.battuta.emit("Prima pagina.", 1, 2)
 	await wait_process_frames(2)
 	assert_eq(_ui.fumetto.testo_intero(), "Prima pagina.")
 	assert_eq(_ui.fumetto._pagina.text, "1/2")
@@ -170,7 +170,7 @@ func test_fumetto_pagine_e_avanti() -> void:
 func test_giro_col_tab() -> void:
 	for m: Vector2i in [Vector2i(320, 640), Vector2i(1280, 800)]:
 		await _apri_a(m)
-		Eventi.battuta.emit("Eccoti!", 0, 1)
+		Eventi.battuta.emit("Eccoti!", 1, 1)
 		await wait_process_frames(4)
 		var tutti: Array[Control] = []
 		for c in _tutti(_ui, []):
