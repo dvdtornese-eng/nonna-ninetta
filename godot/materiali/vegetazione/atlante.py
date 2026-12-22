@@ -174,7 +174,7 @@ def foglie():
     # riga 2: mandorlo foglie (grigio-verdi, fitte), fiori, melograno (piccole e lucide), geranio
     c = Cella(big, 0, 2)
     for k in range(5):
-        c.rametto(rg.uniform(150, 360), 505, rg.uniform(300, 440), (112, 124, 80), 84, 15, coppie=7, rami=3, apertura=0.8, caldo=0.08)
+        c.rametto(rg.uniform(150, 360), 505, rg.uniform(300, 440), (98, 108, 72), 84, 15, coppie=7, rami=3, apertura=0.8, caldo=0.08)
     c.chiudi()
     c = Cella(big, 1, 2)
     for k in range(5):

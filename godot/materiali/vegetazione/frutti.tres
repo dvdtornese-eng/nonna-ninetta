@@ -5,5 +5,5 @@
 [resource]
 resource_name = "frutti"
 shader = ExtResource("1")
-shader_parameter/tinta = Color(0.73, 0.22, 0.1, 1)
+shader_parameter/tinta = Color(0.82, 0.2, 0.08, 1)
 shader_parameter/ruvido = 0.45

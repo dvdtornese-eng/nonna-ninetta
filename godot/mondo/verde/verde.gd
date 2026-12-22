@@ -104,7 +104,7 @@ func _ombra(x: Transform3D, raggio: float) -> Transform3D:
 
 ## Le piante che non cambiano livello, unite per materiale
 func _monta_fissi() -> void:
-	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.07, "tinta": Color(0.96, 0.95, 0.9)}
+	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.1, "tinta": Color(0.96, 0.95, 0.9)}
 	var basso := {"chioma": 0.014, "ramo": 0.006, "foglia": 0.007, "h0": 0.06, "h1": 0.55, "unite": true, "argento": 0.0, "cielo": 0.07}
 	var orto := basso.duplicate()
 	orto.merge({"orto": true, "atlante": load(MATERIALI + "basse.webp"), "h1": 1.2}, true)
