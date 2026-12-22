@@ -14,6 +14,7 @@ const BRANI := {
 	"zampogna": {"nome": "Tarantella con zampogna (1917)", "autore": "Michele Lentine e Antonio Papariello", "file": "tarantella-zampogna-1917.mp3", "fasi": [&"giorno", &"tramonto"], "stagioni": ["inverno", "autunno"]},
 }
 const DISSOLVI_S := 2.0
+const DISSOLVI_FASE_S := 6.0  ## fra il giorno e la notte il cambio è lento
 const RIDUZIONE := 0.8  ## la musica sta un passo indietro anche al volume pieno (come nel gioco di prima)
 
 var corrente := ""
@@ -26,6 +27,15 @@ func _ready() -> void:
 	_motore = motore.new()
 	_motore.finito.connect(_finito)
 	add_child(_motore)
+	Eventi.fase_cambiata.connect(func(_a: Variant = null) -> void: fase_nuova())
+
+
+## È cambiata l'ora: in «auto», se il brano non va più bene per questa fase, si passa in dissolvenza a uno che va bene
+func fase_nuova() -> void:
+	if not Suoni.canali.musica.on or corrente == "" or Suoni.canali.musica.modo != "auto":
+		return
+	if not adatti(Ambiente.fase, Ambiente.stagione, Ambiente.festa).has(corrente):
+		_suona(_scelta(), DISSOLVI_FASE_S)
 
 
 ## I brani adatti adesso: quelli dell'ora, e fra questi quelli della stagione se ce ne sono.
@@ -84,10 +94,10 @@ func _scelta() -> String:
 	return lista.pick_random()
 
 
-func _suona(k: String) -> void:
+func _suona(k: String, dissolvi: float = DISSOLVI_S) -> void:
 	corrente = k
 	var indirizzo := Rete.gioco("musica/" + BRANI[k].file)
-	_motore.suona(indirizzo, BRANI.has(Suoni.canali.musica.modo), DISSOLVI_S, _volume)
+	_motore.suona(indirizzo, BRANI.has(Suoni.canali.musica.modo), dissolvi, _volume)
 	Suoni.cambiati.emit()
 
 

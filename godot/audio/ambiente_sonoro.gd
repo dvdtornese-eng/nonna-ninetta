@@ -91,7 +91,10 @@ func _regola(nome: StringName, v: float) -> void:
 				p.stop()
 		return
 	if not _cicli.has(nome):
-		_cicli[nome] = _crea(nome)
+		var nuovi := _crea(nome)
+		if nuovi.is_empty():
+			return  # il pacco deve ancora arrivare: non si ricorda il vuoto
+		_cicli[nome] = nuovi
 	for p: Node in _cicli[nome]:
 		p.volume_db = float(CICLI[nome][0]) + linear_to_db(v)
 		if not p.playing:
