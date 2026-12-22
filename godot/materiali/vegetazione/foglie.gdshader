@@ -16,6 +16,7 @@ uniform float primavera = 0.0;
 uniform vec3 tinta : source_color = vec3(1.0);
 uniform float argento = 1.0;
 uniform bool orto = false; // tessitura delle piante basse: niente ritocchi per specie
+uniform bool a_quattro = true; // le carte sono quadrati di 4 vertici: ognuna ha il suo tono (non le foglie curve)
 uniform bool vigna = false; // le carte di vite (il fico usa le stesse celle ma ha il suo verde) // il rovescio delle foglie d'ulivo
 uniform float cielo = 0.05; // luce di cielo senza direzione: dentro la chioma arriva da ogni parte
 uniform vec2 lod_entra = vec2(-2.0, -1.0);
@@ -41,7 +42,7 @@ void vertex() {
 	v_in = lod_entra.y > lod_entra.x && lod_entra.x >= 0.0 ? smoothstep(lod_entra.x, lod_entra.y, d) : 1.01;
 	v_out = smoothstep(lod_esce.x, lod_esce.y, d);
 	v_ciuffo = sin(dot(p, vec3(3.1, 2.3, 4.7))) * sin(dot(p, vec3(-4.3, 3.7, 2.9)));
-	v_carta = fract(float(VERTEX_ID / 4) * 0.6180339);
+	v_carta = a_quattro ? fract(float(VERTEX_ID / 4) * 0.6180339) : 0.5;
 	v_tinta = fract(sin(dot(origine.xz + UV2.yy, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
@@ -64,7 +65,7 @@ void fragment() {
 		// foglie d'ulivo: sopra grigioverde, sotto argento; il vento le rigira e il riflesso corre sulla chioma
 		float giro = 0.5 + 0.5 * sin(tempo_mondo * 1.6 + UV.x * 90.0 + UV.y * 130.0 + v_tinta * 6.3);
 		float a = argento * (FRONT_FACING ? 0.08 + 0.14 * giro * step(0.45, v_tinta + 0.2 * giro) : 0.3 + 0.24 * giro);
-		c = mix(c * vec3(1.05, 1.1, 1.0), vec3(luma) * vec3(1.3, 1.42, 1.3) + 0.025, a);
+		c = mix(c * vec3(1.0, 1.0, 0.95), vec3(luma) * vec3(1.25, 1.33, 1.19) + 0.018, a);
 	} else if (riga_vite) {
 		c *= vec3(0.8, 0.78, 0.74);
 		c = mix(c, luma * mix(vec3(1.55, 0.82, 0.22), vec3(1.4, 0.42, 0.16), step(0.62, v_tinta)), autunno * (0.55 + 0.45 * v_tinta));
@@ -74,14 +75,14 @@ void fragment() {
 		c = mix(c, c * vec3(1.08, 1.18, 0.85), primavera * 0.6);
 	}
 	c *= (0.92 + 0.16 * v_tinta) * (1.0 + 0.2 * v_ciuffo);
-	// carte ora più gialle e chiare, ora più fredde e scure
-	c *= mix(vec3(0.84, 0.88, 0.92), vec3(1.18, 1.12, 0.9), v_carta);
+	// carte ora più gialle e chiare, ora più fredde e scure (l'ulivo resta d'argento, senza giallo)
+	c *= riga_ulivo ? mix(vec3(0.84, 0.88, 0.9), vec3(1.16, 1.13, 1.0), v_carta) : mix(vec3(0.84, 0.88, 0.92), vec3(1.18, 1.12, 0.9), v_carta);
 	ALBEDO = bagna_colore(c);
 	ROUGHNESS = mix(0.8, 0.55, bagnato);
 	SPECULAR = mix(0.16, 0.26, bagnato);
 	// chi guarda da sotto la chioma vede il rovescio con la luce che passa: chiaro, non nero
 	float sotto = clamp(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y * 1.8, 0.0, 1.0);
-	BACKLIGHT = ALBEDO * (riga_ulivo ? vec3(0.34, 0.38, 0.28) : vec3(0.55, 0.58, 0.2)) * (1.0 + sotto);
+	BACKLIGHT = ALBEDO * (riga_ulivo ? vec3(0.28, 0.34, 0.3) : vec3(0.55, 0.58, 0.2)) * (1.0 + sotto);
 	// niente nero sotto la chioma: un poco di cielo senza direzione (si spegne di notte)
 	EMISSION = ALBEDO * (cielo + 0.3 * sotto) * ora_giorno;
 	if (!FRONT_FACING) {

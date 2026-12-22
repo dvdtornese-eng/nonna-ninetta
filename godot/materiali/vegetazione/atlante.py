@@ -42,19 +42,36 @@ class Cella:
     def poli(self, pts, c):
         self.d.polygon([(float(x), float(y)) for x, y in pts], fill=c)
 
+    def ombra(self, pts, forza=0.42, sposta=(5, 9), sfoca=5):
+        """scurisce quello che c'è già sotto la sagoma spostata: le foglie si staccano e la carta ha profondità"""
+        P = np.array(pts, float) + sposta
+        x0, y0 = np.floor(P.min(0) - 3 * sfoca).astype(int); x1, y1 = np.ceil(P.max(0) + 3 * sfoca).astype(int)
+        x0, y0 = max(x0, 0), max(y0, 0); x1, y1 = min(x1, S), min(y1, S)
+        if x1 <= x0 + 1 or y1 <= y0 + 1:
+            return
+        m = Image.new("L", (x1 - x0, y1 - y0), 0)
+        ImageDraw.Draw(m).polygon([(float(x - x0), float(y - y0)) for x, y in P], fill=255)
+        m = np.asarray(m.filter(ImageFilter.GaussianBlur(sfoca))).astype(float) / 255
+        sotto = np.array(self.strato.crop((x0, y0, x1, y1))).astype(float)
+        sotto[..., :3] *= (1 - forza * m)[..., None]
+        self.strato.paste(Image.fromarray(np.clip(sotto, 0, 255).astype(np.uint8), "RGBA"), (x0, y0))
+        self.d = ImageDraw.Draw(self.strato)
+
     def linea(self, pts, c, w):
         self.d.line([(float(x), float(y)) for x, y in pts], fill=c, width=max(1, int(w)), joint="curve")
 
     def disco(self, x, y, rx, ry, c):
         self.d.ellipse([x - rx, y - ry, x + rx, y + ry], fill=c)
 
-    def foglia(self, x, y, a, L, W, c, nervi=3, punta=0.35):
+    def foglia(self, x, y, a, L, W, c, nervi=3, punta=0.35, ombra=0.3):
         """foglia allungata dalla base verso l'angolo a (0 = su): due metà di tono diverso, costola e venature"""
         t = np.linspace(0, 1, 18)
         w = W * np.sin(np.pi * t) ** 0.8 * (1 - punta * t)
         d = np.array([math.sin(a), -math.cos(a)]); p = np.array([math.cos(a), math.sin(a)])
         asse = np.array([x, y]) + np.outer(t * L, d) + np.outer(np.sin(np.pi * t) * L * rg.uniform(-0.07, 0.07), p)
         sx = asse + w[:, None] * p; dx = asse - w[:, None] * p
+        if ombra:
+            self.ombra(np.vstack([sx, dx[::-1]]), ombra, (3, 5), 3)
         self.poli(np.vstack([asse, sx[::-1]]), per(c, 1.08))
         self.poli(np.vstack([asse, dx[::-1]]), per(c, 0.86))
         self.linea(asse[:-2], per(c, 1.34), max(2, W * 0.14))
@@ -75,6 +92,7 @@ class Cella:
         r = np.where(np.abs(th) > 2.85, r * 0.45, r)
         pts = np.stack([x + R * r * np.sin(th + a), y - R * r * np.cos(th + a)], 1)
         base = np.array([x, y])
+        self.ombra(pts, 0.5, (R * 0.07, R * 0.13), 6)
         self.poli(pts + np.array([R * 0.03, R * 0.05]), per(c, 0.6))  # filo d'ombra: stacca le foglie fra loro
         self.poli(pts, c)
         meta = np.vstack([base, pts[th >= 0]])
@@ -135,6 +153,12 @@ def salva(big, nome, lato):
         stime.append(num / np.maximum(den[..., None], 1e-3))
     fondo = np.where((den8 > 0.03)[..., None], stime[0], stime[1])
     rgb = np.where(al[..., None] > 0.02, rgb, np.clip(fondo, 0, 1))
+    caso = np.random.default_rng(9)
+    for passo, forza in ((2, 0.07), (9, 0.09), (28, 0.08)):
+        n = caso.random((im.height // passo + 2, im.width // passo + 2)).astype(np.float32)
+        n = np.asarray(Image.fromarray(n, "F").resize((im.width, im.height), Image.BICUBIC))
+        rgb = rgb * (1 + forza * 2 * (n - 0.5))[..., None]
+    rgb = np.clip(rgb, 0, 1)
     Image.fromarray((np.dstack([rgb, al]) * 255).astype(np.uint8), "RGBA").save(os.path.join(QUI, nome), quality=86, method=6, exact=True)
 
 
@@ -147,7 +171,7 @@ def foglie():
         for k in range(4 if i < 3 else 3):
             x = 256 + (k - 1.5) * (62 if i < 3 else 80) + rg.uniform(-18, 18)
             chiaro = k % 2 == 1
-            col = (146, 156, 128) if chiaro else (96, 108, 72)
+            col = (158, 170, 150) if chiaro else (84, 100, 74)
             c.rametto(x, 508, rg.uniform(290, 440), col, 84, 9.5, coppie=11, rami=3, apertura=0.62, caldo=0.04,
                       nervi=0, legno=(110, 102, 86, 255))
         if i == 3:
@@ -161,8 +185,8 @@ def foglie():
         c = Cella(big, i, 1)
         chioma_di_lobate(c, 17, 70, verdi, lobi=(1.0, 0.9, 0.9, 0.78, 0.78), seno=0.62, nervo=1.3)
         c.chiudi()
-    c = Cella(big, 2, 1)
-    chioma_di_lobate(c, 22, 66, [(82, 100, 52), (104, 116, 58), (90, 110, 62)], nervo=1.42)
+    c = Cella(big, 2, 1)  # fico: poche foglie grandi, profonde, con le nervature chiare
+    chioma_di_lobate(c, 15, 92, [(76, 108, 46), (104, 132, 54), (88, 118, 52)], nervo=1.24, seno=0.56)
     c.chiudi()
     c = Cella(big, 3, 1)
     c.linea([(256, 20), (256, 130)], (112, 100, 62, 255), 8)
@@ -229,7 +253,7 @@ def rametti(big, col, riga):
             y -= math.cos(a) * lungo / 4
             punti.append((x, y))
         k = 1 + caso.uniform(-0.12, 0.16)
-        colore = (int(146 * k), int(132 * k), int(116 * k), 255)
+        colore = (int(114 * k), int(101 * k), int(88 * k), 255)
         for i in range(4):
             c.linea(punti[i:i + 2], colore, largo * (1 - i * 0.14))
         if liv > 0:
@@ -293,6 +317,125 @@ def fili(c, cols, n, hmin, hmax, largo, sparso, curva=60):
         col = tono(cols[k % len(cols)], 0.14)
         for i in range(11):
             c.linea([(xs[i], ys[i]), (xs[i + 1], ys[i + 1])], per(col, 0.7 + 0.45 * t[i]), largo * (1 - t[i]) + 2)
+
+
+def ovale(c, x, y, a, L, W, col, nervi=5, punta=0.3):
+    c.foglia(x, y, a, L, W, col, nervi, punta, ombra=0.4)
+
+
+def orto():
+    """orto.webp 1024², 4×4: cavolo, carciofo, finocchio, cima di rapa / lattuga, foglia ovale, anguria, fava /
+    pomodoro, zucchina, fiore di zucca, cicoria / ombrella bianca (da tingere), foglia di geranio, basilico, bianco"""
+    big = Image.new("RGBA", (4 * S, 4 * S), (0, 0, 0, 0))
+
+    def frastagliata(c, x, y, a, L, W, col, lobi, fondo, costa, ondula=0.0):
+        t = np.linspace(0, 1, 60)
+        w = W * (np.sin(np.pi * np.clip(t * 0.93 + 0.02, 0, 1)) ** 0.55) * (0.3 + 0.7 * np.clip(t * 2.4, 0, 1))
+        w = w * (1 - fondo * np.abs(np.sin(t * lobi * math.pi)) ** 0.6) * (1 + ondula * np.sin(t * 40))
+        d = np.array([math.sin(a), -math.cos(a)]); p = np.array([math.cos(a), math.sin(a)])
+        asse = np.array([x, y]) + np.outer(t * L, d) + np.outer(t * t * L * 0.1 * math.sin(a), p)
+        sx = asse + w[:, None] * p; dx = asse - w[:, None] * p
+        c.ombra(np.vstack([sx, dx[::-1]]), 0.4, (6, 10), 6)
+        c.poli(np.vstack([asse, sx[::-1]]), per(col, 1.08))
+        c.poli(np.vstack([asse, dx[::-1]]), per(col, 0.86))
+        c.linea(asse[:-6], costa, max(4, W * 0.14))
+        for i in range(6, 54, 6):
+            for lato in (sx, dx):
+                c.linea([asse[i], asse[i + 3] * 0.35 + lato[i + 5] * 0.65], per(col, 1.3), 3)
+
+    c = Cella(big, 0, 0)  # cavolo verza: foglia tonda, larga, con la costola bianca
+    th = np.linspace(-math.pi, math.pi, 160, endpoint=False)
+    r = (1 + 0.05 * np.sin(th * 11) + 0.035 * np.sin(th * 23 + 1)) * np.where(np.abs(th) > 2.8, 0.55, 1.0)
+    pts = np.stack([256 + 228 * r * np.sin(th), 252 - 236 * r * np.cos(th)], 1)
+    c.poli(pts, (96, 130, 92, 255))
+    c.poli(np.stack([256 + 188 * r * np.sin(th), 248 - 196 * r * np.cos(th)], 1), (108, 142, 100, 255))
+    c.linea([(256, 508), (256, 300), (252, 90)], (208, 220, 180, 255), 22)
+    for k, (y, s) in enumerate([(420, -1), (400, 1), (330, -1), (300, 1), (230, -1), (200, 1), (140, -1), (130, 1)]):
+        c.linea([(255, y), (256 + s * 90, y - 50), (256 + s * (170 - k * 6), y - 100)], (182, 202, 158, 255), 9 - k // 2)
+    for _ in range(500):
+        x, y = 256 + rg.normal(0, 90), 250 + rg.normal(0, 95)
+        if c.strato.getpixel((int(np.clip(x, 0, 511)), int(np.clip(y, 0, 511))))[3] > 0:
+            c.disco(x, y, rg.uniform(3, 8), rg.uniform(3, 7), tono((116, 150, 106), 0.12))
+    c.chiudi()
+    c = Cella(big, 1, 0)  # carciofo: foglia lunga, grigio-argento, a denti profondi
+    for a, L in ((-0.5, 330), (0.45, 360), (0.0, 480)):
+        frastagliata(c, 256, 510, a, L, 92, tono((124, 146, 116), 0.06), 4.5, 0.62, (176, 190, 160, 255))
+    c.chiudi()
+    c = Cella(big, 2, 0)  # finocchio: chioma a fili finissimi
+    def filo(x, y, a, L, liv):
+        x1, y1 = x + math.sin(a) * L, y - math.cos(a) * L
+        c.linea([(x, y), (x1, y1)], tono((112, 146, 70), 0.14), 2 + liv)
+        if liv > 0:
+            for q in (0.35, 0.55, 0.75, 1.0):
+                for s in (-1, 1):
+                    filo(x + (x1 - x) * q, y + (y1 - y) * q, a + s * rg.uniform(0.3, 0.8) + rg.normal(0, 0.1), L * rg.uniform(0.34, 0.5), liv - 1)
+    for a in (-0.55, -0.15, 0.2, 0.6):
+        filo(256, 510, a, rg.uniform(300, 400), 2)
+    c.chiudi()
+    c = Cella(big, 3, 0)  # cima di rapa: foglie a lira, verde pieno
+    for a, L in ((-0.65, 300), (0.6, 330), (-0.2, 420), (0.22, 440), (0.0, 480)):
+        frastagliata(c, 256, 510, a, L, 74, tono((84, 128, 54), 0.1, 0.06), 2.5, 0.42, (160, 184, 110, 255))
+    c.chiudi()
+    c = Cella(big, 0, 1)  # lattuga: tenera e arricciata
+    for a, L in ((-1.0, 250), (1.0, 260), (-0.55, 360), (0.55, 350), (-0.15, 440), (0.18, 450)):
+        frastagliata(c, 256, 510, a, L, 118, tono((146, 176, 78), 0.1, 0.05), 3.0, 0.1, (196, 210, 150, 255), 0.12)
+    c.chiudi()
+    c = Cella(big, 1, 1)  # foglia ovale lucida: melanzana e peperone (il colore lo dà il vertice)
+    c.linea([(256, 508), (256, 420)], (128, 140, 110, 255), 16)
+    ovale(c, 256, 440, 0.0, 420, 150, (112, 138, 92, 255), 6)
+    c.chiudi()
+    c = Cella(big, 2, 1)  # anguria e melone: foglia a lobi profondi, grigio-verde
+    c.linea([(256, 508), (256, 340)], (132, 144, 96, 255), 12)
+    c.lobata(256, 330, 290, 0.0, (100, 130, 82, 255), lobi=(1.0, 0.82, 0.82, 0.66, 0.66), seno=0.3, nervo=1.5)
+    c.chiudi()
+    c = Cella(big, 3, 1)  # fava: foglioline a coppie lungo lo stelo
+    c.linea([(256, 508), (250, 60)], (110, 140, 96, 255), 9)
+    for i, y in enumerate((440, 350, 260, 170, 100)):
+        for s in (-1, 1):
+            c.foglia(252, y, s * rg.uniform(0.95, 1.2), 190 - i * 14, 52 - i * 3, tono((112, 144, 100), 0.1), 2, 0.2)
+    c.foglia(250, 70, 0.0, 90, 30, (122, 156, 104, 255), 1)
+    c.chiudi()
+    # riga 2: pomodoro, zucchina, fiore di zucca (le stesse di basse.webp) e cicoria
+    b = Image.open(os.path.join(QUI, "basse.webp")).convert("RGBA")
+    for i in range(3):
+        cella = b.crop((i * 256, 256, i * 256 + 256, 512)).resize((S, S), Image.LANCZOS)
+        big.alpha_composite(cella, (i * S, 2 * S))
+    cicoria(Cella(big, 3, 2))
+    c = Cella(big, 0, 3)  # ombrella di geranio, bianca: il colore lo dà il vertice
+    for i in range(30):
+        a = i * 2.39996
+        d = math.sqrt((i + 0.5) / 30)
+        x, y = 256 + 182 * d * math.cos(a), 256 + 172 * d * math.sin(a)
+        col = per((236, 232, 230), 0.82 + 0.22 * i / 30)
+        g = rg.uniform(0, 1.25)
+        petali = []
+        for p in range(5):
+            bb = g + p * 1.2566
+            petali.append((x + 34 * math.cos(bb), y + 34 * math.sin(bb)))
+        for px, py in petali:
+            c.ombra([(px + 30 * math.cos(t), py + 30 * math.sin(t)) for t in np.linspace(0, 6.28, 12)], 0.18, (3, 5), 3)
+            c.disco(px, py, 30, 29, per(col, 1.0 + 0.1 * rg.uniform(-1, 1)))
+        c.disco(x, y, 11, 10, per(col, 0.62))
+        c.disco(x, y, 5, 5, (232, 206, 120, 255))
+    c.chiudi()
+    c = Cella(big, 1, 3)  # foglia di geranio: tonda, smerlata, con l'anello scuro
+    th = np.linspace(0, 2 * math.pi, 140, endpoint=False)
+    r = (1 + 0.06 * np.abs(np.sin(th * 9))) * np.where(np.abs(np.angle(np.exp(1j * (th - math.pi)))) < 0.22, 0.25, 1.0)
+    for k, col in ((240, (98, 128, 62)), (176, (70, 92, 48)), (132, (104, 132, 66))):
+        c.poli(np.stack([256 + k * r * np.sin(th), 256 - k * r * np.cos(th)], 1), col + (255,))
+    for i in range(9):
+        a = (i - 4) * 0.62
+        c.linea([(256, 456), (256 + 214 * math.sin(a), 256 - 214 * math.cos(a))], (140, 164, 100, 255), 5)
+    c.chiudi()
+    c = Cella(big, 2, 3)  # basilico: cuori di foglie lucide
+    for i in range(34):
+        a = i * 2.39996
+        d = 150 * math.sqrt((i + 0.5) / 34)
+        x, y = 256 + d * math.cos(a), 270 + d * math.sin(a)
+        ovale(c, x, y, a + math.pi / 2 + rg.normal(0, 0.3), rg.uniform(96, 130), rg.uniform(40, 52), tono((84, 140, 46), 0.14, 0.06), 3, 0.3)
+    c.chiudi()
+    Cella.__init__(c, big, 3, 3); c.d.rectangle([0, 0, 511, 511], fill=(255, 255, 255, 255)); c.chiudi()
+    salva(big, "orto.webp", (1024, 1024))
 
 
 def ciuffo(c, cols, n, hmin, hmax, largo, sparso):
@@ -389,5 +532,6 @@ def corteccia_ulivo(lato=512):
 
 foglie()
 basse()
+orto()
 corteccia_ulivo()
-print("foglie.webp, basse.webp e corteccia_ulivo scritte")
+print("foglie.webp, basse.webp, orto.webp e corteccia_ulivo scritte")
