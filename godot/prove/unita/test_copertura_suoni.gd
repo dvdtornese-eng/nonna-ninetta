@@ -1,0 +1,212 @@
+extends "res://prove/appoggio_suoni.gd"
+## Copertura dei suoni, senza casse: ogni gesto, stagione e frase ha il suo suono; niente clic né salti nei cicli.
+## I controlli ancora rossi per difetti aperti stanno in aperti/aperto_suoni.gd.
+
+
+func test_ogni_gesto_annunciato_ha_un_suono() -> void:
+	var chiesti := _chiesti()
+	assert_gt(chiesti.size(), 30, "la ricerca dei nomi nel codice non trova più niente")
+	var muti := chiesti.filter(func(n: StringName) -> bool: return Suoni.effetti.quante(n) == 0)
+	assert_eq(muti, [], "chiesti dal codice ma senza file")
+
+
+func test_ogni_momento_cade_dentro_la_sua_clip() -> void:
+	var modello: Node = (load("res://modelli/nonna-ninetta.glb") as PackedScene).instantiate()
+	var ap: AnimationPlayer = modello.find_child("AnimationPlayer", true, false)
+	var momenti: Dictionary = _costante("res://nonna/oggetti.gd", "MOMENTI")
+	for clip: StringName in momenti:
+		assert_true(ap.has_animation(clip), "clip che non c'è: " + clip)
+		if ap.has_animation(clip):
+			for m: Array in momenti[clip]:
+				assert_lte(float(m[0]), ap.get_animation(clip).length, "%s: «%s» dopo la fine" % [clip, m[1]])
+	modello.free()
+
+
+func test_timer_e_ricetta_finita_suonano() -> void:
+	for segnale: Signal in [Eventi.timer_finito, Eventi.ricetta_finita]:
+		Suoni.effetti._quando.clear()
+		var prima: int = Suoni.effetti._turno
+		segnale.emit("frisa")
+		assert_ne(Suoni.effetti._turno, prima, segnale.get_name())
+
+
+func test_in_casa_gesti_e_voce_hanno_le_riflessioni() -> void:
+	var copie := func() -> int:
+		return Suoni.get_children().filter(func(n: Node) -> bool: return n is AudioStreamPlayer3D).size()
+	await wait_seconds(0.5)  # le copie di prima, se ce ne sono, finiscono
+	var prima: int = copie.call()
+	Suoni.dentro = true
+	Eventi.gesto.emit(&"taglio", Vector3(0, Quote.INTERNI_Y, 0))
+	await wait_seconds(0.15)
+	assert_eq(int(copie.call()), prima + Suoni.RIFLESSI.size(), "riflessioni del gesto")
+	Suoni.canali.voce.on = true
+	Eventi.discorso.emit("Ciao, beddhu meu!")
+	await wait_seconds(0.3)
+	assert_true(Suoni.voce._eco[0].playing, "riflessione della voce")
+
+
+func test_ambiente_per_ogni_fase_stagione_tempo_e_luogo() -> void:
+	var sentiti: Array[StringName] = []
+	for fase: StringName in [&"alba", &"giorno", &"tramonto", &"notte"]:
+		for stagione: StringName in [&"primavera", &"estate", &"autunno", &"inverno"]:
+			for tempo: StringName in [&"sereno", &"nuvoloso", &"pioggia"]:
+				for in_casa: bool in [false, true]:
+					var l := AmbienteSonoro.livelli(fase, stagione, tempo, 0.5, in_casa)
+					var dove := "%s %s %s casa=%s" % [fase, stagione, tempo, in_casa]
+					assert_eq(l.size(), AmbienteSonoro.CICLI.size(), dove)
+					assert_true(l.values().all(func(v: float) -> bool: return v >= 0.0 and v <= 1.0), dove)
+					assert_eq(float(l[&"fuoco"]) > 0.0, in_casa, "fuoco: " + dove)
+					assert_eq(float(l[&"pioggia"]) > 0.0, tempo == &"pioggia" and not in_casa, "pioggia: " + dove)
+					assert_eq(float(l[&"tetto"]) > 0.0, tempo == &"pioggia" and in_casa, "pioggia sul tetto: " + dove)
+					for n: StringName in l:
+						if l[n] > 0.0 and not sentiti.has(n):
+							sentiti.append(n)
+	assert_eq(sentiti.size(), AmbienteSonoro.CICLI.size(), "un ciclo non si sente in nessuna condizione")
+
+
+func test_ogni_brano_ha_il_file_e_in_auto_prima_o_poi_suona() -> void:
+	var cartella := ProjectSettings.globalize_path("res://").path_join("../apps/nonna-ninetta/musica").simplify_path()
+	var scelti: Array[String] = []
+	for fase: StringName in [&"alba", &"giorno", &"tramonto", &"notte"]:
+		for stagione: StringName in [&"primavera", &"estate", &"autunno", &"inverno"]:
+			for festa: StringName in [&"", &"natale"]:
+				for k: String in Musica.adatti(fase, stagione, festa):
+					if not scelti.has(k):
+						scelti.append(k)
+	for k: String in Musica.BRANI:
+		assert_true(FileAccess.file_exists(cartella.path_join(Musica.BRANI[k].file)), "manca " + Musica.BRANI[k].file)
+		assert_true(scelti.has(k), "mai scelto in automatico: " + k)
+
+
+func test_saluti_passi_ripresi_e_feste_hanno_la_voce() -> void:
+	var dialoghi: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://dati/dialoghi.json"))
+	var seconde: Array = dialoghi.tempo.values() + dialoghi.stagioni.values()
+	for fascia: String in dialoghi.saluti:
+		for saluto: String in dialoghi.saluti[fascia]:
+			for seconda: String in seconde:
+				assert_false(VoceNonna.cerca(saluto + " " + seconda).is_empty(), saluto + " " + seconda)
+	var ricette := _ricette(RICETTE_PROVA)
+	ricette.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.titolo).naturalnocasecmp_to(b.titolo) < 0)
+	var passi := 0
+	for r: Dictionary in ricette:
+		passi = maxi(passi, (r.passi as Array).size())
+	for n in passi:
+		assert_false(VoceNonna.cerca("Rieccoci: eravamo al passo %d." % (n + 1)).is_empty(), "passo %d" % (n + 1))
+	# le due forme del saluto di festa, lette da nonna.gd così non restano indietro
+	var forme := _trovati("\"(Oggi è %s[^\"]*)\"", PackedStringArray(["res://nonna/nonna.gd"]))
+	assert_eq(forme.size(), 2)
+	var giorno := Time.get_unix_time_from_datetime_string("2027-01-01")
+	var feste := 0
+	for i in 365:
+		var festa := Calendario.festa(Time.get_datetime_dict_from_unix_time(giorno + i * 86400), ricette)
+		if festa.is_empty():
+			continue
+		feste += 1
+		var titoli: Array = (festa.ricette as Array).map(func(r: Dictionary) -> String: return r.titolo)
+		for f: String in forme:
+			var frase: String = f % [festa.nome, " e ".join(titoli)] if f.count("%s") == 2 else f % festa.nome
+			assert_false(VoceNonna.cerca(frase).is_empty(), frase)
+	assert_gt(feste, 10, "nessuna festa nell'anno di prova")
+
+
+func test_ogni_testo_delle_ricette_ha_la_voce() -> void:
+	var elenco := _ricette(RICETTE_PROVA)
+	var intero := OS.get_environment("NN_RICETTE")
+	if intero != "":
+		elenco = _ricette(intero)
+	assert_gt(elenco.size(), 0)
+	var senza: Array[String] = []
+	var quante := 0
+	for r: Dictionary in elenco:
+		var testi: Array = [r.get("frase_inizio"), r.get("frase_fine")]
+		for p: Dictionary in r.get("passi", []):
+			testi.append_array([p.get("testo"), p.get("nota")])
+		if not r.get("frase_inizio"):
+			testi.append("Questa è %s." % r.titolo)
+		for t: Variant in testi:
+			if t is String and VoceNonna.normalizza(t) != "" and VoceNonna.cerca(t, str(r.slug)).is_empty():
+				quante += 1
+				if not senza.has(str(r.slug)):
+					senza.append(str(r.slug))
+	assert_eq(quante, 0, "%d testi senza voce in %d ricette, p. es. %s" % [quante, senza.size(), senza.slice(0, 5)])
+
+
+func test_ogni_ricetta_dei_semi_ha_il_suo_file_di_voce() -> void:
+	var cartella := ProjectSettings.globalize_path("res://").path_join("../apps/nonna-ninetta/lib").simplify_path()
+	var file := PackedStringArray()
+	for f: String in DirAccess.get_files_at(cartella):
+		if f.begins_with("semi") and f.ends_with(".php"):
+			file.append(cartella.path_join(f))
+	var slugs := _trovati("'slug'\\s*=>\\s*'([a-z0-9-]+)'\\s*,\\s*'titolo'\\s*=>", file)
+	assert_gte(slugs.size(), 150, "i semi delle ricette non si leggono più")
+	var senza := slugs.filter(func(s: String) -> bool:
+		return not INDICE.VERSIONI.has(s) or not FileAccess.file_exists("res://voci/ricette/%s.mp3" % s))
+	assert_eq(senza.size(), 0, "%d ricette su %d senza voce, p. es. %s" % [senza.size(), slugs.size(), senza.slice(0, 6)])
+
+
+func test_le_versioni_delle_voci_sono_quelle_dei_file() -> void:
+	# il gioco chiede voci/ricette/x.mp3?v=versione: se resta vecchia, i byte dell'indice non tornano
+	for nome: String in INDICE.VERSIONI:
+		var percorso := "res://audio/voci_fisse.mp3" if nome == "" else "res://voci/ricette/%s.mp3" % nome
+		assert_eq(FileAccess.get_md5(percorso).left(8), INDICE.VERSIONI[nome], percorso)
+
+
+# ---------- i file, campione per campione ----------
+
+
+func test_effetti_senza_clic_e_con_picco_nei_limiti() -> void:
+	var guai: Array[String] = []
+	for f: String in DirAccess.get_files_at(EFFETTI):
+		if not f.ends_with(".ogg") or _e_ciclo(f):
+			continue
+		var s := (load(EFFETTI + f) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+		s.loop = false
+		var x := _campioni(s, int(s.get_length() * AudioServer.get_mix_rate()))
+		var picco := linear_to_db(_massimo(x, 0, x.size()))
+		if picco > -1.0 or picco < -20.0:
+			guai.append("%s: picco %.1f dB" % [f, picco])
+		if _massimo(x, 0, BORDO) > CLIC or _massimo(x, x.size() - BORDO, x.size()) > CLIC:
+			guai.append("%s: comincia o finisce di colpo" % f)
+		if s.get_length() > 3.5:
+			guai.append("%s: dura %.1f s" % [f, s.get_length()])
+	assert_eq(guai, [] as Array[String])
+
+
+func test_cicli_senza_salto_alla_giunta() -> void:
+	var guai: Array[String] = []
+	var visti := 0
+	for f: String in DirAccess.get_files_at(EFFETTI):
+		if not f.ends_with(".ogg") or not _e_ciclo(f):
+			continue
+		visti += 1
+		var s := (load(EFFETTI + f) as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+		s.loop = true
+		var giro := int(s.get_length() * AudioServer.get_mix_rate())
+		var x := _campioni(s, giro + 500)
+		var salti := PackedFloat32Array()
+		for i in range(1, x.size()):
+			salti.append(absf(x[i].x - x[i - 1].x))
+		var attorno := 0.0
+		for i in range(giro - 100, giro + 100):
+			attorno = maxf(attorno, salti[i])
+		salti.sort()
+		var tipico := salti[int(salti.size() * 0.999)]
+		if attorno > maxf(tipico * 1.5, 0.02):
+			guai.append("%s: salto %.3f alla giunta (tipico %.3f)" % [f, attorno, tipico])
+	assert_eq(visti, AmbienteSonoro.CICLI.size() + EffettiSonori.CONTINUI.size(), "manca un ciclo")
+	assert_eq(guai, [] as Array[String])
+
+
+func test_le_frasi_fisse_non_fanno_clic() -> void:
+	var dati := (load("res://audio/voci_fisse.mp3") as AudioStreamMP3).data
+	var guai: Array[String] = []
+	for k: String in INDICE.FRASI:
+		var v: Array = INDICE.FRASI[k]
+		if v[0] != "":
+			continue
+		var s := AudioStreamMP3.new()
+		s.data = dati.slice(v[1], v[1] + v[2])
+		var x := _campioni(s, int(s.get_length() * AudioServer.get_mix_rate()))
+		if _massimo(x, 0, BORDO) > CLIC or _massimo(x, x.size() - BORDO, x.size()) > CLIC:
+			guai.append(k)
+	assert_eq(guai, [] as Array[String], "frasi che cominciano o finiscono di colpo")
