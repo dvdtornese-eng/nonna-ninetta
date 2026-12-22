@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3646">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Cucina di Nonna Ninetta</title>
+<!-- i pesi del motore (decompressi) e le versioni dal contenuto: li scrive strumenti/pubblica.sh -->
+<meta name="ninetta" data-wasm="__PESO_WASM__" data-pck="__PESO_PCK__" data-v-wasm="__V_WASM__" data-v-pck="__V_PCK__" data-v-motore="__V_MOTORE__" data-v-ripiego="__V_RIPIEGO__">
+<link rel="stylesheet" href="stile.css?v=__V_STILE__">
+</head>
+<body>
+
+<canvas id="canvas" tabindex="0" aria-label="La masseria di Nonna Ninetta in 3D: trascina per girare, pizzica per avvicinarti, tocca la nonna per parlarle">Questo dispositivo non mostra la masseria in 3D.</canvas>
+
+<!-- ciò che il disegno di Godot non può dire al lettore di schermo (vedi ponte.js) -->
+<div id="annunci" class="solo-voce" role="status" aria-live="polite"></div>
+<div id="annunci-subito" class="solo-voce" role="alert" aria-live="assertive"></div>
+
+<main id="attesa" class="velo">
+	<div class="scena" aria-hidden="true">
+		<span class="vapore v1"></span><span class="vapore v2"></span><span class="vapore v3"></span>
+		<span class="coperchio"></span><span class="pignata"></span>
+		<span class="fiamma f1"></span><span class="fiamma f2"></span><span class="fiamma f3"></span>
+		<span class="legna"></span>
+	</div>
+	<h1>Cucina di Nonna Ninetta</h1>
+	<div class="barra" role="progressbar" aria-label="Caricamento della masseria" aria-valuemin="0" aria-valuemax="100"><span id="attesa-barra"></span></div>
+	<p id="attesa-testo" role="status">Accendo il focolare…</p>
+	<p id="attesa-lento" class="nota" hidden>Ci sta mettendo un po': la prima volta si scarica tutta la masseria.</p>
+	<div class="azioni">
+		<button id="attesa-ricette" type="button" hidden>Intanto leggo le ricette</button>
+		<a href="../">Gioco di prima</a>
+	</div>
+</main>
+
+<!-- avvisi a tutto schermo: niente WebGL2, grafica persa, caricamento non riuscito -->
+<div id="guasto" class="velo" role="alertdialog" aria-modal="true" aria-labelledby="guasto-titolo" aria-describedby="guasto-testo" hidden>
+	<h1 id="guasto-titolo">Qualcosa non va</h1>
+	<p id="guasto-testo"></p>
+	<div class="azioni">
+		<button id="guasto-ricarica" type="button">Ricarica</button>
+		<a href="../">Apri il gioco di prima</a>
+		<a href="/dashboard" id="guasto-casa">Torna a tornil</a>
+	</div>
+</div>
+
+<noscript><div class="velo"><h1>Cucina di Nonna Ninetta</h1><p>Per giocare serve JavaScript.</p></div></noscript>
+
+<script src="ponte.js?v=__V_PONTE__"></script>
+<script src="index.js?v=__V_MOTORE__"></script>
+<script src="avvio.js?v=__V_AVVIO__"></script>
+</body>
+</html>

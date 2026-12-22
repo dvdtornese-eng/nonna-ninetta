@@ -1,0 +1,89 @@
+# Compila il motore di Godot ridotto per il web (meno moduli, ottimizzato per il peso) e lo mette in cache.
+# Si lancia a mano. La pubblicazione lo usa da sé se il profilo (ricavato dalle classi usate) è ancora lo stesso;
+# altrimenti usa il modello ufficiale: il gioco funziona con entrambi.
+name: Motore Godot ridotto
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  motore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GODOT: ${{ github.workspace }}/.godot-motore/godot
+    steps:
+      - name: Scarica il codice
+        uses: actions/checkout@v5
+
+      - name: Prepara Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Ricava il profilo dalle classi usate
+        id: profilo
+        run: |
+          node godot/strumenti/profilo-motore.mjs > "$RUNNER_TEMP/profilo.gdbuild"
+          cat "$RUNNER_TEMP/profilo.gdbuild"
+          echo "impronta=$(sha256sum "$RUNNER_TEMP/profilo.gdbuild" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Motore già compilato per questo profilo?
+        id: pronto
+        uses: actions/cache@v5
+        with:
+          path: .motore-ridotto
+          key: godot-motore-4.8-${{ steps.profilo.outputs.impronta }}
+
+      - name: Sorgenti di Godot
+        if: steps.pronto.outputs.cache-hit != 'true'
+        uses: actions/checkout@v5
+        with:
+          repository: godotengine/godot
+          ref: 4.8-stable
+          path: .godot-sorgenti
+
+      # la stessa versione di Emscripten dei modelli ufficiali (.github/workflows/web_builds.yml di Godot)
+      - name: Emscripten
+        if: steps.pronto.outputs.cache-hit != 'true'
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 6.0.12
+
+      - name: Compila
+        if: steps.pronto.outputs.cache-hit != 'true'
+        working-directory: .godot-sorgenti
+        run: |
+          pip install --quiet scons
+          scons platform=web target=template_release threads=no production=yes optimize=size lto=full \
+            build_profile="$RUNNER_TEMP/profilo.gdbuild" -j"$(nproc)"
+          mkdir -p ../.motore-ridotto
+          cp bin/godot.web.template_release.wasm32.nothreads.zip ../.motore-ridotto/web_nothreads_release.zip
+
+      - name: Cache di Godot e dei modelli di esportazione
+        uses: actions/cache@v5
+        with:
+          path: |
+            .godot-motore
+            ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-stable-web-v1
+
+      - name: Prova il gioco col motore ridotto
+        run: |
+          rm -rf .godot-sorgenti
+          godot/strumenti/ci-godot.sh .godot-motore
+          MODELLO_WEB="$PWD/.motore-ridotto/web_nothreads_release.zip" godot/strumenti/pubblica.sh
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" node godot/strumenti/prova-web.mjs --vista telefono --foto "$RUNNER_TEMP/foto" --attesa 600
+
+      - name: Tieni il modello
+        uses: actions/upload-artifact@v6
+        with:
+          name: motore-ridotto
+          path: .motore-ridotto
+          include-hidden-files: true
+          retention-days: 30
