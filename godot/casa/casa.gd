@@ -7,6 +7,8 @@ extends Node3D
 ##   punto(&"TOCCO_forno_bocca")   un segno del modello (TOCCO_*, ST_*, CAM_*, L_*)
 ##   stanza_di(p), stanza_aabb(&"cucina")   le stanze e lo spazio libero per la camera
 ##   fuoco(&"focolare", 0..1), fuoco(&"forno", 0..1)
+##   punto(&"SPIANATOIA"|&"TAGLIERE"|&"PENTOLA"), posto(nome) -> Transform3D, camera_mani(nome) -> Transform3D
+##   nascondi(&"SPIANATOIA"|&"TAGLIERE"|&"panini"|&"ciotola"|&"tagliere"|&"pentola", si)
 
 static var attiva: Casa
 
@@ -31,6 +33,7 @@ var _punti: Dictionary = {}  ## nome -> Transform3D locale
 var _visibili: Array[StringName] = [StanzeCasa.CUCINA]
 var _taglio_k := 0.0
 var _dentro := false
+var _tolti: Dictionary = {}  ## gruppo di oggetti -> true quando è tolto
 
 
 func _enter_tree() -> void:
@@ -70,6 +73,7 @@ func _ready() -> void:
 		m.set_shader_parameter("fuoco_pos", global_position + brace)
 		m.set_shader_parameter("pavimento_y", global_position.y)
 	_soglia()
+	add_child(ManiCasa.spianatoia())
 	Eventi.dentro_fuori.connect(_dentro_fuori)
 	_dentro_fuori(Gioco.nonna != null and Gioco.nonna.dentro)
 
@@ -147,7 +151,7 @@ func _sistema_arredi() -> void:
 			var b := _locale(m) * m.mesh.get_aabb()
 			_sposta(coperchio, Vector3(0.32, 0.452 - b.position.y, 0.21))
 	_sposta(_modello.radice.find_child("ciotola", false, false) as Node3D, Vector3(0.06, 0.0, -0.2))
-	_sposta(_modello.radice.find_child("tagliere", false, false) as Node3D, Vector3(-0.05, 0.0, -0.06))
+	_sposta(_modello.radice.find_child("tagliere", false, false) as Node3D, Vector3(-0.05, 0.0, 0.16))
 
 
 func _sposta(n: Node3D, di: Vector3) -> void:
@@ -184,7 +188,31 @@ func camera_di(nome: StringName) -> Vector3:
 
 
 func punto(nome: StringName) -> Vector3:
+	if ManiCasa.POSTI.has(nome):
+		return posto(nome).origin
 	return global_transform * _punto_locale(String(nome), Vector3.ZERO)
+
+
+## Il piano di un gesto (globale), con +z = davanti della nonna
+func posto(nome: StringName) -> Transform3D:
+	var p: Dictionary = ManiCasa.POSTI.get(nome, ManiCasa.POSTI[&"SPIANATOIA"])
+	return Transform3D(ancora(p.luogo).basis, global_transform * (p.dove as Vector3))
+
+
+## La camera ravvicinata consigliata per le mani: guarda il piano dall'altro lato, così la nonna resta dietro il lavoro
+func camera_mani(nome: StringName) -> Transform3D:
+	var p: Dictionary = ManiCasa.POSTI.get(nome, ManiCasa.POSTI[&"SPIANATOIA"])
+	var qui := posto(nome).origin
+	return Transform3D(Basis.IDENTITY, qui + (p.occhio as Vector3)).looking_at(qui, Vector3.UP)
+
+
+## Toglie o rimette ciò che ingombra un posto (o un solo gruppo di oggetti)
+func nascondi(gruppo: StringName, si: bool) -> void:
+	for g: StringName in ManiCasa.INGOMBRI.get(gruppo, [gruppo]):
+		_tolti[g] = si
+	for d in _modello.arredi:
+		if d.gruppo != &"":
+			(d.nodo as Node3D).visible = not _tolti.get(d.gruppo, false) and _visibili.has(d.stanza)
 
 
 func stanza_di(p: Vector3) -> StringName:
@@ -259,7 +287,7 @@ func _aggiorna_stanze(cam: Camera3D, bersaglio: Vector3) -> void:
 					viste.append(coppia[1])
 	_visibili = viste
 	for d in _modello.arredi:
-		(d.nodo as Node3D).visible = viste.has(d.stanza)
+		(d.nodo as Node3D).visible = viste.has(d.stanza) and not _tolti.get(d.gruppo, false)
 	for stanza: StringName in _lampade.per_stanza:
 		(_lampade.per_stanza[stanza] as Node3D).visible = viste.has(stanza)
 	_fuoco.visible = viste.has(StanzeCasa.CUCINA)

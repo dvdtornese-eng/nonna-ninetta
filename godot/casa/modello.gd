@@ -15,7 +15,7 @@ const LUCIDI := {"rame": 0.85, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass
 var radice: Node3D
 var materiali: Array[ShaderMaterial] = []  ## tutti quelli di superficie, per i valori che cambiano
 var pannelli: ShaderMaterial  ## porta e finestre
-var arredi: Array[Dictionary] = []  ## {nodo, stanza}
+var arredi: Array[Dictionary] = []  ## {nodo, stanza, gruppo}: il gruppo è ciò che si può togliere
 var _fatti: Dictionary = {}
 var _nascoste: Array = []  ## [nodo, superficie] da non disegnare
 
@@ -217,7 +217,7 @@ func unisci_arredi() -> void:
 			var mat := nodo.get_surface_override_material(i) as ShaderMaterial
 			if mat == null:
 				continue
-			var k := [stanza, mat]
+			var k := [stanza, mat, ManiCasa.gruppo_di(nodo, radice)]
 			if not gruppi.has(k):
 				gruppi[k] = SurfaceTool.new()
 			(gruppi[k] as SurfaceTool).append_from(nodo.mesh, i, t)
@@ -230,7 +230,7 @@ func unisci_arredi() -> void:
 		pezzo.mesh = (gruppi[k] as SurfaceTool).commit()
 		pezzo.set_surface_override_material(0, k[1])
 		radice.add_child(pezzo)
-		arredi.append({"nodo": pezzo, "stanza": k[0]})
+		arredi.append({"nodo": pezzo, "stanza": k[0], "gruppo": k[2]})
 
 
 func _verso_radice(n: Node3D) -> Transform3D:
