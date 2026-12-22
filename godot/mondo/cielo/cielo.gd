@@ -78,7 +78,8 @@ func _aggiorna_aria(t: Dictionary) -> void:
 	var dorata := Ambiente.crepuscolo_k * (1.0 - float(t.velatura))
 	e.ambient_light_color = (t.zenit as Color).lerp(t.orizzonte, 0.5).lerp(Color("fff1dc").lerp(Color("ffb47a"), dorata), 0.35 + 0.3 * dorata)
 	e.ambient_light_sky_contribution = 0.55 - 0.25 * dorata
-	e.ambient_light_energy = t.ambiente
+	# di giorno meno riempimento, così la calce tiene la grana; di notte di più, o fuori non si vede la nonna
+	e.ambient_light_energy = t.ambiente * lerpf(lerpf(0.6, 0.8, Ambiente.crepuscolo_k), 2.4, Ambiente.notte_k)
 	e.tonemap_exposure = t.esposizione
 	var velo: float = t.velatura
 	var nebbia: Color = (t.orizzonte as Color).lerp(t.orizzonte_sole, 0.3 * Ambiente.crepuscolo_k)
@@ -86,7 +87,7 @@ func _aggiorna_aria(t: Dictionary) -> void:
 	e.fog_depth_begin = lerpf(28.0, 10.0, velo)
 	e.fog_depth_end = lerpf(520.0, 260.0, velo)
 	e.fog_sun_scatter = 0.25 * Ambiente.crepuscolo_k * (1.0 - velo)
-	e.adjustment_saturation = 1.08 - 0.16 * velo - 0.08 * Ambiente.notte_k
+	e.adjustment_saturation = 1.14 - 0.16 * velo - 0.08 * Ambiente.notte_k
 	e.glow_intensity = lerpf(0.35, 0.7, Ambiente.lampade_k)
 
 
