@@ -20,15 +20,15 @@ const CAPI := [
 var _panni: MeshInstance3D
 
 
-## Stende il filo fra due punti a terra; «pochi» = solo lenzuola (nel cortile si vede da lontano)
-func stendi(da: Vector2, a: Vector2, pochi := false) -> void:
+## Stende il filo fra due punti a terra; «pochi» = solo lenzuola (nel cortile si vede da lontano). Pali e corda
+## si aggiungono al banco «f» della zona (stesso materiale degli arredi: nessuna chiamata in più).
+func stendi(da: Vector2, a: Vector2, pochi: bool, f: F, vista: float) -> void:
 	var capo_a := Vector3(da.x, Quote.altezza(da.x, da.y) + ALTEZZA, da.y)
 	var capo_b := Vector3(a.x, Quote.altezza(a.x, a.y) + ALTEZZA, a.y)
 	var lungo := capo_a.distance_to(capo_b)
 	var verso := (capo_b - capo_a) / lungo
 	var normale := verso.cross(Vector3.UP).normalized()
 
-	var f := F.new()
 	for p: Vector3 in [capo_a, capo_b]:
 		f.nuovo()
 		f.bastone(Vector3(p.x, Quote.altezza(p.x, p.z) - 0.05, p.z), p + Vector3(0, 0.1, 0), 0.05, 0.038, 7, O.LEGNO_VECCHIO, F.LEGNO)
@@ -38,11 +38,6 @@ func stendi(da: Vector2, a: Vector2, pochi := false) -> void:
 		var k := i / 16.0
 		via.append(capo_a.lerp(capo_b, k) - Vector3(0, PANCIA * 4.0 * k * (1.0 - k), 0))
 	f.corda(via, 0.006, O.CORDA, F.CORDA, 3)
-	var pali := MeshInstance3D.new()
-	pali.name = "Pali"
-	pali.mesh = f.mesh(load("res://materiali/comune-terra/arredo.tres"))
-	pali.visibility_range_end = 85.0
-	add_child(pali)
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -77,7 +72,7 @@ func stendi(da: Vector2, a: Vector2, pochi := false) -> void:
 	_panni = MeshInstance3D.new()
 	_panni.name = "Panni"
 	_panni.mesh = mesh
-	_panni.visibility_range_end = 85.0
+	_panni.visibility_range_end = vista
 	_panni.extra_cull_margin = 0.4
 	_panni.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Preferenze.leggera() or pochi else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	add_child(_panni)

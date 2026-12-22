@@ -23,6 +23,11 @@ uniform float terra_umida = 0.0;     // inverno 1, autunno 0,5: terra scura e mu
 uniform float fiori = 0.0;           // primavera 1: papaveri, margherite e ginestrini nei prati
 uniform float polvere = 0.0;         // estate 1: la terra sbiancata dalla polvere
 
+// il chiarore caldo che le finestre accese buttano a terra: xz del centro, raggio, forza (lo scrive finestre.gd)
+uniform vec4 chiarori[12];
+uniform int chiarori_n = 0;
+uniform float lampade = 0.0;
+
 const vec2 RETT_O = vec2(-31.75, -50.5);
 const vec2 RETT_L = vec2(71.5, 96.0);
 
@@ -243,10 +248,22 @@ void fragment() {
 		ruvido = mix(ruvido, 0.07, pozza);
 	}
 
-	ALBEDO = notturno(c);
+	// di notte la ghiaia chiara, scolorita, sembrava neve: i sassi chiari si smorzano, la terra resta appena bruna
+	// e il cielo la riempie di meno (le lampade no: AO_LIGHT_AFFECT è basso)
+	vec3 buia = c * mix(1.0, min(1.0, 0.11 / max(lumin(c), 0.001)), 0.6);
+	buia = mix(buia, vec3(lumin(buia)) * vec3(0.92, 0.94, 1.08), 0.55);
+	ALBEDO = mix(c, buia, ora_notte);
 	ROUGHNESS = ruvido;
-	SPECULAR = mix(0.18, 0.34, max(pozza, bagnato * 0.6));
-	AO = ao;
+	SPECULAR = mix(0.18, 0.34, max(pozza, bagnato * 0.6)) * (1.0 - 0.4 * ora_notte);
+	AO = ao * mix(1.0, 0.94, ora_notte);
+	if (lampade > 0.01) {
+		float chiaro = 0.0;
+		for (int i = 0; i < chiarori_n; i++) {
+			float d = length(xz - chiarori[i].xy) / chiarori[i].z;
+			chiaro += chiarori[i].w * max(0.0, 1.0 - d * d) * max(0.0, 1.0 - d * d);
+		}
+		EMISSION = c * vec3(1.9, 0.95, 0.32) * min(chiaro, 1.2) * lampade;
+	}
 	AO_LIGHT_AFFECT = 0.25;
 
 	vec3 ng = normalize(v_nor);

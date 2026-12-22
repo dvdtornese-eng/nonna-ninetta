@@ -32,11 +32,23 @@ func _init(leggera: bool) -> void:
 	radice.name = "Modello"
 	pannelli = ShaderMaterial.new()
 	pannelli.shader = VISTA
+	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
+	_togli("piatto_pizza-margherita")
 	for nome_glb: String in ["interni-forno", "interni-oggetti"]:
 		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
+	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
+	_togli("forno_ferro")
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		_vesti(nodo)
 	_dividi_guscio()
+
+
+## Toglie dal modello un pezzo che non si vuole disegnare (se c'è)
+func _togli(nome: String) -> void:
+	var n := radice.find_child(nome, true, false)
+	if n:
+		n.get_parent().remove_child(n)
+		n.free()
 
 
 func _vesti(nodo: MeshInstance3D) -> void:
@@ -262,12 +274,35 @@ func unisci_arredi() -> void:
 	for nodo in da_togliere:
 		nodo.get_parent().remove_child(nodo)
 		nodo.free()
+	_unisci_pannelli()
 	for k: Array in gruppi:
 		var pezzo := MeshInstance3D.new()
 		pezzo.mesh = (gruppi[k] as SurfaceTool).commit()
 		pezzo.set_surface_override_material(0, k[1])
 		radice.add_child(pezzo)
 		arredi.append({"nodo": pezzo, "stanza": k[0], "gruppo": k[2], "grande": (k[1] as ShaderMaterial).resource_name in GRANDI})
+
+
+## I pannelli di porta e finestre hanno tutti lo shader della vista: uniti, sono un disegno invece di quattro
+func _unisci_pannelli() -> void:
+	var st := SurfaceTool.new()
+	var vecchi: Array[MeshInstance3D] = []
+	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
+		if nodo.get_surface_override_material(0) == pannelli:
+			for i in nodo.mesh.get_surface_count():
+				st.append_from(nodo.mesh, i, _verso_radice(nodo))
+			vecchi.append(nodo)
+	if vecchi.is_empty():
+		return
+	for nodo in vecchi:
+		nodo.get_parent().remove_child(nodo)
+		nodo.free()
+	var uno := MeshInstance3D.new()
+	uno.name = "Vedute"
+	uno.mesh = st.commit()
+	uno.material_override = pannelli
+	uno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	radice.add_child(uno)
 
 
 func _verso_radice(n: Node3D) -> Transform3D:

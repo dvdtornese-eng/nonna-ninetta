@@ -499,8 +499,8 @@ def basse():
 
 
 def corteccia_ulivo(lato=512):
-    """corteccia d'olivo: grigia e bruna, a solchi profondi che si intrecciano salendo; si ripete senza cuciture.
-    U gira attorno al tronco, V sale. Scrive il colore e la mappa delle normali."""
+    """corteccia d'olivo: grigia e bruna, a placche allungate separate da solchi brevi e spezzati (niente righe
+    continue, che da lontano paiono una zebra); si ripete senza cuciture. U gira attorno al tronco, V sale."""
     u, v = np.meshgrid(np.arange(lato) / lato, np.arange(lato) / lato)
 
     def onde(n, fx, fy, seme):
@@ -510,21 +510,40 @@ def corteccia_ulivo(lato=512):
             a, b = int(r.integers(1, fx + 1)) * (1 if r.random() < 0.5 else -1), int(r.integers(0, fy + 1))
             s += np.sin(2 * math.pi * (a * u + b * v) + r.uniform(0, 6.3))
         return s / math.sqrt(n)
-    storto = onde(5, 2, 3, 1) * 0.045
-    creste = np.abs(np.sin(math.pi * 11 * (u + storto) + onde(6, 3, 4, 2) * 1.2))
-    creste2 = np.abs(np.sin(math.pi * 29 * (u + storto * 0.7) + onde(8, 4, 9, 3) * 1.6))
-    traverse = np.clip(1.0 - np.abs(onde(9, 6, 14, 4)) * 3.0, 0, 1)
+
+    def placche(nu, nv, seme):
+        """rumore a celle che si ripete: distanza dal secondo centro meno dal primo (0 sul solco) e tono della cella"""
+        r = np.random.default_rng(seme)
+        cu = (u + onde(6, 3, 5, seme + 1) * 0.022 + onde(10, 9, 14, seme + 2) * 0.008) * nu
+        cv = (v + onde(6, 4, 3, seme + 3) * 0.04) * nv
+        f1, f2, tono = np.full_like(u, 9.0), np.full_like(u, 9.0), np.zeros_like(u)
+        for j in range(nv):
+            for i in range(nu):
+                pu, pv, t = i + r.uniform(0.1, 0.9), j + r.uniform(0.1, 0.9), r.uniform(-1, 1)
+                du = np.abs(np.mod(cu - pu + nu / 2, nu) - nu / 2)
+                dv = np.abs(np.mod(cv - pv + nv / 2, nv) - nv / 2)
+                d = np.sqrt(du * du + dv * dv)
+                meglio = d < f1
+                f2 = np.where(meglio, f1, np.minimum(f2, d))
+                tono = np.where(meglio, t, tono)
+                f1 = np.where(meglio, d, f1)
+        return f2 - f1, tono
+
+    grosse, tono = placche(12, 3, 11)
+    fini, _ = placche(30, 9, 31)
     grana = onde(40, 60, 60, 5)
-    h = creste ** 0.6 * 0.7 + creste2 ** 0.7 * 0.3 - traverse * 0.22 + grana * 0.02
+    solco = np.clip(grosse / 0.3, 0, 1) ** 0.6
+    h = solco * 0.72 + np.clip(fini / 0.25, 0, 1) * 0.2 + onde(12, 14, 6, 7) * 0.05 + grana * 0.03
     h = (h - h.min()) / (h.max() - h.min())
-    scuro, chiaro, muschio = np.array([52, 43, 34]), np.array([160, 150, 132]), np.array([104, 108, 84])
-    col = scuro + (chiaro - scuro) * (h ** 1.25)[..., None]
-    m = np.clip(onde(7, 3, 4, 6) - 0.3, 0, 1)[..., None] * h[..., None]
+    scuro, chiaro, muschio = np.array([78, 70, 58]), np.array([150, 144, 128]), np.array([110, 114, 90])
+    col = scuro + (chiaro - scuro) * h[..., None]
+    col *= 1 + (tono * 0.07 * solco)[..., None]
+    m = np.clip(onde(7, 3, 4, 6) - 0.2, 0, 1)[..., None] * h[..., None]
     col = col * (1 - m * 0.6) + muschio * m * 0.6
-    col *= 1 + (grana * 0.03)[..., None]
+    col *= 1 + (grana * 0.04)[..., None]
     Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).save(os.path.join(QUI, "corteccia_ulivo.webp"), quality=84, method=6)
-    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 9
-    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 9
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 5
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 5
     n = np.dstack([-dx, dy, np.ones_like(h)])
     n /= np.linalg.norm(n, axis=2, keepdims=True)
     Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(os.path.join(QUI, "corteccia_ulivo_n.webp"), quality=88, method=6)

@@ -21,9 +21,12 @@ void fragment() {
 		vec3 px = dFdx(v_mondo), py = dFdy(v_mondo);
 		vec2 ux = dFdx(UV), uy = dFdy(UV);
 		if (abs(ux.x * uy.y - ux.y * uy.x) < 0.02 * length(cross(px, py))) {
-			vec2 t = vec2(-nw.z, nw.x);
+			// il piano vero della faccia: la normale dei vertici è lisciata coi fianchi, e proiettando con quella
+			// le testate venivano a righe verticali, come tronchi segati
+			vec3 piano = normalize(cross(px, py));
+			vec2 t = vec2(-piano.z, piano.x);
 			t = dot(t, t) > 0.01 ? normalize(t) : vec2(1.0, 0.0);
-			uv = vec2(dot(v_mondo.xz, t), v_mondo.y) * 0.5;
+			uv = abs(piano.y) > 0.75 ? v_mondo.xz * 0.5 : vec2(dot(v_mondo.xz, t), v_mondo.y) * 0.5;
 		}
 	}
 	float dist = length(CAMERA_POSITION_WORLD - v_mondo);
@@ -101,7 +104,8 @@ void fragment() {
 		c = mix(c, textureLod(pietre, uv, 6.5).rgb * vec3(0.98, 0.93, 0.84) * (0.82 + 0.36 * r.r) * piede * (1.0 - 0.3 * bagnato), lontano * 0.45);
 	}
 
-	ALBEDO = notturno(c);
+	// di notte la pietra chiara si smorza come la terra
+	ALBEDO = notturno(c * mix(1.0, 0.7, ora_notte));
 	ROUGHNESS = mix(0.94, 0.55, bagnato * (0.4 + cima * 0.6));
 	SPECULAR = 0.2;
 	AO = piede * mix(0.72, 1.0, smoothstep(0.05, 0.5, alt));

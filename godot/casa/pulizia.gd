@@ -32,6 +32,9 @@ const SCATOLE := {
 	"capasone": [-6.5, -0.01, -2.75, -5.6, 1.0, -1.85],
 	"capasa_cantina": [-4.85, -0.01, 2.0, -4.25, 0.5, 2.65],
 	"damigiana": [-4.6, -0.01, -2.65, -4.05, 0.6, -2.1],
+	# i due battenti della porta: due lastre turchesi lisce, di taglio verso la tavola
+	"anta_ovest": [-0.88, -0.01, 2.22, -0.63, 2.2, 2.88],
+	"anta_est": [0.63, -0.01, 2.22, 0.88, 2.2, 2.88],
 }
 
 

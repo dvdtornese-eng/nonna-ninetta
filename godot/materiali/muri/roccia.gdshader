@@ -61,6 +61,8 @@ void fragment() {
 	float ricciolo = texture(rumore, (v_mondo.xz + v_mondo.y * vec2(3.1, -2.3)) / 1.9 + vec2(tempo_mondo * 0.02, -tempo_mondo * 0.03)).b;
 	float schiuma = (1.0 - smoothstep(0.05, 0.11 + 0.14 * ricciolo, abs(linea))) * smoothstep(0.2, 0.55, ricciolo + 0.25);
 	c = mix(c, vec3(0.72, 0.84, 0.85), schiuma * 0.9);
+	// calata la sera il calcare chiaro non resta color sabbia: si spegne col giorno, e di notte è una sagoma scura
+	c *= mix(0.68, 1.0, ora_giorno) * (1.0 - 0.3 * ora_notte);
 	ALBEDO = notturno(c);
 	ROUGHNESS = mix(0.35, 0.93, smoothstep(0.05, 0.45, h));
 	SPECULAR = 0.3;
