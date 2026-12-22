@@ -1,0 +1,1275 @@
+{
+"nota": "Estratto da ricettario.php?azione=tutte dell'anteprima: solo per le prove dell'interfaccia.",
+"ricette": [
+{
+"id": 4,
+"slug": "ciceri-e-tria",
+"titolo": "Ciceri e tria",
+"categoria": "legumi",
+"classificazione": "tradizionale",
+"porzioni": 4,
+"tempo_preparazione": 45,
+"tempo_cottura": 120,
+"tempo_attesa": 600,
+"difficolta": 2,
+"stagioni": [
+"inverno",
+"primavera"
+],
+"festivita": [
+{
+"chiave": "san-giuseppe",
+"nome": "San Giuseppe",
+"data": "03-19"
+}
+],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#d8b46a",
+"#a8692f",
+"#e9d39b"
+],
+"immagine_id": 3,
+"media": [
+{
+"id": 3,
+"tipo": "foto",
+"licenza": "CC0 1.0"
+}
+],
+"passi": [
+{
+"testo": "La sera prima metti i ceci in ammollo per otto-dieci ore.",
+"luogo": "pozzo"
+},
+{
+"testo": "Prendi sedano e alloro dall'orto.",
+"luogo": "orto"
+},
+{
+"testo": "Cuoci i ceci coperti d'acqua con aglio, alloro e sedano, a f",
+"luogo": "focolare"
+},
+{
+"testo": "Impasta la semola con l'acqua che serve e lascia riposare l'",
+"luogo": "tavola"
+},
+{
+"testo": "Stendi la sfoglia e tagliala a strisce, come tagliatelle.",
+"luogo": "tavola"
+},
+{
+"testo": "Friggi una parte della tria nell'olio finché è dorata, e tie",
+"luogo": "focolare"
+},
+{
+"testo": "Frulla una parte dei ceci, poi cuoci il resto della tria nei",
+"luogo": "focolare"
+},
+{
+"testo": "Aggiungi la tria fritta, olio crudo e pepe abbondante. Servi",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 1,
+"slug": "frisa",
+"titolo": "Frisa salentina",
+"categoria": "pane",
+"classificazione": "tradizionale",
+"porzioni": 2,
+"tempo_preparazione": 15,
+"tempo_cottura": 0,
+"tempo_attesa": 5,
+"difficolta": 1,
+"stagioni": [
+"estate"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#d9a05b",
+"#c8402f",
+"#4f7a3a"
+],
+"immagine_id": 1,
+"media": [
+{
+"id": 1,
+"tipo": "foto",
+"licenza": "CC0 1.0"
+}
+],
+"passi": [
+{
+"testo": "Passa le frise nell'acqua fresca, da trenta secondi a un min",
+"luogo": "pozzo"
+},
+{
+"testo": "Mettile su un piatto e lasciale scolare un momento.",
+"luogo": "tavola"
+},
+{
+"testo": "Raccogli i pomodorini più maturi.",
+"luogo": "orto"
+},
+{
+"testo": "Taglia i pomodorini e mettili sulla frisa, con la rucola se ",
+"luogo": "tavola"
+},
+{
+"testo": "Sale, origano e un bel giro d'olio. Qualche minuto di riposo",
+"luogo": "belvedere"
+}
+]
+},
+{
+"id": 49,
+"slug": "marmellata-di-fichi",
+"titolo": "Marmellata di fichi",
+"categoria": "conserve",
+"classificazione": "tradizionale",
+"porzioni": 1,
+"tempo_preparazione": 30,
+"tempo_cottura": 60,
+"tempo_attesa": null,
+"difficolta": 2,
+"stagioni": [
+"estate"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#6a3a4a",
+"#c99a6a",
+"#e9e07a"
+],
+"immagine_id": 5,
+"media": [
+{
+"id": 5,
+"tipo": "foto",
+"licenza": "CC BY 4.0"
+}
+],
+"passi": [
+{
+"testo": "Sbuccia i fichi e pesali: 400 grammi di zucchero per ogni ch",
+"luogo": "tavola"
+},
+{
+"testo": "Sciogli lo zucchero con poca acqua e la scorza di limone; al",
+"luogo": "focolare"
+},
+{
+"testo": "Cuoci mescolando finché si addensa, con un po' di cannella s",
+"luogo": "focolare"
+},
+{
+"testo": "Lasciala raffreddare e chiudila nei vasetti.",
+"luogo": "cantina"
+}
+]
+},
+{
+"id": 6,
+"slug": "pasticciotto",
+"titolo": "Pasticciotto leccese",
+"categoria": "dolci",
+"classificazione": "tradizionale",
+"porzioni": 10,
+"tempo_preparazione": 60,
+"tempo_cottura": 10,
+"tempo_attesa": 60,
+"difficolta": 3,
+"stagioni": [],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+},
+{
+"slug": "galatina",
+"comune": "Galatina",
+"localita": null,
+"provincia": "Lecce",
+"lat": 40.17,
+"lon": 18.17
+}
+],
+"colori": [
+"#d89a3e",
+"#f5d77d",
+"#7a4a1c"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Lavora veloce farina, burro, zucchero, uovo, tuorlo e scorza",
+"luogo": "tavola"
+},
+{
+"testo": "Scalda latte e panna con la vaniglia. A parte sbatti tuorli,",
+"luogo": "focolare"
+},
+{
+"testo": "Unisci, rimetti sul fuoco basso e gira finché la crema si ad",
+"luogo": "focolare"
+},
+{
+"testo": "Stendi la frolla a mezzo centimetro e fodera gli stampini.",
+"luogo": "tavola"
+},
+{
+"testo": "Riempi di crema e chiudi con un disco di frolla, sigillando ",
+"luogo": "tavola"
+},
+{
+"testo": "Spennella con un poco di latte e inforna a 220 °C per circa ",
+"luogo": "forno"
+},
+{
+"testo": "Lasciali intiepidire, sformali e servili.",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 3,
+"slug": "pittule",
+"titolo": "Pittule",
+"categoria": "fritti",
+"classificazione": "tradizionale",
+"porzioni": 30,
+"tempo_preparazione": 20,
+"tempo_cottura": 30,
+"tempo_attesa": 120,
+"difficolta": 2,
+"stagioni": [
+"autunno",
+"inverno"
+],
+"festivita": [
+{
+"chiave": "san-martino",
+"nome": "San Martino",
+"data": "11-11"
+},
+{
+"chiave": "immacolata",
+"nome": "Vigilia dell'Immacolata",
+"data": "12-07"
+},
+{
+"chiave": "natale",
+"nome": "Natale",
+"data": "12-25"
+}
+],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+},
+{
+"slug": "gallipoli",
+"comune": "Gallipoli",
+"localita": null,
+"provincia": "Lecce",
+"lat": 40.06,
+"lon": 17.99
+}
+],
+"colori": [
+"#e0a24a",
+"#f2cf7f",
+"#8c5a24"
+],
+"immagine_id": 2,
+"media": [
+{
+"id": 2,
+"tipo": "foto",
+"licenza": "CC0 1.0"
+}
+],
+"passi": [
+{
+"testo": "Sciogli il lievito nell'acqua tiepida.",
+"luogo": "pozzo"
+},
+{
+"testo": "Versa l'acqua col lievito sulla farina, aggiungi il sale e i",
+"luogo": "tavola"
+},
+{
+"testo": "Copri e lascia lievitare finché raddoppia.",
+"luogo": "tavola"
+},
+{
+"testo": "Scalda almeno due litri d'olio in una pentola alta.",
+"luogo": "focolare"
+},
+{
+"testo": "Con un cucchiaio bagnato prendi un poco d'impasto e lascialo",
+"luogo": "focolare"
+},
+{
+"testo": "Friggi poche alla volta finché sono dorate e scolale con la ",
+"luogo": "focolare"
+},
+{
+"testo": "Servile calde.",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 12,
+"slug": "zuppa-ceci-salentina",
+"titolo": "Zuppa di ceci alla salentina",
+"categoria": "legumi",
+"classificazione": "variante",
+"porzioni": 8,
+"tempo_preparazione": 15,
+"tempo_cottura": 120,
+"tempo_attesa": 720,
+"difficolta": 1,
+"stagioni": [
+"autunno",
+"inverno"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#d8b36a",
+"#3f6b2f",
+"#c8402f"
+],
+"immagine_id": 4,
+"media": [
+{
+"id": 4,
+"tipo": "foto",
+"licenza": "CC0 1.0"
+}
+],
+"passi": [
+{
+"testo": "La sera prima metti i ceci a bagno con un pizzico di sale e ",
+"luogo": "pozzo"
+},
+{
+"testo": "Al mattino sciacquali e mettili nel coccio con aglio schiacc",
+"luogo": "focolare"
+},
+{
+"testo": "Coprili d'acqua fredda e cuoci a fuoco dolce per almeno due ",
+"luogo": "focolare"
+},
+{
+"testo": "A fine cottura condisci con olio buono.",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 39,
+"slug": "carciofi-agrodolce-casarano",
+"titolo": "Carciofi in agrodolce",
+"categoria": "verdure",
+"classificazione": "variante",
+"porzioni": 4,
+"tempo_preparazione": 20,
+"tempo_cottura": 15,
+"tempo_attesa": null,
+"difficolta": 1,
+"stagioni": [
+"inverno",
+"primavera"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#6f8a4a",
+"#e9e07a",
+"#f1e7c9"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Monda i carciofi, tagliali a spicchi e tienili in acqua e li",
+"luogo": "orto"
+},
+{
+"testo": "Scalda l'olio con pochissimo aglio e aggiungi i carciofi; sa",
+"luogo": "focolare"
+},
+{
+"testo": "Bagna col succo di limone e cuoci al punto che preferisci.",
+"luogo": "focolare"
+},
+{
+"testo": "Spegni, aggiungi una punta di zucchero e, se piace, pepe.",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 35,
+"slug": "cicureddre-a-pignatu",
+"titolo": "Cicorie alla pignata con la ventresca",
+"categoria": "verdure",
+"classificazione": "tradizionale",
+"porzioni": 4,
+"tempo_preparazione": 20,
+"tempo_cottura": 40,
+"tempo_attesa": null,
+"difficolta": 1,
+"stagioni": [
+"autunno",
+"inverno",
+"primavera"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#3f6b2f",
+"#d8b38a",
+"#f1e7c9"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Pulisci e lava più volte le cicorie, lessale in acqua salata",
+"luogo": "orto"
+},
+{
+"testo": "Soffriggi la ventresca a pezzetti con l'alloro, poi cipolla ",
+"luogo": "focolare"
+},
+{
+"testo": "Prima che la carne sia cotta unisci le cicorie strizzate, fo",
+"luogo": "focolare"
+},
+{
+"testo": "In tavola, calde.",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 9,
+"slug": "fave-bianche-verdure-pane",
+"titolo": "Fave bianche secche con verdure e pane",
+"categoria": "legumi",
+"classificazione": "variante",
+"porzioni": 4,
+"tempo_preparazione": 20,
+"tempo_cottura": 90,
+"tempo_attesa": 720,
+"difficolta": 1,
+"stagioni": [
+"autunno",
+"inverno"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#e8cf8a",
+"#3f6b2f",
+"#c9a64a"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Metti le fave in acqua fredda per tutta la notte.",
+"luogo": "pozzo"
+},
+{
+"testo": "Sciacquale e mettile nel coccio coperte d'acqua, salate, a f",
+"luogo": "focolare"
+},
+{
+"testo": "Dopo tre quarti d'ora aggiungi mezza cipolla, i pomodorini s",
+"luogo": "focolare"
+},
+{
+"testo": "Lessa le cicorie o le bietole in acqua salata e tienile al c",
+"luogo": "orto"
+},
+{
+"testo": "Metti nel piatto una fetta di pane senza crosta, condiscila ",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 2,
+"slug": "fave-e-cicorie",
+"titolo": "Fave e cicorie",
+"categoria": "legumi",
+"classificazione": "tradizionale",
+"porzioni": 4,
+"tempo_preparazione": 20,
+"tempo_cottura": 60,
+"tempo_attesa": 720,
+"difficolta": 1,
+"stagioni": [
+"autunno",
+"inverno",
+"primavera"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#e8cf8a",
+"#3f6b2f",
+"#c9a64a"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Metti le fave in ammollo in acqua fredda per almeno dodici o",
+"luogo": "pozzo"
+},
+{
+"testo": "Scolale e mettile in pentola coperte d'acqua, con una foglia",
+"luogo": "focolare"
+},
+{
+"testo": "Cuoci a fuoco basso per circa un'ora, finché si disfano.",
+"luogo": "focolare"
+},
+{
+"testo": "Togli l'alloro, sala e riduci in crema con due cucchiai d'ol",
+"luogo": "focolare"
+},
+{
+"testo": "Raccogli e lava le cicorie, poi lessale in acqua salata per ",
+"luogo": "orto"
+},
+{
+"testo": "Servi la crema con le cicorie accanto e un filo d'olio crudo",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 27,
+"slug": "gnocchi-salentina",
+"titolo": "Gnocchi di patate alla maniera salentina",
+"categoria": "pasta",
+"classificazione": "variante",
+"porzioni": 6,
+"tempo_preparazione": 60,
+"tempo_cottura": 40,
+"tempo_attesa": null,
+"difficolta": 2,
+"stagioni": [
+"autunno",
+"inverno"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#f1d27a",
+"#8a3b3b",
+"#f7f1e3"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Lessa le patate con la buccia, pelale e passale calde.",
+"luogo": "focolare"
+},
+{
+"testo": "Impasta con pecorino, uovo, sale, pepe e la farina che assor",
+"luogo": "tavola"
+},
+{
+"testo": "Fai bastoncini, taglia pezzi di due centimetri e rigali sull",
+"luogo": "tavola"
+},
+{
+"testo": "Lessali pochi alla volta e tirali su appena salgono a galla.",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 7,
+"slug": "rivoltata",
+"titolo": "La rivoltata",
+"categoria": "antipasti",
+"classificazione": "tradizionale",
+"porzioni": 4,
+"tempo_preparazione": 15,
+"tempo_cottura": 25,
+"tempo_attesa": null,
+"difficolta": 1,
+"stagioni": [
+"autunno",
+"inverno"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#4f7a3a",
+"#e8cf8a",
+"#c8402f"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Lessa le patate partendo da acqua fredda salata.",
+"luogo": "focolare"
+},
+{
+"testo": "Strizza bene le verdure con le mani e tagliuzzale sul taglie",
+"luogo": "tavola"
+},
+{
+"testo": "In padella scalda l'olio con i pomodorini a spicchi, sale, p",
+"luogo": "focolare"
+},
+{
+"testo": "Unisci le verdure e falle insaporire, poi aggiungi le patate",
+"luogo": "focolare"
+},
+{
+"testo": "Aggiusta di sale e peperoncino e servi.",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 10,
+"slug": "minestra-fave-olive",
+"titolo": "Minestra di fave bianche e olive salentine",
+"categoria": "legumi",
+"classificazione": "variante",
+"porzioni": 4,
+"tempo_preparazione": 20,
+"tempo_cottura": 90,
+"tempo_attesa": 720,
+"difficolta": 1,
+"stagioni": [
+"inverno"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#e8cf8a",
+"#2f2a26",
+"#b5523b"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Lascia le fave a bagno tutta la notte; al mattino sciacquale",
+"luogo": "pozzo"
+},
+{
+"testo": "Nella pignata rosola la pancetta a fettine sottili con la ci",
+"luogo": "focolare"
+},
+{
+"testo": "Aggiungi le fave, sale, un pizzico d'origano e coprile d'acq",
+"luogo": "focolare"
+},
+{
+"testo": "In un tegamino cuoci per pochi minuti le olive snocciolate c",
+"luogo": "cantina"
+},
+{
+"testo": "Versa le olive nella pignata, mescola e servi.",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 44,
+"slug": "mustaccioli",
+"titolo": "Mustaccioli",
+"categoria": "dolci",
+"classificazione": "tradizionale",
+"porzioni": 40,
+"tempo_preparazione": 40,
+"tempo_cottura": 40,
+"tempo_attesa": null,
+"difficolta": 2,
+"stagioni": [
+"inverno"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#5a3a2a",
+"#c99a6a",
+"#f1e7c9"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Tosta leggermente le mandorle e tritale fini.",
+"luogo": "forno"
+},
+{
+"testo": "Impasta con farina, zucchero, bicarbonato e l'acqua che serv",
+"luogo": "tavola"
+},
+{
+"testo": "Dai la forma a rombo e cuoci su teglia infarinata da mezz'or",
+"luogo": "forno"
+},
+{
+"testo": "Lasciali raffreddare e coprili di glassa al cioccolato.",
+"luogo": "tavola"
+}
+]
+},
+{
+"id": 23,
+"slug": "pasta-e-fagioli-leccese",
+"titolo": "Pasta e fagioli alla leccese",
+"categoria": "pasta",
+"classificazione": "variante",
+"porzioni": 6,
+"tempo_preparazione": 15,
+"tempo_cottura": 30,
+"tempo_attesa": null,
+"difficolta": 1,
+"stagioni": [
+"autunno",
+"inverno"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#b07a4a",
+"#e8cf8a",
+"#3f6b2f"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Metti sei mestoli di fagioli col brodo in casseruola e frull",
+"luogo": "focolare"
+},
+{
+"testo": "Porta a bollore con due mestoli di liquido, butta la pasta s",
+"luogo": "focolare"
+},
+{
+"testo": "Spegni e lasciala addensare un poco. Olio crudo e in tavola.",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 11,
+"slug": "pignata-piselli-secchi",
+"titolo": "Pignata di piselli secchi con pane fritto e cicorielle",
+"categoria": "legumi",
+"classificazione": "variante",
+"porzioni": 4,
+"tempo_preparazione": 20,
+"tempo_cottura": 120,
+"tempo_attesa": 720,
+"difficolta": 1,
+"stagioni": [
+"inverno",
+"primavera"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#a8b26a",
+"#d9a05b",
+"#3f6b2f"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Metti i piselli a bagno per almeno dodici ore con un cucchia",
+"luogo": "pozzo"
+},
+{
+"testo": "Sciacquali e mettili nella pignata coperti d'acqua fredda co",
+"luogo": "focolare"
+},
+{
+"testo": "Porta a bollore, copri, abbassa e cuoci per un paio d'ore, a",
+"luogo": "focolare"
+},
+{
+"testo": "Lessa le verdurine e scolale bene. Friggi il pane a dadini n",
+"luogo": "focolare"
+},
+{
+"testo": "Nel piatto fondo piselli, verdurine, olio e sopra i muèrsi a",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 43,
+"slug": "purceddhruzzi",
+"titolo": "Purceddhruzzi",
+"categoria": "feste",
+"classificazione": "tradizionale",
+"porzioni": 10,
+"tempo_preparazione": 60,
+"tempo_cottura": 30,
+"tempo_attesa": null,
+"difficolta": 2,
+"stagioni": [
+"inverno"
+],
+"festivita": [
+{
+"chiave": "natale",
+"nome": "Natale",
+"data": ""
+}
+],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#c98a3a",
+"#7a4a2a",
+"#e74c8c"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Scalda l'olio con le scorze di limone e mandarino.",
+"luogo": "focolare"
+},
+{
+"testo": "Impasta la farina con l'olio, il vino, le scorze grattugiate",
+"luogo": "tavola"
+},
+{
+"testo": "Taglia gnocchetti di un centimetro e mezzo e incavali sulla ",
+"luogo": "tavola"
+},
+{
+"testo": "Friggili subito in olio molto caldo.",
+"luogo": "focolare"
+},
+{
+"testo": "Passali nel miele bollente e componi una piramide con mandor",
+"luogo": "sala"
+}
+]
+},
+{
+"id": 37,
+"slug": "rape-affogate",
+"titolo": "Rape affogate",
+"categoria": "verdure",
+"classificazione": "tradizionale",
+"porzioni": 5,
+"tempo_preparazione": 15,
+"tempo_cottura": 30,
+"tempo_attesa": null,
+"difficolta": 1,
+"stagioni": [
+"autunno",
+"inverno"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#3f6b2f",
+"#c9a64a",
+"#c8402f"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Pulisci i cuori di rapa con le foglioline tenere e lavali be",
+"luogo": "orto"
+},
+{
+"testo": "Mettili in pentola senz'acqua con sale, tanto olio, l'aceto ",
+"luogo": "focolare"
+},
+{
+"testo": "Copri e cuoci, girando ogni tanto, finché sono quasi sfatti.",
+"luogo": "focolare"
+}
+]
+},
+{
+"id": 33,
+"slug": "agnello-patate-forno",
+"titolo": "Agnello con patate al forno",
+"categoria": "secondi",
+"classificazione": "variante",
+"porzioni": 8,
+"tempo_preparazione": 30,
+"tempo_cottura": 90,
+"tempo_attesa": null,
+"difficolta": 2,
+"stagioni": [
+"primavera"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#8a5a3a",
+"#e8cf8a",
+"#4f7a3a"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Metti nella teglia l'agnello con aglio a lamelle, cipolla a ",
+"luogo": "tavola"
+},
+{
+"testo": "Aggiungi un mestolo di acqua e vino e inforna a 220 gradi pe",
+"luogo": "forno"
+},
+{
+"testo": "Unisci le patate a spicchi, sale, una spruzzata di vino e il",
+"luogo": "forno"
+},
+{
+"testo": "Spolvera di pangrattato e passa qualche minuto sotto il gril",
+"luogo": "forno"
+}
+]
+},
+{
+"id": 8,
+"slug": "caviale-dei-poveri",
+"titolo": "Caviale dei poveri",
+"categoria": "antipasti",
+"classificazione": "variante",
+"porzioni": 6,
+"tempo_preparazione": 20,
+"tempo_cottura": 50,
+"tempo_attesa": null,
+"difficolta": 1,
+"stagioni": [
+"estate"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#5b3a52",
+"#c8402f",
+"#d9a05b"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Bucherella le melanzane e cuocile in forno a 200 gradi per u",
+"luogo": "forno"
+},
+{
+"testo": "Tagliale per il lungo e raccogli la polpa con un cucchiaio.",
+"luogo": "tavola"
+},
+{
+"testo": "Fai appassire la cipolla tritata finissima con un filo d'oli",
+"luogo": "focolare"
+},
+{
+"testo": "Unisci la polpa, sale, pepe e peperoncino, e fai restringere",
+"luogo": "focolare"
+},
+{
+"testo": "In una ciotola incorpora l'olio a filo, come per una maiones",
+"luogo": "tavola"
+}
+]
+},
+{
+"id": 34,
+"slug": "coniglio-alla-genovese",
+"titolo": "Coniglio alla genovese",
+"categoria": "secondi",
+"classificazione": "variante",
+"porzioni": 6,
+"tempo_preparazione": 30,
+"tempo_cottura": 70,
+"tempo_attesa": null,
+"difficolta": 2,
+"stagioni": [],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#8a5a3a",
+"#e7d6a3",
+"#d9a05b"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Rosola l'aglio e toglilo; aggiungi le cipolle sottili e un m",
+"luogo": "focolare"
+},
+{
+"testo": "Unisci il coniglio, soffriggi cinque minuti, poi vino, sale ",
+"luogo": "focolare"
+},
+{
+"testo": "Fai evaporare, aggiungi un po' d'acqua bollente, copri e cuo",
+"luogo": "focolare"
+},
+{
+"testo": "Friggi le patate a tocchetti e uniscile al coniglio, girando",
+"luogo": "focolare"
+}
+]
+},
+{
+"id": 47,
+"slug": "conserva-peperoncini",
+"titolo": "Conserva di peperoncini",
+"categoria": "conserve",
+"classificazione": "tradizionale",
+"porzioni": 10,
+"tempo_preparazione": 60,
+"tempo_cottura": 60,
+"tempo_attesa": null,
+"difficolta": 2,
+"stagioni": [
+"estate"
+],
+"festivita": [],
+"territori": [
+{
+"slug": "salento",
+"comune": null,
+"localita": "Salento",
+"provincia": "Lecce",
+"lat": 40.35,
+"lon": 18.17
+}
+],
+"colori": [
+"#b5231a",
+"#c8402f",
+"#4f7a3a"
+],
+"immagine_id": null,
+"media": [],
+"passi": [
+{
+"testo": "Togli i gambi ai peperoncini e cuoci tutto insieme mezz'ora.",
+"luogo": "focolare"
+},
+{
+"testo": "Passa al passapomodoro e stendi la salsa nei piatti di creta",
+"luogo": "belvedere"
+},
+{
+"testo": "Mescola ogni giorno finché è una pasta densa, poi stempera c",
+"luogo": "cantina"
+}
+]
+}
+]
+}

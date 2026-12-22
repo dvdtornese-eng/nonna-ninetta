@@ -1,26 +1,332 @@
 extends Control
-## L'interfaccia. PROVVISORIA: solo i nomi concordati.
+## L'interfaccia: barra, fumetto, pannello, avvisi; apre le viste e tiene indirizzo, Indietro e tastiera.
+
+const VISTE := "res://ui/viste/%s.tscn"
+const RADICI: Array[StringName] = [&"casa", &"archivio", &"quaderno", &"impostazioni"]
+const GENITORE := {&"ricetta": &"archivio", &"cucina": &"archivio", &"fine": &"archivio"}
+const ATTESA_MASSIMA := 25.0  ## secondi: se la masseria non arriva, si toglie comunque la schermata d'attesa
+
+var pannello: Pannello
+var barra: Barra
+var fumetto: Fumetto
+var avvisi: Avvisi
+
+var _scena: Control  ## ciò che sta sopra la masseria, sotto il pannello
+var _vista: StringName = &""
+var _slug := ""
+var _nodo: Vista
+var _storia: Array = []  ## [vista, slug] da cui si è venuti
+var _scorrimenti: Dictionary = {}
+var _libero := Rect2()
+var _attesa_tolta := false
+var _da_tastiera := false
 
 
 func _enter_tree() -> void:
 	Gioco.interfaccia = self
 
 
-## Apre una vista: casa, archivio, ricetta, cucina, fine, quaderno, proponi, mappa, impostazioni
-func apri(_vista: StringName, _slug: String = "") -> void:
-	pass
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scena = Control.new()
+	_scena.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_scena.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_scena)
+	barra = Barra.new()
+	barra.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(barra)
+	fumetto = Fumetto.new()
+	_scena.add_child(fumetto)
+	pannello = Pannello.new()
+	add_child(pannello)
+	avvisi = Avvisi.new()
+	avvisi.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	avvisi.z_index = 30
+	add_child(avvisi)
+	pannello.cambiato.connect(_pannello_cambiato)
+	pannello.scheda_scelta.connect(func(v: StringName) -> void:
+		if pannello.stato == &"linea":
+			pannello.metti_stato(&"ridotto")
+		apri(v))
+	pannello.indietro_chiesto.connect(indietro)
+	barra.solo_nonna_chiesto.connect(_solo_nonna)
+	barra.audio_chiesto.connect(func() -> void:
+		scopri_pannello()
+		apri(&"impostazioni"))
+	resized.connect(disponi)
+	Preferenze.cambiate.connect(disponi)
+	Eventi.avviso.connect(avvisi.mostra)
+	Eventi.mondo_pronto.connect(_mondo_pronto)
+	Ricettario.caricato.connect(_ridisegna)
+	Ricettario.mio_cambiato.connect(_ridisegna)
+	Ponte.quando_cambia_ancora(_da_indirizzo)
+	disponi()
+	if Ricettario.rete == &"attesa":
+		Ricettario.carica()
+	_da_indirizzo(Ponte.ancora())
+	get_tree().create_timer(ATTESA_MASSIMA).timeout.connect(_togli_attesa)
 
 
-## La vista aperta adesso
-func vista() -> StringName:
-	return &"casa"
+func _mondo_pronto() -> void:
+	_togli_attesa()
+	barra.aggiorna()
+	_libero = Rect2()
+	_pannello_cambiato()
+	if Gioco.nonna and _vista != &"ricetta":
+		Gioco.nonna.saluto_arrivo({"stagione": Ambiente.stagione, "tempo": Ambiente.tempo, "festa": Calendario.festa(Ambiente.data, Ricettario.ricette)})
 
 
-## Una scritta breve che compare e se ne va
-func avviso(_testo: String) -> void:
-	pass
+func _togli_attesa() -> void:
+	if not _attesa_tolta:
+		_attesa_tolta = true
+		Ponte.attesa(1.0)
+
+
+## Lo schermo è cambiato
+func disponi() -> void:
+	var sicuri := Misure.sicuri()
+	pannello.disponi(size, sicuri)
+	barra.disponi(size, sicuri, pannello.stato == &"linea")
+	avvisi.disponi(barra.fondo())
+	_pannello_cambiato()
 
 
 ## Il rettangolo dello schermo lasciato libero dal pannello, in punti dell'interfaccia
 func libero() -> Rect2:
-	return get_viewport_rect()
+	var r := Rect2(Vector2.ZERO, size)
+	var c := pannello.coperto()
+	if c.has_area():
+		if pannello.largo():
+			r.size.x = maxf(0.0, c.position.x)
+		else:
+			r.size.y = maxf(0.0, c.position.y)
+	return r
+
+
+func _pannello_cambiato() -> void:
+	var r := libero()
+	var pieno := pannello.stato == &"pieno" and not pannello.largo()
+	fumetto.metti_dentro(pieno, pannello.posto_fumetto, _scena)
+	var cima := barra.fondo() + 6.0
+	var sotto := 8.0 if pannello.largo() or not pannello.coperto().has_area() else 24.0  # non sopra la lineetta del foglio
+	var limiti := Rect2(8, cima, r.size.x - 16.0, r.size.y - cima - sotto)
+	fumetto.limiti(limiti)
+	# coperta tutta la scena dal foglio, il 3D non serve disegnarlo
+	get_viewport().disable_3d = pieno and pannello.size.y >= pannello.altezza_di(&"pieno") - 1.0
+	barra.disponi(size, Misure.sicuri(), pannello.stato == &"linea")
+	if r == _libero:
+		return
+	_libero = r
+	var scena := Rect2(r.position.x, barra.fondo(), r.size.x, maxf(0.0, r.size.y - barra.fondo()))
+	if Gioco.camera:
+		Gioco.camera.inquadra_libero(scena)
+	Eventi.pannello_cambiato.emit(scena, pannello.stato)
+
+
+## «Solo nonna» chiude il pannello e la inquadra; «Apri ricette» lo riapre
+func _solo_nonna() -> void:
+	if pannello.stato == &"linea":
+		pannello.metti_stato(&"ridotto")
+		return
+	pannello.metti_stato(&"linea")
+	if Gioco.camera:
+		Gioco.camera.inquadra()
+	if Gioco.nonna:
+		Gioco.nonna.attivita()
+	barra.nonna.grab_focus(true)
+
+
+func scopri_pannello() -> void:
+	if pannello.stato == &"linea":
+		pannello.metti_stato(&"ridotto")
+
+
+## Fa vedere la scena (dopo «Dove va la nonna»)
+func scopri_scena() -> void:
+	if pannello.stato == &"pieno" and not pannello.largo():
+		pannello.metti_stato(&"ridotto")
+
+
+# --- viste
+
+## La vista aperta adesso
+func vista() -> StringName:
+	return _vista
+
+
+func slug() -> String:
+	return _slug
+
+
+func nodo_vista() -> Vista:
+	return _nodo
+
+
+## Apre una vista: casa, archivio, ricetta, cucina, fine, quaderno, proponi, mappa, impostazioni
+func apri(nuova: StringName, nuovo_slug: String = "", da: StringName = &"tocco") -> void:
+	if nuova == _vista and nuovo_slug == _slug and _nodo:
+		scopri_pannello_se(da)
+		return
+	if _nodo and not _nodo.si_puo_uscire():
+		if da == &"indirizzo":
+			Ponte.imposta_ancora(_ancora_di(_vista, _slug))
+		return
+	if _nodo:
+		_scorrimenti[_vista + "/" + _slug] = pannello.scorri.scroll_vertical
+		if nuova in RADICI:
+			_storia.clear()
+		elif da == &"tocco":
+			_storia.append([_vista, _slug])
+			if _storia.size() > 20:
+				_storia.pop_front()
+	var prima_volta := _vista == &""
+	var fuoco := get_viewport().gui_get_focus_owner()
+	var aveva_fuoco := fuoco != null and pannello.is_ancestor_of(fuoco)
+	_vista = nuova
+	_slug = nuovo_slug
+	_monta()
+	if da != &"indirizzo":
+		Ponte.imposta_ancora(_ancora_di(nuova, nuovo_slug))
+	Eventi.vista_cambiata.emit(nuova, nuovo_slug)
+	if not prima_volta:
+		scopri_pannello_se(da)
+		Ponte.annuncia(_nodo.titolo)
+		Suoni.effetto(&"pagina")
+		if Gioco.nonna:
+			Gioco.nonna.attivita()
+	_riprendi_scorrimento(_vista + "/" + _slug)
+	# con la tastiera il fuoco resta nel pannello, sulla prima cosa della vista nuova
+	if _da_tastiera and aveva_fuoco and (not is_instance_valid(fuoco) or not fuoco.is_visible_in_tree() or fuoco.is_queued_for_deletion()):
+		_fuoco_in_vista()
+
+
+func scopri_pannello_se(da: StringName) -> void:
+	if da == &"tocco":
+		scopri_pannello()
+
+
+func _monta() -> void:
+	if _nodo:
+		_nodo.get_parent().remove_child(_nodo)
+		_nodo.queue_free()
+	var percorso := VISTE % _vista
+	if ResourceLoader.exists(percorso):
+		_nodo = (load(percorso) as PackedScene).instantiate()
+	else:
+		_nodo = _mancante()
+	_nodo.titolo_cambiato.connect(_titolo)
+	pannello.contenuto.add_child(_nodo)
+	_nodo.mostra(_slug)
+	_titolo(_nodo.titolo)
+	pannello.segna_scheda(_vista)
+	if not Preferenze.calmo():
+		_nodo.modulate.a = 0.0
+		create_tween().tween_property(_nodo, ^"modulate:a", 1.0, 0.18)
+
+
+func _mancante() -> Vista:
+	var v := Vista.new()
+	v.titolo = "Un momento"
+	v.add_child(Pezzi.testo("Questa pagina non è ancora pronta. Torna fra poco: intanto la masseria è aperta.", &"Testo"))
+	v.add_child(Pezzi.bottone("Torna a casa", func() -> void: apri(&"casa"), &"Pieno", &"casa"))
+	return v
+
+
+func _titolo(testo: String) -> void:
+	pannello.testata.metti(testo, not _vista in RADICI)
+
+
+## Ridisegna le viste che dipendono dal ricettario quando arriva o cambia
+func _ridisegna() -> void:
+	if _nodo and _vista in [&"casa", &"mappa"]:
+		var y := pannello.scorri.scroll_vertical
+		_nodo.mostra(_slug)
+		pannello.scorri.set_deferred(&"scroll_vertical", y)
+
+
+func _riprendi_scorrimento(chiave: String) -> void:
+	var y: int = _scorrimenti.get(chiave, 0)
+	pannello.scorri.scroll_vertical = 0
+	for i in 2:
+		await get_tree().process_frame
+	if chiave == _vista + "/" + _slug:
+		pannello.scorri.scroll_vertical = y
+
+
+func _fuoco_in_vista() -> void:
+	await get_tree().process_frame
+	var f := pannello.testata.find_next_valid_focus()
+	if f:
+		f.grab_focus()
+
+
+func indietro() -> void:
+	var prima: Array = _storia.pop_back() if not _storia.is_empty() else [GENITORE.get(_vista, &"casa"), ""]
+	apri(prima[0], prima[1], &"indietro")
+
+
+static func _ancora_di(v: StringName, s: String) -> String:
+	if v == &"casa":
+		return ""
+	return "%s/%s" % [v, s] if s != "" else String(v)
+
+
+func _da_indirizzo(ancora: Variant) -> void:
+	var parti := str(ancora if ancora != null else "").split("/")
+	var v := StringName(parti[0]) if parti[0] != "" else &"casa"
+	if not (ResourceLoader.exists(VISTE % v) or v in [&"casa", &"archivio", &"ricetta", &"cucina", &"fine", &"quaderno", &"proponi", &"mappa", &"impostazioni"]):
+		v = &"casa"
+	var s := parti[1] if parti.size() > 1 else ""
+	if not _storia.is_empty() and _storia[-1][0] == v and _storia[-1][1] == s:
+		_storia.pop_back()
+	apri(v, s, &"indirizzo")
+
+
+## Una scritta breve che compare e se ne va
+func avviso(testo: String) -> void:
+	avvisi.mostra(testo)
+
+
+# --- tastiera e tasto Indietro
+
+func _input(evento: InputEvent) -> void:
+	if evento is InputEventKey and evento.pressed:
+		_da_tastiera = true
+	elif evento is InputEventMouseButton and evento.pressed:
+		_da_tastiera = false
+		Suoni.effetto(&"sblocca")
+
+
+func _unhandled_input(evento: InputEvent) -> void:
+	if evento.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_esc()
+	elif evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode == KEY_F and not evento.ctrl_pressed and not evento.meta_pressed:
+		get_viewport().set_input_as_handled()
+		Ponte.schermo_intero()
+	elif (evento.is_action_pressed(&"ui_focus_next") or evento.is_action_pressed(&"ui_focus_prev")) and get_viewport().gui_get_focus_owner() == null:
+		# il primo Tab parte dalla barra in alto
+		get_viewport().set_input_as_handled()
+		var primo := barra.find_next_valid_focus()
+		if primo:
+			primo.grab_focus()
+
+
+## Esc: prima toglie il fuoco da un campo (o richiude la domanda), poi chiude il pannello
+func _esc() -> void:
+	var fuoco := get_viewport().gui_get_focus_owner()
+	if pannello.chat_aperta_girato():
+		pannello.chiudi_chat()
+	elif fuoco is LineEdit:
+		fuoco.release_focus()
+	elif pannello.stato != &"linea":
+		_solo_nonna()
+
+
+func _notification(che: int) -> void:
+	if che == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		if _vista != &"casa":
+			indietro()
+		else:
+			_solo_nonna()

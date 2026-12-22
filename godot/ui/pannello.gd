@@ -1,0 +1,338 @@
+class_name Pannello
+extends PanelContainer
+## Il pannello delle ricette. Telefono: foglio dal basso con tre altezze (linea, ridotto = metà, pieno),
+## si trascina dalla testa con inerzia. Da 600 punti: colonna a destra, larga quanto si vuole dal bordo sinistro.
+
+signal cambiato()  ## misura o stato: chi inquadra la scena si aggiorna
+signal scheda_scelta(vista: StringName)
+signal indietro_chiesto()
+
+const STATI: Array[StringName] = [&"linea", &"ridotto", &"pieno"]
+const CHIAVE_LARGHEZZA := "nn-larghezza"
+const CHIAVE_STATO := "nn-pannello"
+const SCHEDE := [[&"casa", "Casa", "casa"], [&"archivio", "Ricette", "libro"], [&"quaderno", "Quaderno", "quaderno"], [&"impostazioni", "Impostazioni", "regolazioni"]]
+const MARGINE := 12.0  ## dal bordo dello schermo, nella colonna
+const ALTO_MANIGLIA := 44.0
+const CIMA := 62.0  ## sotto la barra in alto, nella colonna
+
+var stato: StringName = &"ridotto"
+var larghezza := 400.0
+var testata: PanelHeader
+var scorri: Scorri
+var contenuto: VBoxContainer
+var posto_fumetto: VBoxContainer
+var chat: Control
+var bordo: Bordo
+var maniglia: Maniglia
+
+var _schermo := Vector2(390, 844)
+var _sicuri := Vector4.ZERO
+var _alta := 0.0  ## altezza del foglio sul telefono, anche mentre si trascina
+var _tween: Tween
+var _colonna: VBoxContainer
+var _margini: MarginContainer
+var _segmenti: PanelContainer
+var _schede: Dictionary = {}
+var _chiedi: Button
+var _chiede := false
+var _cima: Control
+var _dito := {"giu": false, "preso": false, "y": 0.0, "h": 0.0, "passi": []}
+
+
+func _init() -> void:
+	theme_type_variation = &"Foglio"
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	larghezza = float(Memoria.leggi(CHIAVE_LARGHEZZA, 400))
+	var ricordato := StringName(str(Memoria.leggi(CHIAVE_STATO, "ridotto")))
+	stato = ricordato if ricordato in [&"linea", &"ridotto"] else &"ridotto"
+
+
+func _ready() -> void:
+	_margini = MarginContainer.new()
+	add_child(_margini)
+	_colonna = VBoxContainer.new()
+	_colonna.add_theme_constant_override(&"separation", 6)
+	_margini.add_child(_colonna)
+	_cima = Control.new()  # il posto della lineetta, che sta a cavallo del bordo per avere 44 punti da toccare
+	_cima.custom_minimum_size.y = 18
+	_cima.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_colonna.add_child(_cima)
+	maniglia = Maniglia.new()
+	maniglia.tocco.connect(_alterna)
+	maniglia.su.connect(func() -> void: _sali(1))
+	maniglia.giu.connect(func() -> void: _sali(-1))
+	_crea_schede()
+	posto_fumetto = VBoxContainer.new()
+	_colonna.add_child(posto_fumetto)
+	testata = PanelHeader.new()
+	testata.indietro.connect(func() -> void: indietro_chiesto.emit())
+	_colonna.add_child(testata)
+	scorri = Scorri.new()
+	scorri.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_colonna.add_child(scorri)
+	var aria := MarginContainer.new()  # spazio perché l'alone del fuoco non venga tagliato
+	aria.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	aria.mouse_filter = Control.MOUSE_FILTER_PASS
+	for lato: String in ["left", "right", "top"]:
+		aria.add_theme_constant_override("margin_" + lato, 4)
+	aria.add_theme_constant_override(&"margin_bottom", 14)
+	scorri.add_child(aria)
+	contenuto = VBoxContainer.new()
+	contenuto.mouse_filter = Control.MOUSE_FILTER_PASS
+	aria.add_child(contenuto)
+	const CHAT := "res://ui/chat/chat.tscn"  # la scrive il reparto ricettario
+	if ResourceLoader.exists(CHAT):
+		chat = (load(CHAT) as PackedScene).instantiate()
+		_colonna.add_child(chat)
+	bordo = Bordo.new()
+	bordo.trascinato.connect(func(x: float) -> void: imposta_larghezza(_schermo.x - _sicuri.z - MARGINE - x))
+	bordo.spinto.connect(func(d: float) -> void: imposta_larghezza(size.x + d, true))
+	bordo.lasciato.connect(func() -> void: imposta_larghezza(size.x, true))
+	add_sibling.call_deferred(bordo)
+	add_sibling.call_deferred(maniglia)
+
+
+func _crea_schede() -> void:
+	var riga := HBoxContainer.new()
+	riga.add_theme_constant_override(&"separation", 6)
+	_colonna.add_child(riga)
+	_segmenti = PanelContainer.new()
+	_segmenti.theme_type_variation = &"Segmenti"
+	_segmenti.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	riga.add_child(_segmenti)
+	var dentro := HBoxContainer.new()
+	dentro.add_theme_constant_override(&"separation", 2)
+	_segmenti.add_child(dentro)
+	for s: Array in SCHEDE:
+		var v: StringName = s[0]
+		var b := Pezzi.bottone(s[1], func() -> void: scheda_scelta.emit(v), &"Scheda", StringName(s[2]))
+		b.toggle_mode = true
+		b.accessibility_name = s[1]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.custom_minimum_size = Vector2(44, 46)
+		b.add_theme_constant_override(&"icon_max_width", 18)
+		b.clip_text = true
+		dentro.add_child(b)
+		_schede[v] = b
+	_chiedi = Pezzi.bottone_icona(&"chat", "Chiedi alla nonna", _apri_chat, &"Velato")
+	_chiedi.custom_minimum_size = Vector2(48, 48)
+	_chiedi.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	riga.add_child(_chiedi)
+
+
+## Accende la scheda della vista aperta (ricetta, cucina e fine stanno sotto Ricette; proponi e mappa sotto Casa)
+func segna_scheda(vista: StringName) -> void:
+	var sotto := {&"ricetta": &"archivio", &"cucina": &"archivio", &"fine": &"archivio", &"proponi": &"casa", &"mappa": &"casa"}
+	var accesa: StringName = sotto.get(vista, vista)
+	for v: StringName in _schede:
+		(_schede[v] as Button).set_pressed_no_signal(v == accesa)
+
+
+func scheda(vista: StringName) -> Button:
+	return _schede.get(vista)
+
+
+func largo() -> bool:
+	return Misure.largo(_schermo)
+
+
+## La parte di schermo che il pannello copre adesso (vuota se chiuso nella colonna)
+func coperto() -> Rect2:
+	return Rect2(position, size) if visible else Rect2()
+
+
+## Lo schermo è cambiato: si rifanno le misure
+func disponi(schermo: Vector2, sicuri: Vector4) -> void:
+	var era_largo := largo()
+	_schermo = schermo
+	_sicuri = sicuri
+	if era_largo != largo():
+		_chiede = false
+	_applica(false)
+
+
+## Cambia stato: linea, ridotto, pieno
+func metti_stato(nuovo: StringName, subito: bool = false) -> void:
+	if not nuovo in STATI:
+		return
+	stato = nuovo
+	Memoria.scrivi(CHIAVE_STATO, String(nuovo))
+	_applica(not subito)
+	maniglia.accessibility_name = {&"pieno": "Pannello a tutto schermo: tocca per ridurlo a metà", &"ridotto": "Pannello a metà: tocca per aprirlo tutto", &"linea": "Pannello chiuso: tocca per aprirlo"}[nuovo]
+
+
+func imposta_larghezza(px: float, salva: bool = false) -> void:
+	var massimo := maxf(320.0, minf(960.0, _schermo.x * 0.65))
+	larghezza = roundf(clampf(px, 320.0, massimo))
+	if salva:
+		Memoria.scrivi(CHIAVE_LARGHEZZA, larghezza)
+	_applica(false)
+
+
+## L'altezza del foglio nei tre stati (telefono)
+func altezza_di(quale: StringName) -> float:
+	match quale:
+		&"linea":
+			# mai meno di quello che le schede chiedono (sennò il foglio sborda sotto)
+			return ceilf(_cima.custom_minimum_size.y + _segmenti.get_combined_minimum_size().y + 6.0 + 2.0 + 10.0 + _sicuri.w + 2.0)
+		&"ridotto":
+			return maxf(300.0, roundf(_schermo.y * 0.52))
+	return _schermo.y - _sicuri.y
+
+
+func _applica(anima: bool) -> void:
+	if not is_node_ready():
+		return
+	var colonna := largo()
+	var chiuso := stato == &"linea"
+	var pieno := stato == &"pieno" and not colonna
+	visible = not (colonna and chiuso)
+	bordo.visible = colonna and visible
+	maniglia.visible = not colonna
+	_cima.visible = not colonna
+	var corpo := colonna or not chiuso
+	testata.visible = corpo
+	scorri.visible = corpo
+	if chat:
+		# nel telefono si scrive solo a foglio pieno; girato, dietro il tasto «Chiedi»
+		chat.visible = corpo and (_chiede if Misure.corto(_schermo) else (colonna or pieno))
+	_chiedi.visible = chat != null and not chiuso and (Misure.corto(_schermo) or (not colonna and not pieno))
+	var lati := 14.0 if _schermo.x >= 360 else 10.0
+	var sinistra := 22.0 if colonna and Preferenze.tocco else lati
+	_margini.add_theme_constant_override(&"margin_left", int(sinistra + (0.0 if colonna else _sicuri.x)))
+	_margini.add_theme_constant_override(&"margin_right", int(lati + (0.0 if colonna else _sicuri.z)))
+	_margini.add_theme_constant_override(&"margin_top", 10 if colonna else 2)
+	_margini.add_theme_constant_override(&"margin_bottom", int(10.0 if colonna else 8.0 + _sicuri.w))
+	_nomi_schede()
+	if _tween:
+		_tween.kill()
+	if colonna:
+		var massimo := maxf(320.0, minf(960.0, _schermo.x * 0.65))
+		var w := clampf(larghezza, 320.0, massimo)
+		var cima := _sicuri.y + (58.0 if Misure.corto(_schermo) else CIMA)
+		var fondo := _sicuri.w + (8.0 if Misure.corto(_schermo) else MARGINE)
+		position = Vector2(_schermo.x - _sicuri.z - w - (8.0 if Misure.corto(_schermo) else MARGINE), cima)
+		size = Vector2(w, _schermo.y - cima - fondo)
+		_fine_misura()
+		return
+	var alta := altezza_di(stato)
+	if anima and not Preferenze.calmo() and _alta > 0.0 and is_inside_tree():
+		_tween = create_tween()
+		_tween.tween_method(_alza, _alta, alta, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		_alza(alta)
+
+
+func _alza(h: float) -> void:
+	_alta = h
+	size = Vector2(_schermo.x, h)
+	position = Vector2(0, _schermo.y - size.y)  # se le schede chiedono di più, il foglio sale invece di sbordare
+	_fine_misura()
+
+
+func _fine_misura() -> void:
+	maniglia.position = Vector2(position.x + size.x / 2.0 - 60.0, maxf(0.0, position.y - ALTO_MANIGLIA / 2.0))
+	maniglia.size = Vector2(120, ALTO_MANIGLIA)
+	bordo.position = position + Vector2(-22, 24)
+	bordo.size = Vector2(44, maxf(0.0, size.y - 48))
+	bordo.valore = size.x
+	cambiato.emit()
+
+
+## Nel pannello stretto «Impostazioni» non ci sta: diventa «Opzioni»
+func _nomi_schede() -> void:
+	var largo_pannello := (clampf(larghezza, 320.0, _schermo.x * 0.65) if largo() else _schermo.x) - 40.0
+	var per_scheda := (largo_pannello - (54.0 if _chiedi.visible else 0.0)) / 4.0
+	(_schede[&"impostazioni"] as Button).text = "Impostazioni" if per_scheda >= 84.0 else "Opzioni"
+
+
+func _alterna() -> void:
+	metti_stato(&"ridotto" if stato != &"ridotto" else &"pieno")
+
+
+func _sali(passo: int) -> void:
+	metti_stato(STATI[clampi(STATI.find(stato) + passo, 0, 2)])
+
+
+func _apri_chat() -> void:
+	if Misure.corto(_schermo):
+		_chiede = not _chiede
+		_applica(false)
+	else:
+		metti_stato(&"pieno")
+	if chat and chat.visible and chat.has_method(&"apri_campo"):
+		chat.call_deferred(&"apri_campo")
+
+
+func chat_aperta_girato() -> bool:
+	return _chiede
+
+
+func chiudi_chat() -> void:
+	_chiede = false
+	_applica(false)
+	_chiedi.grab_focus()
+
+
+# --- il dito sulla testa del foglio (maniglia e schede): trascina fra le tre altezze
+
+func _input(evento: InputEvent) -> void:
+	if largo() or not is_visible_in_tree() or get_tree().has_group(&"sopra_tutto"):
+		return
+	var bottone := evento as InputEventMouseButton
+	if bottone and bottone.button_index == MOUSE_BUTTON_LEFT:
+		if bottone.pressed:
+			var sopra := Vector2(0, ALTO_MANIGLIA / 2.0)
+			var zona := Rect2(position, Vector2(size.x, _segmenti.global_position.y + _segmenti.size.y - position.y + 4.0))
+			if maniglia.get_global_rect().has_point(bottone.position):
+				zona = zona.merge(Rect2(position - sopra, sopra * 2.0))
+			if zona.has_point(bottone.position):
+				if _tween:
+					_tween.kill()
+				_dito = {"giu": true, "preso": false, "y": bottone.position.y, "h": size.y, "passi": [Vector2(Time.get_ticks_msec(), bottone.position.y)]}
+		elif _dito.giu:
+			_dito.giu = false
+			if _dito.preso:
+				_molla(bottone.position.y)
+			elif maniglia.get_global_rect().has_point(bottone.position):
+				_alterna()
+		return
+	if _dito.giu and evento is InputEventMouseMotion:
+		var y: float = evento.position.y
+		if not _dito.preso and absf(y - _dito.y) > 6.0:
+			_dito.preso = true
+			propagate_notification(NOTIFICATION_SCROLL_BEGIN)
+			testata.visible = true
+			scorri.visible = true
+		if _dito.preso:
+			_alza(clampf(_dito.h + _dito.y - y, altezza_di(&"linea"), altezza_di(&"pieno")))
+			var t := float(Time.get_ticks_msec())
+			var passi: Array = _dito.passi
+			passi.append(Vector2(t, y))
+			while passi.size() > 2 and t - passi[0].x > 100.0:
+				passi.pop_front()
+			get_viewport().set_input_as_handled()
+
+
+## Dove si ferma: con uno scatto va al punto dopo nella direzione del dito, altrimenti al più vicino
+func _molla(y: float) -> void:
+	var p0: Vector2 = _dito.passi[0]
+	var velocita := (p0.y - y) / maxf(1.0, Time.get_ticks_msec() - p0.x)  # punti al millisecondo, positivo in su
+	metti_stato(scegli_stato(size.y, velocita, [altezza_di(&"linea"), altezza_di(&"ridotto"), altezza_di(&"pieno")]))
+
+
+static func scegli_stato(h: float, velocita: float, punti: Array) -> StringName:
+	var k := 0
+	for i in 3:
+		if absf(punti[i] - h) < absf(punti[k] - h):
+			k = i
+	if absf(velocita) > 0.45:
+		var su := velocita > 0.0
+		k = 2 if su else 0
+		for i: int in ([0, 1, 2] if su else [2, 1, 0]):
+			if (su and punti[i] > h + 4.0) or (not su and punti[i] < h - 4.0):
+				k = i
+				break
+	return STATI[k]

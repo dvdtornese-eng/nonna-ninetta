@@ -101,7 +101,7 @@ func _etichetta(nome: StringName, carattere: Font, misura: int, colore: Color, i
 
 func _etichette() -> void:
 	t.set_color(&"font_color", &"Label", INCHIOSTRO)
-	_etichetta(&"Titolo", _titolo, 25, INCHIOSTRO, -2)
+	_etichetta(&"Titolo", _titolo, 22, INCHIOSTRO, -3)
 	_etichetta(&"Sottotitolo", _titolo, 19, TERRA_SCURA, -1)
 	_etichetta(&"Testo", _testo, 16, INCHIOSTRO)
 	_etichetta(&"Muto", _testo, 14, TENUE)
@@ -154,10 +154,15 @@ func _bottoni() -> void:
 	_bottone(&"Barra", [Color(NOTTE, 0.82), Color(NOTTE, 0.94), Color(MARE, 0.95)], [FOGLIO, FOGLIO], 22, Vector2(12, 8), 4, Color(1, 0.96, 0.85, 0.16), 1)
 	t.set_font_size(&"font_size", &"Barra", 14)
 	t.set_stylebox(&"focus", &"Barra", _fuoco(22, Color("ffd45c")))
+	_bottone(&"BarraStretta", [Color(NOTTE, 0.82), Color(NOTTE, 0.94), Color(MARE, 0.95)], [FOGLIO, FOGLIO], 22, Vector2(7, 8), 4, Color(1, 0.96, 0.85, 0.16), 1)
+	t.set_font_size(&"font_size", &"BarraStretta", 14)
+	t.set_constant(&"h_separation", &"BarraStretta", 4)
+	t.set_constant(&"icon_max_width", &"BarraStretta", 18)
+	t.set_stylebox(&"focus", &"BarraStretta", _fuoco(22, Color("ffd45c")))
 	# schede del pannello: icona sopra, nome sotto
-	_bottone(&"Scheda", [Color.TRANSPARENT, Color(FOGLIO, 0.6), FOGLIO], [TENUE, TERRA_SCURA], 12, Vector2(2, 4))
+	_bottone(&"Scheda", [Color.TRANSPARENT, Color(FOGLIO, 0.6), FOGLIO], [TENUE, TERRA_SCURA], 12, Vector2(2, 2))
 	t.set_font_size(&"font_size", &"Scheda", 12)
-	t.set_constant(&"h_separation", &"Scheda", 1)
+	t.set_constant(&"h_separation", &"Scheda", 0)
 	t.set_constant(&"icon_max_width", &"Scheda", 20)
 	var accesa := t.get_stylebox(&"pressed", &"Scheda") as StyleBoxFlat
 	accesa.shadow_color = OMBRA
