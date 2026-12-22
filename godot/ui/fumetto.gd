@@ -99,7 +99,7 @@ static func gia_scritta(testo: String) -> bool:
 
 
 func _battuta(testo: String, indice: int, totale: int) -> void:
-	if gia_scritta(testo):
+	if gia_scritta(testo) or (is_inside_tree() and get_tree().has_group(&"invito_voce")):
 		nascondi()
 		return
 	_pensa = false

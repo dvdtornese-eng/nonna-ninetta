@@ -98,6 +98,7 @@ func _invita() -> void:
 	_da_invitare = false
 	_invito = InvitoVoce.new()
 	_scena.add_child(_invito)
+	fumetto.nascondi()
 	_posa_invito()
 	_posa_invito.call_deferred()
 	Ponte.annuncia(_invito.accessibility_name)

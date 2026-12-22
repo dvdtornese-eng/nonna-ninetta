@@ -14,8 +14,14 @@ Provate in Chrome senza schermo misurando ciò che arriva alle casse:
   browser (`<audio>` + WebAudio), la voce decodifica una frase alla volta.
 
 ## Suoni continui
-`Suoni.continuo(&"mestolo" | &"versa", quanto 0…1, dove := null)`: ciclo `<nome>_1.ogg`, 0 = sfuma e si ferma, si può
+`Suoni.continuo(&"mestolo" | &"versa" | &"friggere", quanto 0…1, dove := null)`: ciclo `<nome>_1.ogg`, 0 = sfuma e si ferma, si può
 chiamare a ogni fotogramma. I gesti `versa_vino` / `versa_fine` lo aprono e lo chiudono da sé (si chiude comunque dopo 8 s).
+
+Effetti in più: `foglio` (il pannello cambia altezza), `voltapagina` (cambio pagina, piano), `pala` (forno).
+
+## La tua canzone
+`Suoni.musica.scegli_canzone()` apre il selettore (`web/ponte.js`); il file resta nel browser (blob:), modo `file`,
+`musica.ripeti` acceso di partenza; spento, finita la canzone si torna ad «auto».
 
 ## Il pacco «voci» (web)
 Effetti, ambiente e frasi fisse stanno in `voci-comune.pck`: lo apre `Suoni` a `tutto_pronto`. Le voci delle ricette

@@ -19,6 +19,7 @@ func _init() -> void:
 	theme_type_variation = &"Fumetto"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	accessibility_name = "Vuoi sentire la voce della nonna?"
+	add_to_group(&"invito_voce")  # finché c'è, il fumetto aspetta: non si coprono
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override(&"separation", 6)
 	add_child(c)
@@ -58,6 +59,9 @@ func rispondi(si: bool) -> void:
 		Suoni.imposta("musica", "on", true)
 		if Gioco.nonna:
 			Gioco.nonna.di("Eccomi, ora mi senti?")
+		var ui: Variant = Gioco.interfaccia
+		if ui and ui.vista() == &"impostazioni":
+			ui.nodo_vista().mostra("")  # gli interruttori mostrano subito la scelta
 	else:
 		Eventi.avviso.emit("Va bene. La voce si accende quando vuoi dal tasto dei suoni, in alto.")
 	queue_free()

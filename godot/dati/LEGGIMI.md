@@ -9,7 +9,10 @@
 - Memoria: `ninetta-cache`, `ninetta-locale`, `ninetta` e `nn-cucina-*` hanno lo stesso formato del gioco three.js.
 - Viste: `ui/viste/{archivio,ricetta,cucina,fine,quaderno,proponi}`; chat autonoma `ui/chat/chat.tscn` (`apri_campo()`).
 - Liste: `ElencoRicette` tiene solo le carte delle righe in vista; la carta è `Pezzi.scheda_ricetta`.
-- In cucina Indietro e Avanti stanno accanto al contenitore che scorre (non dentro), così restano in vista.
+- In cucina Indietro, «Lo faccio io» e Avanti stanno accanto al contenitore che scorre (non dentro), così restano in vista
+  (`ViaRicette.in_colonna`: lo scorrimento è avvolto dalla sfumatura, i pezzi fermi vanno accanto a quella).
+- Rete: la scadenza si conta a fotogrammi (al più 0,5 s l'uno), le ricette si chiedono due volte prima di dire «Senza rete»,
+  e mai sopra la schermata d'attesa. Il fumetto non ripete la nota già scritta nel passo.
 
 ## Usarlo da fuori
 `Ricettario.assicura()` · segnali `caricato`, `mio_cambiato` · `ricette`, `di_stagione()`, `festa`, `ricetta(slug)` ·

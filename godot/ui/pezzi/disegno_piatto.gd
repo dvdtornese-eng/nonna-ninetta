@@ -143,15 +143,17 @@ func _ombra(c: Vector2, rx: float, ry: float) -> void:
 
 ## Il coccio fondo con i manici, brodo, legumi, foglie e due crostini
 func _ciotola(c: Vector2, r: float) -> void:
+	# coccio rosso o smaltata (verde, crema): due zuppe vicine non sembrano la stessa
+	var coccio: Color = [COCCIO, Color("5f7d5a"), Color("d8c49a")][(_seme / 7) % 3]
 	_ombra(c + Vector2(0, r * 0.42), r * 1.12, r * 0.36)
 	for x: float in [-1.0, 1.0]:
-		_ovale(c + Vector2(x * r * 1.02, -r * 0.08), r * 0.2, r * 0.13, COCCIO.darkened(0.1))
+		_ovale(c + Vector2(x * r * 1.02, -r * 0.08), r * 0.2, r * 0.13, coccio.darkened(0.1))
 	var fianco := PackedVector2Array()
 	for i in 17:
 		var t := PI * i / 16.0
 		fianco.append(c + Vector2(cos(t) * r, -r * 0.1 + sin(t) * r * 0.66))
-	_forma(fianco, COCCIO)
-	_ovale(c + Vector2(0, -r * 0.1), r, r * 0.42, COCCIO.lightened(0.18))
+	_forma(fianco, coccio)
+	_ovale(c + Vector2(0, -r * 0.1), r, r * 0.42, coccio.lightened(0.18))
 	_ovale(c + Vector2(0, -r * 0.08), r * 0.86, r * 0.33, _colore(0, "#d8b36a"))
 	var i := 0
 	for p in _sparsi(c + Vector2(0, -r * 0.08), r * 0.7, r * 0.25, 16):
