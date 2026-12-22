@@ -8,12 +8,16 @@ var _finestra: SubViewport
 var _ui: Control
 var _movimento: String
 var _ricette: Array
+var _categorie_di_prima: Array
 
 
 func before_all() -> void:
 	_movimento = str(Preferenze.scelte.movimento)
 	Preferenze.scelte.movimento = "ridotto"  # niente animazioni: le misure sono subito quelle vere
 	_ricette = JSON.parse_string(FileAccess.get_file_as_string(DATI)).ricette
+	# il ricettario è di tutte le prove: qui si parte sempre uguale, qualunque prova sia girata prima
+	_categorie_di_prima = Ricettario.categorie
+	Ricettario.categorie = []
 	Ricettario.ricette = _ricette
 	Ricettario.rete = &"ok"
 
@@ -21,6 +25,7 @@ func before_all() -> void:
 func after_all() -> void:
 	Preferenze.scelte.movimento = _movimento
 	Ricettario.ricette = []
+	Ricettario.categorie = _categorie_di_prima
 	Ricettario.rete = &"attesa"
 	for k: String in [Pannello.CHIAVE_STATO, Pannello.CHIAVE_LARGHEZZA]:
 		Memoria.togli(k)
@@ -71,8 +76,8 @@ func _controlla(dove: String) -> void:
 			continue
 		var r := c.get_global_rect()
 		var scorri := _scorrimento_di(c)
-		if scorri is Scorri and scorri.orizzontale:
-			pass  # la riga dei luoghi scorre di lato: ciò che sta fuori si raggiunge col dito
+		if scorri and scorri.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED:
+			pass  # una riga che scorre di lato (luoghi, categorie): ciò che sta fuori si raggiunge col dito
 		elif scorri:
 			var s := scorri.get_global_rect()
 			if r.position.x < s.position.x - 0.5 or r.end.x > s.end.x + 0.5:
@@ -856,3 +861,41 @@ func test_il_testo_della_ricetta_si_copia_tutto() -> void:
 	assert_string_contains(testo, "1. " + str(r.passi[0].testo))
 	assert_string_contains(testo, str(r.fonti[0].titolo))
 	assert_false(testo.contains("<null>"))
+
+
+## Con le ricette vere le categorie sono tante: la riga si trascina col dito (anche partendo da una di loro) e gira con la rotella
+func test_riga_delle_categorie_con_i_dati_veri() -> void:
+	var prima := {"ricette": Ricettario.ricette, "categorie": Ricettario.categorie}
+	var tocco := Preferenze.tocco
+	var testo: Variant = Preferenze.scelte.get("testo", "normale")
+	Ricettario.usa(JSON.parse_string(FileAccess.get_file_as_string("res://prove/dati/ricettario.json")))
+	Preferenze.tocco = true
+	Preferenze.scelte.testo = "molto"
+	await _apri_a(Vector2i(390, 844))
+	_ui.apri(&"archivio")
+	_ui.pannello.metti_stato(&"pieno", true, false)
+	await wait_process_frames(6)
+	_controlla("archivio con le categorie vere")
+	var riga: Scorri = null
+	for s: Node in _ui.find_children("*", "ScrollContainer", true, false):
+		if s is Scorri and (s as Scorri).orizzontale and (s as Scorri).is_visible_in_tree():
+			riga = s
+	assert_not_null(riga, "la riga delle categorie")
+	if riga:
+		assert_gt((riga.get_child(0) as Control).size.x, riga.size.x, "le categorie non ci stanno tutte")
+		var r := riga.get_global_rect()
+		await _trascina(Vector2(r.end.x - 30.0, r.get_center().y), Vector2(r.position.x + 30.0, r.get_center().y))
+		assert_gt(riga.scroll_horizontal, 0, "col dito la riga scorre")
+		riga._ferma()
+		riga.scroll_horizontal = 0
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		e.pressed = true
+		e.position = r.get_center()
+		e.global_position = e.position
+		_finestra.push_input(e, true)
+		await wait_process_frames(2)
+		assert_gt(riga.scroll_horizontal, 0, "con la rotella la riga scorre")
+	Preferenze.tocco = tocco
+	Preferenze.scelte.testo = testo
+	Ricettario.usa(prima)

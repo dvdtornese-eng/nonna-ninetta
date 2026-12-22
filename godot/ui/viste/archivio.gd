@@ -64,10 +64,9 @@ func _riga_ricerca() -> void:
 
 
 func _riga_categorie() -> void:
-	var scorre := ScrollContainer.new()
-	scorre.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scorre.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	scorre.follow_focus = true
+	# Scorri e non lo scorrimento del motore: la riga si trascina anche partendo col dito da una categoria
+	var scorre := Scorri.new()
+	scorre.orizzontale = true
 	scorre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scorre.custom_minimum_size.y = 50
 	var riga := HBoxContainer.new()
