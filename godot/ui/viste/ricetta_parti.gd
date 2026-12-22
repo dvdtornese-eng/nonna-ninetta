@@ -94,33 +94,44 @@ static func avviso_uova(r: Dictionary) -> String:
 	return ""
 
 
-## Il passo in cui mettere l'avviso: quello che nomina le uova e più parole della frase; −1 se non c'è avviso
+## Gli avvisi di sicurezza che stanno in testa ai consigli (mandorle amare, pesce o ricci crudi, conserve): dalla prima
+## frase all'ultima che ne parla. Chi cucina passo per passo i consigli non li vede, quindi si mostrano a parte.
+static func avviso_sicurezza(r: Dictionary) -> String:
+	var rischio := RegEx.create_from_string("(?i)(cianuro|parassiti|rest(a|ano) crud|non rifare questo metodo|istituto superiore)")
+	var frasi := _testo(r, "consigli").split(". ", false)
+	var fino := 0
+	for i in frasi.size():
+		if rischio.search(frasi[i]):
+			fino = i + 1
+	return "" if fino == 0 else ". ".join(frasi.slice(0, fino)).trim_suffix(".") + "."
+
+
+## Il passo in cui mettere l'avviso: quello che nomina le uova (non quelle sode) e più parole della frase; −1 se non c'è avviso
 static func passo_con_uova(r: Dictionary) -> int:
 	var avviso := avviso_uova(r)
 	if avviso == "":
 		return -1
-	var uova := RegEx.create_from_string("(?i)\\b(uova|uovo|tuorl|album)")
+	var uova := RegEx.create_from_string("(?i)\\b(uova|uovo|tuorl|album|rossi)")
+	var sode := RegEx.create_from_string("(?i)\\b(uov[ao]|tuorl[oi]|ross[oi]) sod[aeio]")
 	var parole: Array = Array(Ricerca.piano(avviso).replace(".", " ").replace("'", " ").split(" ", false)).filter(
-		func(p: String) -> bool: return p.length() > 4 and not p.begins_with("crud"))
+		func(p: String) -> bool: return p.length() > 4 and not p.begins_with("crud") and not p in ["della", "nella", "delle", "nelle", "dello", "nello"])
 	var meglio := -1
 	var punti := 0
 	var passi: Array = r.get("passi", [])
 	for i in passi.size():
-		var t := str(passi[i].testo)
-		if not uova.search(t):
-			continue
-		var n := 1 + parole.filter(func(p: String) -> bool: return Ricerca.piano(t).contains(p)).size()
+		var t := sode.sub(str(passi[i].testo), "", true)
+		var n := (1 if uova.search(t) else 0) + parole.filter(func(p: String) -> bool: return Ricerca.piano(t).contains(p)).size()
 		if n > punti:
 			punti = n
 			meglio = i
 	return meglio
 
 
-static func riquadro_avviso(testo: String) -> Control:
+static func riquadro_avviso(testo: String, titolo: String = "Attenzione: uova crude") -> Control:
 	var box := Pezzi.riquadro(&"Avviso")
 	var col := Pezzi.colonna(box)
 	col.add_theme_constant_override(&"separation", 2)
-	col.add_child(Pezzi.testo("Attenzione: uova crude", &"Forte"))
+	col.add_child(Pezzi.testo(titolo, &"Forte"))
 	col.add_child(Pezzi.testo(testo))
 	return box
 

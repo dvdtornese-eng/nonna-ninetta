@@ -336,6 +336,17 @@ func test_avviso_uova_crude_nella_scheda_e_nel_passo() -> void:
 	assert_eq(ParteRicetta.passo_con_uova(r), 2)
 	assert_eq(ParteRicetta.avviso_uova({"verifica": "Olio crudo in tavola."}), "")
 	assert_eq(ParteRicetta.passo_con_uova({"verifica": "", "passi": []}), -1)
+	# le uova sode non c'entrano: l'avviso va dove si fa la maionese, anche se il passo non nomina le uova
+	var fredda := {"verifica": "I tuorli della maionese sono crudi.", "passi": [
+		{"testo": "Taglia le uova sode a fette, con della verdura."}, {"testo": "Prepara la maionese con due rossi."}, {"testo": "Copri di prezzemolo."}]}
+	assert_eq(ParteRicetta.passo_con_uova(fredda), 1)
+
+
+func test_avviso_di_sicurezza_dai_consigli() -> void:
+	var mandorle := {"consigli": "Usa solo mandorle dolci. Le mandorle amare liberano cianuro, soprattutto crude. Se la pasta è molle aggiungi zucchero."}
+	assert_eq(ParteRicetta.avviso_sicurezza(mandorle), "Usa solo mandorle dolci. Le mandorle amare liberano cianuro, soprattutto crude.")
+	assert_eq(ParteRicetta.avviso_sicurezza({"consigli": "L'olio a crudo si mette alla fine."}), "")
+	assert_eq(ParteRicetta.avviso_sicurezza({"consigli": null}), "")
 
 
 ## Una cucina delle mani finta: si trova dal gruppo, senza nominare la classe del reparto cucina

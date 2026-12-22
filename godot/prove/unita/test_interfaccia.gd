@@ -306,6 +306,9 @@ func test_la_lista_scorre_col_dito_senza_rubare_il_tocco() -> void:
 	Preferenze.tocco = true
 	await _apri_a(Vector2i(390, 844))
 	_ui.pannello.metti_stato(&"pieno", true)
+	_ui.pannello.metti_stato(&"linea", true, false)  # il gesto con le mani lo abbassa, ma al riavvio torna quello scelto
+	assert_eq(str(Memoria.leggi(_ui.pannello.CHIAVE_STATO)), "pieno")
+	_ui.pannello.metti_stato(&"pieno", true)
 	await wait_process_frames(4)
 	var carta := _prima_carta()
 	var scorri: Scorri = _ui.pannello.scorri

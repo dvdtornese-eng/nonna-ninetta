@@ -85,6 +85,9 @@ func _testa() -> void:
 	var avviso := ParteRicetta.avviso_uova(_ricetta)
 	if avviso != "":
 		add_child(ParteRicetta.riquadro_avviso(avviso))
+	var rischio := ParteRicetta.avviso_sicurezza(_ricetta)
+	if rischio != "":
+		add_child(ParteRicetta.riquadro_avviso(rischio, "Attenzione"))
 	add_child(Pezzi.testo(str(_ricetta.get("descrizione", ""))))
 	_azioni()
 
