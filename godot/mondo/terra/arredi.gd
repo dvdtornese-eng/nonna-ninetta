@@ -29,18 +29,19 @@ const POSTI := [
 	["est", &"appeso", 28.35, -2.8, SU, {"che": &"pomodori", "h": 2.4}],
 	["est", &"legnaia", 29.95, -2.48, SU, {"lunga": 2.2, "file": 5}],
 	# --- ai lati del portale: sedile, giare, vasi, le sedie fuori dalla porta, la legnaia, gli attrezzi
-	["portale", &"panca", 9.05, -6.8, SU, {}],
-	["portale", &"vaso", 10.72, -7.02, SU, {"r": 0.22}],
-	["portale", &"vaso", 15.3, -7.02, SU, {"r": 0.22}],
-	["portale", &"giara", 16.4, -6.66, SU, {"alta": 0.92, "smaltata": true}],
-	["portale", &"giara", 17.2, -6.72, SU, {"alta": 0.66}],
-	["portale", &"sedia", 6.45, -7.03, SU - 0.2, {}],
-	["portale", &"sedia", 7.4, -6.95, SU + 0.45, {}],
-	["portale", &"cesto", 6.93, -6.86, SU, {"dentro": &"arance", "r": 0.19}],
-	["portale", &"appeso", 6.9, -7.5, SU, {"che": &"peperoni", "h": 2.35}],
-	["portale", &"legnaia", 4.85, -7.2, SU, {"lunga": 1.9, "file": 4}],
-	["portale", &"zappa", 3.45, -7.45, SU, {}],
-	["portale", &"forcone", 3.75, -7.45, SU, {}],
+	# (stessa zona dell'ala est: si vedono insieme, e sono una maglia sola)
+	["est", &"panca", 9.05, -6.8, SU, {}],
+	["est", &"vaso", 10.72, -7.02, SU, {"r": 0.22}],
+	["est", &"vaso", 15.3, -7.02, SU, {"r": 0.22}],
+	["est", &"giara", 16.4, -6.66, SU, {"alta": 0.92, "smaltata": true}],
+	["est", &"giara", 17.2, -6.72, SU, {"alta": 0.66}],
+	["est", &"sedia", 6.45, -7.03, SU - 0.2, {}],
+	["est", &"sedia", 7.4, -6.95, SU + 0.45, {}],
+	["est", &"cesto", 6.93, -6.86, SU, {"dentro": &"arance", "r": 0.19}],
+	["est", &"appeso", 6.9, -7.5, SU, {"che": &"peperoni", "h": 2.35}],
+	["est", &"legnaia", 4.85, -7.2, SU, {"lunga": 1.9, "file": 4}],
+	["est", &"zappa", 3.45, -7.45, SU, {}],
+	["est", &"forcone", 3.75, -7.45, SU, {}],
 	# --- il cortile, dentro il portale
 	["cortile", &"tavolo", 6.6, -14.0, 0.25, {}],
 	["cortile", &"sedia", 5.55, -13.85, -PI / 2.0 + 0.25, {}],
@@ -107,10 +108,14 @@ const INGOMBRI := {
 ## Le cose non fanno ombra vera (hanno la macchia di contatto) e ogni zona si disegna fin dove la si distingue:
 ## è il tetto dei triangoli (ARCHITETTURA §4)
 const CORTILE_LEGGERA := [&"carretto", &"legnaia", &"giara"]
-const VISTA := {"est": 52.0, "portale": 52.0, "ovest": 44.0, "cortile": 34.0, "orto": 40.0, "costa": 60.0, "raccolto": 45.0, "estate": 70.0}
+const VISTA := {"est": 52.0, "ovest": 44.0, "cortile": 34.0, "orto": 40.0, "costa": 60.0, "raccolto": 45.0, "estate": 70.0}
 
+## Le macchie di contatto di chi sta fuori di qui (Ape, bici): entrano nella stessa maglia delle altre
+var altre_ombre: Array = []
 var _zone: Dictionary[String, Node3D] = {}
 var _fili: Array[Node3D] = []
+var _ombre: MultiMesh
+var _ombre_fisse := 0  ## le prime macchie ci sono sempre; quelle dopo sono della raccolta delle olive
 
 
 func _ready() -> void:
@@ -143,21 +148,23 @@ func _ready() -> void:
 		nodo.name = zona.capitalize()
 		add_child(nodo)
 		_zone[zona] = nodo
-		var m := MeshInstance3D.new()
-		m.name = "Cose"
-		m.mesh = forme[zona].mesh(materiale)
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.visibility_range_end = VISTA[zona] * (0.72 if leggera else 1.0)
-		nodo.add_child(m)
-		_ombre_di(nodo, ombre.filter(func(o: Array) -> bool: return o[0] == zona))
 	for filo: Array in FILI:
 		if leggera and filo[0] == "cortile":
 			continue
 		var bucato := Panni.new()
 		bucato.name = "Bucato"
 		_zone[filo[0]].add_child(bucato)
-		bucato.stendi(filo[1], filo[2], filo[0] == "cortile")
+		# pali e corda entrano nella maglia della zona: i panni si vedono fin dove si vedono i pali
+		bucato.stendi(filo[1], filo[2], filo[0] == "cortile", forme[filo[0]], VISTA[filo[0]] * (0.72 if leggera else 1.0))
 		_fili.append(bucato)
+	for zona in forme:
+		var m := MeshInstance3D.new()
+		m.name = "Cose"
+		m.mesh = forme[zona].mesh(materiale)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visibility_range_end = VISTA[zona] * (0.72 if leggera else 1.0)
+		_zone[zona].add_child(m)
+	_ombre_di_contatto(ombre)
 	_reti()
 	Eventi.ambiente_cambiato.connect(_stagione)
 	_stagione()
@@ -184,6 +191,8 @@ func _stagione() -> void:
 		_zone["raccolto"].visible = s == &"autunno" or s == &"inverno"
 	if _zone.has("estate"):
 		_zone["estate"].visible = s == &"estate"
+	if _ombre:
+		_ombre.visible_instance_count = -1 if s == &"autunno" or s == &"inverno" else _ombre_fisse
 	for f in _fili:
 		(f as Node3D).call(&"ritira", Ambiente.tempo == &"pioggia")
 
@@ -215,23 +224,28 @@ func _posa(f: RefCounted, cosa: StringName, p: Vector2, giro: float, e: Dictiona
 		&"graticcio": O.graticcio(f, t, e.che)
 
 
-## Le ombre di contatto: una macchia morbida a terra sotto ogni cosa (una sola chiamata per zona)
-func _ombre_di(padre: Node3D, quali: Array) -> void:
-	if quali.is_empty():
-		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = preload("res://mondo/terra/ombre.gd").quadro()
-	mm.instance_count = quali.size()
-	for i in quali.size():
-		var o: Array = quali[i]
-		mm.set_instance_transform(i, preload("res://mondo/terra/ombre.gd").posa(o[1], o[2], o[3], o[4], o[5]))
+## Le ombre di contatto: una macchia morbida a terra sotto ogni cosa. Una maglia sola per tutta la masseria (due
+## triangoli a macchia: non vale la pena dividerla), con quelle della raccolta in coda, così d'estate si tolgono
+func _ombre_di_contatto(quali: Array) -> void:
+	const Ombre := preload("res://mondo/terra/ombre.gd")
+	var pose: Array = altre_ombre.duplicate()
+	for stagionale in 2:
+		for o: Array in quali:
+			if int(o[0] == "raccolto") == stagionale:
+				pose.append(Ombre.posa(o[1], o[2], o[3], o[4], o[5]))
+		if stagionale == 0:
+			_ombre_fisse = pose.size()
+	_ombre = MultiMesh.new()
+	_ombre.transform_format = MultiMesh.TRANSFORM_3D
+	_ombre.mesh = Ombre.quadro()
+	_ombre.instance_count = pose.size()
+	for i in pose.size():
+		_ombre.set_instance_transform(i, pose[i])
 	var m := MultiMeshInstance3D.new()
 	m.name = "Ombre"
-	m.multimesh = mm
+	m.multimesh = _ombre
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.visibility_range_end = 32.0
-	padre.add_child(m)
+	add_child(m)
 
 
 ## Le impronte a terra di tutto ciò che è arredo, in metri del mondo: le leggono la prova delle strade e chi rifà
