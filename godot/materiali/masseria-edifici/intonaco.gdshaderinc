@@ -8,6 +8,7 @@ uniform sampler2D grana : filter_linear_mipmap_anisotropic, repeat_enable;     /
 #ifndef LEGGERA
 uniform sampler2D grana_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 #endif
+uniform float polvere = 0.0;            // estate 1 (lo scrive terra.gd)
 uniform float lampade = 0.0;            // Ambiente.lampade_k (lo scrive terra.gd)
 uniform vec4 finestre[16];              // centro di ogni finestra, w = quanto è accesa
 uniform vec3 finestre_n[16];            // da che parte guarda
@@ -86,6 +87,9 @@ void fragment() {
 	c = mix(c, c * vec3(0.82, 0.8, 0.72), sopra * smoothstep(0.6, 0.95, texture(rumore, v_mondo.xz / 17.0).r + (d.r - 0.5) * 0.12));
 	// il terrazzo di coccio e calce è caldo, non grigio
 	c = mix(c, c * vec3(1.05, 0.96, 0.84), sopra);
+
+	// d'estate a mezzogiorno la calce e i terrazzi bruciavano: un tono sotto, con ombre di polvere a chiazze
+	c *= mix(1.0, 0.8 + 0.12 * r_largo.g, polvere * ora_giorno * max(calce, sopra));
 
 	float ruvido = mix(0.93, 0.66, persiana);
 	ruvido = mix(ruvido, 0.72, porta);
