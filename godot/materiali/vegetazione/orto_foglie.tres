@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://materiali/vegetazione/foglie.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://materiali/vegetazione/orto.webp" id="2"]
+
+[resource]
+resource_name = "orto_foglie"
+shader = ExtResource("1")
+shader_parameter/atlante = ExtResource("2")
+shader_parameter/chioma = 0.012
+shader_parameter/ramo = 0.006
+shader_parameter/foglia = 0.006
+shader_parameter/h0 = 0.04
+shader_parameter/h1 = 0.9
+shader_parameter/unite = true
+shader_parameter/orto = true
+shader_parameter/a_quattro = false
+shader_parameter/argento = 0.0
+shader_parameter/cielo = 0.09

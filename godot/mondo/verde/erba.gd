@@ -107,7 +107,7 @@ func _monta_fili(leggera: bool) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
-		mm.mesh = G.fili(mat, 40 + forma, (14 if leggera else 24) if forma == 0 else (12 if leggera else 20), forma)
+		mm.mesh = G.fili(mat, 40 + forma, (11 if leggera else 16) if forma == 0 else (9 if leggera else 13), forma)
 		mm.instance_count = _capienza
 		mm.visible_instance_count = 0
 		var n := MultiMeshInstance3D.new()
@@ -196,7 +196,7 @@ func _plastico(posti: Array, leggera: bool, dove: Array[Transform3D], dati: Pack
 			var fitto := smoothstep(-0.25, 0.3, n)
 			var voglia := s.x * (0.35 + 0.75 * fitto) + s.y * 0.25 * fitto
 			if giro > 0:
-				voglia = s.x * fitto * 0.55
+				voglia = s.x * fitto * 0.3
 			if _caso.randf() > voglia * (0.45 if leggera else 1.0):
 				continue
 			var alto := (0.17 + 0.27 * fitto * s.x + 0.08 * _caso.randf()) * _caso.randf_range(0.75, 1.3)

@@ -1,14 +1,7 @@
-[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
 
-[ext_resource type="Shader" path="res://materiali/vegetazione/tronco.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://modelli/tex/pala-c138f9bb.ktx2" id="2"]
-[ext_resource type="Texture2D" path="res://modelli/tex/pala-n-40fc66cd.webp" id="3"]
+[ext_resource type="Shader" path="res://materiali/vegetazione/pala.gdshader" id="1"]
 
 [resource]
 resource_name = "pala"
 shader = ExtResource("1")
-shader_parameter/colore = ExtResource("2")
-shader_parameter/rilievo = ExtResource("3")
-shader_parameter/tinta = Color(0.72, 0.8, 0.74, 1)
-shader_parameter/ruvido = 0.55
-shader_parameter/cielo = 0.08
