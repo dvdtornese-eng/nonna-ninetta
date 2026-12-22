@@ -123,10 +123,12 @@ for (let mosso = true; mosso;) {
   }
 }
 const scartati = [];
-const testiTex = [...gruppi.keys()].some(n => n.endsWith('.gd') && fs.readFileSync(path.join(PROGETTO, n), 'utf8').includes('modelli/tex'));
+// immagini chiamate per nome da uno script del gioco (quelli di strumenti/ servono solo a importare)
+const testiGioco = [...gruppi.keys()].filter(n => n.endsWith('.gd') && !n.startsWith('strumenti/'))
+  .map(n => fs.readFileSync(path.join(PROGETTO, n), 'utf8')).join('\n');
 for (const nome of liberi) {
   if (posto.has(nome)) continue;
-  if (nome.startsWith('modelli/tex/') && !testiTex) { scartati.push(nome); continue; }
+  if (nome.startsWith('modelli/tex/') && !testiGioco.includes(path.basename(nome))) { scartati.push(nome); continue; }
   note.push(`${nome}: non lo elenca pacchi.cfg e non lo usa nessuno → base`);
   posto.set(nome, {pacco: 'base', parte: 'comune'});
 }
