@@ -8,7 +8,7 @@
  			bool ok = false;
  			Specialization() {
  				id = 0;
-@@ -108,6 +109,18 @@
+@@ -108,6 +109,19 @@
  	void _get_uniform_locations(Version::Specialization &spec, Version *p_version);
  	void _compile_specialization(Version::Specialization &spec, uint32_t p_variant, Version *p_version, uint64_t p_specialization);
  
@@ -23,11 +23,12 @@
 +	static int background_started;
 +	static int background_finished;
 +	static int background_refused;
++	static int background_pending; // avviati e non ancora finiti, contati a ogni fotogramma
 +
  	void _clear_version(Version *p_version);
  	void _initialize_version(Version *p_version);
  
-@@ -193,24 +206,23 @@
+@@ -193,24 +207,23 @@
  		}
  
  		Version::Specialization *spec = version->variants[p_variant].getptr(p_specialization);
@@ -67,7 +68,7 @@
  		}
  
  		if (!spec || !spec->ok) {
-@@ -229,6 +241,12 @@
+@@ -229,6 +242,12 @@
  		ERR_FAIL_NULL_V(version, -1);
  		ERR_FAIL_INDEX_V(p_variant, int(version->variants.size()), -1);
  		Version::Specialization *spec = version->variants[p_variant].getptr(p_specialization);
@@ -80,7 +81,7 @@
  		ERR_FAIL_NULL_V(spec, -1);
  		ERR_FAIL_INDEX_V(p_which, int(spec->uniform_location.size()), -1);
  		return spec->uniform_location[p_which];
-@@ -245,6 +263,29 @@
+@@ -245,6 +264,29 @@
  
  	bool version_free(RID p_version);
  
@@ -123,7 +124,7 @@
  #ifndef WEB_ENABLED
  #include "core/io/file_access.h"
  #endif
-@@ -694,6 +698,160 @@
+@@ -694,6 +698,164 @@
  #endif // WEB_ENABLED
  }
  
@@ -141,6 +142,7 @@
 +int ShaderGLES3::background_started = 0;
 +int ShaderGLES3::background_finished = 0;
 +int ShaderGLES3::background_refused = 0;
++int ShaderGLES3::background_pending = 0;
 +
 +static bool _parallel_compile() {
 +	static int parallel = -1;
@@ -212,7 +214,9 @@
 +	const bool parallel = _parallel_compile();
 +
 +	if (!spec) {
-+		if (background_started < (parallel ? 4 : 1)) {
++		// Pochi in coda alla volta: uno shader compilato subito (ombre, cielo, scritte) aspetta dietro a tutti quelli
++		// già avviati, e con la coda lunga la pagina restava ferma per decine di secondi.
++		if (parallel ? background_pending + background_started < 4 : background_started < 1) {
 +			background_started++;
 +			Version::Specialization s;
 +			s.key = p_specialization;
@@ -269,6 +273,7 @@
 +			waiting++;
 +		}
 +	}
++	background_pending = waiting - background_refused;
 +	background_started = 0;
 +	background_finished = 0;
 +	background_refused = 0;
@@ -284,7 +289,7 @@
  void ShaderGLES3::_clear_version(Version *p_version) {
  	// Variants not compiled yet, just return
  	if (p_version->variants.is_empty()) {
-@@ -702,6 +860,9 @@
+@@ -702,6 +864,9 @@
  
  	for (int i = 0; i < variant_count; i++) {
  		for (KeyValue<uint64_t, Version::Specialization> &kv : p_version->variants[i]) {
@@ -294,7 +299,7 @@
  			if (kv.value.id != 0) {
  				glDeleteShader(kv.value.vert_id);
  				glDeleteShader(kv.value.frag_id);
-@@ -721,10 +882,9 @@
+@@ -721,10 +886,9 @@
  	}
  	p_version->variants.reserve(variant_count);
  	for (int i = 0; i < variant_count; i++) {

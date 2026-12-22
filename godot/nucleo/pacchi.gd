@@ -261,6 +261,8 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 				push_error("Pacco non leggibile: " + str(file.nome))
 			break
 		var perche: String = await _perche()
+		# si scrive anche il tentativo andato male (finisce nel diario dell'apertura): senza, un pacco che si ripete pare fermo
+		push_warning("Pacco %s non arrivato (%s): codice %s, %d byte su %d" % [file.nome, perche, esito, _peso(destinazione), int(file.peso)])
 		if perche in ["scaduto", "nuova", "link"]:
 			_fermo = perche
 			_avvisa(perche)
