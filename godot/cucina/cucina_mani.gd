@@ -8,12 +8,16 @@ extends Node3D
 const GESTI := {
 	&"knead": "impasta", &"cut": "taglia", &"stir": "mescola", &"pour": "versa", &"water": "versa", &"sprinkle": "versa",
 	&"roll": "stendi", &"shape": "forma", &"plate": "impiatta",
+	&"oven": "forno", &"fry": "friggi", &"pick": "monda", &"taste": "assaggia",
 }
 ## dove sta ogni gesto in cucina (posti del reparto casa)
 const PUNTI := {&"knead": &"SPIANATOIA", &"roll": &"SPIANATOIA", &"shape": &"SPIANATOIA", &"cut": &"TAGLIERE", &"stir": &"PENTOLA",
-	&"pour": &"SPIANATOIA", &"water": &"SPIANATOIA", &"sprinkle": &"SPIANATOIA", &"plate": &"SPIANATOIA"}
+	&"pour": &"SPIANATOIA", &"water": &"SPIANATOIA", &"sprinkle": &"SPIANATOIA", &"plate": &"SPIANATOIA",
+	&"oven": &"FORNO", &"fry": &"PENTOLA", &"pick": &"SPIANATOIA", &"taste": &"PENTOLA"}
 ## che cosa togliere dalla cucina vera perché il gesto abbia posto
-const DA_TOGLIERE := {&"SPIANATOIA": [&"SPIANATOIA"], &"TAGLIERE": [&"TAGLIERE", &"tagliere"], &"PENTOLA": [&"pentola"]}
+const DA_TOGLIERE := {&"SPIANATOIA": [&"SPIANATOIA"], &"TAGLIERE": [&"TAGLIERE", &"tagliere"], &"PENTOLA": [&"pentola"], &"FORNO": []}
+const VISTI := "ninetta-gesti-visti"  ## i gesti di cui si è già visto l'accenno
+const DURATA_ACCENNO := 1.5
 ## incoraggiamenti della nonna: non dicono niente sulle ricette
 const FRASI := ["Brava gente, chi mette le mani in cucina!", "Così, con calma. La fretta lasciala fuori dalla porta.",
 	"Mi piace come lo fai.", "Ecco fatto. Lo vedi che sai fare?", "Bello! Mi hai fatto compagnia.", "Le tue mani stanno imparando."]
@@ -36,6 +40,8 @@ var _banco: Node3D
 var _stato_pannello: StringName = &""
 var _tastiera := false
 var _t_tasto := 0.0
+var _ombra_dito: Control
+var _t_accenno := -1.0
 var _chiude := -1.0
 var _libero := Rect2()
 var _campo := CAMPO
@@ -65,6 +71,7 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	set_process(false)
 	set_process_input(false)
+	get_viewport().size_changed.connect(func() -> void: _girato.call_deferred())
 	Eventi.vista_cambiata.connect(func(v: StringName, _s: String) -> void:
 		if gesto and v != &"cucina":
 			_stato_pannello = &""  # la vista nuova si tiene il pannello com'è
@@ -90,9 +97,17 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	gesto.in_casa = _posto != &""
 	if gesto.in_casa:
 		var casa := Casa.attiva
-		var qui := casa.posto(_posto).origin
-		# il davanti del gesto (+z) guarda la camera consigliata dalla casa
-		var occhio := casa.camera_mani(_posto).origin - qui
+		var qui: Vector3
+		var occhio: Vector3
+		if _posto == &"FORNO":
+			# il forno non ha un posto per le mani: si lavora sulla soglia della bocca, di fronte
+			qui = casa.punto(&"TOCCO_forno_bocca")
+			occhio = casa.punto(&"ST_forno") - qui
+			qui.y = casa.global_position.y + 0.952
+		else:
+			qui = casa.posto(_posto).origin
+			# il davanti del gesto (+z) guarda la camera consigliata dalla casa
+			occhio = casa.camera_mani(_posto).origin - qui
 		gesto.global_transform = Transform3D(Basis(Vector3.UP, atan2(occhio.x, occhio.z)), qui)
 	else:
 		gesto.global_position = RIPIEGO
@@ -102,6 +117,8 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 		# sopra il focolare c'è la cappa: si guarda da vicino e più basso, restandole sotto
 		_campo = CAMPO_FOCOLARE
 		gesto.elevazione = 48.0
+	elif _posto == &"FORNO":
+		_campo = 44.0
 	if not gesto.in_casa:
 		_fai_banco()
 	_fai_strato()
@@ -111,8 +128,12 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	if gesto.in_casa:
 		_nascondi_casa(true)
 		_nascondi_lavoro()
-		if Gioco.nonna:
+		if Gioco.nonna and _posto != &"FORNO":
 			Gioco.nonna.guarda_mani(gesto.global_position)
+	var visti: Variant = Memoria.leggi(VISTI, [])
+	_t_accenno = 0.0 if not (visti is Array and str(azione) in visti) else -1.0
+	if _t_accenno >= 0.0:
+		Memoria.scrivi(VISTI, (visti if visti is Array else []) + [str(azione)])
 	Ponte.annuncia(gesto.istruzione + ". Oppure tieni premuto spazio o una freccia. Esc per lasciare.", true)
 	set_process(true)
 	set_process_input(true)
@@ -163,6 +184,12 @@ func _vai_in_cucina(azione: StringName) -> StringName:
 	if casa == null or not Gioco.nonna or not PUNTI.has(azione):
 		return &""
 	var nome: StringName = PUNTI[azione]
+	if nome == &"FORNO":
+		# davanti alla bocca coprirebbe tutto: si fa da parte finché la teglia è dentro
+		if Gioco.nonna.visible:
+			Gioco.nonna.visible = false
+			_spenti.append(Gioco.nonna)
+		return nome
 	Gioco.nonna.salta(StringName(ManiCasa.POSTI[nome].luogo))
 	return nome
 
@@ -177,6 +204,8 @@ func _nascondi_casa(si: bool) -> void:
 
 ## Gli oggetti che la nonna usa in quel luogo (la sua pasta, il suo mestolo) starebbero dentro il gesto
 func _nascondi_lavoro() -> void:
+	if _posto == &"FORNO":
+		return
 	var g := Gioco.nonna.find_child("og_" + str(ManiCasa.POSTI[_posto].luogo), true, false) as Node3D
 	if g and g.visible:
 		g.visible = false
@@ -211,6 +240,16 @@ func _fai_banco() -> void:
 	cielo.light_energy = 0.22
 	cielo.light_color = Color(0.72, 0.82, 1.0)
 	_banco.add_child(cielo)
+
+
+## Telefono girato o finestra cambiata a metà gesto: si rifà l'inquadratura, sennò il lavoro esce dallo schermo
+func _girato() -> void:
+	if not gesto:
+		return
+	if gesto.in_casa and Gioco.camera:
+		Gioco.camera.mani(_sguardo(), _campo, 0.0)
+	elif is_instance_valid(_camera):
+		_camera.global_transform = _sguardo()
 
 
 func _inquadra(in_casa: bool) -> void:
@@ -275,6 +314,11 @@ func _fai_strato() -> void:
 	_anello.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_anello.size = Vector2(48, 48)
 	_area.add_child(_anello)
+	_ombra_dito = (load("res://cucina/ombra_dito.gd") as GDScript).new()
+	_ombra_dito.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ombra_dito.size = Vector2(56, 56)
+	_ombra_dito.visible = false
+	_area.add_child(_ombra_dito)
 	_esci = Pezzi.bottone("Fai tu, nonna", lascia, &"Pieno")
 	_esci.custom_minimum_size = Vector2(180, 48)
 	_area.add_child(_esci)
@@ -318,6 +362,7 @@ func _su_area(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
 			_tastiera = false
+			_t_accenno = -1.0
 			gesto.premi(_sul_piano(e.position + _area.position))
 		else:
 			gesto.rilascia()
@@ -343,6 +388,7 @@ func tasto(giu: bool) -> void:
 		return
 	if giu and not _tastiera:
 		_tastiera = true
+		_t_accenno = -1.0
 		gesto.premi(gesto.guida(_t_tasto))
 	elif not giu and _tastiera:
 		_tastiera = false
@@ -355,6 +401,7 @@ func _process(delta: float) -> void:
 		_t_tasto += delta
 		gesto.muovi(gesto.guida(_t_tasto))
 	_anello.quota = gesto.fatto
+	_passo_accenno(delta)
 	if _scritta.text != gesto.istruzione and _chiude < 0.0:
 		_scritta.text = gesto.istruzione
 	if gesto.fatto >= 1.0 and _chiude < 0.0:
@@ -365,11 +412,26 @@ func _process(delta: float) -> void:
 			lascia()
 
 
+## L'ombra del dito fa vedere il movimento, solo la prima volta e solo finché non si tocca
+func _passo_accenno(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	_ombra_dito.visible = _t_accenno >= 0.0 and cam != null
+	if not _ombra_dito.visible:
+		return
+	var p := cam.unproject_position(gesto.to_global(gesto.accenno(_t_accenno)))
+	_ombra_dito.position = p - _area.position - _ombra_dito.size / 2.0
+	# il primo istante serve alla camera per arrivare
+	_t_accenno += minf(delta, 0.1)
+	if _t_accenno >= DURATA_ACCENNO:
+		_t_accenno = -1.0
+		_ombra_dito.visible = false
+
+
 func _compiuto() -> void:
 	_chiude = 2.2
 	gesto.rilascia()
 	_tastiera = false
-	var frase: String = FRASI[randi() % FRASI.size()]
+	var frase: String = gesto.frase_fine if gesto.frase_fine else FRASI[randi() % FRASI.size()]
 	_scritta.text = frase
 	_esci.text = "Torna alla ricetta"
 	gesto.vibra(60)

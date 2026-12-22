@@ -49,7 +49,7 @@ void fragment() {
 	// calce: mai bianco pieno (brucerebbe al sole), appena calda; macchie larghe di riprese di pittura
 	c = mix(c, c * vec3(0.92, 0.885, 0.82) + vec3(0.025, 0.02, 0.012), calce);
 	c = mix(c, c * mix(vec3(0.97, 0.94, 0.88), vec3(1.07, 1.045, 1.0), smoothstep(0.1, 0.9, r_largo.r)), calce);
-	c *= mix(1.0, (0.62 + 0.76 * d.r) * (0.9 + 0.2 * dl.g), 0.35 + 0.55 * max(calce, pietra));
+	c *= mix(1.0, (0.62 + 0.76 * d.r) * (0.9 + 0.2 * dl.g), (0.35 + 0.55 * max(calce, pietra)) * (1.0 - 0.7 * smoothstep(0.7, 0.9, ng.y) * step(2.0, alto)));
 	// pietra leccese: miele chiaro, a grana e a filari appena diversi
 	c = mix(c, c * vec3(1.06, 0.98, 0.84) * (0.86 + 0.28 * r_medio.b), pietra);
 	// persiane verniciate (un po' scolorite dal sole) e portoni di legno con le venature
@@ -65,8 +65,9 @@ void fragment() {
 	c = mix(c, vec3(0.34, 0.25, 0.155) * (0.6 + 0.8 * d.r), zoccolo * 0.62 * max(calce, pietra));
 	c = mix(c, c * vec3(0.75, 0.6, 0.46), (1.0 - smoothstep(0.02, 0.2, bordo_z)) * parete * 0.65);
 	// scrostature: la calce caduta lascia vedere il tufo, soprattutto in basso
-	float scrosta = smoothstep(0.962, 0.98, texture(rumore, faccia / 5.2 + 0.13).g + (d.g - 0.5) * 0.3 - smoothstep(0.4, 2.2, alto) * 0.05) * calce * parete;
-	c = mix(c, vec3(0.42, 0.29, 0.16) * (0.55 + 0.9 * d.r), scrosta * 0.85);
+	// (in alto niente: macchie brune sparse sulla calce pulita sembravano adesivi)
+	float scrosta = smoothstep(0.962, 0.985, texture(rumore, faccia / 5.2 + 0.13).g + (d.g - 0.5) * 0.3) * calce * parete * (1.0 - smoothstep(0.5, 1.5, alto));
+	c = mix(c, vec3(0.5, 0.37, 0.22) * (0.7 + 0.6 * d.r), scrosta * 0.65);
 	// crepe sottili: le curve di livello del rumore, solo a tratti
 	float n_crepa = texture(rumore, faccia / 6.5 + vec2(0.7, 0.2)).a + (d.g - 0.5) * 0.09;
 	float spess = max(0.006, fwidth(n_crepa) * 0.7);
@@ -81,7 +82,10 @@ void fragment() {
 	c = mix(c, c * vec3(0.66, 0.8, 0.55), umido * nord * smoothstep(0.35, 0.65, r_medio.g) * calce);
 	// lastrico dei terrazzi: chiazze di licheni scuri
 	float sopra = smoothstep(0.7, 0.9, ng.y) * step(2.0, alto);
-	c = mix(c, c * vec3(0.66, 0.65, 0.58), sopra * smoothstep(0.72, 0.95, texture(rumore, v_mondo.xz / 6.0).r + (d.r - 0.5) * 0.4));
+	// larghi e leggeri: fitti e scuri, dall'alto facevano un disegno ripetuto
+	c = mix(c, c * vec3(0.82, 0.8, 0.72), sopra * smoothstep(0.6, 0.95, texture(rumore, v_mondo.xz / 17.0).r + (d.r - 0.5) * 0.12));
+	// il terrazzo di coccio e calce è caldo, non grigio
+	c = mix(c, c * vec3(1.05, 0.96, 0.84), sopra);
 
 	float ruvido = mix(0.93, 0.66, persiana);
 	ruvido = mix(ruvido, 0.72, porta);

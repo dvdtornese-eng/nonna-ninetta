@@ -16,8 +16,8 @@ on:
 
 concurrency:
   group: pubblica-aruba
-  # un push più recente annulla la pubblicazione in corso: online resta sempre l'ultimo commit
-  cancel-in-progress: true
+  # un push più recente aspetta che questa finisca: un caricamento FTP interrotto a metà lascerebbe il sito misto
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -56,6 +56,13 @@ jobs:
       - name: Prepara Godot
         run: godot/strumenti/ci-godot.sh .godot-motore
 
+      # le stesse prove delle pull request: anche un push diretto su main non pubblica una versione rotta
+      - name: Schermo finto per gli shader
+        run: command -v xvfb-run >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri)
+
+      - name: Controlla script, scene, shader e prove
+        run: godot/strumenti/controlla.sh && godot/strumenti/unita.sh
+
       - name: Cerca il motore ridotto
         id: profilo
         run: |
@@ -91,7 +98,8 @@ jobs:
   pubblica:
     needs: [verifica, godot]
     # va avanti anche se la compilazione Godot è fallita
-    if: ${{ !cancelled() && needs.verifica.result == 'success' }}
+    # solo da main: «Run workflow» da un altro ramo controlla e basta
+    if: ${{ !cancelled() && needs.verifica.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     # la prima volta carica tutto il gioco (circa 50 MB), poi solo i file cambiati
     timeout-minutes: 45

@@ -20,6 +20,8 @@ const CREDITI := [
 ]
 
 func mostra(_argomento: String) -> void:
+	if not Suoni.musica.canzone_scelta.is_connected(_canzone_nuova):
+		Suoni.musica.canzone_scelta.connect(_canzone_nuova)
 	svuota()
 	titolo = "Impostazioni"
 	add_child(Pezzi.testo("Il gioco funziona anche in silenzio. Ogni suono si accende e si regola da solo.", &"Muto"))
@@ -27,9 +29,15 @@ func mostra(_argomento: String) -> void:
 		_canale(c[0], c[1], c[2])
 	_grafica()
 	_movimento()
+	if not Preferenze.tocco:
+		_tasti()
 	_masseria()
 	_prima()
 	_crediti()
+
+
+func _canzone_nuova() -> void:
+	mostra("")
 
 
 func _canale(chiave: String, nome: String, nota: String) -> void:
@@ -59,7 +67,29 @@ func _canale(chiave: String, nome: String, nota: String) -> void:
 			chip.button_group = gruppo
 			brani.add_child(chip)
 		c.add_child(brani)
+		_tua_canzone(c, brani, gruppo)
 	add_child(q)
+
+
+## La canzone presa dal dispositivo: si sceglie dal file, si ripete o no; il volume è quello della musica
+func _tua_canzone(c: VBoxContainer, brani: Control, gruppo: ButtonGroup) -> void:
+	var musica := Suoni.musica
+	if not musica.tua.is_empty():
+		var chip := Pezzi.chip("La tua: " + str(musica.tua.nome).left(28), str(Suoni.canali.musica.modo) == "file", func(si: bool) -> void:
+			if si:
+				Suoni.imposta("musica", "modo", "file"))
+		chip.button_group = gruppo
+		brani.add_child(chip)
+		var riga := HBoxContainer.new()
+		var t := Pezzi.testo("Ripeti la tua canzone")
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		riga.add_child(t)
+		riga.add_child(Pezzi.interruttore("Ripeti la tua canzone", bool(Suoni.canali.musica.get("ripeti", true)), func(si: bool) -> void:
+			Suoni.imposta("musica", "ripeti", si)))
+		c.add_child(riga)
+	if OS.has_feature("web"):
+		c.add_child(Pezzi.largo(Pezzi.bottone("Una tua canzone…" if musica.tua.is_empty() else "Cambia canzone…", musica.scegli_canzone, &"Velato", &"suono")))
+		c.add_child(Pezzi.testo("Scegli un file audio: resta solo su questo dispositivo e si dimentica chiudendo il gioco.", &"Muto"))
 
 
 ## Un gruppo di scelte: una sola accesa
@@ -87,6 +117,26 @@ func _movimento() -> void:
 	add_child(Pezzi.sezione("Movimento"))
 	_scelte("movimento", [["auto", "Come il dispositivo"], ["ridotto", "Ridotto"], ["pieno", "Pieno"]])
 	add_child(Pezzi.testo("Ridotto: niente entrate animate, la camera sta ferma.", &"Muto"))
+
+
+## Le scorciatoie, scritte una volta: sul telefono non servono
+func _tasti() -> void:
+	add_child(Pezzi.sezione("Tasti"))
+	var q := Pezzi.riquadro()
+	var c := Pezzi.colonna(q)
+	c.add_theme_constant_override(&"separation", 4)
+	for voce: Array in [["Tab e Maiusc+Tab", "passa da un comando all'altro"], ["Invio o Spazio", "preme il comando scelto"],
+			["Esc", "esce dal campo di testo, poi chiude il pannello"], ["F", "schermo intero"],
+			["← e →", "in cucina: passo prima e dopo; sul bordo del pannello: lo stringe o allarga"]]:
+		var riga := HBoxContainer.new()
+		riga.add_theme_constant_override(&"separation", 10)
+		var tasto := Pezzi.testo(voce[0], &"Forte")
+		tasto.custom_minimum_size.x = 130
+		tasto.size_flags_horizontal = Control.SIZE_FILL
+		riga.add_child(tasto)
+		riga.add_child(Pezzi.testo(voce[1], &"Muto"))
+		c.add_child(riga)
+	add_child(q)
 
 
 func _masseria() -> void:

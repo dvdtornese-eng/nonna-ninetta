@@ -18,8 +18,11 @@ static func quantita(q: Variant, unita: String, fattore: float) -> String:
 	var v := float(q) * fattore
 	if unita == "g" or unita == "ml":
 		v = roundf(v / 5.0) * 5.0 if v >= 50.0 else roundf(v)
+	elif unita == "kg" or unita == "l":
+		var fine := ("%.2f" % v).rstrip("0").rstrip(".") if v >= 0.01 else "0.01"
+		return fine.replace(".", ",") + " " + unita
 	else:
-		v = roundf(v * 2.0) / 2.0
+		v = maxf(0.5, roundf(v * 2.0) / 2.0) if v > 0.0 else 0.0  # mezzo spicchio, mai «0 spicchio»
 	var s: String
 	if is_equal_approx(fposmod(v, 1.0), 0.5):
 		s = "½" if is_equal_approx(v, 0.5) else str(int(v)) + "½"

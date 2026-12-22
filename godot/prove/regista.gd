@@ -8,6 +8,7 @@ extends Node
 ##   {"chiama":["Gioco.nonna","saluta",[]]} {"foto":"/tmp/a.png"} {"misure":"nome"} {"attendi":"mondo_pronto"} {"attendi":"tutto"} {"esci":0}
 ##   {"apri":"casa"} aspetta un pacco, {"mostra":"res://modelli/pozzo.glb"} aggiunge un modello alla scena (controllo dei pacchi)
 ##   {"scatto":"nome"} stampa il fotogramma più lungo dall'ultimo scatto (per gli intoppi)
+##   {"memoria":25} le immagini più pesanti in memoria video (solo nativo), {"rami":true} chiamate e triangoli per ramo della scena
 ##   {"campo":[x,y,l,a]} mette un campo di testo di prova (tastiera del telefono), {"leggi_campo":true} ne stampa il testo
 ## Le coordinate dello schermo sono in punti dell'interfaccia (come i px del CSS).
 
@@ -134,6 +135,8 @@ func _fai(p: Dictionary) -> void:
 					get_tree().current_scene.add_child(aria)
 				get_tree().current_scene.add_child(scena.instantiate())
 				print("PROVA mostrato ", percorso)
+		"memoria": load("res://strumenti/memoria.gd").stampa(get_tree(), int(v))
+		"rami": await load("res://strumenti/rami.gd").stampa(get_tree())
 		"scatto":
 			print("PROVA misure scatto-", v, " fotogramma più lungo ", _peggiore / 1000, " ms")
 			_peggiore = 0

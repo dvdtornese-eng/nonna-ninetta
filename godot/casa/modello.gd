@@ -5,9 +5,17 @@ extends RefCounted
 const SUPERFICIE := preload("res://materiali/interni/superficie.gdshader")
 const SUPERFICIE_DUE := preload("res://materiali/interni/superficie_due.gdshader")
 const VISTA := preload("res://materiali/interni/vista.gdshader")
+const DETTAGLIO := "res://materiali/interni/dettaglio.webp"  ## si apre con load: lo script sta nella base, l'immagine nel pacco casa
+## il forno vecchio nel guscio (mattoni piatti): questi triangoli non si tengono, al loro posto c'è interni-forno.glb
+const VECCHIO_FORNO := AABB(Vector3(-3.575, 0.015, -2.77), Vector3(1.735, 1.71, 1.75))
+## ciò che in qualità leggera si disegna anche di una stanza vista solo da un arco (muri, botti, credenza)
+const GRANDI: Array[String] = ["interni_casa", "Baked.001", "wine_barrel_01", "vintage_wooden_drawer_01"]
+## la grana vicina, per materiale: [canale R venature | B pietra, forza, metri di una ripetizione, farina]
+const GRANA := {"WoodenTable_01": [0, 0.3, 0.8, 0.25], "painted_wooden_table": [0, 0.25, 0.8, 0.0],
+	"carved_wooden_plate": [0, 0.55, 0.5, 0.35], "tagliere": [0, 0.6, 0.45, 0.4], "interni_casa": [1, 0.28, 1.1, 0.0]}
 
 ## quanto riflette ogni materiale (gli altri: 0)
-const LUCIDI := {"rame": 0.85, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass_pot_01": 0.75, "jug_01": 0.3,
+const LUCIDI := {"oggetti_smalto": 0.35, "rame": 0.85, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass_pot_01": 0.75, "jug_01": 0.3,
 	"antique_ceramic_vase_01": 0.35, "ceramic_pot": 0.22, "pot_enamel_01": 0.45, "Lantern_01_glass": 0.8, "interni_cotto": 0.1}
 
 var radice: Node3D
@@ -24,6 +32,8 @@ func _init(leggera: bool) -> void:
 	radice.name = "Modello"
 	pannelli = ShaderMaterial.new()
 	pannelli.shader = VISTA
+	for nome_glb: String in ["interni-forno", "interni-oggetti"]:
+		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		_vesti(nodo)
 	_dividi_guscio()
@@ -106,10 +116,42 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 			p["emis_tex"] = v.albedo_texture
 			p["emis_col"] = Color(1.0, 0.8, 0.6)
 			p["emis_k"] = 0.1
+	if nome.begins_with("forno_"):
+		p["albedo_tex"] = load(DETTAGLIO)
+		p["solo_grana"] = true
+		p["rimbalzo"] = 0.6
+		match nome:
+			"forno_camera":
+				p["bagliore"] = 2.4
+			"forno_brace":
+				p["brace"] = true
+	if GRANA.has(nome):
+		_grana(p, GRANA[nome])
 	for k: String in p:
 		m.set_shader_parameter(k, p[k])
 	materiali.append(m)
 	_fatti[chiave] = m
+	return m
+
+
+static func _grana(p: Dictionary, g: Array) -> void:
+	p["grana_tex"] = load(DETTAGLIO)
+	p["grana_pietra"] = float(g[0])
+	p["grana_k"] = g[1]
+	p["grana_passo"] = g[2]
+	p["farina_k"] = g[3]
+
+
+## Un materiale di casa senza modello (la spianatoia): stessa luce degli altri, con la sua grana
+func materiale_legno(colore: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.resource_name = "tagliere"
+	m.shader = SUPERFICIE
+	var p := {"albedo_col": colore, "ruvido": 0.85, "speculare": 0.25}
+	_grana(p, GRANA["tagliere"])
+	for k: String in p:
+		m.set_shader_parameter(k, p[k])
+	materiali.append(m)
 	return m
 
 
@@ -126,6 +168,8 @@ func _dividi_guscio() -> void:
 	var t := casa.transform
 	for i in range(0, ind.size(), 3):
 		var c := t * ((v[ind[i]] + v[ind[i + 1]] + v[ind[i + 2]]) / 3.0)
+		if VECCHIO_FORNO.has_point(c):
+			continue
 		var k := StanzeCasa.ORDINE.find(StanzeCasa.di(c))
 		gruppi[k].append(ind[i])
 		gruppi[k].append(ind[i + 1])
@@ -211,7 +255,7 @@ func unisci_arredi() -> void:
 		pezzo.mesh = (gruppi[k] as SurfaceTool).commit()
 		pezzo.set_surface_override_material(0, k[1])
 		radice.add_child(pezzo)
-		arredi.append({"nodo": pezzo, "stanza": k[0], "gruppo": k[2]})
+		arredi.append({"nodo": pezzo, "stanza": k[0], "gruppo": k[2], "grande": (k[1] as ShaderMaterial).resource_name in GRANDI})
 
 
 func _verso_radice(n: Node3D) -> Transform3D:

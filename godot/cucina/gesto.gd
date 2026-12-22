@@ -16,6 +16,7 @@ var raggio := 0.24  ## metà larghezza da tenere in vista
 var alto := 0.2  ## metà altezza
 var elevazione := 52.0  ## gradi della camera sopra il piano
 var istruzione := ""
+var frase_fine := ""  ## se vuota, la nonna ne dice una delle solite
 var _suonato: Dictionary = {}
 
 
@@ -40,6 +41,11 @@ func rilascia() -> void:
 ## Il dito finto della tastiera: dove sta dopo `t` secondi di tasto tenuto giù
 func guida(t: float) -> Vector3:
 	return Vector3(cos(t * 4.0) * 0.08, piano, sin(t * 4.0) * 0.06)
+
+
+## Il movimento che l'ombra del dito fa vedere la prima volta: non deve cambiare niente nel gesto
+func accenno(t: float) -> Vector3:
+	return guida(t)
 
 
 func avanza(quanto: float) -> void:

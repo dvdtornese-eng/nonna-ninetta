@@ -144,7 +144,7 @@ func _process(delta: float) -> void:
 	continuo(&"versa", 0.8 if cola and spruzzo else 0.0)
 	if not cola:
 		return
-	avanza(delta / 3.4)
+	avanza(delta / 9.0)
 	vibra_piano()
 	if spruzzo:
 		_spruzza(Vector3(bocca.x, livello + 0.004, bocca.z))

@@ -1,8 +1,8 @@
 extends GestoMani
 ## Formare: le orecchiette col pollice. Si preme un pezzetto e si trascina: la pasta si incava e si arriccia.
 
-const PEZZI := 8
-const CORSA := 0.07  ## metri di trascinamento per finire un pezzo
+const PEZZI := 12
+const CORSA := 0.1  ## metri di trascinamento per finire un pezzo
 
 var _mm: MultiMesh  ## tutti i pezzetti in un disegno: (incavo, verso x, verso z, seme) per ognuno
 var _fatti := PackedFloat32Array()
@@ -12,7 +12,7 @@ var _pollice: MeshInstance3D
 
 func prepara() -> void:
 	istruzione = "Premi un pezzetto e trascinalo col pollice"
-	raggio = 0.2
+	raggio = 0.215
 	alto = 0.15
 	piano = 0.015
 	elevazione = 62.0
@@ -42,7 +42,7 @@ func prepara() -> void:
 	tutti.multimesh = _mm
 	tutti.material_override = m
 	tutti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tutti.custom_aabb = AABB(Vector3(-0.2, 0, -0.12), Vector3(0.4, 0.05, 0.24))
+	tutti.custom_aabb = AABB(Vector3(-0.2, 0, -0.12), Vector3(0.4, 0.05, 0.3))
 	add_child(tutti)
 	_fatti.resize(PEZZI)
 	var pol := Forme.ombra(self, 0.05, 0.065, Vector3(0, 0.04, 0), 0.4)
@@ -51,7 +51,7 @@ func prepara() -> void:
 
 
 func posto(i: int) -> Vector3:
-	return Vector3((i % 4 - 1.5) * 0.092, 0.0, (i / 4 - 0.5) * 0.12)
+	return Vector3((i % 4 - 1.5) * 0.088, 0.0, (i / 4 - 1) * 0.09)
 
 
 ## Un disco spesso: sopra e sotto, con abbastanza anelli per incavarsi bene
@@ -125,6 +125,10 @@ func guida(t: float) -> Vector3:
 				dito = posto(i)
 			return posto(i) + Vector3(0, piano, sin(t * 9.0) * 0.022)
 	return Vector3.ZERO
+
+
+func accenno(t: float) -> Vector3:
+	return posto(5) + Vector3(0, piano, fmod(t, 0.75) * 0.08 - 0.03)
 
 
 func _process(_delta: float) -> void:

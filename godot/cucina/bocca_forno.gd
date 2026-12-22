@@ -1,6 +1,6 @@
 class_name BoccaForno
 extends Node3D
-## La bocca del forno vista da vicino: l'arco di conci di tufo e, dentro, il bagliore del fuoco.
+## La bocca del forno del banco di ripiego (quando la casa non è ancora arrivata): arco di conci e bagliore del fuoco.
 
 const FIAMMA := "shader_type spatial;
 render_mode unshaded, cull_disabled;

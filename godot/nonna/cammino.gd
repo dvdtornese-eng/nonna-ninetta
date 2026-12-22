@@ -26,10 +26,15 @@ var mani_libere: Callable = func() -> bool: return true
 ## rende true se gli interni ci sono
 var casa_pronta: Callable = func() -> bool: return true
 var velo: CanvasLayer
+## chi compare quando la casa arriva: la nonna intera (passi, camera), non solo il cammino
+var riprova_salto: Callable = salta
 
 ## ferma fuori postazione (accanto a chi cucina), girata così; NAN = quella della postazione
 var faccia_fine := NAN
 var porta_attiva := false
+var _attesa_casa := 0.0  ## secondi passati davanti alla porta ad aspettare gli interni
+var _fuori_strada := false  ## parte da un punto fuori dai sentieri (si era fatta da parte)
+var _salto_dopo: Dictionary = {}  ## {luogo, atto}: dove comparire appena la casa arriva
 var _porta_fase := &""
 var _porta_t := 0.0
 
@@ -55,12 +60,25 @@ func vai(nome: StringName, a: StringName) -> void:
 		atto = a
 		voluto = {}
 		return
+	_salto_dopo = {}
 	var p := pezzo()
+	if in_moto and _attesa_casa > 0.0:  # ferma davanti alla porta, la casa non è ancora arrivata: può cambiare idea
+		pezzi = []
+		in_moto = false
+		p = {}
 	if (not in_moto and not mani_libere.call()) or (in_moto and not p.is_empty() and p.tipo != &"via") or porta_attiva:
 		voluto = {"luogo": nome, "atto": a}
 		return
 	voluto = {}
 	atto = a
+	_attesa_casa = 0.0
+	# si era fatta da parte: i suoi due passi non sono sui sentieri, quindi prima torna sul nodo e poi parte da lì
+	# (tirando dritto verso la meta attraverserebbe tavolo e muri)
+	_fuori_strada = not is_nan(faccia_fine)
+	if _fuori_strada:
+		pezzi = []
+		in_moto = false
+		v = 0.0
 	faccia_fine = NAN
 	if luogo != nome:
 		prima = luogo
@@ -77,6 +95,11 @@ func salta(nome: StringName, a: StringName) -> void:
 	if not stazioni.has(nome):
 		return
 	var n: Dictionary = Luoghi.nodi()[nome]
+	if n.dentro and not casa_pronta.call():
+		_salto_dopo = {"luogo": nome, "atto": a}  # in una casa che non c'è si vedrebbe il vuoto: ci va appena arriva
+		return
+	_salto_dopo = {}
+	_attesa_casa = 0.0
 	porta_attiva = false
 	if velo:
 		velo.buio(false, true)
@@ -130,6 +153,9 @@ func _ripianifica() -> void:
 	var nodi := Luoghi.nodi()
 	if not in_moto or p.is_empty() or p.tipo != &"via":
 		var strada: Array = [meta] if nodo == meta else Luoghi.percorso(nodo, meta)
+		if _fuori_strada and nodo != meta and Vector2(nodi[nodo].p.x - pos.x, nodi[nodo].p.z - pos.z).length() > 0.25:
+			strada.push_front(nodo)
+		_fuori_strada = false
 		pezzi = piano.pianifica({"x": pos.x, "z": pos.z, "h": faccia, "v": 0.0, "dentro": dentro, "da": nodo}, strada, meta)
 	else:  # sta camminando: avanti fino al prossimo nodo, o (se è molto più corto) frena, si volta e torna indietro
 		var verso := _verso(p)
@@ -210,6 +236,10 @@ func _chiudi_porta() -> void:
 
 
 func avanza(dt: float) -> void:
+	if not _salto_dopo.is_empty() and casa_pronta.call():
+		var s := _salto_dopo
+		_salto_dopo = {}
+		riprova_salto.call(s.luogo, s.atto)
 	if porta_attiva and _porta_fase == &"luce":
 		_porta_t += dt
 		if _porta_t > BUIO_S:
@@ -237,6 +267,10 @@ func avanza(dt: float) -> void:
 	pos.y = y if absf(y - pos.y) > 3.0 else pos.y + (y - pos.y) * minf(1.0, dt * 12.0)
 
 
+func _si_entra(verso: StringName) -> bool:
+	return not Luoghi.nodi()[verso].dentro or casa_pronta.call()
+
+
 func _muovi(dt: float) -> void:
 	var p := pezzo()
 	if p.tipo == &"gira":
@@ -248,21 +282,20 @@ func _muovi(dt: float) -> void:
 		return
 	if p.tipo == &"porta":
 		v = 0.0
-		if not porta_attiva:
-			_chiudi_porta()
-		_porta_t += dt
 		var n: Dictionary = Luoghi.nodi()[p.verso]
-		if n.dentro and not casa_pronta.call():
-			if _porta_t > ATTESA_CASA_S:
-				porta_attiva = false
-				if velo:
-					velo.buio(false)
+		if n.dentro and not casa_pronta.call():  # aspetta alla luce, davanti alla porta: il velo si chiude quando si può entrare
+			_attesa_casa += dt
+			if _attesa_casa > ATTESA_CASA_S:
 				pezzi = []
 				in_moto = false
 				voluto = {}
 				luogo = &""
 				vai(&"pozzo", &"water")
 			return
+		_attesa_casa = 0.0
+		if not porta_attiva:
+			_chiudi_porta()
+		_porta_t += dt
 		if _porta_t < BUIO_S:
 			return
 		nodo = p.verso
@@ -291,7 +324,7 @@ func _muovi(dt: float) -> void:
 			nodo = m[1]
 	var dopo: Dictionary = pezzi[1] if pezzi.size() > 1 else {}
 	# il buio comincia mentre cammina verso la porta
-	if not dopo.is_empty() and dopo.tipo == &"porta" and not porta_attiva and float(p.L) - float(p.s) <= v * 0.4:
+	if not dopo.is_empty() and dopo.tipo == &"porta" and not porta_attiva and _si_entra(dopo.verso) and float(p.L) - float(p.s) <= v * 0.4:
 		_chiudi_porta()
 	if p.s >= p.L:
 		var k: int = S.size() - 1
@@ -299,7 +332,7 @@ func _muovi(dt: float) -> void:
 		pos.z = p.Z[k]
 		faccia = p.H[k]
 		if not dopo.is_empty() and dopo.tipo == &"porta":
-			_porta_t = BUIO_S
+			_porta_t = BUIO_S if porta_attiva else 0.0
 		_prossimo()
 		return
 	j = p.j

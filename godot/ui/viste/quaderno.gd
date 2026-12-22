@@ -67,7 +67,7 @@ func _cronologia(voci: Array) -> void:
 		var r := Ricettario.ricetta(slug)
 		var foto := FotoRete.new()
 		var m := ParteRicetta.foto_di(r)
-		foto.imposta("" if m.is_empty() else ParteRicetta.url_foto(m, true), r.get("colori", []))
+		foto.imposta("" if m.is_empty() else ParteRicetta.url_foto(m, true), r)
 		foto.custom_minimum_size = Vector2(52, 52)
 		foto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		foto.raggio_alto = 12.0

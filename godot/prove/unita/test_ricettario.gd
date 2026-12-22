@@ -3,14 +3,16 @@ extends GutTest
 ## filtri, ricerca, porzioni, timer, ripresa della cucina, rete assente, sola lettura, risposte senza IA.
 
 const DATI := "res://prove/dati/ricettario.json"
-const CHIAVI := ["ninetta-cache", "ninetta-locale", "ninetta"]  ## più nn-cucina-<slug> di ogni ricetta dei dati
+const CHIAVI := ["ninetta-cache", "ninetta-locale", "ninetta-coda", "ninetta"]  ## più nn-cucina-<slug> di ogni ricetta dei dati
 
 
 ## Una rete finta: risponde dai dati salvati, o non risponde affatto
 class ReteFinta:
 	extends RicettarioRete
 	var spenta := false
+	var cadute := 0  ## quante delle prossime «tutte» non arrivano
 	var account := false
+	var rifiuta := 0  ## quante delle prossime scritture trovano il gettone scaduto
 	var richieste: Array = []
 	var dati: Dictionary = {}
 
@@ -19,8 +21,14 @@ class ReteFinta:
 		await (Engine.get_main_loop() as SceneTree).process_frame
 		if spenta:
 			return {"rete": false, "codice": 0, "dati": null}
+		if cadute > 0 and url.contains("azione=tutte"):
+			cadute -= 1
+			return {"rete": false, "codice": 0, "dati": null}
+		if rifiuta > 0 and corpo != null:
+			rifiuta -= 1
+			return {"rete": true, "codice": 403, "dati": {"ok": false}}
 		if url.ends_with("sessione.php"):
-			return {"rete": true, "codice": 200, "dati": {"ok": true, "csrf": "gettone"}}
+			return {"rete": true, "codice": 200, "dati": {"ok": true, "csrf": "gettone", "utente": "prova"}}
 		if url.contains("azione=tutte"):
 			var d := dati.duplicate(true)
 			d.account = account
@@ -129,6 +137,9 @@ func test_porzioni() -> void:
 	assert_eq(Formati.quantita(1.0, "", 1.5), "1½")
 	assert_eq(Formati.quantita(2.0, "foglie", 1.0), "2 foglie")
 	assert_eq(Formati.quantita(null, "", 2.0), "q.b.")
+	assert_eq(Formati.quantita(1.0, "spicchio", 0.2), "½ spicchio", "mai «0 spicchio»")
+	assert_eq(Formati.quantita(1.0, "l", 0.25), "0,25 l")
+	assert_eq(Formati.quantita(1.0, "kg", 1.5), "1,5 kg")
 
 
 func test_tempi_scritti() -> void:
@@ -424,3 +435,91 @@ func test_archivio_con_150_ricette() -> void:
 	gut.p("150 ricette: apertura %.0f ms, fotogramma peggiore scorrendo %.0f ms, carte vive al massimo %d" % [apri, peggio, vive])
 	assert_lt(apri, 150.0, "l'archivio si apre in meno di 150 ms")
 	assert_lt(vive, 30, "esistono solo le carte in vista")
+
+
+func test_un_inciampo_solo_si_riprova_in_silenzio() -> void:
+	Ricettario._mondo_visto = true
+	Memoria.scrivi(Ricettario.CACHE, {"quando": 0, "d": dati})
+	var avvisi: Array = []
+	var ascolta := func(t: String) -> void: avvisi.append(t)
+	Eventi.avviso.connect(ascolta)
+	finta.cadute = 1
+	await Ricettario.carica()
+	assert_eq(Ricettario.rete, &"ok")
+	assert_eq(avvisi, [])
+	finta.cadute = 2
+	await Ricettario.carica()
+	assert_eq(Ricettario.rete, &"cache")
+	assert_eq(avvisi.size(), 1, "dopo due fallimenti veri l'avviso c'è")
+	Eventi.avviso.disconnect(ascolta)
+
+
+func test_durante_il_caricamento_l_avviso_aspetta() -> void:
+	Ricettario._mondo_visto = false
+	Memoria.scrivi(Ricettario.CACHE, {"quando": 0, "d": dati})
+	var avvisi: Array = []
+	var ascolta := func(t: String) -> void: avvisi.append(t)
+	Eventi.avviso.connect(ascolta)
+	finta.spenta = true
+	await Ricettario.carica()
+	assert_eq(avvisi, [], "non sopra la schermata d'attesa")
+	Eventi.mondo_pronto.emit()
+	assert_eq(avvisi.size(), 1)
+	Eventi.avviso.disconnect(ascolta)
+	Ricettario._mondo_visto = true
+
+
+## Il difetto del secondo giro: con la sfumatura attorno allo scorrimento i tasti «fermi» finivano dentro e sparivano
+func test_i_tasti_fermi_stanno_fuori_dallo_scorrimento() -> void:
+	var colonna := VBoxContainer.new()
+	var zona := MarginContainer.new()
+	var scorri := ScrollContainer.new()
+	var vista := Vista.new()
+	add_child_autofree(colonna)
+	colonna.add_child(zona)
+	zona.add_child(scorri)
+	scorri.add_child(vista)
+	var tasto := Button.new()
+	ViaRicette.fissa(vista, tasto)
+	assert_eq(tasto.get_parent(), colonna)
+
+
+## Aprendo direttamente #ricetta/<slug> la vista scrive una scoperta appena arrivano le ricette: il quaderno di questo
+## dispositivo (condiviso col gioco di prima) deve essere già stato letto, sennò si cancella
+func test_la_prima_scoperta_non_cancella_il_quaderno() -> void:
+	Memoria.scrivi("ninetta-locale", {"preferite": ["frisa"], "salvate": [], "preparate": ["pittule"], "cronologia": [], "scoperte": []})
+	var subito := func() -> void: Ricettario.scopri("territorio", "salento")
+	Ricettario.caricato.connect(subito, CONNECT_ONE_SHOT)
+	await Ricettario.carica()
+	var locale: Dictionary = Memoria.leggi("ninetta-locale")
+	assert_eq(locale.preferite, ["frisa"])
+	assert_eq(locale.preparate, ["pittule"])
+	assert_eq(locale.scoperte.size(), 1)
+
+
+## Rete caduta mentre si cucina: la ricetta preparata resta in coda e arriva al server quando torna
+func test_con_account_senza_rete_si_mette_in_coda() -> void:
+	finta.account = true
+	await Ricettario.carica()
+	finta.spenta = true
+	await Ricettario.registra_preparata("frisa", 2)
+	await Ricettario.segna("pittule", "preferita", true)
+	assert_eq((Memoria.leggi("ninetta-coda") as Array).size(), 2)
+	finta.spenta = false
+	finta.richieste.clear()
+	await Ricettario.carica()
+	var azioni := finta.richieste.filter(func(x: Array) -> bool: return x[1] != null).map(func(x: Array) -> String: return x[0].get_slice("azione=", 1))
+	assert_eq(azioni, ["preparata", "stato"])
+	assert_eq(Memoria.leggi("ninetta-coda"), [])
+
+
+## Accesso scaduto e rifatto in un'altra scheda: il gettone vecchio non basta più, se ne prende uno nuovo e si riprova
+func test_gettone_scaduto_si_rinnova() -> void:
+	finta.account = true
+	await Ricettario.carica()
+	finta.rifiuta = 1
+	finta.richieste.clear()
+	await Ricettario.segna("pittule", "preferita", true)
+	var giro := finta.richieste.map(func(x: Array) -> String: return str(x[0]).get_file().get_slice("azione=", 1))
+	assert_eq(giro, ["stato", "sessione.php", "stato"])
+	assert_null(Memoria.leggi("ninetta-coda"))

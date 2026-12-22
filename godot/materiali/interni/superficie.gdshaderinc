@@ -21,6 +21,14 @@ uniform float riflesso = 0.0;        // 0 opaco, 1 lucido
 uniform float rimbalzo = 0.6;        // la luce che risale dal pavimento sulle facce che guardano giù
 uniform bool fuliggine = false;
 uniform bool brace = false;
+uniform bool solo_grana = false;      // albedo_tex è la grana a tre canali: si usa solo il blu (pietra, calce)
+uniform float bagliore = 0.0;         // il colore dei vertici fa luce col fuoco (la camera del forno)
+// la grana che si vede da vicino, stesa in metri sulle facce in piano: R venature e tagli, G farina, B pietra
+uniform sampler2D grana_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float grana_k = 0.0;
+uniform float grana_pietra = 0.0;     // 0 legno, 1 pietra (e allora solo sul pavimento)
+uniform float grana_passo = 0.8;
+uniform float farina_k = 0.0;
 
 // valori che cambiano (messi dalla casa a ogni fotogramma)
 uniform vec3 fuoco_pos = vec3(0.0, -199.5, -2.25);  // cima della brace, nel mondo
@@ -83,9 +91,17 @@ void fragment() {
 	}
 
 	vec4 c = texture(albedo_tex, UV) * albedo_col;
+	if (solo_grana) c = vec4(albedo_col.rgb * (0.68 + 0.64 * c.b), 1.0);
 	if (colore_vertice) c *= COLOR;
 	if (alfa_taglio > 0.0 && c.a < alfa_taglio) discard;
 	vec3 col = c.rgb;
+	if (grana_k > 0.001 && normale_mondo.y > 0.6 && (grana_pietra < 0.5 || alto < 0.06)) {
+		float vicino = 1.0 - smoothstep(3.0, 5.0, -VERTEX.z);   // lontano non serve e sfarfallerebbe
+		vec3 g = texture(grana_tex, mondo.xz / grana_passo).rgb;
+		float v = mix(g.r, g.b, grana_pietra);
+		col *= 1.0 + (v - 0.5) * 2.0 * grana_k * vicino;
+		col = mix(col, vec3(0.72, 0.66, 0.54), g.g * farina_k * vicino);
+	}
 	vec3 orm = texture(orm_tex, UV).rgb;
 	float r = clamp(max(ruvido * orm.g, ruvido - 0.7), 0.04, 1.0);
 	float m = metallo * orm.b;
@@ -110,6 +126,7 @@ void fragment() {
 		emis = vec3(1.0, 0.22, 0.03) * (0.12 + 2.6 * acceso * acceso) * fuoco_k;
 		col = vec3(0.04, 0.02, 0.015);
 	}
+	if (bagliore > 0.0) emis += COLOR.rgb * vec3(1.0, 0.75, 0.5) * bagliore * fuoco_k;
 
 	// --- le facce che guardano in giù (mensole, sotto i ripiani) non restano nere: risale la luce del pavimento
 	float giu = clamp(-normale_mondo.y, 0.0, 1.0);

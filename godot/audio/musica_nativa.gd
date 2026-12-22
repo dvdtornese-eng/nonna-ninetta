@@ -45,6 +45,12 @@ func suona(indirizzo: String, ripeti: bool, dissolvi: float, _volume: float) -> 
 	_sfuma(_attivo, 0.0, dissolvi, false)
 
 
+func ripeti(si: bool) -> void:
+	var brano := _lettori[_attivo].stream as AudioStreamMP3
+	if brano:
+		brano.loop = si
+
+
 func ferma(dissolvi: float) -> void:
 	_giro += 1
 	_sfuma(_attivo, -60.0, dissolvi, true)

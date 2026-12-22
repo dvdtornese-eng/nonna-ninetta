@@ -1,0 +1,121 @@
+extends GestoMani
+## Infornare: la pala porta la teglia dentro il forno acceso, esce vuota e il chiusino si chiude.
+
+const DENTRO := -0.14  ## dove sparisce la teglia (dietro la bocca)
+const FUORI := 0.3
+const PARTENZA_CHIUSINO := 0.47
+
+var _pala := Node3D.new()
+var _teglia := Node3D.new()
+var _chiusino := Node3D.new()
+var _fase := 0  ## 0 dentro, 1 fuori la pala, 2 chiusino
+
+
+func prepara() -> void:
+	istruzione = "Spingi la pala nel forno: trascina in su"
+	raggio = 0.3
+	alto = 0.3
+	piano = 0.04
+	elevazione = 34.0
+	centro = Vector3(0, 0.08, 0.14)
+	if not in_casa:
+		var muro := Forme.materiale(Color("d9cbb0"), 0.95)
+		Forme.pezzo(self, Forme.lastra(1.2, 0.9, 0.04, 0.02), muro, Vector3(0, 0.2, -0.04)).rotation.x = deg_to_rad(90.0)
+		var bocca := BoccaForno.new(Vector3.ZERO, Vector3.BACK)
+		add_child(bocca)
+		bocca.position = Vector3(0, 0, 0.013)
+	# il davanzale di pietra davanti alla bocca
+	Forme.pezzo(self, Forme.lastra(0.56, 0.1, 0.04, 0.02), Forme.materiale(Color("b59a6c"), 0.95), Vector3(0, -0.032, 0.06))
+	add_child(_pala)
+	Forme.pezzo(_pala, Forme.lastra(0.27, 0.25, 0.014, 0.04), Forme.legno(), Vector3.ZERO)
+	Forme.pezzo(_pala, Forme.lastra(0.03, 0.34, 0.018, 0.012), Forme.legno(), Vector3(0, 0, 0.28))
+	add_child(_teglia)
+	Forme.pezzo(_teglia, Forme.lastra(0.25, 0.21, 0.012, 0.025), Forme.materiale(Color("34302c"), 0.45, 0.6), Vector3(0, 0.013, 0))
+	_carica()
+	_pala.position = Vector3(0, 0.0, FUORI)
+	_teglia.position = _pala.position
+	add_child(_chiusino)
+	var ferro := Forme.materiale(Color("2b2724"), 0.5, 0.7)
+	Forme.pezzo(_chiusino, Forme.lastra(0.44, 0.38, 0.022, 0.1), ferro).rotation.x = deg_to_rad(90.0)
+	Forme.pezzo(_chiusino, Forme.lastra(0.13, 0.03, 0.035, 0.012), Forme.legno(false), Vector3(0, 0.02, 0.03))
+	_chiusino.position = Vector3(PARTENZA_CHIUSINO, 0.17, 0.045)
+	_chiusino.visible = false
+	suono(&"forno_apre")
+
+
+## Che cosa si inforna, letto dal testo del passo
+func _carica() -> void:
+	var colore := Color("e8c379")
+	var misura := Vector3(0.033, 0.022, 0.026)
+	if ha_parola(["pane", "puccia", "pucce", "frisell", "focacc"]):
+		colore = Color("d6a45c")
+		misura = Vector3(0.036, 0.028, 0.036)
+	if ha_parola(["teglia", "tiella", "tegame", "parmigiana", "pirofila"]) and not ha_parola(["pasticciott", "biscott"]):
+		var coccio := Forme.pezzo(_teglia, Forme.tornio([Vector2(0.001, 0.0), Vector2(0.085, 0.0), Vector2(0.105, 0.05), Vector2(0.095, 0.05), Vector2(0.08, 0.012), Vector2(0.001, 0.012)], 32), Forme.coccio(), Vector3(0, 0.019, 0))
+		coccio.scale = Vector3(1.1, 1.0, 0.9)
+		var dentro := Forme.pezzo(_teglia, Forme.grumi(Forme.tornio(Forme.sagoma_palla(0.09, 0.016, 10), 36), 0.009), Forme.materiale(Color("d59a3e"), 0.6), Vector3(0, 0.055, 0))
+		dentro.scale = Vector3(1.05, 1.0, 0.86)
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Forme.tornio(Forme.sagoma_palla(1.0, 1.0, 8), 18)
+	mm.instance_count = 6
+	for i in 6:
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(misura), Vector3((i % 3 - 1) * 0.076, 0.033, (i / 3 - 0.5) * 0.09)))
+	var tutti := MultiMeshInstance3D.new()
+	tutti.multimesh = mm
+	tutti.material_override = Forme.materiale(colore, 0.55)
+	tutti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_teglia.add_child(tutti)
+
+
+func muovi(p: Vector3) -> void:
+	var d := p - dito
+	super(p)
+	if not premuto:
+		return
+	match _fase:
+		0:
+			_pala.position.z = clampf(_pala.position.z + minf(d.z, 0.0) * 0.6, DENTRO, FUORI)
+			_teglia.position.z = _pala.position.z
+			fatto = maxf(fatto, 0.45 * (FUORI - _pala.position.z) / (FUORI - DENTRO))
+			if _pala.position.z <= DENTRO:
+				_fase = 1
+				istruzione = "Ora tira fuori la pala: trascina in giù"
+				suono(&"tonfo")
+				vibra(25)
+		1:
+			_pala.position.z = clampf(_pala.position.z + maxf(d.z, 0.0) * 0.8, DENTRO, FUORI + 0.12)
+			fatto = maxf(fatto, 0.45 + 0.25 * (_pala.position.z - DENTRO) / (FUORI - DENTRO + 0.12))
+			if _pala.position.z >= FUORI + 0.119:
+				_fase = 2
+				fatto = 0.7
+				_pala.visible = false
+				_chiusino.visible = true
+				istruzione = "Chiudi il forno: trascina il chiusino verso sinistra"
+				vibra(20)
+		2:
+			_chiusino.position.x = clampf(_chiusino.position.x + minf(d.x, 0.0) * 0.8, 0.0, PARTENZA_CHIUSINO)
+			fatto = maxf(fatto, 0.7 + 0.3 * (1.0 - _chiusino.position.x / PARTENZA_CHIUSINO))
+			if _chiusino.position.x <= 0.005:
+				fatto = 1.0
+				suono(&"forno_chiude")
+				vibra(40)
+
+
+func guida(t: float) -> Vector3:
+	# il dito finto ripete il gesto della fase: un colpo alla volta, poi rialza il dito
+	var u := fmod(t, 0.8) / 0.8
+	var p: Vector3 = [Vector3(0, piano, 0.25 - u * 0.3), Vector3(0, piano, -0.05 + u * 0.3), Vector3(0.15 - u * 0.3, piano, 0.1)][_fase]
+	if u < 0.1:
+		dito = p
+	return p
+
+
+## Il chiusino, spinto, ha un piccolo dondolio di ferro
+func _process(_delta: float) -> void:
+	_chiusino.rotation.z = sin(Time.get_ticks_msec() * 0.02) * 0.02 if premuto and _fase == 2 and not calmo else 0.0
+
+
+func accenno(t: float) -> Vector3:
+	return Vector3(0, piano, 0.28 - fmod(t, 0.75) * 0.4)

@@ -13,3 +13,5 @@ shader_parameter/foglia = 0.006
 shader_parameter/h0 = 0.9
 shader_parameter/h1 = 3.2
 shader_parameter/cielo = 0.09
+shader_parameter/argento = 0.85
+shader_parameter/tinta = Color(0.76, 0.8, 0.8, 1)

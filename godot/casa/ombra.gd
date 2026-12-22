@@ -8,7 +8,8 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
 void fragment() {
 	float d = length(UV - 0.5) * 2.0;
 	ALBEDO = vec3(0.05, 0.03, 0.02);
-	ALPHA = 0.5 * pow(clamp(1.0 - d, 0.0, 1.0), 1.4);
+	// un nucleo scuro sotto i piedi e un alone che sfuma: si vede anche sul pavimento chiaro a mezzogiorno
+	ALPHA = clamp(0.52 * (1.0 - smoothstep(0.15, 1.0, d)) + 0.3 * (1.0 - smoothstep(0.0, 0.5, d)), 0.0, 1.0);
 }"
 
 static var _materiale: ShaderMaterial

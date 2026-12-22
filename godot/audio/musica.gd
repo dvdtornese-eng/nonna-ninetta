@@ -14,10 +14,15 @@ const BRANI := {
 	"zampogna": {"nome": "Tarantella con zampogna (1917)", "autore": "Michele Lentine e Antonio Papariello", "file": "tarantella-zampogna-1917.mp3", "fasi": [&"giorno", &"tramonto"], "stagioni": ["inverno", "autunno"]},
 }
 const DISSOLVI_S := 2.0
+const RIPROVA_S := 20.0  ## se un brano non arriva
 const DISSOLVI_FASE_S := 6.0  ## fra il giorno e la notte il cambio è lento
 const RIDUZIONE := 0.8  ## la musica sta un passo indietro anche al volume pieno (come nel gioco di prima)
 
+signal canzone_scelta()
+
 var corrente := ""
+var tua := {}  ## la canzone di chi gioca: {"url": blob:…, "nome"}. Sta solo in questo dispositivo, fino alla chiusura
+var _scelta_js: JavaScriptObject  ## la richiamata del selettore va tenuta viva
 var _motore: Node  ## musica_web.gd o musica_nativa.gd
 var _volume := 0.0
 
@@ -26,6 +31,8 @@ func _ready() -> void:
 	var motore: GDScript = load("res://audio/musica_web.gd" if OS.has_feature("web") else "res://audio/musica_nativa.gd")
 	_motore = motore.new()
 	_motore.finito.connect(_finito)
+	if _motore.has_signal(&"mancato"):
+		_motore.connect(&"mancato", _mancato)
 	add_child(_motore)
 	Eventi.fase_cambiata.connect(func(_a: Variant = null) -> void: fase_nuova())
 
@@ -60,6 +67,8 @@ func aggiorna(cambia: bool) -> void:
 			corrente = ""
 			_motore.ferma(0.6)
 		return
+	if corrente == "file":
+		_motore.ripeti(_ripeti())
 	if not Suoni.sbloccato or (corrente != "" and not cambia):
 		return
 	_suona(_scelta())
@@ -80,13 +89,38 @@ func gesto() -> void:
 		_motore.gesto()
 
 
+## Apre il selettore di file del dispositivo (solo nel browser): il file non parte per nessun server
+func scegli_canzone() -> void:
+	if not OS.has_feature("web"):
+		return
+	_scelta_js = JavaScriptBridge.create_callback(func(a: Array) -> void:
+		var parti := str(a[0]).split("\n", true, 1)
+		if parti.size() == 2:
+			tua_canzone(parti[0], parti[1]))
+	JavaScriptBridge.get_interface("NinettaPonte").scegliCanzone(_scelta_js)
+
+
+func tua_canzone(url: String, nome: String) -> void:
+	tua = {"url": url, "nome": nome.get_basename()}
+	corrente = ""  # anche se era già la tua: è un file nuovo
+	Suoni.imposta("musica", "on", true)
+	Suoni.imposta("musica", "modo", "file")
+	canzone_scelta.emit()
+
+
+func _ripeti() -> bool:
+	return bool(Suoni.canali.musica.get("ripeti", true))
+
+
 func traccia() -> Dictionary:
+	if corrente == "file":
+		return {"nome": tua.nome, "autore": "la tua canzone"}
 	return {"nome": BRANI[corrente].nome, "autore": BRANI[corrente].autore} if BRANI.has(corrente) else {}
 
 
 func _scelta() -> String:
 	var modo: String = Suoni.canali.musica.modo
-	if BRANI.has(modo):
+	if BRANI.has(modo) or (modo == "file" and not tua.is_empty()):
 		return modo
 	var lista := adatti(Ambiente.fase, Ambiente.stagione, Ambiente.festa)
 	if lista.size() > 1:
@@ -96,11 +130,22 @@ func _scelta() -> String:
 
 func _suona(k: String, dissolvi: float = DISSOLVI_S) -> void:
 	corrente = k
-	var indirizzo := Rete.gioco("musica/" + BRANI[k].file)
-	_motore.suona(indirizzo, BRANI.has(Suoni.canali.musica.modo), dissolvi, _volume)
+	if k == "file":
+		_motore.suona(tua.url, _ripeti(), dissolvi, _volume)
+	else:
+		_motore.suona(Rete.gioco("musica/" + BRANI[k].file), BRANI.has(Suoni.canali.musica.modo), dissolvi, _volume)
 	Suoni.cambiati.emit()
 
 
+## Il brano non è arrivato: si riprova più tardi, magari con la rete tornata
+func _mancato() -> void:
+	corrente = ""
+	get_tree().create_timer(RIPROVA_S).timeout.connect(aggiorna.bind(false))
+
+
 func _finito() -> void:
+	if corrente == "file":
+		Suoni.imposta("musica", "modo", "auto")  # «ripeti» spento: finita la tua, torna la musica della masseria
+		return
 	if Suoni.canali.musica.on and corrente != "":
 		_suona(_scelta())

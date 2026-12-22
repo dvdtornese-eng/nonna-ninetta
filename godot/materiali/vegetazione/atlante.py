@@ -140,17 +140,21 @@ def salva(big, nome, lato):
 
 def foglie():
     big = Image.new("RGBA", (4 * S, 4 * S), (0, 0, 0, 0))
-    # riga 0: ulivo — strette, verde oliva sopra e argento sotto, il quarto con le olive
+    # riga 0: ulivo — foglie strette a lancia (lunghe 5 volte la larghezza), a coppie su rametti sottili:
+    # verde oliva sopra, argento sotto; la quarta casella con le olive. Il picciolo del ramo è in basso al centro.
     for i in range(4):
         c = Cella(big, i, 0)
-        for k in range(3 if i < 3 else 2):
-            c.rametto(rg.uniform(170, 340), 505, rg.uniform(320, 450), (84, 94, 66), 82, 12, coppie=8, rami=2, apertura=0.65, caldo=0.06, nervi=0)
-            c.rametto(rg.uniform(150, 360), 505, rg.uniform(250, 380), (132, 140, 114), 76, 10, coppie=6, rami=1, apertura=0.6, nervi=0)
+        for k in range(4 if i < 3 else 3):
+            x = 256 + (k - 1.5) * (62 if i < 3 else 80) + rg.uniform(-18, 18)
+            chiaro = k % 2 == 1
+            col = (146, 156, 128) if chiaro else (96, 108, 72)
+            c.rametto(x, 508, rg.uniform(290, 440), col, 84, 9.5, coppie=11, rami=3, apertura=0.62, caldo=0.04,
+                      nervi=0, legno=(110, 102, 86, 255))
         if i == 3:
-            for _ in range(16):
-                x, y = rg.uniform(110, 400), rg.uniform(120, 420)
-                c.disco(x, y, 9, 12, tono((62, 50, 54)))
-                c.disco(x - 3, y - 5, 3, 3, (136, 124, 132, 255))
+            for _ in range(18):
+                x, y = rg.uniform(120, 390), rg.uniform(130, 420)
+                c.disco(x, y, 8, 12, tono((66, 56, 50) if rg.random() < 0.6 else (112, 118, 52)))
+                c.disco(x - 3, y - 5, 2.5, 3.5, (156, 150, 140, 255))
         c.chiudi()
     # riga 1: vite ×2, fico, uva — tante foglie piccole in due o tre verdi
     for i, verdi in enumerate([[(96, 112, 54), (118, 128, 62)], [(108, 118, 58), (132, 134, 68), (90, 106, 56)]]):
@@ -263,25 +267,38 @@ def fili(c, cols, n, hmin, hmax, largo, sparso, curva=60):
             c.linea([(xs[i], ys[i]), (xs[i + 1], ys[i + 1])], per(col, 0.7 + 0.45 * t[i]), largo * (1 - t[i]) + 2)
 
 
+def ciuffo(c, cols, n, hmin, hmax, largo, sparso):
+    """fili sottili a punta, ognuno con il suo piede (la base non è mai una riga dritta) e la sua piega"""
+    for k in range(n):
+        x0 = 256 + rg.normal(0, sparso); y0 = 510 - abs(rg.normal(0, 22)); h = rg.uniform(hmin, hmax)
+        a = (x0 - 256) / 260 + rg.normal(0, 0.22); b = rg.normal(0, 90)
+        t = np.linspace(0, 1, 12)
+        xs = x0 + math.sin(a) * h * t + b * t * t
+        ys = y0 - math.cos(a) * h * t + abs(b) * 0.5 * t * t
+        col = tono(cols[k % len(cols)], 0.18)
+        for i in range(11):
+            c.linea([(xs[i], ys[i]), (xs[i + 1], ys[i + 1])], per(col, 0.85 + 0.35 * t[i]), largo * (1 - t[i]) + 1.5)
+
+
 def basse():
     big = Image.new("RGBA", (4 * S, 2 * S), (0, 0, 0, 0))
     verdi = [(100, 110, 60), (122, 126, 70), (146, 140, 90), (90, 104, 62)]
     paglia = [(178, 156, 102), (158, 134, 86), (198, 178, 124), (132, 112, 72)]
-    c = Cella(big, 0, 0); fili(c, verdi + paglia[:1], 70, 180, 490, 9, 70, 110); c.chiudi()
-    c = Cella(big, 1, 0); fili(c, verdi, 150, 60, 250, 11, 100, 70); fili(c, paglia, 25, 80, 200, 7, 100); c.chiudi()
+    c = Cella(big, 0, 0); ciuffo(c, verdi, 110, 150, 480, 6, 80); c.chiudi()
+    c = Cella(big, 1, 0); ciuffo(c, verdi, 170, 60, 300, 6, 110); c.chiudi()
     c = Cella(big, 2, 0)
-    fili(c, paglia, 55, 150, 400, 7, 55, 90)
-    for _ in range(16):
-        x = 256 + rg.normal(0, 80); y = rg.uniform(40, 260); s = (x - 256) * 0.2 + rg.normal(0, 20)
-        c.linea([(256 + rg.normal(0, 30), 510), (x - s * 0.4, (y + 510) / 2), (x + s, y)], (170, 148, 98, 255), 4)
+    ciuffo(c, paglia, 80, 120, 390, 5, 80)
+    for _ in range(14):
+        x = 256 + rg.normal(0, 85); y = rg.uniform(40, 240); s = (x - 256) * 0.2 + rg.normal(0, 20)
+        c.linea([(256 + rg.normal(0, 60), rg.uniform(440, 505)), (x - s * 0.4, (y + 470) / 2), (x + s, y)], (170, 148, 98, 255), 4)
         for j in range(6):
-            c.disco(x + s + (j % 2 * 2 - 1) * 6 - j * s * 0.02, y + j * 11, 6, 10, tono((206, 184, 128), 0.12))
+            c.disco(x + s + (j % 2 * 2 - 1) * 5 - j * s * 0.02, y + j * 11, 4, 9, tono((206, 184, 128), 0.12))
     c.chiudi()
     c = Cella(big, 3, 0)  # erbe a foglia larga, basse
     for i in range(46):
         a = rg.normal(0, 0.75); x = 256 + rg.normal(0, 80)
         c.foglia(x, 508 - rg.uniform(0, 60), a, rg.uniform(90, 200), rg.uniform(18, 32), tono((98, 114, 66), 0.2, 0.15), 2, 0.2)
-    fili(c, verdi, 30, 100, 280, 7, 100)
+    ciuffo(c, verdi, 60, 100, 280, 5, 100)
     c.chiudi()
     c = Cella(big, 0, 1)  # pomodoro: foglia composta, seghettata
     c.linea([(256, 505), (262, 300), (250, 60)], (122, 134, 76, 255), 10)
@@ -310,6 +327,39 @@ def basse():
     salva(big, "basse.webp", (1024, 512))
 
 
+def corteccia_ulivo(lato=512):
+    """corteccia d'olivo: grigia e bruna, a solchi profondi che si intrecciano salendo; si ripete senza cuciture.
+    U gira attorno al tronco, V sale. Scrive il colore e la mappa delle normali."""
+    u, v = np.meshgrid(np.arange(lato) / lato, np.arange(lato) / lato)
+
+    def onde(n, fx, fy, seme):
+        r = np.random.default_rng(seme)
+        s = np.zeros_like(u)
+        for _ in range(n):
+            a, b = int(r.integers(1, fx + 1)) * (1 if r.random() < 0.5 else -1), int(r.integers(0, fy + 1))
+            s += np.sin(2 * math.pi * (a * u + b * v) + r.uniform(0, 6.3))
+        return s / math.sqrt(n)
+    storto = onde(5, 2, 3, 1) * 0.045
+    creste = np.abs(np.sin(math.pi * 11 * (u + storto) + onde(6, 3, 4, 2) * 1.2))
+    creste2 = np.abs(np.sin(math.pi * 29 * (u + storto * 0.7) + onde(8, 4, 9, 3) * 1.6))
+    traverse = np.clip(1.0 - np.abs(onde(9, 6, 14, 4)) * 3.0, 0, 1)
+    grana = onde(40, 60, 60, 5)
+    h = creste ** 0.6 * 0.7 + creste2 ** 0.7 * 0.3 - traverse * 0.22 + grana * 0.02
+    h = (h - h.min()) / (h.max() - h.min())
+    scuro, chiaro, muschio = np.array([52, 43, 34]), np.array([160, 150, 132]), np.array([104, 108, 84])
+    col = scuro + (chiaro - scuro) * (h ** 1.25)[..., None]
+    m = np.clip(onde(7, 3, 4, 6) - 0.3, 0, 1)[..., None] * h[..., None]
+    col = col * (1 - m * 0.6) + muschio * m * 0.6
+    col *= 1 + (grana * 0.03)[..., None]
+    Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).save(os.path.join(QUI, "corteccia_ulivo.webp"), quality=84, method=6)
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 9
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 9
+    n = np.dstack([-dx, dy, np.ones_like(h)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(os.path.join(QUI, "corteccia_ulivo_n.webp"), quality=88, method=6)
+
+
 foglie()
 basse()
-print("foglie.webp e basse.webp scritte")
+corteccia_ulivo()
+print("foglie.webp, basse.webp e corteccia_ulivo scritte")

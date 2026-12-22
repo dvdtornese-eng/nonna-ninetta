@@ -12,6 +12,7 @@ uniform vec3 colore_ruvido : source_color = vec3(0.85, 0.78, 0.63);
 uniform vec3 colore_liscio : source_color = vec3(0.87, 0.74, 0.50);
 
 varying vec3 posto;
+varying float incavato;
 
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float rumore(vec3 p) {
@@ -35,16 +36,18 @@ vec3 deforma(vec3 n) {
 	if (lungo > 0.001) {
 		vec2 v = spinta / lungo;
 		float a = dot(p.xz, v) / raggio;
-		p.xz += v * a * lungo * raggio * 0.42;
-		p.y += lungo * raggio * 0.34 * smoothstep(0.1, 1.0, -a) * step(0.0, n.y);
-		p.y *= 1.0 - lungo * 0.16;
+		p.xz += v * a * lungo * raggio * 0.72;
+		p.y += lungo * raggio * 0.72 * smoothstep(0.1, 1.0, -a) * step(0.0, n.y);
+		p.y *= 1.0 - lungo * 0.34;
+		// il solco dove la pasta si ripiega su se stessa
+		p.y -= lungo * raggio * 0.3 * exp(-pow((a + 0.15) * 6.0, 2.0)) * step(0.0, n.y);
 	}
 	// impronta del dito: un incavo con il bordo che rigonfia
 	float d = distance(p.xz, dito) / raggio;
 	float alto = smoothstep(0.0, raggio * 0.5, p.y);
-	p.y -= premi * raggio * 0.55 * exp(-d * d * 4.5) * alto;
-	p.y += premi * raggio * 0.16 * exp(-pow(d - 0.75, 2.0) * 14.0) * alto;
-	p.xz *= 1.0 + premi * 0.08;
+	p.y -= premi * raggio * 0.82 * exp(-d * d * 3.0) * alto;
+	p.y += premi * raggio * 0.3 * exp(-pow(d - 0.8, 2.0) * 10.0) * alto;
+	p.xz *= 1.0 + premi * 0.18;
 	p.y = max(p.y, 0.001);
 	return p;
 }
@@ -60,6 +63,8 @@ void vertex() {
 	NORMAL = dot(nn, n) < 0.0 ? -nn : nn;
 	VERTEX = p;
 	posto = n;
+	// quanto la pasta è più bassa di com'era: là dentro va un filo d'ombra
+	incavato = clamp(1.0 - p.y / max(0.001, n.y * raggio * 0.78 + raggio * 0.3), 0.0, 1.0) * step(0.0, n.y);
 }
 
 void fragment() {
@@ -69,6 +74,7 @@ void fragment() {
 	c *= 1.0 + (grana - 0.5) * mix(0.22, 0.04, liscio);
 	// farina ancora da assorbire
 	c = mix(c, vec3(0.86, 0.82, 0.73), smoothstep(0.55, 0.8, chiazze) * (1.0 - liscio) * 0.85);
+	c *= 1.0 - incavato * 0.35;
 	ALBEDO = c;
 	ROUGHNESS = mix(0.98, 0.52, liscio);
 	SPECULAR = 0.25;

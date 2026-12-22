@@ -76,3 +76,13 @@ static func segna_migrata() -> void:
 	if v is Dictionary:
 		v["migrata"] = true
 		Memoria.scrivi(VECCHIA, v)
+
+
+## Le scritture ancora in coda si vedono già nel quaderno
+static func con_coda(mio: Dictionary, coda: Array) -> void:
+	for voce: Dictionary in coda:
+		var c: Dictionary = voce.corpo
+		match str(voce.get("azione", "")):
+			"stato": segna(mio, str(c.get("slug", "")), str(c.get("stato", "")), bool(c.get("attivo", true)))
+			"scoperta": scopri(mio, str(c.get("tipo", "")), str(c.get("chiave", "")))
+			"preparata": segna(mio, str(c.get("slug", "")), "preparata", true)

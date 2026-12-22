@@ -28,3 +28,7 @@ godot --path . res://mondo/cielo/prova_luce.tscn -- --scatti=aia,costa,mare,port
 
 ## Che cosa manca
 Prova su telefono vero e nel browser (WebGL2); ritocco dei colori quando ci saranno terreno e vegetazione veri.
+
+## Terzo giro
+Maltempo d'inverno: `squarcio` in `tavolozza.gd` apre la coltre a chiazze (azzurro pulito, orli accesi); sole meno
+smorzato (0,5 invece di 0,68) e luce più calda, perché il 22 dicembre è la vista di chi apre il gioco.

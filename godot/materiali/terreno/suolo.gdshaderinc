@@ -157,7 +157,8 @@ void fragment() {
 	// zolle: il colore gira dal bruno al rosso a chiazze di pochi metri
 	c0.rgb *= mix(vec3(0.74, 0.76, 0.8), vec3(1.16, 1.08, 0.98), smoothstep(0.2, 0.8, n_vicino * 0.55 + n_medio.g * 0.45));
 	c3.rgb = mix(c3.rgb, c3.rgb * vec3(1.12, 1.1, 1.0), riva);
-	c2.rgb *= 0.8;
+	// lastre di calcare: chiare e calde, non grigio ardesia
+	c2.rgb *= vec3(0.86, 0.79, 0.68);
 
 	vec4 a = w * (1.0 + 2.0 * vec4(c0.a, c1.a, c2.a, c3.a));
 	float ma = max(max(a.x, a.y), max(a.z, a.w)) - 0.28;
@@ -175,7 +176,11 @@ void fragment() {
 
 	// le stagioni a colpo d'occhio: polvere chiara d'estate, terra scura e muschio d'inverno, fiori in primavera
 	c = mix(c, vec3(lumin(c)) * vec3(1.45, 1.22, 0.86), polvere * 0.3 * (b.x + b.w) * smoothstep(0.25, 0.8, n_medio.r));
-	c *= mix(vec3(1.0), vec3(0.64, 0.68, 0.7), terra_umida * (b.x + 0.6 * b.w + 0.45 * b.z));
+	// terra bagnata d'inverno: rosso bruno pieno (virata al grigio spegneva tutta la campagna)
+	c *= mix(vec3(1.0), vec3(0.76, 0.63, 0.55), terra_umida * (b.x + 0.6 * b.w));
+	c *= mix(vec3(1.0), vec3(0.84, 0.8, 0.74), terra_umida * b.z);
+	// lontano i campi d'inverno sono seminati: un velo di verde fresco sull'arato
+	c = mix(c, vec3(0.07, 0.13, 0.022) * (0.7 + 0.7 * n2), terra_umida * fuori * smoothstep(0.3, 0.75, n_medio.g) * b.x * 0.65);
 	c = mix(c, vec3(0.035, 0.085, 0.012) * (0.6 + 1.2 * n2), terra_umida * smoothstep(0.45, 0.72, n_vicino) * (b.x + 0.5 * b.w) * 0.6);
 	if (fiori > 0.01) {
 		vec4 f = texture(rumore, xz / 2.3 + 0.19);
