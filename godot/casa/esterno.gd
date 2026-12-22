@@ -2,10 +2,12 @@ class_name PortaAccesa
 extends Node3D
 ## La casa vista da fuori la sera: l'arco del portale pieno di luce calda, un chiarore
 ## sulla soglia e due lanterne ai lati del portale. La casa lo mette sotto «Fuori» (coordinate del mondo).
-## Sono luci sommate: l'intonaco di notte diventa azzurro e una lampada da sola non si vedrebbe. La luce vera vicino
+## Sono luci sommate: l'intonaco di notte diventa azzurro e una lampada da sola non si vedrebbe. In tutto quattro
+## disegni (chiarori, vetri, cappelli, aloni), non uno per pezzo. La luce vera vicino
 ## alla porta è la lanterna del cielo (luci_festa). Le misure sono quelle di app-sorgenti/nonna-ninetta-3d/case.py.
 
 const ALONE := preload("res://materiali/interni/alone.gdshader")
+const CHIARORE := preload("res://materiali/interni/chiarore.gdshader")
 const CALDO := Color(1.0, 0.64, 0.28)
 ## arco: [centro (x, z) a terra, asse lungo il muro, mezza luce, imposta, freccia, metà spessore, forza]
 const ARCHI := [
@@ -17,40 +19,63 @@ const SOGLIE := [[Vector3(13.0, 0.0, -7.0), 6.0, 5.0, 0.45]]
 const VANO := [Vector3(13.0, 0.0, -7.75), 1.78, 2.6, 1.78, 0.22]
 const LANTERNE := [Vector3(10.62, 2.45, -7.2), Vector3(15.38, 2.45, -7.2)]
 
-var _mat: Array[ShaderMaterial] = []
-var _forze: PackedFloat32Array = []
+var _chiarore: ShaderMaterial  ## arco, vano e soglia
+var _aloni: ShaderMaterial  ## quelli delle due lanterne
 var _vetro: StandardMaterial3D
 var _k := -1.0
 
 
 func _ready() -> void:
 	name = "PortaAccesa"
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for a: Array in ARCHI:
-		_pezzo(_volta(a[0], a[1], a[2], a[3], a[4], a[5]), _alone(a[6], false), Transform3D.IDENTITY)
-	_pezzo(_vano(VANO[0], VANO[1], VANO[2], VANO[3]), _alone(VANO[4], false), Transform3D.IDENTITY)
+		_aggiungi(st, _volta(a[0], a[1], a[2], a[3], a[4], a[5]), Transform3D.IDENTITY, a[6])
+	_aggiungi(st, _vano(VANO[0], VANO[1], VANO[2], VANO[3]), Transform3D.IDENTITY, VANO[4])
 	for s: Array in SOGLIE:
 		var piano := PlaneMesh.new()
 		piano.size = Vector2(s[1], s[2])
 		var c: Vector3 = s[0]
 		c.y = Quote.altezza(c.x, c.z) + 0.16
-		_pezzo(piano, _alone(s[3], false), Transform3D(Basis.IDENTITY, c))
+		_aggiungi(st, piano, Transform3D(Basis.IDENTITY, c), s[3])
+	_chiarore = ShaderMaterial.new()
+	_chiarore.shader = CHIARORE
+	_chiarore.set_shader_parameter("colore", CALDO)
+	_pezzo(st.commit(), _chiarore)
 	_vetro = StandardMaterial3D.new()
 	_vetro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var ferro := StandardMaterial3D.new()
 	ferro.albedo_color = Color(0.06, 0.05, 0.045)
-	for p: Vector3 in LANTERNE:
-		var vetro := BoxMesh.new()
-		vetro.size = Vector3(0.17, 0.26, 0.15)
-		_pezzo(vetro, _vetro, Transform3D(Basis.IDENTITY, p))
-		var cappello := CylinderMesh.new()
-		cappello.top_radius = 0.02
-		cappello.bottom_radius = 0.16
-		cappello.height = 0.1
-		cappello.radial_segments = 4
-		_pezzo(cappello, ferro, Transform3D(Basis(Vector3.UP, PI / 4.0), p + Vector3(0.0, 0.18, 0.0)))
-		var q := QuadMesh.new()
-		q.size = Vector2.ONE
-		_pezzo(q, _alone(1.1, true), Transform3D(Basis.from_scale(Vector3.ONE * 1.3), p + Vector3(0.0, 0.0, 0.06)))
+	var vetri := SurfaceTool.new()
+	var cappelli := SurfaceTool.new()
+	var aloni := MultiMesh.new()
+	aloni.transform_format = MultiMesh.TRANSFORM_3D
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	aloni.mesh = q
+	aloni.instance_count = LANTERNE.size()
+	var vetro := BoxMesh.new()
+	vetro.size = Vector3(0.17, 0.26, 0.15)
+	var cappello := CylinderMesh.new()
+	cappello.top_radius = 0.02
+	cappello.bottom_radius = 0.16
+	cappello.height = 0.1
+	cappello.radial_segments = 4
+	for i in LANTERNE.size():
+		var p: Vector3 = LANTERNE[i]
+		vetri.append_from(vetro, 0, Transform3D(Basis.IDENTITY, p))
+		cappelli.append_from(cappello, 0, Transform3D(Basis(Vector3.UP, PI / 4.0), p + Vector3(0.0, 0.18, 0.0)))
+		aloni.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 1.3), p + Vector3(0.0, 0.0, 0.06)))
+	_pezzo(vetri.commit(), _vetro)
+	_pezzo(cappelli.commit(), ferro)
+	_aloni = ShaderMaterial.new()
+	_aloni.shader = ALONE
+	_aloni.set_shader_parameter("colore", CALDO)
+	var mm := MultiMeshInstance3D.new()
+	mm.multimesh = aloni
+	mm.material_override = _aloni
+	mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mm)
 
 
 func _process(_delta: float) -> void:
@@ -59,26 +84,29 @@ func _process(_delta: float) -> void:
 		return
 	_k = k
 	visible = k > 0.02
-	for i in _mat.size():
-		_mat[i].set_shader_parameter("forza", _forze[i] * k)
+	_chiarore.set_shader_parameter("forza", k)
+	_aloni.set_shader_parameter("forza", 1.1 * k)
 	_vetro.albedo_color = Color(2.2, 1.45, 0.7) * maxf(k, 0.2)
 
 
-func _alone(forza: float, gira: bool) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = ALONE
-	m.set_shader_parameter("colore", CALDO)
-	m.set_shader_parameter("gira", gira)
-	_mat.append(m)
-	_forze.append(forza)
-	return m
+## Un pezzo di luce nella maglia comune, con la sua forza nel colore dei vertici
+static func _aggiungi(st: SurfaceTool, maglia: Mesh, dove: Transform3D, forza: float) -> void:
+	var a := maglia.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var ind: Variant = a[Mesh.ARRAY_INDEX]
+	var quanti: int = v.size() if ind == null or ind.is_empty() else ind.size()
+	for i in quanti:
+		var k: int = i if ind == null or ind.is_empty() else ind[i]
+		st.set_color(Color(forza, 0.0, 0.0))
+		st.set_uv(uv[k])
+		st.add_vertex(dove * v[k])
 
 
-func _pezzo(maglia: Mesh, materiale: Material, dove: Transform3D) -> void:
+func _pezzo(maglia: Mesh, materiale: Material) -> void:
 	var n := MeshInstance3D.new()
 	n.mesh = maglia
 	n.material_override = materiale
-	n.transform = dove
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 

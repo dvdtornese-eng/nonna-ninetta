@@ -21,5 +21,6 @@ void fragment() {
 	// le facce viste di taglio non devono diventare righe
 	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	float taglio = smoothstep(0.08, 0.45, abs(dot(n, VIEW)));
-	ALBEDO = colore * forza * bordo * lungo * venature * vicino * taglio;
+	// COLOR.r: quanto è forte il fascio di questa apertura (stanno tutte in una maglia sola)
+	ALBEDO = colore * forza * COLOR.r * bordo * lungo * venature * vicino * taglio;
 }
