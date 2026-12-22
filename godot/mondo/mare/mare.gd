@@ -1,49 +1,105 @@
 class_name Mare
 extends MeshInstance3D
-## Il mare a sud, fino all'orizzonte: griglia fitta in riva e rada al largo, profondità e schiuma dalla distanza dalla
-## riva (calcolata dalle altezze del terreno), onde e increspature spinte dal vento.
+## Il mare a sud, fino all'orizzonte: griglia fitta in riva e rada al largo, fondale e schiuma dalla mappa della riva,
+## onde e increspature spinte da vento, tempo e stagione. Con lui gli scogli (`Scogli`) e i gozzi alla fonda (`Barche`).
 
+const PIENA := preload("res://mondo/mare/mare.gdshader")
+const LEGGERA := preload("res://mondo/mare/mare_leggera.gdshader")
 const INIZIO_Z := Quote.COSTA_Z - 6.0  ## parte sotto la terra, così non resta un filo vuoto
 const CENTRO_X := 4.0
 const LONTANO := 2600.0
-## La tessitura della riva: celle di mezzo metro attorno al plastico
-const RIVA := Rect2(-72.0, 29.0, 152.0, 60.0)
-const PASSO_RIVA := 0.5
-const DISTANZA_MASSIMA := 32.0  ## metri scritti nel canale rosso
+## stagione → [turchese del basso fondale, blu del largo]
+const TINTE := {
+	&"primavera": [Color("22cfc2"), Color("0a5a96")],
+	&"estate": [Color("25dccb"), Color("0860a6")],
+	&"autunno": [Color("22b6b0"), Color("0c4f82")],
+	&"inverno": [Color("1fb9bd"), Color("094a86")],
+}
+const GRIGIE := [Color("4f9690"), Color("234c60")]  ## col cielo coperto il mare perde il turchese
+const AGITAZIONE := {&"sereno": 0.3, &"nuvoloso": 0.48, &"pioggia": 0.72}
 
 var _mat: ShaderMaterial
 var _scorri := Vector2.ZERO
 var _copiata := {}
+var _forza := -1.0
+var _pioggia := -1.0
+
+@onready var _scogli: ScogliMare = %Scogli
+@onready var _barche: BarcheMare = %Barche
 
 
 func _ready() -> void:
 	_mat = material_override
-	_mat.set_shader_parameter(&"riva", _tessitura_riva())
-	_mat.set_shader_parameter(&"riva_rett", Vector4(RIVA.position.x, RIVA.position.y, 1.0 / RIVA.size.x, 1.0 / RIVA.size.y))
-	_mat.set_shader_parameter(&"costa_z", Quote.COSTA_Z)
-	_mat.set_shader_parameter(&"rumore", RumoreCielo.nubi())
+	var grana := GranaMare.tessitura()
+	_mat.set_shader_parameter(&"riva", load(RivaMare.FILE))
+	var r := RivaMare.RETT
+	_mat.set_shader_parameter(&"riva_rett", Vector4(r.position.x, r.position.y, 1.0 / r.size.x, 1.0 / r.size.y))
+	_mat.set_shader_parameter(&"grana", grana)
 	_mat.set_shader_parameter(&"increspature", RumoreCielo.onde())
+	var sasso := _scogli.material_override as ShaderMaterial
+	sasso.set_shader_parameter(&"grana", grana)
+	sasso.set_shader_parameter(&"mare_y", Quote.MARE_Y)
 	position = Vector3(0, Quote.MARE_Y, 0)
-	_griglia()
-	Preferenze.cambiate.connect(_griglia)
+	var ombre := PackedVector4Array()
+	for b: Array in BarcheMare.BARCHE:
+		var a := deg_to_rad(b[2])
+		ombre.append(Vector4(b[0], b[1], sin(a), cos(a)))
+	_mat.set_shader_parameter(&"barche", ombre)
+	_qualita()
+	Preferenze.cambiate.connect(_qualita)
+	_process(0.0)
 
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	_stato_del_mare(delta)
 	var t := TavolozzaCielo.ora if not TavolozzaCielo.ora.is_empty() else TavolozzaCielo.calcola()
 	if not is_same(t, _copiata):
 		_copiata = t
-		for nome: String in ["zenit", "orizzonte", "orizzonte_sole", "antisole", "sole_dir", "sole_vis", "velatura", "luna_dir", "notte"]:
-			_mat.set_shader_parameter(nome, t[nome])
-		var basso := smoothstep(0.0, 0.35, Ambiente.alto)
-		_mat.set_shader_parameter(&"sole_colore", Color("ff7a30").lerp(Color("fff0d0"), basso))
-		# quanta luce riceve il fondale: cielo più sole
-		var luce: Color = (t.zenit as Color).lerp(t.orizzonte, 0.5) * 0.55 + (t.luce as Color) * float(t.energia) * 0.45
-		_mat.set_shader_parameter(&"luce_acqua", luce)
+		_colori(t)
 	# le increspature scorrono col vento; sommando qui, quando il vento gira non saltano
 	_scorri = (_scorri + Vector2(Ambiente.vento.x, Ambiente.vento.z) * delta * 0.6).posmod(1000.0)
 	_mat.set_shader_parameter(&"scorri", _scorri)
+	_barche._dondola(delta, _forza)
+	var luce := Ambiente.lampade_k
+	var p := _barche.lanterna()
+	_mat.set_shader_parameter(&"lampara", Vector4(p.x, p.y, p.z, luce))
+	(_barche.material_override as ShaderMaterial).set_shader_parameter(&"lampade", luce)
+
+
+## Quanto è mosso e se piove: cambiano piano, sennò a ogni raffica le onde «respirano»
+func _stato_del_mare(delta: float) -> void:
+	var meta: float = AGITAZIONE.get(Ambiente.tempo, 0.3)
+	if Ambiente.stagione == &"inverno":
+		meta += 0.08
+	meta = clampf(meta + (Ambiente.vento_forza - 0.45) * 0.3, 0.0, 1.0)
+	var bagna := 1.0 if Ambiente.tempo == &"pioggia" else 0.0
+	_forza = meta if _forza < 0.0 else lerpf(_forza, meta, minf(1.0, delta * 0.2))
+	_pioggia = bagna if _pioggia < 0.0 else move_toward(_pioggia, bagna, delta / 3.0)
+	_mat.set_shader_parameter(&"forza", _forza)
+	_mat.set_shader_parameter(&"pioggia", _pioggia)
+	(_scogli.material_override as ShaderMaterial).set_shader_parameter(&"forza", _forza)
+
+
+func _colori(t: Dictionary) -> void:
+	for nome: String in ["zenit", "orizzonte", "orizzonte_sole", "antisole", "sole_dir", "sole_vis", "velatura", "luna_dir", "notte"]:
+		_mat.set_shader_parameter(nome, t[nome])
+	var basso := smoothstep(0.0, 0.35, Ambiente.alto)
+	_mat.set_shader_parameter(&"sole_colore", Color("ff7a30").lerp(Color("fff0d0"), basso))
+	# quanta luce riceve l'acqua: cielo più sole
+	var luce: Color = (t.zenit as Color).lerp(t.orizzonte, 0.5) * 0.55 + (t.luce as Color) * float(t.energia) * 0.45
+	_mat.set_shader_parameter(&"luce_acqua", luce)
+	var tinta: Array = TINTE.get(Ambiente.stagione, TINTE[&"estate"])
+	var velo: float = t.velatura
+	_mat.set_shader_parameter(&"acqua_chiara", (tinta[0] as Color).lerp(GRIGIE[0], velo))
+	_mat.set_shader_parameter(&"acqua_fonda", (tinta[1] as Color).lerp(GRIGIE[1], velo))
+
+
+func _qualita() -> void:
+	_mat.shader = LEGGERA if Preferenze.leggera() else PIENA
+	_griglia()
+	_copiata = {}
 
 
 ## Passi che si allargano allontanandosi: `n` celle di partenza larghe `primo`, ognuna `ragione` volte la precedente
@@ -85,38 +141,3 @@ func _griglia() -> void:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dati)
 	mesh = m
-
-
-## Distanza dalla riva (passate «a scacchiera»): terra è dove il terreno sta sopra l'acqua
-func _tessitura_riva() -> ImageTexture:
-	var nx := int(RIVA.size.x / PASSO_RIVA)
-	var nz := int(RIVA.size.y / PASSO_RIVA)
-	var d := PackedFloat32Array()
-	d.resize(nx * nz)
-	for k in nz:
-		for i in nx:
-			var h := Quote.altezza(RIVA.position.x + (i + 0.5) * PASSO_RIVA, RIVA.position.y + (k + 0.5) * PASSO_RIVA)
-			d[k * nx + i] = 0.0 if h > Quote.MARE_Y + 0.15 else 1e6
-	var retta := PASSO_RIVA
-	var diag := PASSO_RIVA * 1.414
-	for verso: int in [1, -1]:
-		for kk in nz:
-			var k := kk if verso > 0 else nz - 1 - kk
-			for ii in nx:
-				var i := ii if verso > 0 else nx - 1 - ii
-				var j := k * nx + i
-				var v := d[j]
-				if ii > 0:
-					v = minf(v, d[j - verso] + retta)
-				if kk > 0:
-					v = minf(v, d[j - verso * nx] + retta)
-					if ii > 0:
-						v = minf(v, d[j - verso * nx - verso] + diag)
-					if ii < nx - 1:
-						v = minf(v, d[j - verso * nx + verso] + diag)
-				d[j] = v
-	var byte := PackedByteArray()
-	byte.resize(nx * nz)
-	for j in nx * nz:
-		byte[j] = int(minf(d[j] / DISTANZA_MASSIMA, 1.0) * 255.0)
-	return ImageTexture.create_from_image(Image.create_from_data(nx, nz, false, Image.FORMAT_L8, byte))

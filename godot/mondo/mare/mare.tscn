@@ -2,12 +2,37 @@
 
 [ext_resource type="Script" path="res://mondo/mare/mare.gd" id="1"]
 [ext_resource type="Shader" path="res://mondo/mare/mare.gdshader" id="2"]
+[ext_resource type="Script" path="res://mondo/mare/scogli.gd" id="3"]
+[ext_resource type="Shader" path="res://mondo/mare/scoglio.gdshader" id="4"]
+[ext_resource type="Script" path="res://mondo/mare/barche.gd" id="5"]
+[ext_resource type="Shader" path="res://mondo/mare/barca.gdshader" id="6"]
 
 [sub_resource type="ShaderMaterial" id="mat"]
 shader = ExtResource("2")
+
+[sub_resource type="ShaderMaterial" id="sasso"]
+shader = ExtResource("4")
+
+[sub_resource type="ShaderMaterial" id="legno"]
+shader = ExtResource("6")
 
 [node name="Mare" type="MeshInstance3D"]
 material_override = SubResource("mat")
 script = ExtResource("1")
 cast_shadow = 0
 custom_aabb = AABB(-2700, -4, 0, 5400, 8, 2700)
+
+[node name="Scogli" type="MeshInstance3D" parent="."]
+unique_name_in_owner = true
+top_level = true
+material_override = SubResource("sasso")
+cast_shadow = 0
+script = ExtResource("3")
+
+[node name="Barche" type="MultiMeshInstance3D" parent="."]
+unique_name_in_owner = true
+top_level = true
+material_override = SubResource("legno")
+cast_shadow = 0
+custom_aabb = AABB(-70, -5, 30, 140, 8, 60)
+script = ExtResource("5")
