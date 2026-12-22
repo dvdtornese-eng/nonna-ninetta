@@ -59,7 +59,7 @@ func prepara() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = goccia
-	mm.instance_count = 130
+	mm.instance_count = 270
 	mm.visible_instance_count = 0
 	_olio = MultiMeshInstance3D.new()
 	_olio.multimesh = mm
@@ -92,7 +92,7 @@ func muovi(p: Vector3) -> void:
 		mm.set_instance_transform(_gocce, Transform3D(Basis.IDENTITY, _ultimo))
 		_gocce += 1
 		mm.visible_instance_count = _gocce
-		avanza(0.5 / 100.0)
+		avanza(0.5 / 250.0)
 
 
 func rilascia() -> void:

@@ -2,7 +2,7 @@ extends GutTest
 ## Le mani in cucina senza schermo: ogni gesto finisce (col dito finto della tastiera), si può lasciare e
 ## `finito` si chiama una volta sola.
 
-const AZIONI := ["knead", "cut", "stir", "pour", "water", "sprinkle", "roll", "shape", "plate"]
+const AZIONI := ["knead", "cut", "stir", "pour", "water", "sprinkle", "roll", "shape", "plate", "oven", "fry", "pick", "taste"]
 const PASSO_S := 0.05
 
 var _mani: CucinaMani
@@ -38,7 +38,7 @@ func _fino_alla_fine(secondi: float) -> float:
 func test_si_puo_solo_nei_passi_adatti() -> void:
 	for a: String in AZIONI + ["stir"]:
 		assert_true(CucinaMani.si_puo({"azione": a}), a)
-	for a: String in ["wait", "oven", "pick", "fry", "taste", ""]:
+	for a: String in ["wait", ""]:
 		assert_false(CucinaMani.si_puo({"azione": a}), a)
 	assert_false(CucinaMani.si_puo({}))
 
@@ -103,3 +103,26 @@ func test_il_dito_cade_dove_si_tocca_anche_col_lavoro_girato() -> void:
 	cam.make_current()
 	var punto := Vector3(0.05, g.piano, -0.03)
 	assert_almost_eq(_mani._sul_piano(cam.unproject_position(g.to_global(punto))), punto, Vector3.ONE * 0.002)
+
+
+## Quanto dito serve col movimento normale (circa 0,2 m al secondo): né un lampo né una noia
+func test_ogni_gesto_ha_la_sua_durata() -> void:
+	for azione: String in AZIONI:
+		if azione in ["pour", "water", "sprinkle"]:
+			continue  # si tiene premuto: conta il tempo, non la strada
+		_comincia(azione)
+		var g := _mani.gesto
+		var strada := 0.0
+		var t := 0.0
+		_mani.tasto(true)
+		var prima := g.dito
+		while _mani.gesto == g and g.fatto < 1.0 and t < 60.0:
+			_mani._process(PASSO_S)
+			g.call(&"_process", PASSO_S)
+			strada += Vector2(g.dito.x - prima.x, g.dito.z - prima.z).length()
+			prima = g.dito
+			t += PASSO_S
+		print("GESTO %s: %.2f m di dito finto, %.1f s col tasto" % [azione, strada, t])
+		assert_between(strada, 1.0, 5.0, "%s: metri di dito" % azione)
+		_mani.lascia()
+		await get_tree().process_frame

@@ -27,7 +27,7 @@ float quota(vec2 p) {
 	float am = atan(mestolo.y, mestolo.x);
 	float dietro = mod((am - atan(p.y, p.x)) * verso, TAU);
 	float anello = exp(-pow((length(p) - length(mestolo)) * 42.0, 2.0));
-	float scia = -0.008 * anello * exp(-dietro * 0.9) * mosso;
+	float scia = -mix(0.006, 0.014, addensato) * anello * exp(-dietro * 0.9) * mosso;
 	float bordo = smoothstep(raggio, raggio * 0.4, length(p));
 	return (onda + scia + sin(p.x * 70.0 + TIME * 2.0) * sin(p.y * 80.0 - TIME * 1.6) * 0.0008) * bordo;
 }
@@ -50,6 +50,7 @@ void fragment() {
 	// pezzetti che girano col sugo
 	c = mix(c, chiaro * 1.2, smoothstep(0.82, 0.9, rumore(g * 55.0 + 9.0)));
 	c *= mix(1.0, 0.62, smoothstep(0.82, 1.0, r));
+	c *= mix(1.0, 0.7, addensato);
 	ALBEDO = c;
 	ROUGHNESS = mix(0.14, 0.34, addensato);
 	SPECULAR = 0.45;

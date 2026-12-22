@@ -48,9 +48,9 @@ func muovi(p: Vector3) -> void:
 	super(p)
 	if not premuto or Vector2(p.x, p.z).length() > RAGGIO * 1.6:
 		return
-	_spinta = (_spinta + d * 14.0).limit_length(1.0)
+	_spinta = (_spinta + d * 20.0).limit_length(1.0)
 	_lavoro += d.length()
-	avanza(d.length() / 2.0)
+	avanza(d.length() / 2.8)
 	if _lavoro > 0.22:
 		_lavoro = 0.0
 		_sbuffo(p)
@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 	var sopra := premuto and Vector2(dito.x, dito.z).length() < RAGGIO * 1.5
 	_premi = lerpf(_premi, 1.0 if sopra else 0.0, k)
 	_verso = _verso.lerp(Vector2(dito.x, dito.z) if sopra else _verso, k)
-	_spinta = _spinta.lerp(Vector2.ZERO, 1.0 - exp(-delta * 3.5))
+	_spinta = _spinta.lerp(Vector2.ZERO, 1.0 - exp(-delta * 2.2))
 	_mat.set_shader_parameter(&"premi", _premi)
 	_mat.set_shader_parameter(&"dito", _verso)
 	_mat.set_shader_parameter(&"spinta", _spinta)
