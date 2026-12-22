@@ -129,3 +129,18 @@ func test_ogni_gesto_ha_la_sua_durata() -> void:
 		assert_between(strada, 1.0, 5.0, "%s: metri di dito" % azione)
 		_mani.lascia()
 		await get_tree().process_frame
+
+
+## Il gesto la porta al piano di lavoro: finito o lasciato, torna dove il passo la voleva (l'ammollo è al pozzo)
+func test_finito_il_gesto_la_nonna_torna_al_posto_del_passo() -> void:
+	var casa: Node = (load("res://casa/casa.tscn") as PackedScene).instantiate()
+	add_child_autofree(casa)
+	var nonna: Nonna = (load("res://nonna/nonna.tscn") as PackedScene).instantiate()
+	add_child_autofree(nonna)
+	nonna.set_process(false)
+	nonna.giro(false)
+	nonna.salta(&"pozzo", &"water")
+	_comincia("water")
+	assert_eq(nonna.luogo, &"tavola", "per il gesto va al piano di lavoro")
+	_mani.lascia()
+	assert_eq(nonna.luogo, &"pozzo", "poi torna al pozzo")

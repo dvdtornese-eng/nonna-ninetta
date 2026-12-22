@@ -59,6 +59,8 @@ var _chiude := -1.0
 var _libero := Rect2()
 var _campo := CAMPO
 var _posto: StringName = &""  ## il posto della cucina vera in uso
+var _da_luogo: StringName = &""  ## dove stava la nonna per questo passo, per riportarcela
+var _da_atto: StringName = &""
 var _spenti: Array[Node3D] = []  ## gli oggetti del lavoro della nonna, tolti durante il gesto
 
 
@@ -93,6 +95,7 @@ func _exit_tree() -> void:
 	# alla chiusura del gioco non si rimette a posto l'interfaccia: se ne sta andando anche lei
 	_stato_pannello = &""
 	_finito = Callable()
+	_da_luogo = &""
 	lascia()
 	if attiva == self:
 		attiva = null
@@ -105,6 +108,7 @@ func _ready() -> void:
 	Eventi.vista_cambiata.connect(func(v: StringName, _s: String) -> void:
 		if gesto and v != &"cucina":
 			_stato_pannello = &""  # la vista nuova si tiene il pannello com'è
+			_da_luogo = &""  # e decide lei dove va la nonna
 			lascia())
 
 
@@ -127,6 +131,8 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	gesto.ingredienti = contesto[1]
 	gesto.calmo = Preferenze.calmo()
 	add_child(gesto)
+	_da_luogo = Gioco.nonna.luogo if Gioco.nonna else &""
+	_da_atto = azione
 	_posto = _vai_in_cucina(quale_gesto[1])
 	gesto.in_casa = _posto != &""
 	if gesto.in_casa:
@@ -226,6 +232,9 @@ func lascia() -> void:
 		if is_instance_valid(n):
 			n.visible = true
 	_spenti.clear()
+	# il gesto l'ha portata al piano di lavoro: se il passo la voleva altrove (al pozzo, nell'orto), ci torna
+	if _posto != &"" and _da_luogo != &"" and Gioco.nonna and Gioco.nonna.luogo != _da_luogo:
+		Gioco.nonna.salta(_da_luogo, _da_atto)
 	if RenderingServer.frame_pre_draw.is_connected(_zittisci_disegno):
 		RenderingServer.frame_pre_draw.disconnect(_zittisci_disegno)
 	_mostra_fumetto(true)
