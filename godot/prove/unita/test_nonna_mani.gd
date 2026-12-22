@@ -19,6 +19,7 @@ const PRESE := [
 	[&"dispensa", &"touch", &"Dispensa", "og_barattolo", 2.2, 10.6],
 	[&"dispensa", &"touch", &"Dispensa", "og_coperchio", 4.2, 9.0],
 	[&"uliveto", &"pick", &"Uliveto", "og_ramo", 2.0, 10.8],
+	[&"focolare", &"wood", &"Legna", "og_legnetto", 2.3, 4.2],
 ]
 
 var nonna: Nonna
@@ -214,3 +215,31 @@ func test_reazioni_varie_al_tocco() -> void:
 		gut.p("    %s: %s" % [caso[0], scelti])
 		assert_gt(scelti.size(), 2, "almeno tre reazioni diverse")
 	assert_eq(nonna._saluto.reazione("Eh, che c'è? Mi hai fatto spaventare!"), &"Spavento", "la frase chiede il suo gesto")
+
+
+func test_i_due_lavori_di_focolare_e_orto() -> void:
+	var visti: Array[StringName] = []
+	var segni: Array[StringName] = []
+	var su := func(nome: StringName, _p: Vector3) -> void:
+		if nome == &"legna" or nome == &"semina":
+			segni.append(nome)
+	Eventi.gesto.connect(su)
+	for caso: Array in [[&"focolare", &"wood", &"Legna"], [&"orto", &"sow", &"Semina"]]:
+		nonna.salta(caso[0], caso[1])
+		_passi(nonna._anim.durata(caso[2]))
+		visti.append(nonna.clip_corrente())
+		assert_not_null(nonna.gesti._dato("libera", null), "%s: ha i suoi intervalli a mani libere" % caso[2])
+		nonna.vai_a(&"pozzo", &"water")
+		var s := 0.0
+		while not nonna.in_cammino and s < 12.0:
+			nonna.passo_mondo(DT)
+			s += DT
+		assert_lt(s, 4.3, "%s: quando la si chiama parte presto" % caso[2])
+	Eventi.gesto.disconnect(su)
+	assert_eq(visti, [&"Legna", &"Semina"] as Array[StringName])
+	assert_has(segni, &"legna")
+	assert_eq(segni.count(&"semina"), 3, "tre manciate di semi")
+	var atti: Array[StringName] = []
+	for i in 4:
+		atti.append(nonna._giro.atto_di(&"orto"))
+	assert_eq(atti, [&"pick", &"sow", &"pick", &"sow"] as Array[StringName], "nel giro i lavori si alternano")

@@ -18,8 +18,11 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 ## Eventi.gesto emessi
 `secchio_giu` `tonfo` `secchio_su` `versa_acqua` `versa_fine` (pozzo) · `versa_vino` `versa_fine` (cantina) ·
 `zappa` `cesto` (orto) · `mescola` `soffia` `vapore` (focolare) · `impasta` `farina` (tavola; `farina` anche da `rifai()`) ·
-`bicchiere` `piatto` (sala) · `forno_apre` `vapore` `forno_chiude` (forno) · `taglio` (tagliere) · `barattolo` `posa` (dispensa) · `olive` (uliveto) · `posa` (servire il piatto) · `passo_ghiaia`.
-Non emessi: `legna`, `semina` (nessuna clip ha quel momento).
+`bicchiere` `piatto` (sala) · `forno_apre` `vapore` `forno_chiude` (forno) · `taglio` (tagliere) · `barattolo` `posa` (dispensa) · `olive` (uliveto) · `posa` (servire il piatto) · `passo_ghiaia` · `legna` (focolare) · `semina` (orto).
+
+## Due lavori nello stesso luogo
+Focolare: `Focolare` e `Legna` (atto `wood`). Orto: `Orto` e `Semina` (atto `sow`). Il secondo sta in `luoghi.GESTO_ALTRO`,
+nel giro si alterna col primo e i suoi dati di scena hanno il nome in coda (`libera_Legna`, `mira_Legna`…).
 
 ## Per chi si collega
 - Cucina: `Gioco.nonna.vai_a/salta(luogo)`, poi `Gioco.nonna.guarda_mani(punto)` (si fa di lato, osserva, approva col capo) e `Gioco.camera.mani(trasformazione, campo, durata)`; `Gioco.camera.lascia_mani()` libera tutti e due.
@@ -32,7 +35,7 @@ Non emessi: `legna`, `semina` (nessuna clip ha quel momento).
 
 ## Gesti solo di Godot
 `Dispensa`, `Uliveto`, `Porta` (solo braccia), `Serve` in `app-sorgenti/nonna-ninetta-3d/animazioni/scene_nuove.py`; `Dice1-3`,
-`Ride`, `Spavento`, `Vieni` (e le versioni di tutto il corpo con la `T`) in `scene_parole.py`. Dopo ogni riconversione della
+`Ride`, `Spavento`, `Vieni` (e le versioni di tutto il corpo con la `T`) in `scene_parole.py`; `Legna` e `Semina` in `scene_lavori.py`. Dopo ogni riconversione della
 nonna si lancia `python aggiungi_godot.py` (bastano numpy e scipy, non serve Blender; per node i pacchetti `@gltf-transform`,
 `meshoptimizer` e `sharp` in `GLTF_LIB`): lavora su una copia, il GLB del gioco three.js non cambia. Il risultato è identico
 byte per byte se le scene non cambiano: dopo un'unione con conflitto sul GLB basta rilanciarlo. In qualità piena le immagini vengono da `nonna-ninetta-hd` (2048).
@@ -42,6 +45,7 @@ Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo
 - Al tocco: a turno mano alzata, risata, «vieni», spavento (la frase di `dialoghi.tocco` può chiedere il suo); con le mani
   occupate resta il `Cenno`.
 - Gli `og_*` restano dove li ha lasciati se se ne va a mani libere (`oggetti.resta`); dietro un salto tornano al loro posto.
+- Gli oggetti ridotti a niente non si disegnano (`oggetti.sfoltisci`): in cucina piena 154 chiamate, leggera 145.
 - Il piatto cresce mentre alza le braccia, resta in tavola finché lei è vicina (4,5 m) e si sparecchia fuori vista.
 - Le prese si misurano in `prove/unita/test_nonna_mani.gd`: al più 4,2 cm dal centro di un'articolazione alla superficie.
 

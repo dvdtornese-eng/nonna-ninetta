@@ -27,6 +27,8 @@ const MOMENTI := {
 	&"Dispensa": [[2.3, &"barattolo", "og_barattolo"], [10.55, &"posa", "og_barattolo"]],
 	&"Uliveto": [[4.4, &"olive", "og_cesta_u"], [6.4, &"olive", "og_cesta_u"], [8.4, &"olive", "og_cesta_u"], [10.4, &"olive", "og_cesta_u"]],
 	&"Serve": [[2.45, &"posa", "mano_d"]],
+	&"Legna": [[4.15, &"legna", "og_legnetto"]],
+	&"Semina": [[1.7, &"semina", "mano_d"], [3.9, &"semina", "mano_d"], [6.1, &"semina", "mano_d"]],
 }
 
 var gruppi: Dictionary = {}  ## luogo → Node3D
@@ -96,6 +98,12 @@ func nascondi(luogo: StringName) -> void:
 	mostra(_dentro)
 
 
+## Il nome di un dato nella scena: il secondo lavoro di un luogo lo ha con la clip in coda (libera_Legna)
+static func chiave(luogo: StringName, clip: StringName, nome: String) -> String:
+	var altro: Array = Luoghi.GESTO_ALTRO.get(luogo, [])
+	return "%s_%s" % [nome, clip] if not altro.is_empty() and altro[0] == clip else nome
+
+
 ## Se se ne va a mani libere, le cose restano dove le ha messe (la cicoria nel cesto): senza, il miscelatore le
 ## riporterebbe al posto di partenza sotto gli occhi di chi guarda. Quando torna al lavoro sfumano verso la clip.
 ## Va chiamata dopo il miscelatore, a ogni fotogramma.
@@ -105,30 +113,43 @@ func resta(anim: RefCounted) -> void:
 			continue
 		var clip: StringName = Luoghi.GESTO[k][0]
 		var w: float = anim.peso(clip)
-		if w >= 1.0:
-			if not _lasciati.has(clip):
-				_lasciati[clip] = {"t": 0.0, "pose": {}}
-			_lasciati[clip].t = anim.voce().t
+		var altro: StringName = Luoghi.GESTO_ALTRO[k][0] if Luoghi.GESTO_ALTRO.has(k) else &""
+		if altro != &"":
+			w += anim.peso(altro)
+		if w >= 0.999:
+			if not _lasciati.has(k):
+				_lasciati[k] = {"clip": clip, "t": 0.0, "pose": {}}
+			var voce: Dictionary = anim.voce()
+			_lasciati[k].clip = voce.nome
+			_lasciati[k].t = voce.t
 			for n: Node3D in _figli[k]:
-				_lasciati[clip].pose[n] = [n.position, n.quaternion, n.scale]
-		elif _lasciati.has(clip):
-			if not _a_mani_libere(k, _lasciati[clip].t):
-				_lasciati.erase(clip)  # le aveva in mano (guarda le mani di chi gioca): tornano al loro posto
+				_lasciati[k].pose[n] = [n.position, n.quaternion, n.scale]
+		elif _lasciati.has(k):
+			if not _a_mani_libere(k, _lasciati[k].clip, _lasciati[k].t):
+				_lasciati.erase(k)  # le aveva in mano (guarda le mani di chi gioca): tornano al loro posto
 				continue
 			# il miscelatore ha scritto «riposo → clip» pesato w: si aggiunge lo scarto lasciato, pesato 1 − w
-			for n: Node3D in _lasciati[clip].pose:
-				var p: Array = _lasciati[clip].pose[n]
+			for n: Node3D in _lasciati[k].pose:
+				var p: Array = _lasciati[k].pose[n]
 				var r: Array = _riposo[n]
 				n.position += ((p[0] as Vector3) - (r[0] as Vector3)) * (1.0 - w)
 				n.quaternion = Quaternion.IDENTITY.slerp((p[1] as Quaternion) * (r[1] as Quaternion).inverse(), 1.0 - w) * n.quaternion
 				n.scale += ((p[2] as Vector3) - (r[2] as Vector3)) * (1.0 - w)
 
 
-func _a_mani_libere(luogo: StringName, t: float) -> bool:
-	for x: Array in dato(luogo, "libera", []):
+func _a_mani_libere(luogo: StringName, clip: StringName, t: float) -> bool:
+	for x: Array in dato(luogo, chiave(luogo, clip, "libera"), []):
 		if t >= x[0] - 0.1 and t <= x[1] + 0.1:
 			return true
 	return false
+
+
+## Ciò che è ridotto a niente (la cicoria non ancora colta, il filo di vino chiuso) non si disegna: una chiamata in meno.
+## Il legnetto a riposo sta dentro quello uguale della catasta. Il piatto lo nasconde e lo mostra «piatto.gd».
+func sfoltisci() -> void:
+	for n: Node3D in _riposo:
+		if n is MeshInstance3D and n.name != &"og_piatto":
+			n.visible = n.scale.x > 0.004 and (n.name != &"og_legnetto" or not n.position.is_equal_approx(_riposo[n][0]))
 
 
 ## Dietro un salto tutto torna com'era

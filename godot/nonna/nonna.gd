@@ -539,6 +539,7 @@ func _posa(dt: float) -> void:
 	_anim.applica()
 	_oggetti.resta(_anim)
 	_oggetti.riponi(_anim.peso(&"Forno"))
+	_oggetti.sfoltisci()
 	if _forzata.is_empty():
 		if not Preferenze.calmo():
 			_respiro.applica(dt, not _cammino.occupata() and gesti.qui() == &"")
