@@ -5,6 +5,8 @@ extends VBoxContainer
 
 const STORICO_MASSIMO := 200.0  ## punti di altezza dello storico
 const QUOTA_SCHERMO := 0.34  ## con lo schermo basso lo storico ne prende al massimo questa parte
+const STORICO_MINIMO := 44.0  ## punti: meno di due righe non servono a niente
+const SOPRA_IL_PANNELLO := 58.0  ## punti della barra in alto
 const MESSAGGI_TENUTI := 20
 const LUNGHEZZA := 400  ## caratteri, come accetta chiedi.php
 
@@ -33,6 +35,7 @@ func _ready() -> void:
 	riga.add_child(_manda)
 	add_child(riga)
 	custom_minimum_size.y = riga.get_combined_minimum_size().y
+	get_viewport().size_changed.connect(_schermo_cambiato)
 
 
 func _fai_storico() -> void:
@@ -62,8 +65,29 @@ func _mostra_storico(si: bool) -> void:
 		_in_fondo()
 
 
+## Telefono girato: lo storico non ci sta; come nel gioco di prima la risposta si legge nel fumetto
+func _girato() -> bool:
+	return Misure.corto(get_viewport_rect().size)
+
+
+func _schermo_cambiato() -> void:
+	_apri_storico.visible = _messaggi.get_child_count() > 0 and not _girato()
+	if _girato():
+		_mostra_storico(false)
+	elif _riquadro.visible:
+		_misura_storico()
+
+
+## Lo storico non deve spingere il campo fuori dallo schermo: prende solo quello che il resto del pannello lascia
 func _misura_storico() -> void:
-	var tetto := minf(STORICO_MASSIMO, get_viewport_rect().size.y * QUOTA_SCHERMO)
+	var alto := get_viewport_rect().size.y
+	var tetto := minf(STORICO_MASSIMO, alto * QUOTA_SCHERMO)
+	var p := get_parent()
+	while p and not p is Pannello:
+		p = p.get_parent()
+	if p and _riquadro.visible:
+		var resto := (p as Pannello).get_combined_minimum_size().y - _scorre.get_combined_minimum_size().y
+		tetto = clampf(alto - SOPRA_IL_PANNELLO - resto, STORICO_MINIMO, tetto)
 	_scorre.custom_minimum_size.y = minf(_messaggi.get_combined_minimum_size().y, tetto)
 
 
@@ -96,12 +120,16 @@ func chiedi() -> void:
 		Gioco.nonna.attivita()
 		Gioco.nonna.vai_stato(&"Interazione", "domanda")
 		Gioco.nonna.pensa()
-	_apri_storico.visible = true
+	var girato := _girato()
+	_apri_storico.visible = not girato
 	var domanda := Pezzi.testo("Tu: " + q, &"Muto")
 	_messaggio(domanda)
 	var attesa := Pezzi.testo("Fammi pensare…", &"Mano")
 	_messaggio(attesa)
-	_mostra_storico(true)
+	if girato:
+		_chiudi_girato()
+	else:
+		_mostra_storico(true)
 	var slug := "" if not Gioco.interfaccia or Gioco.interfaccia.vista() in [&"casa", &"archivio"] else Ricettario.aperta
 	var r := await Ricettario.chiedi(q, slug)
 	if not is_inside_tree():
@@ -130,6 +158,14 @@ func _risposta(r: Dictionary) -> void:
 	_messaggio(c)
 	ViaRicette.nonna_dice(str(r.testo), {"stato": &"Interazione", "perche": "risposta IA" if r.ia else "domanda senza IA", "ia": r.ia})
 	Ponte.annuncia(("Risposta scritta dall'IA. " if r.ia else "") + str(r.testo))
+
+
+## Spedita la domanda con il telefono girato il campo si richiude e si vede la nonna
+func _chiudi_girato() -> void:
+	_mostra_storico(false)
+	var ui: Variant = Gioco.interfaccia
+	if ui and ui.get("pannello") and ui.pannello.chat_aperta_girato():
+		ui.pannello.chiudi_chat()
 
 
 ## Una risposta lunga si legge dall'inizio: si scorre alla domanda, non in fondo

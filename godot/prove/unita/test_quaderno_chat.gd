@@ -255,3 +255,46 @@ func test_chat_risposta_lunga_si_legge_dall_inizio() -> void:
 	var domande: Array = c._messaggi.get_children().filter(func(n: Node) -> bool: return n is Label)
 	var ultima: Label = domande[-1]
 	assert_almost_eq(float(c._scorre.scroll_vertical), minf(ultima.position.y, c._messaggi.size.y - c._scorre.size.y), 2.0)
+
+
+## Telefono girato e tastiera che stringe la pagina: il campo non deve mai uscire dallo schermo
+func test_chat_il_campo_resta_sullo_schermo() -> void:
+	_con_ricette()
+	var movimento := str(Preferenze.scelte.movimento)
+	Preferenze.scelte.movimento = "ridotto"
+	var prima: Variant = Gioco.interfaccia
+	for misura: Vector2i in [Vector2i(844, 390), Vector2i(390, 460), Vector2i(320, 568), Vector2i(390, 844)]:
+		Memoria.togli(Pannello.CHIAVE_STATO)
+		var finestra := SubViewport.new()
+		finestra.size = misura
+		add_child_autofree(finestra)
+		var ui: Control = (load("res://ui/interfaccia.tscn") as PackedScene).instantiate()
+		finestra.add_child(ui)
+		ui.apri(&"ricetta", "frisa")
+		var corto := Misure.corto(Vector2(misura))
+		if not corto:
+			ui.pannello.metti_stato(&"pieno", true, false)
+		await wait_physics_frames(3)
+		var chat: VBoxContainer = ui.pannello.chat
+		if corto:
+			ui.pannello._apri_chat()
+			await wait_physics_frames(2)
+		chat._campo.text = "che ingredienti servono e quanto ci vuole in tutto per ciceri e tria?"
+		chat.chiedi()
+		await wait_physics_frames(6)
+		if corto:
+			assert_false(chat.is_visible_in_tree(), "girato il telefono la chat si richiude e si legge il fumetto")
+			ui.pannello._apri_chat()
+			await wait_physics_frames(3)
+			assert_false(chat._riquadro.visible, "girato non c'è posto per lo storico")
+			assert_false(chat._apri_storico.visible)
+		else:
+			assert_true(chat._riquadro.visible, "%s: lo storico si vede" % misura)
+			assert_gt(chat._scorre.size.y, 40.0, "%s" % misura)
+		var campo: Rect2 = chat._campo.get_global_rect()
+		assert_true(Rect2(Vector2.ZERO, misura).grow(0.5).encloses(campo), "%s: campo %s" % [misura, campo])
+		ui.queue_free()
+		await wait_physics_frames(2)
+	Gioco.interfaccia = prima
+	Preferenze.scelte.movimento = movimento
+	Memoria.togli(Pannello.CHIAVE_STATO)
