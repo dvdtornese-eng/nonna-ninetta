@@ -10,8 +10,8 @@ const IMPOSTORE := preload("res://materiali/vegetazione/impostore.gdshader")
 const OMBRA := preload("res://materiali/vegetazione/ombra.gdshader")
 const ALTO := 1.5 ## m: il punto dell'albero da cui si misura la distanza (lo stesso negli shader)
 
-var vicino := Vector2(13.0, 16.0) ## fascia modello intero → leggero, m
-var medio := Vector2(32.0, 38.0) ## fascia modello → impostore, m
+var vicino := Vector2(11.0, 14.0) ## fascia modello intero → leggero, m
+var medio := Vector2(30.0, 36.0) ## fascia modello → impostore, m
 var pale := Vector2(15.0, 19.0) ## fascia fico d'India intero → semplificato, m
 var _tipi: Array[Dictionary] = []
 var _materiali: Array[ShaderMaterial] = []
@@ -21,43 +21,33 @@ var _guarda := Vector3.ZERO
 var _attesa := 0.0
 
 
-## `parti`: [[maglia, ombra: bool, maglia lontana (facoltativa)]], `dove`: le trasformazioni di tutte le piante del tipo
-func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: bool) -> void:
-	var ulivo := tipo.begins_with("ulivo")
-	var fascia_vicina := vicino if ulivo else pale
+## Ulivi vicini: il modello intero, ognuno dei tre con la sua forma. `parti`: [maglia del tronco, maglia delle foglie]
+func ulivi_vicini(parti: Array, dove: Array[Transform3D]) -> void:
+	var lista := _lista(dove.size(), 0.0, vicino.y)
+	for mesh: Mesh in parti:
+		lista.nodi.append(_nodo(mesh, Vector2(-2, -1), vicino, lista.mm_n, false))
+	_tipi.append({"dove": dove, "liste": [lista]})
+
+
+## Gli ulivi oltre la fascia vicina hanno una forma sola (la prima: ognuno è già girato e grande a modo suo),
+## così la campagna intera costa tre chiamate invece di nove: modello leggero a media distanza, impostore lontano
+func ulivi_lontani(tipo: String, parti: Array, dove: Array[Transform3D], leggera: bool) -> void:
 	var t := {"dove": dove, "liste": []}
 	var centro := AABB()
 	for i in parti.size():
-		var scatola: AABB = (parti[i][0] as Mesh).get_aabb()
+		var scatola: AABB = (parti[i] as Mesh).get_aabb()
 		centro = scatola if i == 0 else centro.merge(scatola)
 	var c := centro.get_center()
 	var raggio := 0.0
-	for p: Array in parti:
-		for v: Vector3 in (p[0] as Mesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+	for mesh: Mesh in parti:
+		for v: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			raggio = maxf(raggio, v.distance_to(c))
-	# livello vicino
-	var lista := _lista(dove.size(), 0.0, fascia_vicina.y)
-	for p: Array in parti:
-		lista.nodi.append(_nodo(p[0], Vector2(-2, -1), fascia_vicina, lista.mm_n, false))
-	t.liste.append(lista)
-	# livello di mezzo
-	if ulivo:
-		var m := _lista(dove.size(), vicino.x, medio.y)
-		for p: Array in parti:
-			var foglie: bool = (p[0].surface_get_material(0) as Material).resource_name == "foglie"
-			var leggero: Mesh = G.sfoltisci(p[0], 2, 1.38) if foglie else G.semplifica(p[0], 0.13)
-			m.nodi.append(_nodo(leggero, vicino, medio, m.mm_n, false))
-		t.liste.append(m)
-	# il fico d'India lontano è la stessa pianta semplificata: stessa forma e stesso colore da vicino e da lontano
-	if not ulivo:
-		var semplici := _lista(dove.size(), pale.x, 1e9)
-		for p: Array in parti:
-			var lontana: Mesh = p[2] if p.size() > 2 else G.semplifica(p[0], 0.16)
-			semplici.nodi.append(_nodo(lontana, pale, Vector2(1e5, 1e5 + 1.0), semplici.mm_n, false))
-		t.liste.append(semplici)
-		_tipi.append(t)
-		return
-	# impostore (solo ulivi)
+	var m := _lista(dove.size(), vicino.x, medio.y)
+	for mesh: Mesh in parti:
+		var foglie: bool = mesh.surface_get_material(0).resource_name == "foglie"
+		var leggero: Mesh = G.sfoltisci(mesh, 2, 1.38) if foglie else G.semplifica(mesh, 0.13)
+		m.nodi.append(_nodo(leggero, vicino, medio, m.mm_n, false))
+	t.liste.append(m)
 	var lontano := _lista(dove.size(), medio.x, 1e9)
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
@@ -83,6 +73,15 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 	lontano.nodi.append(_nodo(q, Vector2.ZERO, Vector2.ZERO, lontano.mm_n, false))
 	t.liste.append(lontano)
 	_tipi.append(t)
+
+
+## Fichi d'India: intero vicino, semplificato lontano (stessa forma e stesso colore, così non si vede il cambio)
+func fichi(intera: Mesh, lontana: Mesh, dove: Array[Transform3D]) -> void:
+	var lista := _lista(dove.size(), 0.0, pale.y)
+	lista.nodi.append(_nodo(intera, Vector2(-2, -1), pale, lista.mm_n, false))
+	var semplici := _lista(dove.size(), pale.x, 1e9)
+	semplici.nodi.append(_nodo(lontana, pale, Vector2(1e5, 1e5 + 1.0), semplici.mm_n, false))
+	_tipi.append({"dove": dove, "liste": [lista, semplici]})
 
 
 ## La chioma che fa solo ombra, agli ulivi vicini: con due fette di ombra ogni triangolo si paga tre volte, perciò
