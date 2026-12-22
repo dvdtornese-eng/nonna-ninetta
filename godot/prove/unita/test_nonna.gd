@@ -216,3 +216,33 @@ func test_nessuno_scatto_nei_saluti() -> void:
 		gut.p("%s a %.1f s: %s, salto %.1f mm" % [quando[0], quando[2], scelto, peggio * 1000.0])
 		assert_ne(scelto, &"", "saluta")
 		assert_lte(peggio, 0.06, "%s: saluto senza scatti" % scelto)
+
+
+func test_movimento_ridotto() -> void:
+	var prima: String = Preferenze.scelte.movimento
+	Preferenze.scelte.movimento = "ridotto"
+	nonna.giro(true)
+	nonna.vai_a(&"orto", &"pick")
+	assert_false(nonna.in_cammino, "col movimento ridotto compare subito là")
+	assert_eq(nonna.luogo, &"orto")
+	Preferenze.scelte.movimento = prima
+
+
+func test_camera_tocco_pannello_e_limiti() -> void:
+	var camera: CameraNonna = (load("res://camera/camera.tscn") as PackedScene).instantiate()
+	add_child(camera)
+	camera.set_process(false)
+	var misura := camera.get_viewport().get_visible_rect().size
+	for riquadro: Rect2 in [Rect2(), Rect2(0, 0, misura.x, misura.y * 0.55), Rect2(0, 0, misura.x * 0.65, misura.y)]:
+		camera.inquadra_libero(riquadro)
+		camera.salta_dietro()
+		var petto := camera.unproject_position(nonna.global_position + Vector3(0, 1.0, 0))
+		assert_true(camera.tocca_nonna(petto), "il tocco sul petto vale col riquadro %s" % riquadro)
+		assert_false(camera.tocca_nonna(petto + Vector2(misura.x * 0.4, 0)), "lontano da lei no")
+	for i in 40:
+		var rotella := InputEventMouseButton.new()
+		rotella.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		rotella.pressed = true
+		camera._unhandled_input(rotella)
+	assert_almost_eq(camera.zoom, CameraNonna.ZOOM.y, 0.001)
+	camera.free()
