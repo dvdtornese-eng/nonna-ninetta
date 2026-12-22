@@ -25,9 +25,6 @@ const DOPPIO_S := 0.32
 const RAGGIO_NONNA := 0.3
 const DITO_PUNTI := 22.0  ## sul telefono la nonna è piccola: vale anche il tocco che le passa accanto
 
-var _prova := Vector3.ZERO
-func prova_off(x: float, y: float, z: float) -> void:
-	_prova = Vector3(x, y, z)
 var imbardata := 0.0
 var alzo := 0.0
 var zoom := 1.0
@@ -37,6 +34,7 @@ var _sguarda := Vector3(0, 1.4, 0)
 var _alza := 0.0  ## quanto sta più in alto del solito per vederle le gambe oltre un muretto
 var _fissa := false
 var _entrata := 0.0
+var _senza_entrata := false  ## si è già aperta una ricetta: niente discesa dall'alto
 var _da_saltare := false  ## passata la porta: si riposiziona al primo fotogramma, quando lei è già di là
 var _libero := Rect2()
 var _campo := CAMPO_LARGO
@@ -74,6 +72,10 @@ func _ready() -> void:
 	current = true
 	_pos = position
 	Eventi.mondo_pronto.connect(_entra)
+	Eventi.passo_ricetta.connect(func(_s: String, _i: int, _p: Dictionary) -> void: _chiudi_entrata())
+	Eventi.vista_cambiata.connect(func(v: StringName, _s: String) -> void:
+		if v in [&"ricetta", &"cucina"]:
+			_chiudi_entrata())
 	Eventi.dentro_fuori.connect(func(_d: bool) -> void: _da_saltare = true)
 	get_viewport().size_changed.connect(_misura)
 	_misura()
@@ -104,11 +106,18 @@ func _proietta() -> void:
 
 func _entra() -> void:
 	_ostacoli.prepara()
-	if Preferenze.calmo() or not Gioco.nonna or _fissa:
+	if Preferenze.calmo() or not Gioco.nonna or _fissa or _senza_entrata:
 		return
 	_entrata = ENTRATA_S
 	_pos = Gioco.nonna.global_position + ENTRATA_DA
 	_sguarda = Gioco.nonna.testa()
+
+
+## Chi apre una ricetta vuole vedere lei subito: la discesa iniziale si chiude (o non parte nemmeno)
+func _chiudi_entrata() -> void:
+	_senza_entrata = true
+	if _entrata > 0.0:
+		salta_dietro()
 
 
 # --- ciò che usano gli altri reparti
@@ -310,7 +319,7 @@ func _voluta() -> Vector3:
 		var lato := 0.9 if nonna.dentro else 1.6
 		off = avanti * lontano + Vector3(avanti.z * lato, 1.6 if nonna.dentro else 1.75, -avanti.x * lato)
 	else:
-		off = _prova if _prova != Vector3.ZERO else st.camera
+		off = st.camera
 	if not nonna.dentro:
 		# e si sta un poco più indietro, quanto serve perché ci stiano 1,35 m di altezza (al più un terzo in più)
 		var serve := 1.35 / (_quota_libera() * 2.0 * tan(deg_to_rad(_campo) / 2.0))

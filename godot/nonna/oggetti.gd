@@ -33,6 +33,8 @@ var _dati_corda: Dictionary = {}
 var _firma := Vector3.INF
 var _voce: Dictionary = {}
 var _prima := 0.0
+var _nascosto := &""  ## il luogo i cui oggetti sono tolti di scena
+var _dentro := false
 
 
 func prepara(modello: Node3D, scala: float) -> void:
@@ -74,8 +76,15 @@ func nodo(nome: String) -> Node3D:
 
 ## si vedono solo dalla parte della porta dove si sta
 func mostra(dentro: bool) -> void:
+	_dentro = dentro
 	for k: StringName in gruppi:
-		(gruppi[k] as Node3D).visible = Luoghi.stazioni()[k].dentro == dentro
+		(gruppi[k] as Node3D).visible = Luoghi.stazioni()[k].dentro == dentro and k != _nascosto
+
+
+## toglie di scena gli oggetti di un luogo («» = li rimette tutti)
+func nascondi(luogo: StringName) -> void:
+	_nascosto = luogo
+	mostra(_dentro)
 
 
 func _monta_corda() -> void:

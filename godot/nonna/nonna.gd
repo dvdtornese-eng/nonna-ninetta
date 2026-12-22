@@ -39,6 +39,7 @@ var stato: StringName:
 	get: return _parlato.stato
 
 var dialoghi: Dictionary = {}
+var risposta_ia := false  ## quello che sta dicendo l'ha scritto l'IA (opzione «ia» di di())
 var tempo := 0.0
 
 var _cammino := Cammino.new()
@@ -201,6 +202,11 @@ func salta(dove: StringName, che_cosa: StringName = &"") -> void:
 		Gioco.camera.salta_dietro()
 
 
+## Toglie (o rimette) gli oggetti og_* del luogo dove sta: la cucina ci mette i suoi
+func nascondi_oggetti(si: bool) -> void:
+	_oggetti.nascondi(luogo if si else &"")
+
+
 ## I luoghi dove può andare
 func luoghi() -> Array[StringName]:
 	var out: Array[StringName] = []
@@ -208,11 +214,16 @@ func luoghi() -> Array[StringName]:
 	return out
 
 
-## Dice un testo nel fumetto (e con la voce); opzioni: stato, perche, dopo (Callable)
+## Dice un testo nel fumetto (e con la voce); opzioni: stato, perche, dopo (Callable), ia (risposta dell'IA)
 func di(testo: String, opzioni: Dictionary = {}) -> void:
 	if testo == "":
 		return
+	risposta_ia = bool(opzioni.get("ia", false))
 	_parlato.di(testo, opzioni)
+	# dopo: il fumetto ha già ricevuto il discorso, qui gli si dice se va segnato
+	var fumetto: Object = Gioco.interfaccia.get("fumetto") if Gioco.interfaccia else null
+	if risposta_ia and fumetto and fumetto.has_method("segna_ia"):
+		fumetto.call("segna_ia", true)
 	guarda_chi_gioca(6.0)
 
 

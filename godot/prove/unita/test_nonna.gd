@@ -356,3 +356,16 @@ func test_camera_pizzico_doppio_tocco_e_mani() -> void:
 	assert_true(camera._tocchi.is_empty(), "sulle mani l'orbita è ferma")
 	camera.lascia_mani()
 	assert_false(camera.sulle_mani())
+
+
+func test_nascondi_oggetti_del_luogo_e_opzione_ia() -> void:
+	nonna.salta(&"tavola")
+	var g := nonna.find_child("og_tavola", true, false) as Node3D
+	nonna.nascondi_oggetti(true)
+	assert_false(g.visible, "tolti")
+	nonna.nascondi_oggetti(false)
+	assert_eq(g.visible, nonna.dentro, "rimessi")
+	nonna.di("Prova.", {"ia": true})
+	assert_true(nonna.risposta_ia)
+	nonna.di("Prova.")
+	assert_false(nonna.risposta_ia)
