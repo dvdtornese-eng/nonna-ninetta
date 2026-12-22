@@ -63,9 +63,13 @@ func test_tetti_di_istanze() -> void:
 
 
 func test_orto_dove_raccoglie_la_nonna() -> void:
-	for nome: String in ["unite_orto_verdure", "unite_melograno_frutti_0"]:
-		var m := (verde.get_node(nome) as MeshInstance3D).mesh
-		assert_not_null(m, nome)
+	assert_not_null((verde.get_node("unite_orto_verdure") as MeshInstance3D).mesh, "l'orto c'è in ogni stagione")
+	var frutti := verde.get_node("unite_melograno_frutti_0") as MeshInstance3D  # con i pomodori e i fichi d'India
+	verde.call("_rifai_unite", "estate")
+	assert_true(frutti.mesh != null and frutti.visible, "d'estate i pomodori sono rossi")
+	verde.call("_rifai_unite", "inverno")
+	assert_false(frutti.visible and frutti.mesh != null, "d'inverno niente pomodori")
+	verde.call("_rifai_unite", str(Ambiente.stagione))
 	var scatola := (verde.get_node("unite_orto_verdure") as MeshInstance3D).mesh.get_aabb()
 	assert_between(scatola.end.x, -14.0, -12.5, "l'orto arriva accanto al punto di raccolta")
 

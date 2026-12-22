@@ -18,6 +18,7 @@ const STAGIONI := { # quando si vede; chi non c'è si vede sempre
 	"mandorlo_fiori": ["primavera"], "mandorlo_foglie": ["primavera", "estate", "autunno"], "fico_foglie": ["primavera", "estate", "autunno"],
 	"melograno_foglie_0": ["primavera", "estate", "autunno"], "melograno_frutti_0": ["autunno"],
 	"fico_rami": ["inverno"], "mandorlo_rami": ["inverno"], "melograno_rami": ["inverno"],
+	"orto_pomodori": ["estate", "autunno"],
 	"ficoindia0_frutti": ["estate", "autunno"], "ficoindia1_frutti": ["estate", "autunno"],
 }
 

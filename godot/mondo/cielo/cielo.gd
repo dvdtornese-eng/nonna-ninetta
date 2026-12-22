@@ -18,6 +18,7 @@ var _attesa := 0.0
 var _ora_vista := -1.0
 var _deriva := Vector2.ZERO
 var _dentro := false
+var _ombre_fino := 36.0  ## m, fin dove arrivano le ombre del sole con la camera larga
 
 
 func _ready() -> void:
@@ -35,12 +36,23 @@ func _process(delta: float) -> void:
 	if _dentro:
 		return
 	_deriva += Vector2(Ambiente.vento.x, Ambiente.vento.z) * delta * 0.012
+	_ombre_vicine()
 	_attesa -= delta
 	var salto := absf(Ambiente.ora - _ora_vista) > SALTO_ORA
 	if _attesa <= 0.0 or salto:
 		_attesa = PASSO_CIELO
 		_ora_vista = Ambiente.ora
 		_aggiorna_cielo(TavolozzaCielo.calcola())
+
+
+## Le ombre coprono solo quanto serve: con la camera vicina alla nonna si stringono, così sul viso non fanno scalini
+func _ombre_vicine() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or Gioco.nonna == null:
+		return
+	var fino := minf(_ombre_fino, camera.global_position.distance_to(Gioco.nonna.global_position + Vector3.UP * 1.4) * 5.0 + 5.0)
+	if absf(fino - _luce.directional_shadow_max_distance) > 0.04 * fino:
+		_luce.directional_shadow_max_distance = fino
 
 
 func _aggiorna_cielo(t: Dictionary) -> void:
@@ -102,9 +114,10 @@ func _qualita() -> void:
 	var e := _mondo.environment
 	e.glow_enabled = not leggera
 	e.sky.radiance_size = Sky.RADIANCE_SIZE_32 if leggera else Sky.RADIANCE_SIZE_64
-	RenderingServer.directional_shadow_atlas_set_size(1024 if leggera else 1536, true)
+	RenderingServer.directional_shadow_atlas_set_size(1024 if leggera else 2048, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if leggera else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-	_luce.directional_shadow_max_distance = 28.0 if leggera else 36.0
+	_ombre_fino = 28.0 if leggera else 36.0
+	_luce.directional_shadow_max_distance = _ombre_fino
 
 
 ## La fase di oggi: 0 nuova, 0.5 piena

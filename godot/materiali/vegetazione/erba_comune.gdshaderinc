@@ -33,5 +33,5 @@ void colori_erba(vec2 xz, float prato, float caso, out vec3 suolo, out vec3 punt
 
 vec3 notte_bagnato(vec3 c, float b) {
 	c *= mix(1.0, 0.72, b);
-	return mix(c, vec3(chiaro_di(c)) * vec3(0.68, 0.82, 1.14), ora_notte * 0.75);
+	return mix(c, vec3(chiaro_di(c)) * vec3(0.82, 0.92, 1.10), ora_notte * 0.75);
 }

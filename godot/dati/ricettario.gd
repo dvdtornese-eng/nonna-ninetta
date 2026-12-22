@@ -236,7 +236,8 @@ func usa(dati: Dictionary) -> void:
 	account = bool(dati.get("account", false)) and not Rete.pubblico()
 	redazione = bool(dati.get("redazione", false)) and not Rete.pubblico()
 	var s := str(dati.get("stagione_oggi", ""))
-	stagione = StringName(s) if s != "" and Avvio.parametro("giorno") == "" and Avvio.parametro("stagione") == "" else Ambiente.stagione
+	# dal ricettario salvato sul dispositivo la stagione può essere vecchia di mesi: allora vale quella della data
+	stagione = StringName(s) if s != "" and rete != &"cache" and Avvio.parametro("giorno") == "" and Avvio.parametro("stagione") == "" else Ambiente.stagione
 	festa = Calendario.festa(Calendario.oggi(), ricette)
 
 

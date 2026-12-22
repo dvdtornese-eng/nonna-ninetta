@@ -3,7 +3,7 @@ extends RefCounted
 ## ridotto) la bocca resta ferma. Il disegno è di `viso.gdshader`.
 
 const SHADER := preload("res://nonna/viso.gdshader")
-const MAPPA := preload("res://nonna/viso_uv.png")
+const MAPPA := "res://nonna/viso_uv.png"  ## si apre con load: arriva col pacco della nonna
 const CHIUDE_S := 0.07
 const RESTA_S := 0.04
 const APRE_S := 0.11
@@ -30,7 +30,7 @@ func prepara(scheletro: Skeleton3D) -> void:
 			nuovo.set_shader_parameter(&"normali", suo.normal_texture)
 			nuovo.set_shader_parameter(&"orm", suo.roughness_texture)
 			nuovo.set_shader_parameter(&"forza_normali", suo.normal_scale)
-			nuovo.set_shader_parameter(&"mappa", MAPPA)
+			nuovo.set_shader_parameter(&"mappa", load(MAPPA))
 			m.set_surface_override_material(i, nuovo)
 			_materiali.append(nuovo)
 

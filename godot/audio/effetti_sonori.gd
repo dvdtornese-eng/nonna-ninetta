@@ -14,7 +14,7 @@ const GESTI: Array[StringName] = [&"farina", &"taglio", &"secchio_giu", &"secchi
 	&"forno_apre", &"forno_chiude", &"pala"]
 const ANIMALI: Array[StringName] = [&"asino", &"cane", &"gatto", &"gallina", &"gallo", &"pulcino"]
 const ALTRI_NOMI := {&"secchio_acqua": &"secchio_su", &"versa": &"versa_acqua", &"impasta": &"impasto", &"forno_pala": &"pala"}
-const INTERFACCIA: Array[StringName] = [&"tocco", &"pagina", &"timer", &"festa", &"sfrigolio", &"bravo",
+const INTERFACCIA: Array[StringName] = [&"tocco", &"pagina", &"timer", &"festa", &"bravo",
 	&"foglio", &"voltapagina"]
 const CONTINUI: Array[StringName] = [&"mestolo", &"versa", &"friggere"]  ## vedi continuo()
 const SUOLI: Array[StringName] = [&"ghiaia", &"terra", &"erba", &"foglie", &"bagnato", &"pietra", &"cotto"]
@@ -52,9 +52,6 @@ func _ready() -> void:
 	Eventi.passo_nonna.connect(passo)
 	Eventi.timer_finito.connect(func(_s: String) -> void: suona(&"timer"))
 	Eventi.ricetta_finita.connect(func(_s: String) -> void: suona(&"festa"))
-	Eventi.passo_ricetta.connect(func(_s: String, _i: int, p: Dictionary) -> void:
-		if str(p.get("azione", "")) == "fry":
-			suona(&"sfrigolio"))
 
 
 ## Che suolo c'è sotto un piede (metri, origine al pozzo): l'aia di pietra attorno al pozzo, la ghiaia verso il mare,
@@ -76,7 +73,7 @@ static func suolo(dove: Vector3, in_casa: bool, stagione: StringName, tempo: Str
 
 ## Un suono senza posto (interfaccia, timer, festa)
 func suona(nome: StringName) -> void:
-	var soglia := UNA_SOLA_MS if nome in [&"timer", &"festa", &"sfrigolio"] else RIBATTUTA_MS
+	var soglia := UNA_SOLA_MS if nome in [&"timer", &"festa"] else RIBATTUTA_MS
 	var stream := _prendi(nome, soglia)
 	if stream == null:
 		return

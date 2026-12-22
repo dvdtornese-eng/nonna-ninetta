@@ -23,6 +23,7 @@ const ENTRATA_DA := Vector3(24.0, 20.0, 30.0)
 ## Resta finché lei non si muove e nessuno gira o ingrandisce la vista.
 const ARRIVO_DA := Vector3(-9.0, 4.2, -1.0)
 const ARRIVO_A := Vector3(8.0, 2.2, 1.8)
+const ARRIVO_A_STRETTO := Vector3(8.0, 2.2, -0.9)  ## sul telefono si gira verso la masseria: portale, finestre e lei a destra
 const TOCCO_S := 0.3
 const TOCCO_PUNTI := 10.0
 const DOPPIO_S := 0.32
@@ -304,7 +305,8 @@ func _applica() -> void:
 ## di lato va verso il punto scritto dalla scena del gesto, senza far uscire il viso
 func _mira() -> Vector3:
 	if _in_arrivo():
-		return ARRIVO_A
+		var s := get_viewport().get_visible_rect().size
+		return ARRIVO_A_STRETTO if s.x < s.y else ARRIVO_A
 	var testa := Gioco.nonna.testa()
 	var quota := _quota_libera()
 	var mezza := _pos.distance_to(testa) * tan(deg_to_rad(_campo) / 2.0)  # mezzo schermo in metri, alla testa
