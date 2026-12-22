@@ -1,8 +1,8 @@
 class_name AmbienteSonoro
 extends Node
 ## Il suono della masseria: cicli sintetici (sintesi.py) il cui livello segue ora, stagione, tempo, vento e dentro/fuori,
-## più voci sparse (uccelli, galline, asino) ognuna dal suo posto. Ciò che ha un posto suona da lì: il mare a sud,
-## il focolare in casa, il pollaio a est. Un ciclo che non si sente è fermo.
+## più voci sparse (uccelli, rondini, civetta, gallo, galline, asino) ognuna dal suo posto e al suo tempo. Ciò che ha un
+## posto suona da lì: il mare a sud, il focolare in casa, il pollaio a est. Un ciclo che non si sente è fermo.
 
 const CARTELLA := "res://audio/effetti/"
 const OGNI_S := 0.2  ## ogni quanto si ricalcolano i livelli
@@ -14,6 +14,7 @@ const CICLI := {
 	&"cicale": [-19.0, [], 0.0],
 	&"grilli": [-21.0, [], 0.0],
 	&"pioggia": [-9.0, [], 0.0],
+	&"tetto": [-11.0, [], 0.0],  # la pioggia da dentro, già ovattata nel file (sul web niente filtri sui bus)
 	&"fuoco": [-5.0, [Vector3(0.09, Quote.INTERNI_Y + 0.5, -2.25)], 2.5],
 }
 ## voci sparse: [varianti, attesa minima, massima (s), posto, sparpagliamento (m), dB]
@@ -21,6 +22,9 @@ const SPARSE := {
 	&"uccello": [4, 4.0, 14.0, Vector3(-4, 4.0, -8), 16.0, -12.0],
 	&"gallina": [3, 7.0, 25.0, Vector3(7, 0.4, 0), 3.0, -10.0],
 	&"asino": [2, 70.0, 200.0, Vector3(16, 1.2, 28.5), 0.5, -4.0],
+	&"rondine": [3, 7.0, 20.0, Vector3(5, 8.0, -9), 8.0, -10.0],  # dove volano le rondini (animali/volanti.gd)
+	&"civetta": [2, 30.0, 80.0, Vector3(3, 4.0, 30), 8.0, -3.0],  # fra gli ulivi
+	&"gallo": [1, 12.0, 40.0, Vector3(-30, 1.5, 12), 4.0, -5.0],  # uno lontano risponde a quello dell'aia
 }
 
 var _cicli: Dictionary = {}  ## nome → Array di lettori
@@ -62,9 +66,26 @@ static func livelli(fase: StringName, stagione: StringName, tempo: StringName, v
 		&"vento": clampf(0.15 + vento * 0.8 + (0.2 if stagione == &"inverno" else 0.0), 0.0, 1.0) * fuori,
 		&"cicale": (0.0 if piove else caldo * chiaro) * fuori,
 		&"grilli": (0.0 if piove or stagione == &"inverno" else buio * maxf(caldo, 0.4)) * fuori,
-		&"pioggia": (1.0 if piove else 0.0) * (0.3 if in_casa else 1.0),
+		&"pioggia": 1.0 if piove and not in_casa else 0.0,
+		&"tetto": 1.0 if piove and in_casa else 0.0,
 		&"fuoco": 1.0 if in_casa else 0.0,
 	}
+
+
+## Chi può farsi sentire adesso: con la pioggia tacciono tutti; le rondini solo quando in scena si vedono
+## (animali/volanti.gd), la civetta di notte, il gallo lontano all'alba.
+static func puo_cantare(nome: StringName, fase: StringName, stagione: StringName, tempo: StringName, giorno_k: float) -> bool:
+	if tempo == &"pioggia":
+		return false
+	match nome:
+		&"rondine":
+			return giorno_k > 0.25 and stagione in [&"primavera", &"estate"]
+		&"civetta":
+			return fase == &"notte"
+		&"gallo":
+			return fase == &"alba"
+		_:
+			return fase != &"notte"
 
 
 func _process(delta: float) -> void:
@@ -128,14 +149,15 @@ func _crea(nome: StringName) -> Array:
 
 func _voci_sparse(dt: float) -> void:
 	for nome: StringName in SPARSE:
+		if not puo_cantare(nome, Ambiente.fase, Ambiente.stagione, Ambiente.tempo, Ambiente.giorno_k):
+			continue  # l'attesa resta ferma: conta solo il tempo in cui potrebbe cantare
 		_attese[nome] -= dt
 		if _attese[nome] > 0.0:
 			continue
 		var s: Array = SPARSE[nome]
 		_attese[nome] = randf_range(s[1], s[2])
-		var zitti: bool = Ambiente.tempo == &"pioggia" or Ambiente.fase == &"notte"
 		var percorso := "%s%s_%d.ogg" % [CARTELLA, nome, randi_range(1, s[0])]
-		if zitti or _sparse.playing or not ResourceLoader.exists(percorso):
+		if _sparse.playing or not ResourceLoader.exists(percorso):
 			continue
 		var largo: float = s[4]
 		_sparse.stream = load(percorso)

@@ -16,13 +16,18 @@ const ANIMALI: Array[StringName] = [&"asino", &"cane", &"gatto", &"gallina", &"g
 const ALTRI_NOMI := {&"secchio_acqua": &"secchio_su", &"versa": &"versa_acqua", &"impasta": &"impasto", &"forno_pala": &"pala"}
 const INTERFACCIA: Array[StringName] = [&"tocco", &"pagina", &"timer", &"festa", &"bravo",
 	&"foglio", &"voltapagina"]
-const CONTINUI: Array[StringName] = [&"mestolo", &"versa", &"friggere"]  ## vedi continuo()
+const CASA: Array[StringName] = [&"porta"]  ## la porta, quando la nonna entra o esce
+const CONTINUI: Array[StringName] = [&"mestolo", &"versa", &"friggere", &"secchiata"]  ## vedi continuo()
 const SUOLI: Array[StringName] = [&"ghiaia", &"terra", &"erba", &"foglie", &"bagnato", &"pietra", &"cotto"]
 const RIBATTUTA_MS := 90  ## lo stesso suono non riparte prima
 const UNA_SOLA_MS := 700  ## timer e festa: li annunciano in due, si sentono una volta
 const CICLO_SU_S := 0.12  ## un suono continuo entra in questo tempo…
 const CICLO_GIU_S := 0.3  ## …e sfuma in questo
-const VERSA_MASSIMO_S := 8.0  ## se «versa_fine» non arriva (clip interrotta) il filo si chiude da solo
+## gesto che apre un ciclo → [ciclo, intensità, dopo quanti secondi si chiude da sé se «versa_fine» non arriva (clip interrotta)]
+const VERSATE := {
+	&"versa_vino": [&"versa", 0.7, 8.0],
+	&"versa_acqua": [&"secchiata", 0.85, 3.5],  # al pozzo il secchio si svuota in 2,4 s
+}
 
 var _varianti: Dictionary = {}  ## nome → Array[AudioStream]
 var _ultima: Dictionary = {}
@@ -32,7 +37,7 @@ var _nello_spazio: Array[AudioStreamPlayer3D] = []
 var _turno := 0
 var _turno3 := 0
 var _continui: Dictionary = {}  ## nome → {"p": lettore, "ora": 0…1, "meta": 0…1}
-var _versate := 0
+var _versate: Dictionary = {}  ## ciclo → quante volte è stato aperto (per non chiudere la versata dopo)
 
 
 func _ready() -> void:
@@ -52,6 +57,8 @@ func _ready() -> void:
 	Eventi.passo_nonna.connect(passo)
 	Eventi.timer_finito.connect(func(_s: String) -> void: suona(&"timer"))
 	Eventi.ricetta_finita.connect(func(_s: String) -> void: suona(&"festa"))
+	# il passaggio è dietro il velo nero: la porta si sente soltanto, per questo senza posto nel mondo
+	Eventi.dentro_fuori.connect(func(_dentro: bool) -> void: suona(&"porta"))
 
 
 ## Che suolo c'è sotto un piede (metri, origine al pozzo): l'aia di pietra attorno al pozzo, la ghiaia verso il mare,
@@ -73,7 +80,7 @@ static func suolo(dove: Vector3, in_casa: bool, stagione: StringName, tempo: Str
 
 ## Un suono senza posto (interfaccia, timer, festa)
 func suona(nome: StringName) -> void:
-	var soglia := UNA_SOLA_MS if nome in [&"timer", &"festa"] else RIBATTUTA_MS
+	var soglia := UNA_SOLA_MS if nome in [&"timer", &"festa", &"porta"] else RIBATTUTA_MS
 	var stream := _prendi(nome, soglia)
 	if stream == null:
 		return
@@ -153,18 +160,24 @@ func _process(delta: float) -> void:
 
 
 func gesto(nome: StringName, dove: Vector3) -> void:
-	# il vino in cantina si versa finché la clip non dice «versa_fine»
-	if nome == &"versa_vino":
-		_versate += 1
-		var questa := _versate
-		continuo(&"versa", 0.7, dove)
-		get_tree().create_timer(VERSA_MASSIMO_S).timeout.connect(func() -> void:
-			if questa == _versate:
-				continuo(&"versa", 0.0))
+	# il vino in cantina e il secchio al pozzo si sentono finché la clip non dice «versa_fine»
+	if VERSATE.has(nome):
+		_versa(nome, dove)
 		return
 	if nome == &"versa_fine":
-		continuo(&"versa", 0.0)
+		for v: Array in VERSATE.values():
+			continuo(v[0], 0.0)
 	suona_qui(ALTRI_NOMI.get(nome, nome), dove)
+
+
+func _versa(nome: StringName, dove: Vector3) -> void:
+	var ciclo: StringName = VERSATE[nome][0]
+	var questa: int = int(_versate.get(ciclo, 0)) + 1
+	_versate[ciclo] = questa
+	continuo(ciclo, VERSATE[nome][1], dove)
+	get_tree().create_timer(VERSATE[nome][2]).timeout.connect(func() -> void:
+		if questa == _versate[ciclo]:
+			continuo(ciclo, 0.0))
 
 
 func passo(dove: Vector3, in_casa: bool) -> void:
