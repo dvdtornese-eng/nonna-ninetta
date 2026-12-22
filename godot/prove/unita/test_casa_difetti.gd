@@ -73,3 +73,24 @@ func test_la_porta_accesa_fuori_e_quattro_disegni() -> void:
 	var porta := PortaAccesa.new()
 	add_child_autofree(porta)
 	assert_eq(porta.get_child_count(), 4, "chiarori, vetri, cappelli, aloni")
+
+
+func test_in_leggera_niente_fasci_con_la_pioggia_e_niente_aloni_di_giorno() -> void:
+	var tempo := Ambiente.tempo
+	var lk := Ambiente.lampade_k
+	Ambiente.tempo = &"pioggia"
+	Ambiente.lampade_k = 0.0
+	var aria := AriaCasa.new(true)
+	add_child_autofree(aria)
+	aria.aggiorna(Color.WHITE, 1.0, [StanzeCasa.SALA] as Array[StringName])
+	assert_false(aria._fasci.visible)
+	assert_true(aria._chiazze.visible, "la luce a terra resta")
+	var lampade := LampadeCasa.new({StanzeCasa.SALA: [Vector3(6.7, 2.3, -0.3), 3.75]}, StandardMaterial3D.new(), true)
+	add_child_autofree(lampade)
+	lampade.aggiorna(1.0, 1.0)
+	assert_false(lampade._nodi_alone[0].visible)
+	Ambiente.lampade_k = 1.0
+	lampade.aggiorna(1.0, 1.0)
+	assert_true(lampade._nodi_alone[0].visible, "la sera l'alone c'è")
+	Ambiente.tempo = tempo
+	Ambiente.lampade_k = lk

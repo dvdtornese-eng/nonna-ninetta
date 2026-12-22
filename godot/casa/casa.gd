@@ -79,7 +79,7 @@ func _ready() -> void:
 	add_child(_aria)
 	var rame := _materiale(&"rame")
 	_lampade = LampadeCasa.new({StanzeCasa.CUCINA: [Vector3(0.0, 2.5, 0.35), 3.95], StanzeCasa.SALA: [Vector3(6.7, 2.3, -0.3), 3.75],
-		StanzeCasa.CANTINA: [Vector3(-6.3, 2.3, 0.0), 3.6]}, rame)
+		StanzeCasa.CANTINA: [Vector3(-6.3, 2.3, 0.0), 3.6]}, rame, leggera)
 	add_child(_lampade)
 	_lucine = LucineCasa.new()
 	add_child(_lucine)

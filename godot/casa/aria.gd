@@ -22,10 +22,12 @@ var _polvere: MultiMeshInstance3D
 var _semi: Array[Array] = []  ## per apertura, i semi della polvere
 var _ultima := Vector2(-9, -9)
 var _viste := -1  ## quali aperture stanno nelle maglie (un bit ciascuna)
+var _leggera := false
 
 
 func _init(leggera: bool) -> void:
 	name = "Aria"
+	_leggera = leggera
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 7
 	var quanti := 40 if leggera else 90
@@ -83,9 +85,11 @@ func aggiorna(colore: Color, forza: float, visibili: Array[StringName]) -> void:
 		_rifai(d)
 	var sereno := 1.0 if Ambiente.tempo == &"sereno" else 0.25
 	var sole := (Ambiente.giorno_k * 0.8 + Ambiente.crepuscolo_k * 0.7 + Ambiente.notte_k * 0.22) * sereno
-	_fasci.visible = viste != 0
+	# senza sole pieno i fasci quasi non si vedono: in leggera non si disegnano, né la polvere che vi galleggia
+	var spento := _leggera and Ambiente.tempo != &"sereno"
+	_fasci.visible = viste != 0 and not spento
 	_chiazze.visible = viste != 0
-	_polvere.visible = viste != 0 and sole > 0.05
+	_polvere.visible = viste != 0 and sole > 0.05 and not spento
 	var valori := [[_fasci, 0.17 * sole], [_chiazze, 0.3 * sole * forza], [_polvere, 0.55 * sole]]
 	for v: Array in valori:
 		var m := (v[0] as GeometryInstance3D).material_override as ShaderMaterial
