@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" load_steps=8 format=3]
+
+[ext_resource type="Shader" path="res://materiali/masseria-edifici/intonaco.gdshader" id="s"]
+[ext_resource type="CompressedTexture2D" path="res://modelli/tex/case-colore-6c66b784.ktx2" id="t0"]
+[ext_resource type="Texture2D" path="res://modelli/tex/intonaco.webp" id="t1"]
+[ext_resource type="Texture2D" path="res://materiali/terreno/mappa.png" id="t2"]
+[ext_resource type="Texture2D" path="res://materiali/terreno/altezza.png" id="t3"]
+[ext_resource type="Texture2D" path="res://materiali/terreno/rumore.png" id="t4"]
+[ext_resource type="Texture2D" path="res://modelli/tex/intonaco-n.webp" id="t5"]
+
+[resource]
+shader = ExtResource("s")
+shader_parameter/atlante = ExtResource("t0")
+shader_parameter/grana = ExtResource("t1")
+shader_parameter/mappa = ExtResource("t2")
+shader_parameter/altezza_suolo = ExtResource("t3")
+shader_parameter/rumore = ExtResource("t4")
+shader_parameter/grana_n = ExtResource("t5")

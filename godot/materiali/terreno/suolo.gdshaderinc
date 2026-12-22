@@ -1,0 +1,232 @@
+// Il suolo della masseria e della campagna (portato da mondo.js e arricchito). Un solo materiale in coordinate
+// del mondo: nessuna cucitura fra terreno, campagna e orizzonte. Con #define LEGGERA: niente normali, rilievo
+// né seconda lettura contro la ripetizione.
+#include "res://materiali/comune-terra/terra_comune.gdshaderinc"
+
+// quattro suoli: colore in RGB, altezza in A (dove due si incontrano vince il più alto)
+uniform sampler2D s_terra : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D s_prato : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D s_chianche : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D s_sterrato : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+#ifndef LEGGERA
+uniform sampler2D n_01 : filter_linear_mipmap_anisotropic, repeat_enable;  // normali terra (rg) e prato (ba)
+uniform sampler2D n_23 : filter_linear_mipmap_anisotropic, repeat_enable;  // normali chianche (rg) e sterrato (ba)
+#endif
+uniform sampler2D miscela : filter_linear_mipmap, repeat_disable;           // R terra, G prato, B chianche
+uniform sampler2D colore_alto : source_color, filter_linear_mipmap, repeat_disable;
+
+// stagione (scritti da terra.gd)
+uniform float erba_secca = 0.75;     // estate 0,75 · autunno 0,35 · inverno e primavera 0
+uniform float erba_fresca = 0.0;     // primavera 1
+uniform float foglie_cadute = 0.0;   // autunno 1
+
+const vec2 RETT_O = vec2(-31.75, -50.5);
+const vec2 RETT_L = vec2(71.5, 96.0);
+
+varying vec3 v_mondo;
+varying vec3 v_nor;
+
+void vertex() {
+	v_mondo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_nor = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+
+// due letture della stessa immagine, la seconda girata, scelte a chiazze: la ripetizione non si vede più
+vec4 suolo_vario(sampler2D s, vec2 uv, float scelta) {
+	vec4 a = texture(s, uv);
+#ifndef LEGGERA
+	vec4 b = texture(s, mat2(vec2(0.8253, 0.5646), vec2(-0.5646, 0.8253)) * uv * 0.83 + vec2(0.37, 0.61));
+	// dove si passa dall'una all'altra vince la più alta, così il confine non è una sfumatura
+	float k = clamp((scelta - 0.5) * 3.0 + (b.a - a.a) * 0.8 + 0.5, 0.0, 1.0);
+	return mix(a, b, smoothstep(0.3, 0.7, k));
+#else
+	return a;
+#endif
+}
+
+void fragment() {
+	vec2 xz = v_mondo.xz;
+	float dist = length(CAMERA_POSITION_WORLD - v_mondo);
+	// rumori: larghi (decine di metri), medi (metri), fini (decine di centimetri)
+	float n_largo = texture(rumore, xz / 190.0).r;
+	vec4 n_medio = texture(rumore, xz / 37.0);
+	float n_vicino = texture(rumore, xz / 9.0).g;
+	float n1 = n_largo * 0.6 + n_medio.g * 0.4;
+	float n2 = n_medio.a * 0.55 + n_vicino * 0.45;
+
+	// dentro il plastico comanda la miscela disegnata; verso i bordi sfuma nella campagna (6 m)
+	vec2 p = (xz - RETT_O) / RETT_L;
+	float bordo = min(min(p.x, 1.0 - p.x) * RETT_L.x, min(p.y, 1.0 - p.y) * RETT_L.y);
+	float kp = smoothstep(0.0, 6.0, bordo);
+
+	// la campagna intorno: appezzamenti di 26 × 18 m girati appena, con i bordi mossi; arato, prato o uliveto.
+	// La formula del tipo è la stessa di mondo.js: il reparto verde la usa per piantare gli ulivi.
+	vec2 q = mat2(vec2(0.98, -0.2), vec2(0.2, 0.98)) * xz;
+	q += vec2(n_medio.r, n_medio.g) * 1.4 - 0.7;
+	float riga = floor(q.y / 18.0);
+	q.x += mod(riga, 2.0) * 11.0 + riga * 3.7;
+	vec2 ci = floor(q / vec2(26.0, 18.0));
+	vec2 cf = fract(q / vec2(26.0, 18.0));
+	float tipo = fract(fract(ci.x * 0.1234 + ci.y * 0.3871 + 0.17) * (37.7 + ci.x * 1.3 - ci.y * 0.7));
+	vec2 dm = min(cf, 1.0 - cf) * vec2(26.0, 18.0);
+	float d_bordo = min(dm.x, dm.y);
+	// muretti di campagna e solchi: si allargano e si attenuano con la distanza invece di spezzarsi a trattini
+	float fw = max(0.1, fwidth(d_bordo));
+	float fq = fwidth(q.y) * 2.4;
+	float fuori = 1.0 - kp;
+	float muro = (1.0 - smoothstep(0.34 - fw, 0.34 + fw, d_bordo + 0.14 * (n2 - 0.5))) * min(1.0, 0.34 / fw) * fuori;
+	float ombra_muro = (1.0 - smoothstep(0.5, 1.6 + fw, d_bordo)) * (1.0 - muro) * fuori;
+	float arato = step(tipo, 0.38) * fuori;
+	float solchi = sin(q.y * 2.4 + tipo * 40.0) * (1.0 - smoothstep(0.6, 1.6, fq)) * arato;
+	vec3 campagna = tipo < 0.38 ? vec3(1.0, 0.0, 0.0) : (tipo < 0.72 ? vec3(0.12, 0.88, 0.0) : mix(vec3(0.6, 0.4, 0.0), vec3(0.85, 0.15, 0.0), smoothstep(0.35, 0.75, n1)));
+	// capezzagna: fra i campi e il muretto una striscia di terra chiara battuta
+	float capezzagna = (1.0 - smoothstep(0.7, 1.7, d_bordo)) * step(0.55, fract(tipo * 7.3)) * fuori;
+	campagna = mix(campagna, vec3(0.0), capezzagna);
+
+	vec3 m = mix(campagna, texture(miscela, clamp(p, 0.0, 1.0)).rgb, kp);
+	vec4 w = vec4(m, max(0.0, 1.0 - m.r - m.g - m.b));
+	vec4 mappe = texture(mappa, clamp(uv_mappa(xz), 0.0, 1.0));
+	// sentieri battuti verso i luoghi: l'erba e la zolla lasciano il posto allo sterrato
+	float via = mappe.b * (1.0 - w.z);
+	w = mix(w, vec4(0.0, 0.0, 0.0, 1.0), via * 0.92);
+	// pietrisco: chiazze di sassi nella campagna e ai margini dell'aia
+	float pietrisco = smoothstep(0.88, 0.98, n_medio.r + (n_vicino - 0.5) * 0.5) * (1.0 - w.z);
+	w.w += pietrisco * 0.55;
+	// in riva: sabbia chiara e scoglio affiorante, anche lungo la costa fuori dal plastico
+	float riva = smoothstep(28.5, 33.0, v_mondo.z + (n_medio.r - 0.5) * 7.0);
+	riva = max(riva, 1.0 - smoothstep(-0.55, -0.15, v_mondo.y));
+	w = mix(w, vec4(0.0, 0.0, 0.0, 1.0), riva);
+	w /= max(w.x + w.y + w.z + w.w, 0.001);
+
+	vec2 uv0 = xz / 2.5;
+	vec2 uv1 = xz / 2.2;
+	vec2 uv2 = xz / 3.0;
+	vec2 uv3 = xz / 2.2;
+#ifndef LEGGERA
+	// chianche in rilievo: il raggio della vista scende nell'altezza delle lastre, così le fughe stanno più in basso
+	{
+		vec3 vd = (CAMERA_POSITION_WORLD - v_mondo) / dist;
+		float k = (1.0 - smoothstep(6.0, 13.0, dist)) * smoothstep(0.05, 0.2, w.z);
+		if (k > 0.001) {
+			vec2 g1 = dFdx(uv2), g2 = dFdy(uv2);
+			float passo = 1.0 / floor(mix(12.0, 6.0, clamp(vd.y, 0.0, 1.0)));
+			vec2 dp = -vd.xz / max(vd.y, 0.4) * (0.022 / 3.0 * k * passo);
+			vec2 u = uv2, ua = uv2;
+			float h_l = 1.0, h = textureGrad(s_chianche, u, g1, g2).a, ha = h, la = 1.0;
+			for (int i = 0; i < 12; i++) {
+				if (h >= h_l) break;
+				ua = u; ha = h; la = h_l;
+				h_l -= passo;
+				u += dp;
+				h = textureGrad(s_chianche, u, g1, g2).a;
+			}
+			float d1 = h - h_l, d0 = ha - la;
+			uv2 = mix(u, ua, clamp(d1 / (d1 - d0 + 0.0001), 0.0, 1.0));
+		}
+	}
+#endif
+	float scelta = texture(rumore, xz / 23.0 + 0.3).a;
+	vec4 c0 = suolo_vario(s_terra, uv0, scelta);
+	vec4 c1 = suolo_vario(s_prato, uv1, 1.0 - scelta);
+	vec4 c2 = texture(s_chianche, uv2);
+	vec4 c3 = suolo_vario(s_sterrato, uv3, scelta);
+
+	// l'erba secondo la stagione, a chiazze: secca e bionda d'estate, verde tenera in primavera
+	{
+		float l = lumin(c1.rgb);
+		float macchie = clamp(erba_secca * (0.25 + n_medio.r * 1.1 + (n_vicino - 0.5) * 0.7), 0.0, 1.0);
+		c1.rgb = mix(c1.rgb, vec3(l) * vec3(2.0, 1.55, 0.8) + vec3(0.012, 0.01, 0.002), macchie);
+		c1.rgb = mix(c1.rgb, vec3(l) * vec3(0.98, 1.36, 0.55), erba_fresca * (0.35 + 0.4 * n_medio.g));
+	}
+	// la terra rossa salentina: calda e mai nera; le pietre bianche un filo meno sparate
+	c0.rgb = mix(c0.rgb * vec3(0.9, 0.9, 0.95), c0.rgb * 0.6, smoothstep(0.3, 0.8, c0.a));
+	c0.rgb = mix(vec3(lumin(c0.rgb)), c0.rgb, 0.86);
+	// zolle: il colore gira dal bruno al rosso a chiazze di pochi metri
+	c0.rgb *= mix(vec3(0.74, 0.76, 0.8), vec3(1.16, 1.08, 0.98), smoothstep(0.2, 0.8, n_vicino * 0.55 + n_medio.g * 0.45));
+	c3.rgb = mix(c3.rgb, c3.rgb * vec3(1.12, 1.1, 1.0), riva);
+	c2.rgb *= 0.8;
+
+	vec4 a = w * (1.0 + 2.0 * vec4(c0.a, c1.a, c2.a, c3.a));
+	float ma = max(max(a.x, a.y), max(a.z, a.w)) - 0.28;
+	vec4 b = max(a - ma, vec4(0.0));
+	b /= max(b.x + b.y + b.z + b.w, 0.0001);
+	vec3 c = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w;
+
+	// macchie larghe: dentro il plastico le dà il colore del plastico di Davide, fuori il rumore
+	float lm = lumin(texture(colore_alto, clamp(p, 0.0, 1.0)).rgb);
+	c *= mix(0.8 + 0.42 * n2, clamp(lm / 0.2, 0.8, 1.2), kp * 0.55);
+	c *= 0.9 + 0.22 * n_largo;
+	c = mix(c, c * vec3(1.12, 1.0, 0.82), smoothstep(0.55, 0.85, n_medio.g) * 0.5);
+	c *= 1.0 - fuori * (0.12 * solchi + 0.2 * ombra_muro);
+	c = mix(c, vec3(0.3, 0.26, 0.19) * (0.6 + 0.8 * n2), muro * 0.9);
+
+	// scoglio: placche di calcare chiaro che affiorano in riva
+	float scoglio = riva * smoothstep(0.68, 0.9, texture(rumore, xz / 14.0).g + (n_vicino - 0.5) * 0.6);
+	c = mix(c, vec3(0.27, 0.23, 0.165) * (0.8 + 0.4 * texture(rumore, xz / 3.1).b), scoglio * 0.35);
+
+	// foglie d'autunno sotto gli alberi (e qualcuna portata dal vento)
+	if (foglie_cadute > 0.01) {
+		float quante = clamp(mappe.g * 1.25 + smoothstep(0.7, 0.9, n_medio.g) * 0.3 * kp, 0.0, 1.0) * foglie_cadute;
+		if (quante > 0.01) {
+			vec4 f1 = texture(rumore, xz / 2.9);
+			vec4 f2 = texture(rumore, xz.yx / 2.1 + 0.5);
+			float f = max(smoothstep(0.86 - quante * 0.2, 0.9 - quante * 0.2, f1.b), smoothstep(0.88 - quante * 0.18, 0.92 - quante * 0.18, f2.b));
+			vec3 cf_col = mix(vec3(0.34, 0.12, 0.015), vec3(0.4, 0.27, 0.035), smoothstep(0.3, 0.7, f1.g));
+			cf_col = mix(cf_col, vec3(0.25, 0.13, 0.04), smoothstep(0.6, 0.8, f2.g));
+			c = mix(c, cf_col, f * step(0.02, quante));
+		}
+	}
+
+	// piede scuro sotto edifici, muretti e pozzo (solo dentro la mappa)
+	vec2 um = uv_mappa(xz);
+	float dentro_mappa = step(0.0, um.x) * step(um.x, 1.0) * step(0.0, um.y) * step(um.y, 1.0);
+	float ao = mix(1.0, mappe.r, dentro_mappa);
+	c *= mix(0.45, 1.0, ao);
+
+	// pioggia: tutto si scurisce e si lucida; sulle lastre e sullo sterrato restano pozze basse
+	float pozza = 0.0;
+	float ruvido = 0.96;
+	if (bagnato > 0.01) {
+		float conca = texture(rumore, xz / 11.0 + 0.7).r;
+		pozza = smoothstep(0.82, 0.92, conca + (b.z * (1.0 - c2.a) + b.w * 0.12) * 0.22) * bagnato * (1.0 - b.y * 0.8) * (1.0 - riva);
+		c *= mix(1.0, 0.68 + 0.14 * b.y, bagnato);
+		c = mix(c, c * 0.8, pozza);
+		ruvido = mix(ruvido, mix(0.62, 0.45, b.z), bagnato);
+		ruvido = mix(ruvido, 0.04, pozza);
+	}
+
+	ALBEDO = c;
+	ROUGHNESS = ruvido;
+	SPECULAR = mix(0.18, 0.5, max(pozza, bagnato * 0.4));
+	AO = ao;
+	AO_LIGHT_AFFECT = 0.25;
+
+	vec3 ng = normalize(v_nor);
+	vec3 nw = ng;
+#ifndef LEGGERA
+	{
+		vec2 nx = vec2(0.0);
+		nx += b.x * (texture(n_01, uv0).rg * 2.0 - 1.0);
+		nx += b.y * (texture(n_01, uv1).ba * 2.0 - 1.0);
+		nx += b.z * (texture(n_23, uv2).rg * 2.0 - 1.0);
+		nx += b.w * (texture(n_23, uv3).ba * 2.0 - 1.0);
+		// solchi dell'arato anche nella luce
+		nx.y += cos(q.y * 2.4 + tipo * 40.0) * 0.22 * arato * (1.0 - smoothstep(0.4, 1.2, fq));
+		nx *= (1.0 - pozza) * (1.0 - scoglio * 0.5);
+		vec3 tg = normalize(vec3(1.0, 0.0, 0.0) - ng * ng.x);
+		vec3 bt = normalize(vec3(0.0, 0.0, 1.0) - ng * ng.z);
+		nw = normalize(tg * nx.x * 1.25 + bt * nx.y * 1.25 + ng * sqrt(max(0.05, 1.0 - dot(nx, nx))));
+		if (pozza > 0.3 && dist < 25.0) {
+			// cerchi delle gocce che si allargano
+			vec2 cella = floor(xz * 1.7);
+			vec2 dentro = fract(xz * 1.7) - 0.5;
+			float caso = fract(sin(dot(cella, vec2(127.1, 311.7))) * 43758.5453);
+			float t = fract(TIME * 0.9 + caso);
+			float r = length(dentro - (vec2(caso, fract(caso * 17.3)) - 0.5) * 0.5);
+			float onda = sin((r - t * 0.42) * 60.0) * smoothstep(0.06, 0.0, abs(r - t * 0.42)) * (1.0 - t);
+			nw = normalize(nw + vec3(dentro.x, 0.0, dentro.y) * onda * 0.8);
+		}
+	}
+#endif
+	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+}
