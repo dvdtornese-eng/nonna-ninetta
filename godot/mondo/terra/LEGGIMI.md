@@ -9,7 +9,11 @@ stagione, pioggia (`bagnato`) e lampade. `finestre.gd`: i 16 riquadri accesi di 
 | Intonaco (zoccolo, umido, crepe, colature, pioggia, luce delle finestre) | `materiali/masseria-edifici/intonaco.gdshaderinc` |
 | Muretti, pietre di copertura, scogliera | `materiali/muri/` |
 | Pozzo e acqua | `materiali/pozzo/` |
-| Funzioni e mappe comuni | `materiali/comune-terra/` |
+| Funzioni e mappe comuni, arredi, panni, rete, ombre di contatto | `materiali/comune-terra/` |
+| Arredi della masseria (posti, zone, stagioni) | `arredi.gd` (dove), `oggetti.gd` (come), `forme.gd` (mattoni), `panni.gd` |
+| Parete spezzata, costa ai lati, massi | `costa.gd` |
+
+`cuoci_pietre.py` cuoce `materiali/muri/pietre.webp` e `pietre-n.webp` (colore, normali, in A l'altezza).
 
 `materiali/terreno/{mappa,altezza,rumore}.png` sono cotte da `python3 mondo/terra/cuoci_mappe.py` (rifarle se cambiano
 terreno, edifici, muri, pozzo, alberi o percorsi). R = piede scuro, G = foglie sotto gli alberi, B = sentieri.
@@ -18,7 +22,8 @@ terreno, edifici, muri, pozzo, alberi o percorsi). R = piede scuro, G = foglie s
 - Nodi del pozzo (`pozzo_*`): quelli del modello, non rinominati né uniti. Secchio e corda stanno nel GLB della nonna (`og_*`).
 - Ape a `(19,9 · −6,35)`, giro 0, lunga 2,6 m: contro il muro del cortile, a est del portale, alle spalle di chi guarda il pozzo.
   Bici a `(−8,4 · −9,3)`, contro l'ala ovest. Solo in qualità piena, come prima.
-- Pietre di copertura: un pezzo ogni 16 m, visibile entro 34 m, senza ombra. Muretti tagliati a riquadri di 34 m.
+- Pietre di copertura: un pezzo ogni 16 m, visibile entro 26 m, senza ombra. A riquadri anche muretti (34 m), edifici (16 m),
+  terreno e scogliera (24 m): ciò che è fuori vista non si disegna.
 - Muretti di campagna: entro 90 m (62 in leggera) li fa in pietra `mondo/verde/`, e la riga dipinta sparisce; oltre resta,
   diritta sulla stessa linea. Se cambiano le distanze in `campagna.gd`, cambiarle in `suolo.gdshaderinc`.
 - Stagioni nel suolo (da `terra.gd`): `polvere` estate, `terra_umida` inverno e autunno, `fiori` primavera, foglie, erba.
@@ -33,7 +38,15 @@ Una foto costa 20-45 s senza scheda grafica.
 Piena 1024×640: 46-131 mila triangoli, 15-37 chiamate. Leggera 390×844: 43-64 mila, 10-21.
 
 ## Manca
-Prova nel browser (WebGL2) e su telefono vero.
+Prova nel browser (WebGL2), su Safari e su telefono vero `[DA VERIFICARE]`.
+
+## Quinto giro (arredi, pietre, scogliera)
+- Gli arredi non fanno ombra vera (hanno la macchia di contatto). Stanno fuori dalle strade della nonna e a terra
+  (`prove/unita/test_terra_arredi.gd`); chi rifà la griglia degli animali legga `arredi.gd` → `impronte()`.
+- Stagioni: rete e cassette delle olive in autunno e inverno, graticci sui terrazzi d'estate, bucato ritirato con la pioggia.
+- Massi al piede: sempre sotto il cavo dell'onda e più larghi in basso, con un filo di schiuma (`roccia.gdshader`).
+- Gioco intero senza casa, cucina, interfaccia, animali; al pozzo, inverno sereno: piena 1280×800 316 mila triangoli e
+  110 chiamate, leggera 390×844 196 mila e 71.
 
 ## Terzo giro
 Calce senza scrostature sopra 1,5 m (sembravano adesivi), terrazzi puliti e caldi; lastre calde e campi d'inverno

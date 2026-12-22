@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://materiali/comune-terra/panni.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://materiali/terreno/mappa.png" id="t2"]
+[ext_resource type="Texture2D" path="res://materiali/terreno/altezza.png" id="t3"]
+[ext_resource type="Texture2D" path="res://materiali/terreno/rumore.png" id="t4"]
+
+[resource]
+shader = ExtResource("s")
+shader_parameter/mappa = ExtResource("t2")
+shader_parameter/altezza_suolo = ExtResource("t3")
+shader_parameter/rumore = ExtResource("t4")
