@@ -27,6 +27,8 @@ var mani_libere: Callable = func() -> bool: return true
 var casa_pronta: Callable = func() -> bool: return true
 var velo: CanvasLayer
 
+## ferma fuori postazione (accanto a chi cucina), girata così; NAN = quella della postazione
+var faccia_fine := NAN
 var porta_attiva := false
 var _porta_fase := &""
 var _porta_t := 0.0
@@ -49,7 +51,7 @@ func vai(nome: StringName, a: StringName) -> void:
 		return
 	if a == &"":
 		a = Luoghi.ATTO_GIRO.get(nome, &"wait")
-	if luogo == nome and not in_moto and not porta_attiva:
+	if luogo == nome and not in_moto and not porta_attiva and is_nan(faccia_fine):
 		atto = a
 		voluto = {}
 		return
@@ -59,6 +61,7 @@ func vai(nome: StringName, a: StringName) -> void:
 		return
 	voluto = {}
 	atto = a
+	faccia_fine = NAN
 	if luogo != nome:
 		prima = luogo
 	var partiva := not in_moto
@@ -82,6 +85,7 @@ func salta(nome: StringName, a: StringName) -> void:
 	atto = a if a != &"" else Luoghi.ATTO_GIRO.get(nome, &"wait")
 	pezzi = []
 	voluto = {}
+	faccia_fine = NAN
 	v = 0.0
 	in_moto = false
 	_entra(n.dentro)
@@ -172,8 +176,29 @@ func _prossimo() -> void:
 	v = 0.0
 	var st: Dictionary = Luoghi.stazioni().get(luogo, {})
 	if not st.is_empty():
-		faccia = st.faccia
-	Eventi.nonna_arrivata.emit(luogo)
+		faccia = st.faccia if is_nan(faccia_fine) else faccia_fine
+	if is_nan(faccia_fine):
+		Eventi.nonna_arrivata.emit(luogo)
+
+
+## Due passi nella stessa stanza, fuori dai sentieri, e si ferma girata «verso» (rad): per farsi da parte
+func accosta(dove: Vector2, verso: float) -> void:
+	if porta_attiva or (in_moto and is_nan(faccia_fine)):
+		return
+	pezzi = []
+	voluto = {}
+	faccia_fine = verso
+	var qui := Vector2(pos.x, pos.z)
+	if qui.distance_to(dove) > 0.08:
+		var h := piano._via(pezzi, [[qui.x, qui.y, &""], [dove.x, dove.y, &""]], faccia, 0.0, dentro, false)
+		if absf(Percorso.avvolgi(verso - h)) > Percorso.SOGLIA:
+			pezzi.append(piano.gira(Percorso.avvolgi(verso - h), true))
+	elif absf(Percorso.avvolgi(verso - faccia)) > Percorso.SOGLIA:
+		pezzi.append(piano.gira(Percorso.avvolgi(verso - faccia), true))
+	in_moto = not pezzi.is_empty()
+	v = 0.0
+	if in_moto:
+		_avvia()
 
 
 func _chiudi_porta() -> void:
@@ -205,7 +230,8 @@ func avanza(dt: float) -> void:
 		# ferma: si volta dove dice la postazione
 		var st: Dictionary = Luoghi.stazioni().get(luogo, {})
 		if not st.is_empty() and not porta_attiva:
-			faccia += Percorso.avvolgi(float(st.faccia) - faccia) * minf(1.0, dt * 6.0)
+			var meta: float = st.faccia if is_nan(faccia_fine) else faccia_fine
+			faccia += Percorso.avvolgi(meta - faccia) * minf(1.0, dt * 6.0)
 	# quota: sul terreno fuori, sul pavimento dentro
 	var y := Quote.INTERNI_Y if dentro else Quote.altezza(pos.x, pos.z)
 	pos.y = y if absf(y - pos.y) > 3.0 else pos.y + (y - pos.y) * minf(1.0, dt * 12.0)
