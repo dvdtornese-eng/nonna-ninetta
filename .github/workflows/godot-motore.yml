@@ -122,4 +122,5 @@ jobs:
 
       - name: Avvisa se il motore ridotto non va
         if: always() && steps.prova.outcome != 'success'
-        run: echo "::warning::Motore ridotto non compilato o non superata la prova. Niente cache: si pubblica col motore ufficiale."
+        run: |
+          echo "::warning::Motore ridotto non compilato o non superata la prova. Niente cache: si pubblica col motore ufficiale."
