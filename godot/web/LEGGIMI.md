@@ -7,7 +7,8 @@ in linea va in `apps/nonna-ninetta/godot/`, dietro lo stesso accesso.
 
 - `index.html` — il guscio (lo riempie `pubblica.sh`: pesi e versioni in `<meta name="ninetta">`). Niente script o stili dentro.
 - `avvio.js` — WebGL2, motore compresso (`index.wasm.gz` + `DecompressionStream`, ripiego `terzi/fflate.js`, MIT), barra, avvisi, contesto perso.
-- `stile.css` — attesa e avvisi. `ponte.js` — l'altra metà di `nucleo/ponte.gd` (in più: `margini()`, `ricarica()`).
+- `stile.css` — attesa e avvisi. `ponte.js` — l'altra metà di `nucleo/ponte.gd` (in più: `margini()`, `ricarica()`, `perche()`, `avviso()`).
+- `nonna.webmanifest`, `icona-*.png` — schermata Home a tutto schermo (il manifest si chiede con le credenziali: c'è il cancello).
 
 ## Come arriva il gioco
 
@@ -20,11 +21,33 @@ Per chi aggiunge file: metterli nella propria cartella; se `pubblica.sh` dice «
 (`await Pacchi.apri(&"casa")` poi `load()`), non con `preload` o da una scena. Gli script con `class_name` stanno in `base`,
 quindi non possono fare `preload` di risorse di altri pacchi. Le voci sciolte vanno in `godot/voci/` (.mp3, .ogg, .wav).
 
+## Qualità leggera: immagini a metà misura
+
+`pacchi.cfg`: `@mezza fuori vita casa` toglie il primo livello di mipmap (`strumenti/mezza-misura.mjs`: `.ctex` e `.ktx2` ETC1S, lato da 256 px,
+senza ricomprimere) e mette l'originale nel pacco piena e la copia ridotta in quello leggera, con lo stesso percorso `res://`. La nonna e gli
+impostori (`@intera`) restano interi. Sul telefono 390×844 le foto a confronto non si distinguono; immagini in memoria da 72 a 43 MB.
+
+## Ripresa
+
+Un pacco che non arriva: `ponte.js` (`perche`) distingue senza rete (si aspetta e si riparte dal file: il cancello non fa richieste a pezzi),
+accesso scaduto, gioco aggiornato nel frattempo, link pubblico tolto, errore del server (3 tentativi). Si avvisa con una striscia che non ferma il gioco;
+la stessa striscia propone di ricaricare dopo il cambio di qualità.
+
+## Riscaldamento degli shader
+
+Dopo `tutto_pronto` `nucleo/pacchi.gd` disegna in un mondo a parte (finestrella fuori schermo, lampade e ambiente di casa, senza sole) un pezzo per
+fotogramma di casa e nonna. Se una parte di `casa/` ha `scalda()`, fa lei. Fotogramma più lungo al primo ingresso (Chromium senza scheda grafica,
+macchina carica): 7,2 s prima, 2,2 s dopo. Su un telefono vero è molto meno, ma non è misurato.
+
 ## Comandi (da `godot/`)
 
     strumenti/pubblica.sh                      # esporta, divide, comprime, tabella dei pesi (errore oltre i tetti)
     node strumenti/prova-web.mjs               # nel browser: telefono (leggera), computer (piena), attesa, niente WebGL2, grafica persa
     node strumenti/prova-web.mjs --tastiera --vista telefono
+    node strumenti/prova-web.mjs --guasti                  # schermate della pagina e pacchi che non arrivano
+    node strumenti/prova-web.mjs --webkit --breve          # col motore di Safari, se Playwright ce l'ha già
+    node strumenti/prova-web.mjs --url http://127.0.0.1:8000/p/<token>/godot/ --vista telefono --breve   # link pubblico: solo lettura
+                                                            (il token è quello del link creato dalla Regia)
     NINETTA_PASSWORD=… node strumenti/prova-web.mjs --url http://127.0.0.1:8000/apps/nonna-ninetta/godot/ --utente NOME
 
 ## Automatico
@@ -37,4 +60,6 @@ quindi non possono fare `preload` di risorse di altri pacchi. Le voci sciolte va
 
 - Telefono vero (iOS Safari e Android): tastiera, tacca, memoria, tempi. Su iOS un campo può non aprire la tastiera
   perché Godot gli dà il fuoco fuori dal gesto del dito: se succede serve un campo HTML sopra il LineEdit.
-- `godot-motore.yml` non è mai stato lanciato: la compilazione ridotta e il suo peso non sono provati.
+- `godot-motore.yml` non è mai stato lanciato: la compilazione ridotta e il suo peso non sono provati. Controllato in locale solo che YAML,
+  opzioni scons, moduli, classi del profilo e versione di Emscripten (6.0.12) coincidano coi sorgenti di Godot 4.8.
+- WebKit non è installato: la prova `--webkit` non è mai girata.
