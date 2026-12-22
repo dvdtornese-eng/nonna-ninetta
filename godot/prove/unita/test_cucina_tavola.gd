@@ -55,12 +55,17 @@ func test_la_festa_solo_a_ricetta_appena_finita_e_poi_si_ferma() -> void:
 func test_la_vista_fine_apparecchia_in_3d() -> void:
 	# il ricettario è di tutte le prove: si rimette com'era
 	var prima := {"ricette": Ricettario.ricette.duplicate(), "categorie": Ricettario.categorie.duplicate()}
+	var copia: Variant = Memoria.leggi(Ricettario.CACHE)
 	Ricettario.usa(JSON.parse_string(FileAccess.get_file_as_string("res://prove/dati/ricettario.json")))
 	var vista: Vista = (load("res://ui/viste/fine.tscn") as PackedScene).instantiate()
 	add_child_autofree(vista)
 	vista.mostra("frisa")
 	assert_eq(vista.find_children("Tavola", "Control", true, false).size(), 1)
 	Ricettario.usa(prima)
+	if copia == null:
+		Memoria.togli(Ricettario.CACHE)
+	else:
+		Memoria.scrivi(Ricettario.CACHE, copia)
 
 
 func test_le_foglie_non_sono_tutte_uguali() -> void:
