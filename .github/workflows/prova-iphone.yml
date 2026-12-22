@@ -1,0 +1,73 @@
+# Apre il gioco Godot in Safari dentro il simulatore di iPhone e tiene le foto. Si lancia a mano (i Mac sono gratis nei repository pubblici).
+# Finisce sempre verde: è un controllo da guardare, non un cancello. L'esito sta nel riepilogo e nelle foto.
+name: Prova su iPhone simulato
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  esporta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT: ${{ github.workspace }}/.godot-motore/godot
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Cache di Godot e dei modelli di esportazione
+        uses: actions/cache@v5
+        with:
+          path: |
+            .godot-motore
+            ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-stable-web-v1
+      - run: godot/strumenti/ci-godot.sh .godot-motore
+      - run: godot/strumenti/pubblica.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: esporta
+          path: godot/esporta
+          retention-days: 1
+
+  iphone:
+    needs: esporta
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v6
+        with:
+          name: esporta
+          path: godot/esporta
+      - name: Accendi un iPhone
+        run: |
+          ID=$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0)).devices;
+            const tutti = Object.entries(d).filter(([k]) => /iOS/.test(k)).sort(([a], [b]) => a.localeCompare(b, "en", {numeric: true})).flatMap(([k, v]) => v.map(x => ({...x, k})));
+            const scelto = tutti.filter(x => /^iPhone/.test(x.name)).pop();
+            console.error(scelto.name, scelto.k); console.log(scelto.udid);')
+          xcrun simctl boot "$ID"
+          xcrun simctl bootstatus "$ID" -b
+      - name: Gioca
+        continue-on-error: true
+        run: |
+          for q in leggera piena; do
+            node godot/strumenti/prova-iphone.mjs --qualita $q --foto "$RUNNER_TEMP/foto" --attesa 300 2>&1 | tee -a "$RUNNER_TEMP/esito.txt" || true
+          done
+          { echo '```'; cat "$RUNNER_TEMP/esito.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          cp "$RUNNER_TEMP/esito.txt" "$RUNNER_TEMP/foto/"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: foto-iphone
+          path: ${{ runner.temp }}/foto
+          if-no-files-found: ignore
+          retention-days: 7
