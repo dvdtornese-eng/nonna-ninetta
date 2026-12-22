@@ -28,6 +28,7 @@ var _pos := Vector3(7, 4.5, 12)
 var _sguarda := Vector3(0, 1.4, 0)
 var _fissa := false
 var _entrata := 0.0
+var _da_saltare := false  ## passata la porta: si riposiziona al primo fotogramma, quando lei è già di là
 var _libero := Rect2()
 var _campo := CAMPO_LARGO
 var _ostacoli := Ostacoli.new()
@@ -54,7 +55,7 @@ func _ready() -> void:
 	current = true
 	_pos = position
 	Eventi.mondo_pronto.connect(_entra)
-	Eventi.dentro_fuori.connect(func(_d: bool) -> void: salta_dietro())
+	Eventi.dentro_fuori.connect(func(_d: bool) -> void: _da_saltare = true)
 	get_viewport().size_changed.connect(_misura)
 	_misura()
 
@@ -138,6 +139,7 @@ func punto_fumetto() -> Vector2:
 func salta_dietro() -> void:
 	if _fissa or not Gioco.nonna:
 		return
+	_da_saltare = false
 	_entrata = 0.0
 	_sguarda = _mira()
 	_pos = _voluta()
@@ -153,6 +155,8 @@ func _process(delta: float) -> void:
 func passo_camera(dt: float) -> void:
 	if _fissa or not Gioco.nonna:
 		return
+	if _da_saltare:
+		salta_dietro()
 	_entrata = maxf(0.0, _entrata - dt)
 	var nonna := Gioco.nonna
 	var calmo := Preferenze.calmo()
