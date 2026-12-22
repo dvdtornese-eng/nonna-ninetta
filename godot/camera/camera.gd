@@ -10,6 +10,10 @@ const Ostacoli := preload("res://camera/ostacoli.gd")
 
 const TESTA_SOPRA := 0.24  ## dal centro della testa al bordo alto dell'inquadratura, con un po' d'aria (m)
 const CAMPO_ALTO := 56.0  ## gradi, schermo in piedi
+const CAMPO_FOGLIO := 66.0  ## col foglio a metà resta una striscia: si allarga per farci stare viso e mani
+## dove sta la testa nella parte libera (0 = bordo alto): col foglio a metà più in basso, per il fumetto sopra
+const TESTA_IN_FOGLIO := 0.47
+const TESTA_IN_SCENA := 0.28
 const CAMPO_LARGO := 44.0
 const ZOOM := Vector2(0.55, 2.2)
 const ALZO := Vector2(-0.6, 0.9)
@@ -21,6 +25,9 @@ const DOPPIO_S := 0.32
 const RAGGIO_NONNA := 0.3
 const DITO_PUNTI := 22.0  ## sul telefono la nonna è piccola: vale anche il tocco che le passa accanto
 
+var _prova := Vector3.ZERO
+func prova_off(x: float, y: float, z: float) -> void:
+	_prova = Vector3(x, y, z)
 var imbardata := 0.0
 var alzo := 0.0
 var zoom := 1.0
@@ -74,7 +81,7 @@ func _ready() -> void:
 
 func _misura() -> void:
 	var s := get_viewport().get_visible_rect().size
-	_campo = CAMPO_ALTO if s.x < s.y else CAMPO_LARGO
+	_campo = lerpf(CAMPO_ALTO, CAMPO_FOGLIO, clampf((0.75 - _quota_libera()) / 0.3, 0.0, 1.0)) if s.x < s.y else CAMPO_LARGO
 	_proietta()
 
 
@@ -163,7 +170,7 @@ func fissa(si: bool, da: Vector3 = Vector3.ZERO, verso: Vector3 = Vector3.ZERO, 
 ## Il riquadro libero dello schermo (senza pannello): la nonna ci sta al centro
 func inquadra_libero(rettangolo: Rect2) -> void:
 	_libero = rettangolo
-	_proietta()
+	_misura()
 
 
 ## «Solo nonna»: torna davanti a lei, un po' più vicina
@@ -179,7 +186,7 @@ func inquadra() -> void:
 func punto_fumetto() -> Vector2:
 	if not Gioco.nonna:
 		return Vector2.INF
-	var p := Gioco.nonna.testa() + Vector3(0, 0.3, 0)
+	var p := Gioco.nonna.testa() + Vector3(0, 0.2, 0)
 	if is_position_behind(p):
 		return Vector2.INF
 	var q := unproject_position(p)
@@ -195,8 +202,8 @@ func salta_dietro() -> void:
 		return
 	_da_saltare = false
 	_entrata = 0.0
-	_sguarda = _mira()
 	_pos = _voluta()
+	_sguarda = _mira()
 	_alza = _quanto_alzare()
 	_applica()
 
@@ -264,16 +271,22 @@ func _applica() -> void:
 		look_at_from_position(da, _sguarda)
 
 
-## dove guarda: la testa della nonna, o il punto scritto dalla scena del gesto (così mani e viso stanno insieme)
+## dove guarda: in altezza mette la testa al suo posto nella parte libera (sopra ci sta il fumetto, sotto le mani);
+## di lato va verso il punto scritto dalla scena del gesto, senza far uscire il viso
 func _mira() -> Vector3:
-	var m: Variant = Gioco.nonna.mira_camera()
-	# col pannello che copre mezzo schermo si mira più in basso: in quella striscia deve starci dal ginocchio alla testa
-	var coperto := 1.0 - _quota_libera()
 	var testa := Gioco.nonna.testa()
-	var mira: Vector3 = m - Vector3(0, 0.12 * coperto, 0) if m != null else testa - Vector3(0, 0.12 + 0.55 * coperto, 0)
-	# ma il viso resta sempre intero nella parte libera: si scende al più finché i capelli toccano quasi il bordo
-	var mezza := _quota_libera() * _pos.distance_to(testa) * tan(deg_to_rad(_campo) / 2.0)
-	mira.y = maxf(mira.y, testa.y + TESTA_SOPRA - mezza)
+	var quota := _quota_libera()
+	var mezza := _pos.distance_to(testa) * tan(deg_to_rad(_campo) / 2.0)  # mezzo schermo in metri, alla testa
+	var mira := testa
+	var m: Variant = Gioco.nonna.mira_camera()
+	if m != null:
+		var s := get_viewport().get_visible_rect().size
+		var largo := mezza * (_libero.size.x if _libero.has_area() else s.x) / maxf(1.0, s.y)
+		var lato := Vector2(m.x - testa.x, m.z - testa.z).limit_length(largo * 0.45)
+		mira += Vector3(lato.x, 0, lato.y)
+	var dove := lerpf(TESTA_IN_FOGLIO, TESTA_IN_SCENA, clampf((quota - 0.4) / 0.45, 0.0, 1.0))
+	# mai oltre il bordo alto: la testa resta intera con un po' d'aria
+	mira.y = testa.y - maxf(0.0, minf((0.5 - dove) * quota * 2.0 * mezza, quota * mezza - TESTA_SOPRA))
 	return mira
 
 
@@ -297,7 +310,7 @@ func _voluta() -> Vector3:
 		var lato := 0.9 if nonna.dentro else 1.6
 		off = avanti * lontano + Vector3(avanti.z * lato, 1.6 if nonna.dentro else 1.75, -avanti.x * lato)
 	else:
-		off = st.camera
+		off = _prova if _prova != Vector3.ZERO else st.camera
 	if not nonna.dentro:
 		# e si sta un poco più indietro, quanto serve perché ci stiano 1,35 m di altezza (al più un terzo in più)
 		var serve := 1.35 / (_quota_libera() * 2.0 * tan(deg_to_rad(_campo) / 2.0))
