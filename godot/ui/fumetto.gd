@@ -86,7 +86,22 @@ func testo_intero() -> String:
 	return _testo.text
 
 
+## In cucina la nota del passo è già scritta nel pannello aperto: la nonna la dice a voce, senza ripeterla qui
+static func gia_scritta(testo: String) -> bool:
+	var ui: Variant = Gioco.interfaccia
+	if ui == null or ui.vista() != &"cucina" or ui.pannello.stato == &"linea":
+		return false
+	var passi: Array = Ricettario.ricetta(Ricettario.aperta).get("passi", [])
+	var i := Ricettario.passo_corrente
+	if i < 0 or i >= passi.size() or testo.strip_edges() == "":
+		return false
+	return str(passi[i].get("nota", "")).contains(testo.strip_edges())
+
+
 func _battuta(testo: String, indice: int, totale: int) -> void:
+	if gia_scritta(testo):
+		nascondi()
+		return
 	_pensa = false
 	_testo.text = testo
 	_pagina.text = "%d/%d" % [indice, totale] if totale > 1 else ""  # la nonna conta le pagine da 1

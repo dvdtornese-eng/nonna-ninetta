@@ -87,12 +87,13 @@ static func scorrimento(da: Node) -> ScrollContainer:
 ## in fondo alla vista. Si toglie con togli(). Col pannello chiuso si nasconde insieme al contenuto.
 static func fissa(vista: Control, pezzo: Control, in_cima: bool = false) -> void:
 	var s := scorrimento(vista)
-	if not s or not s.get_parent() is VBoxContainer:
+	var blocco := in_colonna(s)
+	if not blocco:
 		vista.add_child(pezzo)
 		return
-	s.add_sibling(pezzo)
+	blocco.add_sibling(pezzo)
 	if in_cima:
-		s.get_parent().move_child(pezzo, s.get_index())
+		blocco.get_parent().move_child(pezzo, blocco.get_index())
 	pezzo.visible = s.visible and not in_cima
 	var segui := func() -> void:
 		if is_instance_valid(pezzo) and not in_cima:
@@ -101,6 +102,17 @@ static func fissa(vista: Control, pezzo: Control, in_cima: bool = false) -> void
 	pezzo.tree_exiting.connect(func() -> void:
 		if is_instance_valid(s) and s.visibility_changed.is_connected(segui):
 			s.visibility_changed.disconnect(segui))
+
+
+## Ciò che contiene lo scorrimento e sta nella colonna del pannello: lo scorrimento stesso, o la zona che lo avvolge
+## con la sfumatura. I pezzi fermi vanno accanto a lui, non dentro
+static func in_colonna(s: Control) -> Control:
+	var n: Node = s
+	while n is Control and n.get_parent():
+		if n.get_parent() is VBoxContainer:
+			return n as Control
+		n = n.get_parent()
+	return null
 
 
 static func togli(pezzo: Control) -> void:

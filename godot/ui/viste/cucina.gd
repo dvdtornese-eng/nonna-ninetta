@@ -129,8 +129,7 @@ func _aiuti(p: Dictionary) -> void:
 	_mani_tasto = null
 	var mani := _trova_mani()
 	if mani and bool(mani.call(&"si_puo", p)):
-		_mani_tasto = Pezzi.bottone("Lo faccio io", _tocco_mani, &"Pieno")
-		tasti.push_front(_mani_tasto)
+		_mani_tasto = Pezzi.bottone("Lo faccio io", _tocco_mani, &"Pieno")  # va nella riga ferma: vedi _naviga
 	add_child(Pezzi.riga(tasti))
 
 
@@ -260,12 +259,17 @@ func _suona() -> void:
 func _naviga(ultimo: bool) -> void:
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override(&"separation", 10)
-	var prima := Pezzi.bottone("Indietro", indietro)
+	# con «Lo faccio io» in mezzo, Indietro resta una freccia: sul telefono tre scritte non ci stanno
+	var prima := Pezzi.bottone_icona(&"indietro", "Indietro", indietro, &"Velato") if _mani_tasto else Pezzi.bottone("Indietro", indietro)
 	prima.disabled = _passo == 0
-	prima.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not _mani_tasto:
+		prima.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var dopo := Pezzi.bottone("Servi in tavola" if ultimo else "Avanti", avanti, &"Pieno")
 	dopo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	riga.add_child(prima)
+	if _mani_tasto:
+		_mani_tasto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		riga.add_child(_mani_tasto)
 	riga.add_child(dopo)
 	_fissa(riga)
 

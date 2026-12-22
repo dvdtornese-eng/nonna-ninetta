@@ -29,6 +29,8 @@ func mostra(_argomento: String) -> void:
 		_canale(c[0], c[1], c[2])
 	_grafica()
 	_movimento()
+	if not Preferenze.tocco:
+		_tasti()
 	_masseria()
 	_prima()
 	_crediti()
@@ -115,6 +117,26 @@ func _movimento() -> void:
 	add_child(Pezzi.sezione("Movimento"))
 	_scelte("movimento", [["auto", "Come il dispositivo"], ["ridotto", "Ridotto"], ["pieno", "Pieno"]])
 	add_child(Pezzi.testo("Ridotto: niente entrate animate, la camera sta ferma.", &"Muto"))
+
+
+## Le scorciatoie, scritte una volta: sul telefono non servono
+func _tasti() -> void:
+	add_child(Pezzi.sezione("Tasti"))
+	var q := Pezzi.riquadro()
+	var c := Pezzi.colonna(q)
+	c.add_theme_constant_override(&"separation", 4)
+	for voce: Array in [["Tab e Maiusc+Tab", "passa da un comando all'altro"], ["Invio o Spazio", "preme il comando scelto"],
+			["Esc", "esce dal campo di testo, poi chiude il pannello"], ["F", "schermo intero"],
+			["← e →", "in cucina: passo prima e dopo; sul bordo del pannello: lo stringe o allarga"]]:
+		var riga := HBoxContainer.new()
+		riga.add_theme_constant_override(&"separation", 10)
+		var tasto := Pezzi.testo(voce[0], &"Forte")
+		tasto.custom_minimum_size.x = 130
+		tasto.size_flags_horizontal = Control.SIZE_FILL
+		riga.add_child(tasto)
+		riga.add_child(Pezzi.testo(voce[1], &"Muto"))
+		c.add_child(riga)
+	add_child(q)
 
 
 func _masseria() -> void:

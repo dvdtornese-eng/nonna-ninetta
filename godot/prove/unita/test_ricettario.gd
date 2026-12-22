@@ -460,3 +460,18 @@ func test_durante_il_caricamento_l_avviso_aspetta() -> void:
 	assert_eq(avvisi.size(), 1)
 	Eventi.avviso.disconnect(ascolta)
 	Ricettario._mondo_visto = true
+
+
+## Il difetto del secondo giro: con la sfumatura attorno allo scorrimento i tasti «fermi» finivano dentro e sparivano
+func test_i_tasti_fermi_stanno_fuori_dallo_scorrimento() -> void:
+	var colonna := VBoxContainer.new()
+	var zona := MarginContainer.new()
+	var scorri := ScrollContainer.new()
+	var vista := Vista.new()
+	add_child_autofree(colonna)
+	colonna.add_child(zona)
+	zona.add_child(scorri)
+	scorri.add_child(vista)
+	var tasto := Button.new()
+	ViaRicette.fissa(vista, tasto)
+	assert_eq(tasto.get_parent(), colonna)
