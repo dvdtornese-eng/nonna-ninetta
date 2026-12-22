@@ -91,8 +91,10 @@ void sky() {
 			float polvere = texture(rumore, d.zy * 2.2 + vec2(0.3, d.x)).r;
 			float via = banda * smoothstep(0.25, 0.85, grana) * (1.0 - 0.75 * smoothstep(0.5, 0.75, polvere) * exp(-b * b * 90.0));
 			float vis = notte * (1.0 - chiaro) * (1.0 - velatura) * smoothstep(0.0, 0.22, d.y);
-			c += mix(vec3(0.05, 0.065, 0.11), vec3(0.11, 0.095, 0.085), polvere) * via * vis * 1.8;
-			float s = stelle(d, 95.0, 0.955) + stelle(d, 210.0, 0.965 - 0.03 * banda) * 0.5;
+			// chiazze chiare dentro la fascia: è lì che si riconosce
+			float nodi = smoothstep(0.45, 0.8, texture(rumore, d.xy * 3.1 + 0.6).r);
+			c += mix(vec3(0.09, 0.12, 0.2), vec3(0.22, 0.18, 0.15), polvere) * via * (1.0 + 1.3 * nodi) * vis * 2.4;
+			float s = stelle(d, 95.0, 0.955) + stelle(d, 210.0, 0.965 - 0.06 * banda) * (0.5 + 0.3 * banda);
 			c += vec3(0.85, 0.9, 1.0) * s * vis;
 		}
 		// --- sole
@@ -102,7 +104,7 @@ void sky() {
 		// --- luna, con la sua fase
 		float cm = dot(d, luna_dir);
 		if (notte > 0.0 && cm > 0.9) {
-			float raggio = 0.022;
+			float raggio = 0.03;
 			vec3 dx = normalize(cross(vec3(0.0, 1.0, 0.0), luna_dir));
 			vec3 dy = cross(luna_dir, dx);
 			vec2 uv = vec2(dot(d, dx), dot(d, dy)) / raggio;

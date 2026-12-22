@@ -91,7 +91,7 @@ void fragment() {
 		c *= mix(1.0, 0.68, beve);
 		ruvido = mix(ruvido, 0.55, bagnato * (0.4 + sopra * 0.6));
 	}
-	ALBEDO = c;
+	ALBEDO = notturno(c);
 	ROUGHNESS = ruvido;
 	SPECULAR = 0.25;
 
@@ -112,7 +112,7 @@ void fragment() {
 	}
 	// il riverbero dell'aia chiara e della terra, che scalda le ombre in basso sui muri
 	vec3 riverbero = vec3(0.075, 0.052, 0.034) * ora_giorno * parete * (1.0 - 0.6 * smoothstep(0.3, 5.0, alto));
-	EMISSION = c * (luce + riverbero + vec3(0.01, 0.018, 0.038) * ora_notte);
+	EMISSION = c * (luce + riverbero) + notturno(c) * vec3(0.003, 0.006, 0.016) * ora_notte;
 
 #ifndef LEGGERA
 	vec3 nx = texture(grana_n, tx).xyz * 2.0 - 1.0, ny = texture(grana_n, ty).xyz * 2.0 - 1.0, nz = texture(grana_n, tz).xyz * 2.0 - 1.0;
@@ -121,7 +121,9 @@ void fragment() {
 	float e = 0.5;
 	float o0 = texture(rumore, faccia / 4.0).g;
 	vec2 onda = vec2(texture(rumore, (faccia + vec2(e, 0.0)) / 4.0).g - o0, texture(rumore, (faccia + vec2(0.0, e)) / 4.0).g - o0);
-	pw -= (tb.x > tb.z ? vec3(0.0, onda.y, onda.x) : vec3(onda.x, onda.y, 0.0)) * 0.35 * calce * parete;
-	NORMAL = normalize(NORMAL + 0.6 * (VIEW_MATRIX * vec4(pw, 0.0)).xyz);
+	pw -= (tb.x > tb.z ? vec3(0.0, onda.y, onda.x) : vec3(onda.x, onda.y, 0.0)) * 0.1 * calce * parete;
+	// sulle pareti di taglio al sole (est e ovest a mezzogiorno) una normale mossa accendeva e spegneva a macchie:
+	// il rilievo resta leggero, la grana la porta il colore
+	NORMAL = normalize(NORMAL + mix(0.45, 0.2, tb.x * parete) * (VIEW_MATRIX * vec4(pw, 0.0)).xyz);
 #endif
 }

@@ -22,3 +22,9 @@ float quota_suolo(vec2 xz) {
 float lumin(vec3 c) {
 	return dot(c, vec3(0.3, 0.55, 0.15));
 }
+
+// di notte l'occhio perde il colore: la terra, la calce e le pietre si spengono e virano al blu
+// (le luci calde restano quelle di lampade e finestre, che si sommano dopo con il colore pieno)
+vec3 notturno(vec3 c) {
+	return mix(c, vec3(lumin(c)) * vec3(0.68, 0.82, 1.14), ora_notte * 0.75);
+}

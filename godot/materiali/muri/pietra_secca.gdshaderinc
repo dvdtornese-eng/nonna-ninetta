@@ -76,7 +76,7 @@ void fragment() {
 	c += vec3(0.05, 0.034, 0.02) * (1.0 - smoothstep(0.02, 0.2, lumin(c)));
 	c = mix(c, vec3(0.25, 0.2, 0.135), 0.2);
 	c *= 0.82 + 0.36 * r.r;
-	c *= mix(vec3(1.0), COLOR.rgb, 0.6);
+	c *= mix(vec3(1.0), COLOR.rgb, 0.35);
 	float fess = 1.0 - smoothstep(0.1, 0.42, alt);
 	float nord = smoothstep(-0.1, 0.7, -nw.z) * (1.0 - cima);
 	float muschio = clamp((nord * (0.3 + 0.7 * fess) + 0.3 * cima * fess) * smoothstep(0.5, 0.82, r.g * 0.6 + rf.g * 0.4) * 1.3, 0.0, 1.0);
@@ -85,7 +85,7 @@ void fragment() {
 	c = mix(c, mix(vec3(0.36, 0.39, 0.28), vec3(0.52, 0.3, 0.05), cima * 0.7), licheni * (0.45 + 0.25 * nord + 0.2 * cima));
 	c = max(c, vec3(0.11, 0.082, 0.052));
 	// nelle fughe resta la terra chiara che le riempie, non un buco
-	c = mix(c, vec3(0.19, 0.135, 0.08) * (0.7 + 0.6 * rf.g), (1.0 - smoothstep(0.05, 0.3, alt)) * 0.55);  // le fughe in ombra non diventano mai buchi neri
+	c = mix(c, vec3(0.3, 0.225, 0.14) * (0.75 + 0.5 * rf.g), (1.0 - smoothstep(0.05, 0.34, alt)) * 0.7);  // le fughe in ombra non diventano mai buchi neri
 	// il piede: ombra di contatto e terra rossa schizzata dalla pioggia
 	float h = v_mondo.y - quota_suolo(v_mondo.xz) + (r.b - 0.5) * 0.12;
 	c = mix(c, c * vec3(0.72, 0.45, 0.3), (1.0 - smoothstep(0.08, 0.42, h)) * 0.75);
@@ -93,13 +93,13 @@ void fragment() {
 	c *= piede;
 	c *= 1.0 - 0.35 * bagnato * (1.0 - 0.4 * licheni);
 
-	ALBEDO = c;
+	ALBEDO = notturno(c);
 	ROUGHNESS = mix(0.94, 0.55, bagnato * (0.4 + cima * 0.6));
 	SPECULAR = 0.2;
-	AO = piede * mix(0.75, 1.0, smoothstep(0.05, 0.5, alt));
+	AO = piede * mix(0.9, 1.0, smoothstep(0.05, 0.5, alt));
 	AO_LIGHT_AFFECT = 0.2;
 	// il rimbalzo caldo della terra sulle facce in piedi: senza, le fughe in ombra risultano nere
-	EMISSION = c * (vec3(0.14, 0.1, 0.07) * ora_giorno * (1.0 - cima) + vec3(0.004, 0.008, 0.018) * ora_notte);
+	EMISSION = c * (vec3(0.2, 0.145, 0.1) * ora_giorno * (1.0 - cima) + vec3(0.004, 0.008, 0.018) * ora_notte);
 	NORMAL_MAP = nm.rgb;
-	NORMAL_MAP_DEPTH = 0.6 * (1.0 - cima * 0.5);
+	NORMAL_MAP_DEPTH = 0.45 * (1.0 - cima * 0.5);
 }

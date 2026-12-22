@@ -81,6 +81,9 @@ func _stagione() -> void:
 	_scrivi(&"erba_secca", {&"estate": 0.8, &"autunno": 0.4}.get(s, 0.0))
 	_scrivi(&"erba_fresca", {&"primavera": 1.0, &"inverno": 0.45}.get(s, 0.0))
 	_scrivi(&"foglie_cadute", {&"autunno": 1.0, &"inverno": 0.25}.get(s, 0.0))
+	_scrivi(&"terra_umida", {&"inverno": 1.0, &"autunno": 0.5}.get(s, 0.0))
+	_scrivi(&"fiori", 1.0 if s == &"primavera" else 0.0)
+	_scrivi(&"polvere", 1.0 if s == &"estate" else 0.0)
 
 
 func _scrivi(nome: StringName, valore: float) -> void:

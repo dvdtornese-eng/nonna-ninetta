@@ -19,6 +19,9 @@ uniform sampler2D colore_alto : source_color, filter_linear_mipmap, repeat_disab
 uniform float erba_secca = 0.75;     // estate 0,75 · autunno 0,35 · inverno e primavera 0
 uniform float erba_fresca = 0.0;     // primavera 1
 uniform float foglie_cadute = 0.0;   // autunno 1
+uniform float terra_umida = 0.0;     // inverno 1, autunno 0,5: terra scura e muschio
+uniform float fiori = 0.0;           // primavera 1: papaveri, margherite e ginestrini nei prati
+uniform float polvere = 0.0;         // estate 1: la terra sbiancata dalla polvere
 
 const vec2 RETT_O = vec2(-31.75, -50.5);
 const vec2 RETT_L = vec2(71.5, 96.0);
@@ -62,6 +65,7 @@ void fragment() {
 	// la campagna intorno: appezzamenti di 26 × 18 m girati appena, con i bordi mossi; arato, prato o uliveto.
 	// La formula del tipo è la stessa di mondo.js: il reparto verde la usa per piantare gli ulivi.
 	vec2 q = mat2(vec2(0.98, -0.2), vec2(0.2, 0.98)) * xz;
+	vec2 q_dritto = q;  // senza i bordi mossi: è la linea su cui il reparto verde mette i muretti veri
 	q += vec2(n_medio.r, n_medio.g) * 1.4 - 0.7;
 	float riga = floor(q.y / 18.0);
 	q.x += mod(riga, 2.0) * 11.0 + riga * 3.7;
@@ -70,12 +74,21 @@ void fragment() {
 	float tipo = fract(fract(ci.x * 0.1234 + ci.y * 0.3871 + 0.17) * (37.7 + ci.x * 1.3 - ci.y * 0.7));
 	vec2 dm = min(cf, 1.0 - cf) * vec2(26.0, 18.0);
 	float d_bordo = min(dm.x, dm.y);
+	vec2 qd = q_dritto + vec2(mod(floor(q_dritto.y / 18.0), 2.0) * 11.0 + floor(q_dritto.y / 18.0) * 3.7, 0.0);
+	vec2 dd = min(fract(qd / vec2(26.0, 18.0)), 1.0 - fract(qd / vec2(26.0, 18.0))) * vec2(26.0, 18.0);
+	float d_dritto = min(dd.x, dd.y);
+	// entro questa distanza dal pozzo i muretti sono di pietra (campagna.gd: 90 m, 62 in leggera)
+#ifdef LEGGERA
+	float con_muri = 1.0 - smoothstep(58.0, 63.0, length(xz));
+#else
+	float con_muri = 1.0 - smoothstep(85.0, 91.0, length(xz));
+#endif
 	// muretti di campagna e solchi: si allargano e si attenuano con la distanza invece di spezzarsi a trattini
-	float fw = max(0.1, fwidth(d_bordo));
+	float fw = max(0.1, fwidth(d_dritto));
 	float fq = fwidth(q.y) * 2.4;
 	float fuori = 1.0 - kp;
-	float muro = (1.0 - smoothstep(0.34 - fw, 0.34 + fw, d_bordo + 0.14 * (n2 - 0.5))) * min(1.0, 0.34 / fw) * fuori;
-	float ombra_muro = (1.0 - smoothstep(0.5, 1.6 + fw, d_bordo)) * (1.0 - muro) * fuori;
+	float muro = (1.0 - smoothstep(0.34 - fw, 0.34 + fw, d_dritto + 0.14 * (n2 - 0.5))) * min(1.0, 0.34 / fw) * fuori * (1.0 - con_muri);
+	float ombra_muro = (1.0 - smoothstep(0.3, 1.3 + fw, d_dritto)) * (1.0 - muro) * fuori;
 	float arato = step(tipo, 0.38) * fuori;
 	float solchi = sin(q.y * 2.4 + tipo * 40.0) * (1.0 - smoothstep(0.6, 1.6, fq)) * arato;
 	vec3 campagna = tipo < 0.38 ? vec3(1.0, 0.0, 0.0) : (tipo < 0.72 ? vec3(0.12, 0.88, 0.0) : mix(vec3(0.6, 0.4, 0.0), vec3(0.85, 0.15, 0.0), smoothstep(0.35, 0.75, n1)));
@@ -140,7 +153,7 @@ void fragment() {
 	}
 	// la terra rossa salentina: calda e mai nera; le pietre bianche un filo meno sparate
 	c0.rgb = mix(c0.rgb * vec3(0.9, 0.9, 0.95), c0.rgb * 0.6, smoothstep(0.3, 0.8, c0.a));
-	c0.rgb = mix(vec3(lumin(c0.rgb)), c0.rgb, 0.86);
+	c0.rgb = mix(vec3(lumin(c0.rgb)), c0.rgb, 0.78);
 	// zolle: il colore gira dal bruno al rosso a chiazze di pochi metri
 	c0.rgb *= mix(vec3(0.74, 0.76, 0.8), vec3(1.16, 1.08, 0.98), smoothstep(0.2, 0.8, n_vicino * 0.55 + n_medio.g * 0.45));
 	c3.rgb = mix(c3.rgb, c3.rgb * vec3(1.12, 1.1, 1.0), riva);
@@ -159,6 +172,19 @@ void fragment() {
 	c = mix(c, c * vec3(1.12, 1.0, 0.82), smoothstep(0.55, 0.85, n_medio.g) * 0.5);
 	c *= 1.0 - fuori * (0.12 * solchi + 0.2 * ombra_muro);
 	c = mix(c, vec3(0.3, 0.26, 0.19) * (0.6 + 0.8 * n2), muro * 0.9);
+
+	// le stagioni a colpo d'occhio: polvere chiara d'estate, terra scura e muschio d'inverno, fiori in primavera
+	c = mix(c, vec3(lumin(c)) * vec3(1.45, 1.22, 0.86), polvere * 0.3 * (b.x + b.w) * smoothstep(0.25, 0.8, n_medio.r));
+	c *= mix(vec3(1.0), vec3(0.64, 0.68, 0.7), terra_umida * (b.x + 0.6 * b.w + 0.45 * b.z));
+	c = mix(c, vec3(0.035, 0.085, 0.012) * (0.6 + 1.2 * n2), terra_umida * smoothstep(0.45, 0.72, n_vicino) * (b.x + 0.5 * b.w) * 0.6);
+	if (fiori > 0.01) {
+		vec4 f = texture(rumore, xz / 2.3 + 0.19);
+		float prato = smoothstep(0.25, 0.7, b.y) * fiori * smoothstep(0.42, 0.66, n_medio.r);
+		float punto = smoothstep(0.76, 0.82, f.b) * prato;
+		vec3 petalo = f.g < 0.45 ? vec3(0.6, 0.03, 0.012) : (f.g < 0.6 ? vec3(0.75, 0.72, 0.6) : vec3(0.75, 0.48, 0.015));
+		// lontano i punti si fondono in una velatura, senza scintillare
+		c = mix(c, petalo, mix(punto, prato * 0.14, smoothstep(14.0, 40.0, dist)));
+	}
 
 	// scoglio: placche di calcare chiaro che affiorano in riva
 	float scoglio = riva * smoothstep(0.68, 0.9, texture(rumore, xz / 14.0).g + (n_vicino - 0.5) * 0.6);
@@ -188,14 +214,14 @@ void fragment() {
 	float ruvido = 0.96;
 	if (bagnato > 0.01) {
 		float conca = texture(rumore, xz / 11.0 + 0.7).r;
-		pozza = smoothstep(0.82, 0.92, conca + (b.z * (1.0 - c2.a) + b.w * 0.12) * 0.22) * bagnato * (1.0 - b.y * 0.8) * (1.0 - riva);
-		c *= mix(1.0, 0.68 + 0.14 * b.y, bagnato);
-		c = mix(c, c * 0.8, pozza);
+		pozza = smoothstep(0.68, 0.8, conca + (b.z * (1.0 - c2.a) + b.w * 0.12) * 0.3) * bagnato * (1.0 - b.y * 0.8) * (1.0 - riva);
+		c *= mix(1.0, 0.58 + 0.2 * b.y, bagnato);
+		c = mix(c, c * 0.65, pozza);
 		ruvido = mix(ruvido, mix(0.62, 0.45, b.z), bagnato);
 		ruvido = mix(ruvido, 0.04, pozza);
 	}
 
-	ALBEDO = c;
+	ALBEDO = notturno(c);
 	ROUGHNESS = ruvido;
 	SPECULAR = mix(0.18, 0.5, max(pozza, bagnato * 0.4));
 	AO = ao;
