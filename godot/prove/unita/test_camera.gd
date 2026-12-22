@@ -13,6 +13,7 @@ var camera: CameraNonna
 var schermo: Vector2
 var libero: Rect2
 var _ora_prima: float
+var _tempo_prima: StringName
 var _misura_prima: Vector2i
 
 
@@ -23,12 +24,16 @@ func before_all() -> void:
 	_ora_prima = Ambiente.ora
 	Ambiente.fermo = true
 	Ambiente.imposta_ora(0.45)
+	# il tempo del giorno cambia dove va la nonna (sotto la pioggia rientra): qui il giro si prova col sereno
+	_tempo_prima = Ambiente.tempo
+	Ambiente.imposta(Ambiente.stagione, &"sereno", Ambiente.festa)
 
 
 func after_all() -> void:
 	get_tree().root.size = _misura_prima
 	Ambiente.fermo = false
 	Ambiente.imposta_ora(_ora_prima)
+	Ambiente.imposta(Ambiente.stagione, _tempo_prima, Ambiente.festa)
 
 
 func before_each() -> void:

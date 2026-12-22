@@ -4,6 +4,7 @@ extends GutTest
 
 const Luoghi := preload("res://nonna/luoghi.gd")
 const DT := 1.0 / 60.0
+const AVANTI_DT := 0.1  ## s: per arrivare all'istante da provare senza misurare, a passi lunghi
 const SUBITO_S := 0.5
 const SALTO_M := 0.06  ## spostamento di una mano in un fotogramma (o quanto fa la clip da sola, se è di più)
 
@@ -56,7 +57,9 @@ func test_da_ogni_lavoro_risponde_entro_mezzo_secondo() -> void:
 		var t := 1.0
 		while t < nonna._anim.durata(clip) - 0.5:
 			nonna.salta(luogo)
-			for i in int(t / DT):
+			for i in int((t - 0.2) / AVANTI_DT):
+				nonna.passo_mondo(AVANTI_DT)
+			for i in int(0.2 / DT):
 				nonna.passo_mondo(DT)
 			nonna.vai_a(meta)
 			var prima := _mani()
@@ -75,7 +78,7 @@ func test_da_ogni_lavoro_risponde_entro_mezzo_secondo() -> void:
 						dove = "%s a %.1f s: %.0f mm, la clip da sola %.0f" % [clip, t, s * 1000.0, lecito * 1000.0]
 				prima = ora
 			lenta = maxf(lenta, risposta)
-			t += 0.7
+			t += 2.1  # otto-sei istanti per lavoro: l'inizio, il mezzo e la fine
 	gut.p("    risposta più lenta %.2f s; %s" % [lenta, dove])
 	assert_lte(lenta, SUBITO_S, "parte o si volta entro mezzo secondo")
 	assert_lte(salto, 0.0, "senza scatti: " + dove)

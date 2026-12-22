@@ -301,8 +301,9 @@ func _prossimo() -> void:
 		Eventi.nonna_arrivata.emit(luogo)
 
 
-## Due passi nella stessa stanza, fuori dai sentieri, e si ferma girata «verso» (rad): per farsi da parte
-func accosta(dove: Vector2, verso: float) -> void:
+## Due passi nella stessa stanza, fuori dai sentieri, e si ferma girata «verso» (rad): per farsi da parte.
+## «tappa»: un punto per cui passare, quando andare diritti porterebbe il piede dove non deve
+func accosta(dove: Vector2, verso: float, tappa := Vector2.INF) -> void:
 	if porta_attiva or (in_moto and is_nan(faccia_fine)):
 		return
 	pezzi = []
@@ -310,7 +311,10 @@ func accosta(dove: Vector2, verso: float) -> void:
 	faccia_fine = verso
 	var qui := Vector2(pos.x, pos.z)
 	if qui.distance_to(dove) > 0.08:
-		var h := piano._via(pezzi, [[qui.x, qui.y, &""], [dove.x, dove.y, &""]], faccia, 0.0, dentro, false)
+		var punti := [[qui.x, qui.y, &""], [dove.x, dove.y, &""]]
+		if tappa.is_finite():
+			punti.insert(1, [tappa.x, tappa.y, &""])
+		var h := piano._via(pezzi, punti, faccia, 0.0, dentro, false)
 		if absf(Percorso.avvolgi(verso - h)) > Percorso.SOGLIA:
 			pezzi.append(piano.gira(Percorso.avvolgi(verso - h), true))
 	elif absf(Percorso.avvolgi(verso - faccia)) > Percorso.SOGLIA:

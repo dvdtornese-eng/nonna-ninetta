@@ -525,7 +525,8 @@ func lascia_mani() -> void:
 	gesti.osserva = false
 	if not is_nan(_cammino.faccia_fine):
 		var p: Vector3 = Luoghi.nodi()[_cammino.luogo].p
-		_cammino.accosta(Vector2(p.x, p.z), Luoghi.stazioni()[_cammino.luogo].faccia)
+		var f: float = Luoghi.stazioni()[_cammino.luogo].faccia
+		_cammino.accosta(Vector2(p.x, p.z), f, Accanto.tappa(Vector2(p.x, p.z), f))
 
 
 func _approva(dt: float) -> void:

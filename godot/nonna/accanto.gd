@@ -7,6 +7,8 @@ const Luoghi := preload("res://nonna/luoghi.gd")
 
 const DI_LATO := 0.95  ## m dal punto di lavoro
 const INDIETRO := 0.2  ## m: le braccia che gesticolano non arrivano al piano
+const DIETRO := 0.65  ## m: il punto dietro il posto da cui si rientra
+const PIEDI := 0.22  ## m: mezzo passo attorno al centro del corpo
 const CAMERA_M := 1.6  ## m: circa quanto la camera delle mani sta lontana dal lavoro
 
 
@@ -31,9 +33,22 @@ static func posto(punto: Vector3, qui: Vector2, luogo: StringName, faccia: float
 		var r := Luoghi.stanza(qui.x)
 		if lati[0].x < r.x + 0.35 or lati[0].x > r.y - 0.35:
 			return lati[1]
-	elif lati[0].distance_to(Luoghi.BACINELLA) < Luoghi.BACINELLA_R + 0.3:
-		return lati[1]  # di là c'è la bacinella del pozzo
+	elif _sfiora_bacinella(qui, lati[0]) and not _sfiora_bacinella(qui, lati[1]):
+		return lati[1]  # di là, andando o tornando, pesterebbe la bacinella del pozzo
 	return lati[0]
+
+
+## tornando al posto accanto alla bacinella ci arriva da dietro, non di traverso: il piede avanti ci finiva dentro
+static func tappa(posto_suo: Vector2, faccia: float) -> Vector2:
+	if posto_suo.distance_to(Luoghi.BACINELLA) > Luoghi.BACINELLA_R + 2.0 * PIEDI:
+		return Vector2.INF
+	return posto_suo - Vector2(sin(faccia), cos(faccia)) * DIETRO
+
+
+## ci va diritta e diritta torna: conta tutto il tratto, con lo spazio per i piedi
+static func _sfiora_bacinella(da: Vector2, a: Vector2) -> bool:
+	var vicino := Geometry2D.get_closest_point_to_segment(Luoghi.BACINELLA, da, a)
+	return vicino.distance_to(Luoghi.BACINELLA) < Luoghi.BACINELLA_R + PIEDI
 
 
 ## quanto il petto, messo in «a», resta lontano dal centro della vista (rad); addosso alla camera non va

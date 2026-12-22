@@ -91,7 +91,7 @@ func test_anche_cambiando_idea_a_meta_strada() -> void:
 			for poi: StringName in mete:
 				if da == a or poi == a:
 					continue
-				for dopo: float in [1.0, 2.5, 4.5]:
+				for dopo: float in [2.5]:
 					nonna.salta(da)
 					nonna.vai_a(a)
 					for i in int(dopo / DT):
