@@ -28,6 +28,14 @@ func apri(da: Control) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.add_child(b)
+	# la pianta della masseria, per chi vuole vedere dove sono i posti
+	var carta := Pezzi.bottone("La mappa", func() -> void:
+		chiudi()
+		if Gioco.interfaccia and Gioco.interfaccia.has_method(&"apri"):
+			Gioco.interfaccia.apri(&"mappa"), &"Voce", &"luoghi")
+	carta.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	carta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_child(carta)
 	_chiudi_il_giro(g)
 	c.add_child(g)
 	add_child(_carta)

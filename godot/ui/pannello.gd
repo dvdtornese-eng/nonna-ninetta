@@ -34,6 +34,7 @@ var _colonna: VBoxContainer
 var _margini: MarginContainer
 var _segmenti: PanelContainer
 var _schede: Dictionary = {}
+var _in_cucina := false
 var _chiedi: Button
 var _chiede := false
 var _cima: Control
@@ -164,6 +165,15 @@ func segna_scheda(vista: StringName) -> void:
 	var accesa: StringName = sotto.get(vista, vista)
 	for v: StringName in _schede:
 		(_schede[v] as Button).set_pressed_no_signal(v == accesa)
+	if _in_cucina != (vista == &"cucina"):
+		_in_cucina = vista == &"cucina"
+		_mostra_schede()
+
+
+## Girato il telefono, mentre si cucina le schede lasciano il posto al passo e ai timer: si esce con Indietro
+func _mostra_schede() -> void:
+	if _segmenti:
+		(_segmenti.get_parent() as Control).visible = not (_in_cucina and Misure.corto(_schermo))
 
 
 func scheda(vista: StringName) -> Button:
@@ -268,6 +278,7 @@ func _applica(anima: bool) -> void:
 	_margini.add_theme_constant_override(&"margin_bottom", int(10.0 if colonna else 6.0 + _sicuri.w))
 	testata.visible = corpo and _serve_testata()
 	_nomi_schede()
+	_mostra_schede()
 	if _tween:
 		_tween.kill()
 	if colonna:

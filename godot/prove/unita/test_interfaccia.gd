@@ -687,16 +687,57 @@ func test_luoghi_come_nel_gioco_di_prima_e_menu_chiuso_in_se() -> void:
 	var prima := Gioco.nonna
 	var finta := NonnaFinta.new()
 	Gioco.nonna = finta
-	assert_eq(Luoghi.disponibili(), Luoghi.NOMI.keys() as Array[StringName], "nell'ordine di sempre, senza il tagliere")
+	assert_eq(Luoghi.disponibili(), Luoghi.ORDINE, "nell'ordine di sempre, senza il tagliere")
 	await _apri_a(Vector2i(390, 844))
 	_ui.barra.luoghi.pressed.emit()
 	await wait_process_frames(4)
 	var menu: MenuLuoghi = get_tree().get_first_node_in_group(&"sopra_tutto")
 	var primo: Control = menu._carta.find_next_valid_focus()
 	var c := primo
-	for i in Luoghi.NOMI.size():
+	for i in Luoghi.disponibili().size() + 1:  # i posti più «La mappa»
 		c = c.find_next_valid_focus()
 		assert_true(menu.is_ancestor_of(c), "col Tab si resta nel menu")
 	assert_eq(c, primo, "e il giro si richiude")
 	Gioco.nonna = prima
 	finta.free()
+
+
+func test_la_mappa_dal_menu_dei_luoghi() -> void:
+	var prima := Gioco.nonna
+	var finta := NonnaFinta.new()
+	Gioco.nonna = finta
+	await _apri_a(Vector2i(390, 844))
+	_ui.barra.luoghi.pressed.emit()
+	await wait_process_frames(4)
+	var menu: MenuLuoghi = get_tree().get_first_node_in_group(&"sopra_tutto")
+	var trovati := menu.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "La mappa")
+	assert_eq(trovati.size(), 1, "c'è la voce La mappa")
+	(trovati[0] as Button).pressed.emit()
+	await wait_process_frames(4)
+	assert_eq(_ui._vista, &"mappa", "apre la pianta")
+	Gioco.nonna = prima
+	finta.free()
+
+
+func test_telefono_girato_in_cucina_senza_schede() -> void:
+	await _apri_a(Vector2i(844, 390))
+	var schede: Control = _ui.pannello.scheda(&"casa").get_parent().get_parent().get_parent()
+	_ui.pannello.segna_scheda(&"cucina")
+	assert_false(schede.visible, "in cucina il passo ha tutto il posto")
+	_ui.pannello.segna_scheda(&"archivio")
+	assert_true(schede.visible, "fuori dalla cucina tornano")
+	await _apri_a(Vector2i(390, 844))
+	_ui.pannello.segna_scheda(&"cucina")
+	assert_true(schede.visible, "in piedi restano")
+	_ui.pannello.segna_scheda(&"casa")
+
+
+func test_impostazioni_ha_come_si_gioca_anche_col_dito() -> void:
+	await _apri_a(Vector2i(390, 844))
+	var tocco := Preferenze.tocco
+	Preferenze.tocco = true
+	_ui.apri(&"impostazioni")
+	await wait_process_frames(4)
+	var trovati := _ui.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Come si gioca")
+	assert_eq(trovati.size(), 1, "il tasto c'è anche sul telefono")
+	Preferenze.tocco = tocco

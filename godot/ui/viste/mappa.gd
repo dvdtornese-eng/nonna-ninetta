@@ -133,7 +133,7 @@ func _process(_delta: float) -> void:
 ## Mette il segno dove la nonna è adesso e lo dice a parole; non fa niente se non è cambiato nulla
 func aggiorna() -> void:
 	var nonna := Gioco.nonna
-	if nonna == null or _stato == null:
+	if nonna == null or not nonna.is_inside_tree() or _stato == null:
 		return
 	var p := nonna.global_position
 	var ora := [nonna.luogo, nonna.in_cammino, nonna.dentro, roundi(p.x * 5.0), roundi(p.z * 5.0)]
