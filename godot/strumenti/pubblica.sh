@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Esporta il gioco per il web e lo mette pronto in godot/esporta/ (vedi web/LEGGIMI.md).
 # Uso: strumenti/pubblica.sh [--senza-tetti]      GODOT=/percorso/godot   USCITA=/altra/cartella
+#      MODELLO_WEB=/percorso/web_nothreads_release.zip per il motore ridotto (godot-motore.yml); senza, quello ufficiale
 set -euo pipefail
 QUI="$(cd "$(dirname "$0")/.." && pwd)"
 G="${GODOT:-godot}"
 USCITA="${USCITA:-$QUI/esporta}"
 TETTI=1; [ "${1:-}" = "--senza-tetti" ] && TETTI=0
-LAVORO="$(mktemp -d /tmp/pubblica-XXXXXX)"; trap 'rm -rf "$LAVORO"' EXIT
+LAVORO="$(mktemp -d /tmp/pubblica-XXXXXX)"
+pulisci() {
+  [ -f "$LAVORO/export_presets.cfg" ] && cp "$LAVORO/export_presets.cfg" "$QUI/export_presets.cfg"
+  rm -rf "$LAVORO"
+}
+trap pulisci EXIT
 T0=$(date +%s); passo() { echo "▸ $1 ($(( $(date +%s) - T0 )) s)"; }
 errori() { grep -E 'SCRIPT ERROR|Parse Error|SHADER ERROR|Compile Error|ERROR: (Failed|Cannot|Could not)' -A2 "$1" || true; }
 
@@ -18,6 +24,13 @@ find "$USCITA" -mindepth 1 -not -name .gdignore -delete
 passo "importazione"
 timeout 600 "$G" --headless --path "$QUI" --import > "$LAVORO/importa.log" 2>&1 || { tail -30 "$LAVORO/importa.log"; exit 1; }
 passo "esportazione"
+if [ -n "${MODELLO_WEB:-}" ]; then
+  [ -s "$MODELLO_WEB" ] || { echo "✗ non trovo il modello $MODELLO_WEB"; exit 1; }
+  # solo per questa esportazione: all'uscita export_presets.cfg torna com'era
+  cp "$QUI/export_presets.cfg" "$LAVORO/export_presets.cfg"
+  sed -i "s|^custom_template/release=.*|custom_template/release=\"$MODELLO_WEB\"|" "$QUI/export_presets.cfg"
+  echo "  motore ridotto: $MODELLO_WEB"
+fi
 mkdir -p "$LAVORO/web"
 timeout 600 "$G" --headless --path "$QUI" --export-release Web "$LAVORO/web/index.html" > "$LAVORO/esporta.log" 2>&1 || { tail -30 "$LAVORO/esporta.log"; exit 1; }
 E="$(errori "$LAVORO/esporta.log")"; if [ -n "$E" ]; then echo "$E" | head -30; echo "✗ errori nell'esportazione"; exit 1; fi
