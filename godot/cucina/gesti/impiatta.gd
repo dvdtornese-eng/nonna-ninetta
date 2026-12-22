@@ -161,8 +161,8 @@ func _prepara_sopra() -> void:
 	var goccia := SphereMesh.new()
 	goccia.radius = 0.5
 	goccia.height = 1.0
-	goccia.radial_segments = 8
-	goccia.rings = 4
+	goccia.radial_segments = 6
+	goccia.rings = 2
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = goccia

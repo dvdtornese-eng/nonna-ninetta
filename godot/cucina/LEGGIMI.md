@@ -41,7 +41,8 @@ continui `mestolo versa friggere`; via `Eventi.gesto`: `farina mescola posa`. Il
   gioca il passo vero (contando da zero) di quella ricetta. Sono circa 5 s a gesto, versamenti compresi.
 
 ## Numeri
-Per differenza nel gioco vero (con e senza il gesto): 700 – 19 000 triangoli, 1 – 11 chiamate (massimo: `cut` 19 000, `fry` 11).
+Gli oggetti di un gesto, contati sui passi veri: al massimo circa 35 000 triangoli (il grano nel piatto, gocce comprese)
+e 24 disegni (gli gnocchi). Misure fatte prima nel gioco vero (con e senza gesto): 700 – 19 000 triangoli, 1 – 11 chiamate.
 
 ## Trappole già viste
 - Nelle prove lente la camera impiega parecchi fotogrammi ad arrivare: prima di fotografare o toccare un punto preciso
