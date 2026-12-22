@@ -9,6 +9,11 @@ const PASSO_M_S := 0.24
 var posti: PackedVector3Array = []
 var _meta := 0
 var _da_quando := 0.0  ## s nello stato: si parte solo dopo essersi alzato
+var _quota_meta := 0.0
+var _toccato := false
+var _pausa_coccole := 3.0
+## in casa il gatto si muove solo qui, fra il focolare e il suo posto (nessun mobile in mezzo)
+const ZONA_CASA := Rect2(0.55, -1.8, 0.75, 0.55)
 var fondo := Color(0.86, 0.55, 0.24)
 var righe := Color(0.55, 0.27, 0.08)
 
@@ -47,7 +52,20 @@ func altezza_corpo() -> float:
 	return 0.2
 
 
+func riposa_piedi() -> void:
+	if corpo:
+		corpo.andatura.pronta = false
+
+
 func scegli() -> void:
+	# dopo la scena del tocco resta un po' lì dove si è fatto coccolare
+	if _toccato:
+		_toccato = false
+		cambia(&"lava", randf_range(4.0, 6.0))
+		return
+	if stato == &"struscia":
+		cambia(&"lava", randf_range(3.0, 5.0))
+		return
 	var va := posti.size() > 1 and not calmo
 	if stato == &"cammina":
 		# arrivato: si lava o si accuccia dove sta
@@ -71,16 +89,18 @@ func scegli() -> void:
 
 func entra() -> void:
 	var v := corpo.voglio
-	for k: String in ["sdraiato", "seduto", "inarca", "collo", "testa", "collo_gira", "testa_gira", "coda_gira", "coda_alza", "abbassa", "orecchie"]:
+	for k: String in ["sdraiato", "seduto", "inarca", "collo", "testa", "collo_gira", "testa_gira", "coda_gira", "coda_alza", "abbassa", "orecchie", "zampa", "testa_inclina"]:
 		v[k] = 0.0
 	v.occhi = 1.0
 	_da_quando = 0.0
-	if stato != &"cammina":
+	if stato != &"cammina" and stato != &"accorre":
 		fermati()
 	match stato:
-		&"cammina":
-			_meta = (_meta + 1) % posti.size()
-			_strada = PackedVector2Array([Vector2(posti[_meta].x, posti[_meta].z)])
+		&"cammina", &"accorre":
+			if stato == &"cammina":
+				_meta = (_meta + 1) % posti.size()
+				_strada = PackedVector2Array([Vector2(posti[_meta].x, posti[_meta].z)])
+				_quota_meta = posti[_meta].y
 			v.coda_alza = 0.95  # coda dritta di gatto che passeggia
 			v.collo = -0.1
 		&"dorme":
@@ -106,24 +126,113 @@ func entra() -> void:
 			v.coda_alza = -0.3
 
 
-## Al tocco si tira su e si stiracchia, poi guarda chi l'ha chiamato
+## Toccato, resta lì: si stira, si siede, ti guarda con la testa di lato, chiude gli occhi piano (il bacio del
+## gatto) e si passa la zampa sul muso
 func reagisci() -> void:
 	super()
-	cambia(&"stira", 3.0)
-	corpo.voglio.orecchie = -0.2
+	_toccato = true
+	cambia(&"stira", DURATA_TOCCO)
+
+
+func _scena(dt: float) -> void:
+	var v := corpo.voglio
+	var t := da_tocco()
+	var girato := volgi_a(guarda_chi, dt, 1.3)
+	rotation.y = _yaw
+	var a := angolo_verso(guarda_chi, 1.5)
+	var si_stira := t < 1.9
+	v.inarca = 1.0 if si_stira and girato else 0.0
+	v.seduto = 0.0 if si_stira else 1.0
+	v.sdraiato = 0.0
+	v.coda_alza = 0.9 if si_stira else -0.25
+	v.coda_gira = 0.0 if si_stira else 0.7
+	v.coda_onda = 0.25
+	v.coda_ritmo = 3.0
+	v.collo = 0.35 if si_stira else -0.1
+	v.testa = -0.1
+	v.collo_gira = a * 0.55
+	v.testa_gira = a * 0.45
+	v.testa_inclina = 0.4 if (t > 2.4 and t < 3.6) else 0.0
+	v.occhi = 0.08 if (t > 3.7 and t < 4.6) else 1.0
+	v.orecchie = -0.2
+	v.zampa = 0.85 if t > 4.9 else 0.0
+	if t > 4.9:
+		v.testa = 0.35 + sin(t * 10.0) * 0.15
+		v.testa_gira = 0.25
+		v.collo = 0.25
+
+
+## Se la nonna si ferma vicino si alza e va a strusciarsi (sul muretto arriva fin dove il muretto la porta)
+func _coccole(dt: float) -> void:
+	_pausa_coccole = maxf(0.0, _pausa_coccole - dt)
+	if stato == &"accorre":
+		if not in_cammino():
+			cambia(&"struscia", 6.0)
+		return
+	if _pausa_coccole > 0.0 or calmo or posti.size() < 2 or nonna_ferma_da < 1.0 or stato == &"cammina":
+		return
+	var lei := _nonna_qui()
+	if lei == Vector3.INF:
+		return
+	var p := Vector2(lei.x, lei.z)
+	if piano().distance_to(p) > (2.8 if nel_mondo else 1.8) or (stato == &"dorme" and randf() > dt * 0.5):
+		return
+	var dove: Vector2
+	if nel_mondo:
+		var a := Vector2(posti[0].x, posti[0].z)
+		var b := Vector2(posti[1].x, posti[1].z)
+		dove = Geometry2D.get_closest_point_to_segment(p, a, b)
+		_quota_meta = lerpf(posti[0].y, posti[1].y, clampf(a.distance_to(dove) / a.distance_to(b), 0.0, 1.0))
+	else:
+		dove = p + (piano() - p).normalized() * 0.42
+		dove = dove.clamp(ZONA_CASA.position, ZONA_CASA.end)
+		_quota_meta = 0.0
+	_pausa_coccole = 35.0
+	if dove.distance_to(piano()) > 0.1:
+		_strada = PackedVector2Array([dove])
+		cambia(&"accorre", 20.0)
+	else:
+		cambia(&"struscia", 6.0)
+
+
+## La nonna dove sta il gatto (dentro o fuori); INF se è dall'altra parte
+func _nonna_qui() -> Vector3:
+	var n := Gioco.nonna
+	if n == null or not is_instance_valid(n) or n.dentro == nel_mondo:
+		return Vector3.INF
+	return n.global_position
 
 
 func anima(dt: float) -> void:
 	var v := corpo.voglio
+	if fermo_per > 0.0:
+		_scena(dt)
+		corpo.velocita = 0.0
+		corpo.aggiorna(dt)
+		return
+	_coccole(dt)
 	v.coda_onda = 0.04 if stato == &"dorme" else 0.22
 	v.coda_ritmo = 1.3 if stato == &"dorme" else 2.4
 	if stato == &"sveglio":
-		var n := dov_e_la_nonna()
+		var n := _nonna_qui()
 		var a := sin(_t * 0.5) * 0.6
-		if distanza_nonna() < 5.0:
+		if n != Vector3.INF and Vector2(n.x, n.z).distance_to(piano()) < 5.0:
 			a = angolo_verso(n, 1.6)
 		v.collo_gira = a * 0.55
 		v.testa_gira = a * 0.45
+	if stato == &"struscia":
+		# coda dritta, testa che si strofina di qua e di là, occhi socchiusi
+		var n := _nonna_qui()
+		var a := angolo_verso(n, 1.3) if n != Vector3.INF else 0.0
+		v.coda_alza = 1.0
+		v.coda_onda = 0.3
+		v.coda_ritmo = 4.0
+		v.collo = 0.1
+		v.collo_gira = a * 0.5 + sin(_t * 3.2) * 0.25
+		v.testa_gira = a * 0.4
+		v.testa_inclina = sin(_t * 3.2) * 0.5
+		v.occhi = 0.3
+		v.abbassa = 0.015 * (0.5 + 0.5 * sin(_t * 3.2))
 	if stato == &"lava":
 		# si lecca il petto e la zampa, a colpetti
 		v.collo = 0.9 + sin(_t * 7.0) * 0.14
@@ -137,20 +246,20 @@ func anima(dt: float) -> void:
 func _muovi(dt: float) -> void:
 	_da_quando += dt
 	velocita = 0.0
-	if _strada.is_empty() or _da_quando < 0.9:
+	if _strada.is_empty() or _da_quando < 0.4 or not corpo.in_piedi():
 		return
 	var d := _strada[0] - piano()
 	var lungo := d.length()
 	if lungo < 0.04:
 		_strada.clear()
-		_resta = 0.0
+		if stato == &"cammina":
+			_resta = 0.0
 		return
 	var scarto := angle_difference(_yaw, atan2(d.x, d.y))
 	_yaw += clampf(scarto, -2.8 * dt, 2.8 * dt)
 	rotation.y = _yaw
 	velocita = PASSO_M_S * clampf(1.0 - absf(scarto) / 1.0, 0.0, 1.0)
 	var passo := minf(velocita * dt, lungo)
-	var quota_meta: float = posti[_meta].y
-	position.y = lerpf(position.y, quota_meta, passo / lungo)
+	position.y = lerpf(position.y, _quota_meta, passo / lungo)
 	position.x += d.x / lungo * passo
 	position.z += d.y / lungo * passo

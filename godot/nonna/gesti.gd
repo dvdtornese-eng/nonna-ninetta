@@ -38,8 +38,16 @@ func prepara(cammino: Cammino, anim: Animazioni, saluto: Saluto, oggetti: Oggett
 func qui() -> StringName:
 	if osserva or al_posto != &"":
 		return &""
-	var g: Array = Luoghi.GESTO.get(_cammino.luogo, [])
-	return g[0] if not g.is_empty() and g[1].has(_cammino.atto) and _anim.clip.has(g[0]) else &""
+	for tabella: Dictionary in [Luoghi.GESTO, Luoghi.GESTO_ALTRO]:
+		var g: Array = tabella.get(_cammino.luogo, [])
+		if not g.is_empty() and g[1].has(_cammino.atto) and _anim.clip.has(g[0]):
+			return g[0]
+	return &""
+
+
+## un dato scritto dalla scena del gesto di adesso (libera, testa, mira)
+func _dato(nome: String, altrimenti: Variant) -> Variant:
+	return _oggetti.dato(_cammino.luogo, Oggetti.chiave(_cammino.luogo, qui(), nome), altrimenti)
 
 
 ## il punto che la camera deve guardare durante il gesto (scritto nella scena), o null
@@ -47,7 +55,7 @@ func mira() -> Variant:
 	var g := qui()
 	if g == &"" or _cammino.occupata() or _anim.corrente() != g or (_saluto.attivo() and _saluto.in_corso.tutto):
 		return null
-	var m_scritta: Variant = _oggetti.dato(_cammino.luogo, "mira", null)
+	var m_scritta: Variant = _dato("mira", null)
 	if not m_scritta is Array:
 		return null
 	# più punti nel tempo ([[t, x, y, z], …]): in cantina giù mentre è accovacciata, su quando annusa
@@ -62,7 +70,7 @@ func mira() -> Variant:
 
 
 func in_intervallo(dato: String, t: float, prima: float, dopo: float) -> bool:
-	for x: Array in _oggetti.dato(_cammino.luogo, dato, []):
+	for x: Array in _dato(dato, []):
 		if t >= x[0] - prima and t <= x[1] + dopo:
 			return true
 	return false
@@ -73,7 +81,7 @@ func mani_libere() -> bool:
 	if _saluto.attivo() and _saluto.in_corso.tutto:
 		return false  # finisce di salutare, poi va
 	var g := qui()
-	if g == &"" or _anim.corrente() != g or (_oggetti.dato(_cammino.luogo, "libera", []) as Array).is_empty():
+	if g == &"" or _anim.corrente() != g or (_dato("libera", []) as Array).is_empty():
 		return true
 	return in_intervallo("libera", _anim.voce().t, 0.0, 0.0)
 
@@ -85,7 +93,7 @@ func _strada_libera() -> float:
 	var d := _anim.durata(_anim.corrente())
 	var avanti := INF
 	var indietro := INF
-	for x: Array in _oggetti.dato(_cammino.luogo, "libera", []):
+	for x: Array in _dato("libera", []):
 		var a: float = x[0]
 		var b: float = x[1]
 		if t >= a and t <= b:
@@ -120,7 +128,7 @@ func clip_ora(parla: bool, tempo: float) -> StringName:
 func _sfuma(a: StringName, b: StringName) -> float:
 	if (a == &"Walking" and GIRI.has(b)) or (GIRI.has(a) and b == &"Walking"):
 		return 0.25
-	var gesti := Luoghi.GESTO.values().map(func(g: Array) -> StringName: return g[0])
+	var gesti := (Luoghi.GESTO.values() + Luoghi.GESTO_ALTRO.values()).map(func(g: Array) -> StringName: return g[0])
 	if gesti.has(b):
 		return 0.5
 	if gesti.has(a) and b == &"Walking":

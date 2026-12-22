@@ -100,3 +100,35 @@ func prova_passo(x: float, z: float) -> void:
 
 func prova_casa(si: bool) -> void:
 	Eventi.dentro_fuori.emit(si)
+
+
+## Per le foto degli animali: la camera a «lontano» metri dalla bestia, «giro» radianti dal suo muso
+func inquadra(specie: String, lontano: float = 2.0, alto: float = 0.8, giro: float = 0.7, quale: int = 0) -> void:
+	var b: Bestia = _bestia(specie, quale)
+	var centro := b.global_position + Vector3.UP * b.altezza_corpo() * 0.8
+	var da := centro + Vector3(sin(b.rotation.y + giro), 0.0, cos(b.rotation.y + giro)) * lontano + Vector3.UP * alto
+	Gioco.camera.fissa(true, da, centro, 40.0)
+
+
+func tocca_bestia(specie: String, quale: int = 0) -> void:
+	_bestia(specie, quale).reagisci()
+
+
+## Il disegno senza scheda grafica va a pochi fotogrammi: il tempo degli animali si porta avanti a passi fissi
+func avanti(secondi: float) -> void:
+	var a := get_tree().get_first_node_in_group(&"animali")
+	for i in int(secondi * 30.0):
+		a.passo(1.0 / 30.0)
+
+
+func _bestia(specie: String, quale: int) -> Bestia:
+	var trovate: Array = get_tree().get_first_node_in_group(&"animali").bestie.filter(func(x: Bestia) -> bool: return x.specie == StringName(specie))
+	return trovate[quale]
+
+
+## La nonna ferma in un punto dell'aia, per le foto delle reazioni
+func metti_nonna(x: float, z: float, yaw: float = 0.0) -> void:
+	var n := Gioco.nonna
+	n.set_process(false)
+	n.position = Vector3(x, Quote.altezza(x, z), z)
+	n.rotation.y = yaw

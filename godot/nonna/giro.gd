@@ -12,6 +12,7 @@ var _giri_di: StringName = &""
 var _giri := 1
 var _racconto: Array = []  ## [s che mancano, testo]: la frase del giro, detta un po' dopo la partenza
 var _ultima_battuta := -999.0
+var _visite: Dictionary = {}  ## luogo → quante volte ci è andata: dove i lavori sono due, si alternano
 
 
 func prepara(nonna: Nonna) -> void:
@@ -35,8 +36,17 @@ func cambia() -> StringName:
 		return &""
 	_resto_t = 14.0 + randf() * 12.0
 	_giri_di = &""
-	_n.vai_a(k, Luoghi.ATTO_GIRO.get(k, &"wait"))
+	_n.vai_a(k, atto_di(k))
 	return k
+
+
+## che cosa va a fare in un luogo: una volta il lavoro di sempre, la volta dopo l'altro (se c'è)
+func atto_di(k: StringName) -> StringName:
+	var volta: int = _visite.get(k, 0)
+	_visite[k] = volta + 1
+	if Luoghi.GESTO_ALTRO.has(k) and volta % 2 == 1:
+		return Luoghi.GESTO_ALTRO[k][1][0]
+	return Luoghi.ATTO_GIRO.get(k, &"wait")
 
 
 func _cammina(dt: float) -> void:

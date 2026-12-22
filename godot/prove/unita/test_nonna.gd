@@ -299,7 +299,11 @@ func test_serve_il_piatto_in_sala() -> void:
 	var tavola: Node3D = nonna._oggetti.nodo("og_piatto")
 	assert_almost_eq(nonna._piatto.piatto.global_position.distance_to(tavola.global_position), 0.0, 0.03, "il piatto è in tavola")
 	nonna.vai_a(&"tavola", &"knead")
-	assert_false(nonna._piatto.piatto.visible)
+	for i in 60 * 40:
+		nonna.passo_mondo(DT)
+		if not nonna.in_cammino:
+			break
+	assert_false(nonna._piatto.piatto.visible, "arrivata altrove il piatto non c'è più (si sparecchia fuori vista)")
 
 
 func test_gesti_nuovi() -> void:

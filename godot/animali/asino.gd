@@ -5,11 +5,15 @@ extends Bestia
 
 var corpo: Quadrupede
 var _guarda := 0.0
+var _vezzo := &""  ## scrollata, zampata: piccole cose che fa stando fermo
+var _vezzo_resta := 0.0
+var _pausa_saluto := 0.0
 
 
 func prepara() -> void:
 	specie = &"asino"
-	recinto = Recinto.new(Rect2(12.0, 25.6, 10.0, 5.8), 0.55)
+	recinto = Recinto.new(Rect2(12.0, 25.6, 10.0, 5.8), 0.85)  # testa e coda comprese
+	largo = 0.55
 	vel_voluta = 0.45
 	giro_max = 1.2
 	corpo = Quadrupede.new()
@@ -32,7 +36,9 @@ func scegli() -> void:
 		cambia(&"riposa", randf_range(12.0, 25.0))
 	else:
 		var r := randf()
-		if stato == &"bruca" and r < 0.6:
+		if stato == &"saluta":
+			cambia(&"guarda", randf_range(3.0, 5.0))
+		elif stato == &"bruca" and r < 0.6:
 			cambia(&"cammina", 0.5)
 		elif r < 0.8:
 			cambia(&"bruca", randf_range(6.0, 12.0))
@@ -52,6 +58,9 @@ func entra() -> void:
 	v.coda_alza = 0.0
 	v.beccheggio = 0.0
 	v.allunga = 0.0
+	v.zampa = 0.0
+	v.scrolla = 0.0
+	v.testa_inclina = 0.0
 	match stato:
 		&"bruca":
 			# il muso deve arrivare all'erba (misurato: a 3-4 cm da terra): gambe davanti appena piegate, spalle giù, collo disteso
@@ -72,19 +81,93 @@ func entra() -> void:
 			v.abbassa = 0.02
 		&"raglia":
 			fermati()
-			v.collo = -0.35
-			v.testa = -0.7
-			v.orecchie = 0.8
-			v.coda_alza = 0.3
+			v.orecchie = -0.25
 
 
+func pronta_a_muovere() -> bool:
+	return corpo.in_piedi()
+
+
+func riposa_piedi() -> void:
+	if corpo:
+		corpo.andatura.pronta = false
+
+
+## Toccato, pianta le zampe: si volta, drizza le orecchie, raglia, si scrolla, fa sì con la testa e batte lo zoccolo
 func reagisci() -> void:
 	super()
-	cambia(&"raglia", 2.2)
+	cambia(&"raglia", DURATA_TOCCO)
+
+
+func _scena(dt: float) -> void:
+	var v := corpo.voglio
+	var t := da_tocco()
+	volgi_a(guarda_chi, dt, 0.7)
+	var a := angolo_verso(guarda_chi, 1.2)
+	var raglio := t > 1.1 and t < 3.3
+	var cenni := t > 4.4
+	v.collo_gira = 0.0 if raglio else a * 0.55
+	v.testa_gira = 0.0 if raglio else a * 0.4
+	# il raglio: collo su, la testa che va su e giù; i cenni: sì, sì
+	v.collo = -0.45 if raglio else (-0.1 + (0.35 * maxf(0.0, sin((t - 4.4) * 7.0)) if cenni else 0.0))
+	v.testa = -0.75 + sin(t * 11.0) * 0.25 if raglio else -0.15
+	v.orecchie = 0.8 if raglio else -0.25
+	v.coda_alza = 0.4 if raglio else 0.1
+	v.coda_onda = 0.45
+	v.coda_ritmo = 5.0
+	v.scrolla = 1.0 if (t > 3.4 and t < 4.3) else 0.0
+	v.zampa = 0.55 if (t > 4.6 and t < 5.8 and sin((t - 4.6) * 10.0) > -0.2) else 0.0
+	corpo.morbido = 5.0
+
+
+## La nonna si ferma lì vicino: le va incontro piano e allunga il muso
+func _saluta(dt: float) -> void:
+	_pausa_saluto = maxf(0.0, _pausa_saluto - dt)
+	if _pausa_saluto > 0.0 or calmo or stato == &"riposa" or nonna_ferma_da < 1.0 or distanza_nonna() > 5.5:
+		return
+	_pausa_saluto = 40.0
+	var n := dov_e_la_nonna()
+	var lei := Vector2(n.x, n.z)
+	cambia(&"saluta", 14.0)
+	if piano().distance_to(lei) > 1.9:
+		vai(recinto.vicino(lei + (piano() - lei).normalized() * 1.7), 0.5)
 
 
 func anima(dt: float) -> void:
 	var v := corpo.voglio
+	corpo.morbido = 2.2
+	if fermo_per > 0.0:
+		_scena(dt)
+		corpo.velocita = velocita
+		corpo.aggiorna(dt)
+		return
+	_saluta(dt)
+	if stato == &"saluta" and not in_cammino():
+		var n := dov_e_la_nonna()
+		if n != Vector3.INF:
+			guarda_verso(Vector2(n.x, n.z), dt, 0.6)
+			var a := angolo_verso(n, 1.3)
+			v.collo_gira = a * 0.6
+			v.testa_gira = a * 0.45
+			v.collo = 0.45 + sin(_t * 1.7) * 0.08  # annusa
+			v.testa = -0.35 + sin(_t * 5.0) * 0.05
+			v.orecchie = -0.2
+		if distanza_nonna() > 4.0:
+			_resta = minf(_resta, 0.5)
+	# mai una statua: fra una cosa e l'altra si scrolla via le mosche o batte uno zoccolo
+	_vezzo_resta -= dt
+	if _vezzo_resta <= 0.0:
+		v.scrolla = 0.0
+		v.zampa = 0.0
+		if _vezzo == &"" and stato != &"cammina" and stato != &"riposa" and not calmo:
+			_vezzo = &"scrolla" if randf() < 0.6 or stato == &"bruca" else &"zampa"
+			_vezzo_resta = 0.7
+			v[String(_vezzo)] = 1.0 if _vezzo == &"scrolla" else 0.3
+		else:
+			_vezzo = &""
+			_vezzo_resta = randf_range(4.0, 9.0)
+	if in_cammino():
+		v.zampa = 0.0  # camminando non si batte lo zoccolo
 	v.coda_onda = 0.3 if stato != &"riposa" else 0.05
 	v.coda_ritmo = 2.0 + sin(_t * 0.4)
 	if stato == &"guarda" or (stato == &"cammina" and not in_cammino()):
@@ -94,8 +177,5 @@ func anima(dt: float) -> void:
 			a = angolo_verso(n, 1.4)
 		v.collo_gira = a * 0.6
 		v.testa_gira = a * 0.45
-	if stato == &"raglia":
-		# il raglio: la testa che va su e giù
-		v.testa = -0.7 + sin(_t * 11.0) * 0.22
 	corpo.velocita = velocita
 	corpo.aggiorna(dt)

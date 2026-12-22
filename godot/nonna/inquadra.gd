@@ -39,3 +39,8 @@ func dove() -> String:
 	var b := c.unproject_position(Gioco.nonna.global_position + Vector3(0, 0.9, 0))
 	return "%s testa %.2f,%.2f busto %.2f,%.2f libero %s" % [Gioco.nonna.luogo, (t.x - libero.position.x) / libero.size.x,
 		(t.y - libero.position.y) / libero.size.y, (b.x - libero.position.x) / libero.size.x, (b.y - libero.position.y) / libero.size.y, libero]
+
+
+## i piedi visti di fianco, da vicino
+func piedi(dist: float = 1.4, gira: float = 1.35, campo: float = 34.0) -> void:
+	_davanti(Gioco.nonna.global_position + Vector3(0, 0.25, 0), Gioco.nonna.direzione() + gira, dist, 0.35, campo)

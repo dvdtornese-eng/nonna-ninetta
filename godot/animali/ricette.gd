@@ -34,5 +34,5 @@ static func cane() -> Dictionary:
 		gambe.append({"ossa": ["FrontUpperLeg." + l, "FrontLowerLeg." + l], "punta": Vector3(x, 0.03, 0.23), "polo": -1.0, "fase": FASI["ant_" + l], "davanti": true})
 		gambe.append({"ossa": ["BackLeg." + l, "BackUpperLeg." + l, "BackLowerLeg." + l], "tre": true, "punta": Vector3(x, 0.03, -0.25), "polo": 1.0, "fase": FASI["post_" + l], "davanti": false})
 	return {"bacino": "Back", "schiena": ["Torso", "Torso3"], "collo": ["Neck1", "Neck2", "Neck3"], "testa": "testa",
-		"coda": ["Tail1", "Tail2", "Tail3"], "gambe": gambe,
+		"coda": ["Tail1", "Tail2", "Tail3"], "orecchie": ["Ear1.L", "Ear1.R"], "gambe": gambe,
 		"centro": Vector3(0, 0.38, 0), "corpo_h": 0.38, "perno_z": 0.22, "sdraio": 0.6, "seduta": 0.65, "seduta_giu": 0.2, "polo_giu": -0.45}
