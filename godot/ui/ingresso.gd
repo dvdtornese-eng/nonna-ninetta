@@ -15,6 +15,7 @@ var _saltati := 3  ## i primi fotogrammi della masseria sono lenti: non contano
 var _scende := false  ## il mondo è pronto: la camera scende e il titolo si avvia a sparire
 var _attesa := 0.0
 var _tween: Tween
+var velo_tolto := _velo_della_pagina_tolto  ## sostituibile nelle prove
 
 
 func _init(velati: Array[CanvasItem] = []) -> void:
@@ -57,6 +58,10 @@ func _ready() -> void:
 
 ## Il tempo si conta qui: un fotogramma lentissimo (la prima volta nel browser) non si mangia il titolo
 func _process(delta: float) -> void:
+	# «Intanto leggo le ricette»: tolto il velo della pagina prima che ci sia la masseria, restava solo il titolo
+	if not _scende and velo_tolto.call():
+		esci()
+		return
 	if _saltati > 0:
 		_saltati -= 1
 		return
@@ -66,6 +71,14 @@ func _process(delta: float) -> void:
 	_attesa += minf(delta, 0.1)
 	if (_scende and _da >= DURA) or _attesa >= ATTESA_MASSIMA:
 		esci()
+
+
+static func _velo_della_pagina_tolto() -> bool:
+	if not OS.has_feature("web"):
+		return false
+	var pagina := JavaScriptBridge.get_interface("document")
+	var velo: Variant = pagina.getElementById("attesa") if pagina else null
+	return velo == null or bool(velo.classList.contains("via"))
 
 
 func _posa() -> void:

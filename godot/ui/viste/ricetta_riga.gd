@@ -45,7 +45,6 @@ func _init(nome: String, nota: String, acceso: bool) -> void:
 	quantita.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	quantita.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	quantita.size_flags_horizontal = Control.SIZE_SHRINK_END
-	quantita.custom_minimum_size.x = 92
 	riga.add_child(quantita)
 	_scritte.append(quantita)
 	_dentro.minimum_size_changed.connect(_alta)
@@ -57,7 +56,13 @@ func _init(nome: String, nota: String, acceso: bool) -> void:
 
 func _ready() -> void:
 	_colora()
+	_colonna_quantita()
 	_disponi()
+
+
+func _notification(cosa: int) -> void:
+	if cosa == NOTIFICATION_THEME_CHANGED and quantita:
+		_colonna_quantita()
 
 
 func scrivi_quantita(testo: String) -> void:
@@ -66,9 +71,26 @@ func scrivi_quantita(testo: String) -> void:
 	if _scritte.size() > 2:
 		nome += ", " + _scritte[1].text
 	accessibility_name = "%s: %s" % [nome, testo]
+	_colonna_quantita()
+
+
+## Larga quanto serve alla dose («60 g» lascia posto al nome, «1 cucchiaio» non si spezza a metà parola), senza
+## prendersi più di un tanto: oltre, va a capo fra le parole
+func _colonna_quantita() -> void:
+	var f := quantita.get_theme_font(&"font")
+	var corpo := quantita.get_theme_font_size(&"font_size")
+	var larga := func(t: String) -> float: return f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, corpo).x
+	var parola := 0.0
+	for p: String in quantita.text.split(" ", false):
+		parola = maxf(parola, larga.call(p))
+	var tetto := 92.0 * Grandezza.fattore()
+	if size.x > 0.0:
+		tetto = minf(tetto, size.x * 0.36)  # pannello stretto: la dose va a capo, il nome resta intero
+	quantita.custom_minimum_size.x = ceilf(maxf(parola, minf(larga.call(quantita.text), tetto))) + 1.0
 
 
 func _disponi() -> void:
+	_colonna_quantita()
 	_dentro.position = Vector2.ZERO
 	_dentro.size.x = size.x
 	_alta()

@@ -405,3 +405,113 @@ func test_il_fumetto_scansa_il_punto_interrogativo_invece_di_scendere() -> void:
 	var p := Fumetto.posizione(limiti, Vector2(322, 100), testa, Rect2(), aiuto, 182.0)
 	assert_lt(p.y + 90.0, testa.y, "sta sopra la testa")
 	assert_false(Rect2(p, Vector2(322, 100)).intersects(aiuto[0]), "senza coprire il «?»")
+
+
+## iPad in piedi: accanto alla colonna restano 408 punti di larghezza e lei non deve riempirli (collaudo IPAD-06)
+func test_accanto_alla_colonna_si_vede_anche_il_posto() -> void:
+	get_tree().root.size = Vector2i(820, 1180)
+	libero = Rect2(0, 52, 408, 1128)
+	camera.inquadra_libero(libero)
+	var guasti: Array[String] = []
+	for k: StringName in Luoghi.stazioni():
+		nonna.salta(k)
+		camera.salta_dietro()
+		_avanti(1.0)
+		var testa := nonna.testa()
+		# metri che stanno nella larghezza libera, alla distanza della testa
+		var lato := camera.global_basis.x * 0.1
+		var punti := camera.unproject_position(testa).distance_to(camera.unproject_position(testa + lato))
+		var metri := 0.1 * libero.size.x / punti
+		if metri < 0.9:
+			guasti.append("%s solo %.2f m" % [k, metri])
+		if not _sta_in(testa, libero.grow(-20.0)):
+			guasti.append("%s viso %s" % [k, camera.unproject_position(testa).round()])
+	get_tree().root.size = Vector2i(390, 844)
+	assert_eq(guasti, [] as Array[String])
+
+
+## Al focolare lo stipite del camino non copre la pentola (collaudo MAC-26)
+func test_al_focolare_la_pentola_si_vede() -> void:
+	var pentola := Vector3(0.1, Quote.INTERNI_Y + 0.85, -2.25)
+	for caso: Array in [[Vector2i(1440, 900), Rect2(0, 60, 860, 840)], [Vector2i(390, 844), Rect2(0, 52, 390, 328)], [Vector2i(820, 1180), Rect2(0, 52, 408, 1128)]]:
+		get_tree().root.size = caso[0]
+		libero = caso[1]
+		camera.inquadra_libero(libero)
+		nonna.salta(&"focolare", &"stir")
+		camera.salta_dietro()
+		_avanti(1.0)
+		# anche i due lati della pentola, sennò basta un filo di stipite a coprirne metà
+		for x: float in [-0.14, 0.0, 0.14]:
+			var p := pentola + Vector3(x, 0, 0)
+			assert_false(camera.ostacoli.colpisce(camera.global_position, p, camera.ostacoli.maglie_casa()), "%s: muro davanti a %s" % [caso[0], p])
+			assert_true(_sta_in(p, libero), "%s: nella parte libera" % [caso[0]])
+	get_tree().root.size = Vector2i(390, 844)
+
+
+## La rotella sull'interfaccia scorre o non fa niente: lo zoom della scena lo muove solo sulla scena (MAC-04)
+func test_la_rotella_sull_interfaccia_non_ingrandisce() -> void:
+	get_tree().root.size = Vector2i(1280, 800)
+	var ui: Control = (load("res://ui/interfaccia.tscn") as PackedScene).instantiate()
+	add_child_autofree(ui)
+	await wait_process_frames(6)
+	var punti: Array[Vector2] = []
+	for c: Node in ui.find_children("*", "BaseButton", true, false):
+		var b := c as BaseButton
+		if b.is_visible_in_tree() and Rect2(0, 0, 1280, 800).encloses(b.get_global_rect()):
+			punti.append(b.get_global_rect().get_center())
+	var col: Rect2 = (ui.get(&"pannello") as Control).get_global_rect()
+	for y: float in [6.0, col.size.y / 2.0, col.size.y - 6.0]:
+		punti.append(col.position + Vector2(col.size.x / 2.0, y))
+	assert_gt(punti.size(), 8, "tasti trovati")
+	var mossi: Array[Vector2] = []
+	for p in punti:
+		camera.zoom = 1.0
+		_rotella(p)
+		if camera.zoom != 1.0:
+			mossi.append(p.round())
+	assert_eq(mossi, [] as Array[Vector2], "rotella passata sotto l'interfaccia")
+	# anche in fondo alla lista, dove non c'è più niente da scorrere
+	var lista: ScrollContainer = ui.get(&"pannello").scorri
+	lista.scroll_vertical = 100000
+	await wait_process_frames(2)
+	camera.zoom = 1.0
+	for i in 3:
+		_rotella(lista.get_global_rect().get_center())
+	assert_eq(camera.zoom, 1.0, "in fondo alla lista")
+	_rotella(Vector2(250, 400))
+	assert_gt(camera.zoom, 1.0, "sulla scena invece ingrandisce")
+	Memoria.togli(Pannello.CHIAVE_STATO)
+	get_tree().root.size = Vector2i(390, 844)
+
+
+func _rotella(dove: Vector2) -> void:
+	var muovi := InputEventMouseMotion.new()
+	muovi.position = dove
+	muovi.global_position = dove
+	get_tree().root.push_input(muovi, true)
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	e.pressed = true
+	e.factor = 1.0
+	e.position = dove
+	e.global_position = dove
+	get_tree().root.push_input(e, true)
+
+
+## aprendo una ricetta al pozzo lei parte, e il ferro del pozzo non le passa sul viso (MAC-11)
+func test_partendo_dal_pozzo_l_arco_non_le_copre_il_viso() -> void:
+	get_tree().root.size = Vector2i(1440, 900)
+	libero = Rect2(0, 60, 860, 840)
+	camera.inquadra_libero(libero)
+	nonna.salta(&"pozzo", &"water")
+	camera.salta_dietro()
+	_avanti(1.0)
+	nonna.vai_a(&"tavola", &"knead")
+	var coperta := 0
+	for i in 3 * 30:
+		nonna.passo_mondo(DT)
+		camera.passo_camera(DT)
+		coperta += int(nonna.in_cammino and camera.ostacoli.arco_in_mezzo(nonna.testa(), camera.global_position))
+	get_tree().root.size = Vector2i(390, 844)
+	gut.p("    fotogrammi col ferro davanti: %d" % coperta)
+	assert_lt(coperta, 8, "al più un passaggio di un quarto di secondo")

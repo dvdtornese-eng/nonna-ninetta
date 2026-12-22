@@ -3,7 +3,7 @@ extends GestoMani
 
 const DENTRO := -0.14  ## dove sparisce la teglia (dietro la bocca)
 const FUORI := 0.3
-const PARTENZA_CHIUSINO := 0.47
+const PARTENZA_CHIUSINO := 0.34  ## più in là, sugli schermi in piedi, usciva a metà
 
 var _pala := Node3D.new()
 var _teglia := Node3D.new()
@@ -135,6 +135,9 @@ func muovi(p: Vector3) -> void:
 				fatto = 0.7
 				_pala.visible = false
 				_chiusino.visible = true
+				# bocca e chiusino di fianco: la vista si allarga da quella parte
+				centro = Vector3(0.17, 0.08, 0.1)
+				raggio = 0.41
 				istruzione = "Chiudi il forno: trascina il chiusino verso sinistra"
 				vibra(20)
 		2:
@@ -162,4 +165,4 @@ func _process(_delta: float) -> void:
 
 func accenno(t: float) -> Vector3:
 	var u := fmod(t, 0.75) / 0.75
-	return [Vector3(0, piano, 0.28 - u * 0.3), Vector3(0, piano, u * 0.3), Vector3(0.18 - u * 0.3, piano + 0.12, 0.05)][_fase]
+	return [Vector3(0, piano, 0.28 - u * 0.3), Vector3(0, piano, u * 0.3), Vector3(PARTENZA_CHIUSINO - u * 0.3, piano + 0.13, 0.06)][_fase]

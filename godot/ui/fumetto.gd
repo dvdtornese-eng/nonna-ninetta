@@ -8,6 +8,8 @@ const SILENZIO := 7.0  ## secondi dopo cui sparisce se la nonna non parla
 const LARGO_MASSIMO := 300.0
 const LARGO_STRISCIA := 322.0  ## sulla striscia del telefono: più largo vuol dire più basso, ma accanto al «?» ci deve stare
 const STRISCIA := 460.0  ## punti: una scena più bassa di così vuole il fumetto basso
+const CORPO_MINIMO := 15  ## sulla scena bassa la frase si scrive più piccola fino a qui, pur di starci
+const VISO_ALTO := 56.0  ## punti: il viso alla distanza di sempre
 const FERMA := 22.0  ## punti: la testa che dondola meno di così non sposta il fumetto
 const SEGNO_IA := "Risposta scritta dall'IA"  ## la stessa etichetta della chat (ui/chat)
 
@@ -82,6 +84,13 @@ func _ready() -> void:
 	Eventi.discorso.connect(func(testo: String) -> void: _ia.visible = dall_ia(testo))
 	Eventi.pensa.connect(_pensiero)
 	Eventi.discorso_finito.connect(func() -> void: _muto = 0.0)
+
+
+## Cambiata la grandezza del testo col fumetto aperto, le misure si rifanno: sennò la frase «su una riga» coi
+## caratteri nuovi allarga il pannello oltre lo schermo
+func _notification(che: int) -> void:
+	if che == NOTIFICATION_THEME_CHANGED and is_node_ready() and visible:
+		_misura.call_deferred()
 
 
 ## La nonna avvisa che quello che dice è una risposta dell'IA (Nonna.di con ia)
@@ -221,14 +230,21 @@ func metti_dentro(si: bool, posto: Control, scena: Control) -> void:
 
 ## Frase corta: tutto su una riga, grande quanto serve. Frase lunga: in colonna, largo al più LARGO_MASSIMO
 func _misura() -> void:
+	_testo.remove_theme_font_size_override(&"font_size")
 	var f := _testo.get_theme_font(&"font")
 	var una := f.get_string_size(_testo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _testo.get_theme_font_size(&"font_size")).x
 	var basso := not _dentro and _limiti.size.y < STRISCIA
-	var massimo := clampf(_limiti.size.x, 160.0, (LARGO_STRISCIA if basso else LARGO_MASSIMO) * Grandezza.fattore())
+	var largo := _limiti.size.x
+	if basso and Grandezza.fattore() > 1.0 and not ingombri.is_empty() and ingombri[0].end.x < _limiti.get_center().x:
+		largo = _limiti.end.x - ingombri[0].end.x - 2.0  # accanto al «?»: più largo, lo coprirebbe
+	var massimo := clampf(largo, 160.0, (LARGO_STRISCIA if basso else LARGO_MASSIMO) * Grandezza.fattore())
 	var conta := 34.0 if _pagina.text != "" else 0.0
-	var in_riga := una + conta + 90.0 <= (_limiti.size.x if _dentro else massimo)
+	# nel foglio comanda lo schermo, non la larghezza del foglio stesso: se si è già allargato, resterebbe largo
+	var in_riga := una + conta + 90.0 <= (_limiti.size.x - 24.0 if _dentro else massimo)
 	# nel foglio e sulla striscia «Avanti» sta di fianco al testo, per non rubare righe
 	var stretto := in_riga or _dentro or basso
+	# sulla striscia «Risposta dell'IA» e il nome non stanno di fianco: il nome andava su tre righe
+	_nome.visible = not _dentro and not (basso and _ia.visible)
 	_conta_pagine(basso and not in_riga)
 	_corpo.vertical = not stretto
 	_corpo.add_theme_constant_override(&"separation", 10 if stretto else 0)
@@ -277,6 +293,10 @@ func _posa(peso: float) -> void:
 	var minimo := get_combined_minimum_size()
 	var w := maxf(custom_minimum_size.x, minimo.x)
 	var h := minimo.y
+	# più alto della scena (testo grande, telefono piccolo): finirebbe sul pannello. Un corpo in meno per fotogramma
+	var corpo := _testo.get_theme_font_size(&"font_size")
+	if h > _limiti.size.y and corpo > CORPO_MINIMO:
+		_testo.add_theme_font_size_override(&"font_size", corpo - 1)
 	size = Vector2(w, h)
 	var testa := Gioco.camera.punto_fumetto() if Gioco.camera and Gioco.camera.is_inside_tree() else Vector2.INF
 	var vista := testa.is_finite() and testa.x > _limiti.position.x and testa.x < _limiti.end.x and testa.y > _limiti.position.y and testa.y < _limiti.end.y
@@ -284,7 +304,8 @@ func _posa(peso: float) -> void:
 		_ancora = Vector2.INF
 	elif not _ancora.is_finite() or _ancora.distance_to(testa) > FERMA:
 		_ancora = testa
-	var meta := posizione(_limiti, Vector2(w, h), _ancora, _mani(), ingombri, _fronte())
+	var volto := _volto()
+	var meta := posizione(_limiti, Vector2(w, h), _ancora, _mani(), ingombri, volto.x, volto.y)
 	# segue la testa con morbidezza; i salti grandi vanno subito
 	if peso < 1.0 and position.distance_to(meta) < 160.0 and not Preferenze.calmo():
 		meta = position.lerp(meta, peso * 0.5)
@@ -294,18 +315,27 @@ func _posa(peso: float) -> void:
 	_coda.queue_redraw()
 
 
-## Il viso, sotto il punto dove si appoggia la punta del fumetto; «fronte» è dove comincia davvero, se si sa
-static func viso(testa: Vector2, fronte: float = -INF) -> Rect2:
-	return Rect2(testa.x - 26.0, maxf(testa.y + 6.0, fronte), 52.0, 56.0)
+## Il viso, sotto il punto dove si appoggia la punta del fumetto; «fronte» è dove comincia davvero e «alto» quanto
+## è grande, se si sa. Mai più piccolo di 52×56 punti
+static func viso(testa: Vector2, fronte: float = -INF, alto: float = VISO_ALTO) -> Rect2:
+	var a := maxf(VISO_ALTO, alto)
+	var l := a * 52.0 / VISO_ALTO
+	return Rect2(testa.x - l / 2.0, maxf(testa.y + 6.0, fronte), l, a)
 
 
-## Dove comincia il viso sullo schermo: guardandola da vicino il punto del fumetto sta ben più su dei capelli
-func _fronte() -> float:
+## Dove comincia il viso sullo schermo e quanto è alto: guardandola da vicino il punto del fumetto sta ben più su dei
+## capelli, e il viso è molto più grande
+func _volto() -> Vector2:
 	var cam := Gioco.camera
+	var ignoto := Vector2(-INF, VISO_ALTO)
 	if Gioco.nonna == null or cam == null or not cam.is_inside_tree():
-		return -INF
-	var p := Gioco.nonna.testa() + Vector3(0, 0.11, 0)
-	return -INF if cam.is_position_behind(p) else cam.unproject_position(p).y
+		return ignoto
+	var su := Gioco.nonna.testa() + Vector3(0, 0.11, 0)
+	var giu := Gioco.nonna.testa() - Vector3(0, 0.12, 0)
+	if cam.is_position_behind(su) or cam.is_position_behind(giu):
+		return ignoto
+	var fronte := cam.unproject_position(su).y
+	return Vector2(fronte, cam.unproject_position(giu).y - fronte)
 
 
 ## Dove stanno le mani sullo schermo: la destra e il suo specchio rispetto alla testa (nei gesti lavorano davanti)
@@ -329,7 +359,7 @@ static func zona_mani(mano: Vector2, asse: float, testa_y: float = -INF) -> Rect
 
 ## Sopra la testa se ci sta; se coprirebbe il viso o le mani, di lato o in basso; senza testa in basso.
 ## Sempre dentro i limiti. `occupati`: prima ciò che resta (il «?»), poi ciò che passa (la scritta breve)
-static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani: Rect2 = Rect2(), occupati: Array[Rect2] = [], fronte: float = -INF) -> Vector2:
+static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani: Rect2 = Rect2(), occupati: Array[Rect2] = [], fronte: float = -INF, alto: float = VISO_ALTO) -> Vector2:
 	var massimo := Vector2(maxf(limiti_scena.position.x, limiti_scena.end.x - misura.x), maxf(limiti_scena.position.y, limiti_scena.end.y - misura.y))
 	var basso := Vector2(limiti_scena.get_center().x - misura.x / 2.0, limiti_scena.end.y - misura.y)
 	if not testa.is_finite():
@@ -342,7 +372,7 @@ static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani
 			p.y = minf(occupati[0].end.y, massimo.y)
 		return p.round()
 	var sopra := Vector2(testa.x - misura.x / 2.0, testa.y - misura.y - 4.0).clamp(limiti_scena.position, massimo)
-	var faccia := viso(testa, fronte)
+	var faccia := viso(testa, fronte, alto)
 	var scelte: Array[Vector2] = [sopra]
 	# sopra la testa ma scostato da ciò che sta in un angolo (il «?»), finché la punta ci arriva
 	for o in occupati:
@@ -363,7 +393,12 @@ static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani
 			var r := Rect2(p, misura)
 			if not r.intersects(faccia) and not da_evitare.any(func(o: Rect2) -> bool: return o.has_area() and r.intersects(o)):
 				return p.round()
-	return sopra.round()
+	# non c'è un posto libero: quello che copre meno viso
+	var meglio := sopra
+	for p in scelte:
+		if Rect2(p, misura).intersection(faccia).get_area() < Rect2(meglio, misura).intersection(faccia).get_area():
+			meglio = p
+	return meglio.round()
 
 
 func _process(delta: float) -> void:

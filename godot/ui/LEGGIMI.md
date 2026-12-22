@@ -30,6 +30,13 @@ comparendo stringe le carte, che strette sono più basse, quindi sparisce e si r
 of memory» e il gioco muore. Vale per ogni contenuto la cui altezza segue la larghezza: non rimettere `AUTO`.
 `strumenti/unita.sh test_blocco` conta i riordini alle altezze in cui succedeva.
 
+## Larghezze, tacca, tastiera
+Nessun contenuto allarga il pannello: la lista non scorre di lato e chi è più largo si taglia, quindi nelle viste si va a
+capo (`Pezzi.riga()`), senza larghezze fisse che non crescono col testo. `prove/unita/test_impaginazione.gd` apre tutte le
+viste a cinque misure, con testo normale e «molto grande», e fallisce se qualcosa esce o è tagliato; poi una prova per difetto.
+Tastiera a schermo: `Misure.tastiera()` (nel browser da `visualViewport`); mentre si scrive il pannello sale e, se lo
+spazio è poco, toglie schede e titolo. Il fuoco da tastiera lo insegue `scorri.gd` (non `follow_focus` del motore).
+
 ## Per chi scrive viste
 `Pezzi.testo/titolo/sezione/bottone/largo/bottone_icona/chip/riga/griglia/riquadro/colonna/campo/interruttore/cursore/conferma/scheda_ricetta/etichetta/figura/durata`.
 Il titolo della vista (`titolo`) lo mostra il pannello, con il tasto Indietro: non ripeterlo dentro.
@@ -41,7 +48,7 @@ La chat, se esiste `ui/chat/chat.tscn`, sta in fondo al pannello (telefono: solo
 se ha `apri_campo()` il tasto «Chiedi alla nonna» la chiama.
 
 Fumetto: frase corta su una riga, lunga al più 300 punti; si sposta solo se la testa si muove di oltre 22 punti; non copre
-il viso. «Risposta dell'IA» compare se la chat ha appena scritto quel testo con la sua etichetta. Le pagine arrivano contate da 1.
+il viso (se il posto non c'è sceglie quello che ne copre meno; il carattere scende fino a 15). «Risposta dell'IA» compare se la chat ha appena scritto quel testo con la sua etichetta. Le pagine arrivano contate da 1.
 
 Ingresso: solo entrando dalla Casa, mai col movimento ridotto né nelle prove (`?intro=1` lo forza); sparisce 3 s dopo
 `mondo_pronto`, al più tardi dopo 9 s, o al primo tocco.
@@ -66,7 +73,9 @@ mani scoperte, Home e Fine sul bordo, stagione dalla data. `?tacca=sopra,sotto,s
 
 ## Manca
 La camera si gira e si avvicina solo con dito o mouse, non da tastiera (come nel gioco di prima).
-Schermo intero e tacca non provati su Safari vero.
+Schermo intero, tacca, tastiera a schermo (e dove Godot mette il suo campo HTML) e uscita dal titolo quando la pagina toglie
+il velo non provati su Safari vero.
+A 320×568 con testo molto grande l'ultimo passo in cucina lascia circa una riga di testo prima di scorrere.
 Nel browser provato in Chromium con grafica software (tocchi finti), non su telefono vero né col lettore di schermo.
 La ricetta si copia col tasto «Copia il testo» (`DisplayServer.clipboard_set`): negli appunti del browser non è provato.
 «Una tua canzone»: provata in Chromium (selettore e scelta), non ascoltata; su Safari/iOS il selettore si apre dopo il tocco e non nel tocco: da verificare.

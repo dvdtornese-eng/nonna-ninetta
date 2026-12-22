@@ -24,6 +24,7 @@ var _da_tastiera := false
 var _mondo_visto := false
 var _invito: InvitoVoce
 var _da_invitare := false
+var _tastiera := 0.0  ## quanto dello schermo copre in basso la tastiera del telefono
 
 
 func _enter_tree() -> void:
@@ -95,7 +96,11 @@ func _mondo_pronto() -> void:
 	barra.aggiorna()
 	_libero = Rect2()
 	_pannello_cambiato()
-	if Gioco.nonna and _vista != &"ricetta":
+	_ridisegna()  # la Casa disegnata prima della nonna non aveva «Dove va la nonna»
+	# ricaricando a metà ricetta la nonna arriva dopo la cucina: le si ridice il passo, e non saluta come all'arrivo
+	if _vista == &"cucina" and _nodo and _nodo.has_method(&"ripassa"):
+		_nodo.call(&"ripassa")
+	elif Gioco.nonna and _vista != &"ricetta":
 		Gioco.nonna.saluto_arrivo({"stagione": Ambiente.stagione, "tempo": Ambiente.tempo, "festa": Calendario.festa(Ambiente.data, Ricettario.ricette)})
 
 
@@ -115,9 +120,15 @@ func _invita() -> void:
 func _posa_invito() -> void:
 	if is_instance_valid(_invito):
 		var cima := barra.fondo() + 6.0
-		var r := libero()
-		_invito.visible = r.size.y - cima > 150.0  # a foglio pieno non si mette sopra le ricette
-		_invito.posa(Rect2(r.position.x, cima, r.size.x, r.size.y - cima - (8.0 if pannello.largo() else 24.0)))
+		var r := _fuori_dalla_tacca(libero())
+		_invito.visible = r.end.y - cima > 150.0  # a foglio pieno non si mette sopra le ricette
+		_invito.posa(Rect2(r.position.x, cima, r.size.x, r.end.y - cima - (8.0 if pannello.largo() else 24.0)))
+
+
+## La parte di un rettangolo dello schermo che non finisce nella tacca di lato o sulla barra di casa
+func _fuori_dalla_tacca(r: Rect2) -> Rect2:
+	var s := Misure.sicuri()
+	return r.intersection(Rect2(s.x, 0.0, size.x - s.x - s.z, size.y - maxf(s.w, _tastiera)))
 
 
 func _togli_attesa() -> void:
@@ -134,7 +145,7 @@ func disponi() -> void:
 		pannello.theme = t
 		fumetto.theme = t
 	var sicuri := Misure.sicuri()
-	pannello.disponi(size, sicuri)
+	pannello.disponi(size, sicuri, _tastiera)
 	barra.disponi(size, sicuri, pannello.stato == &"linea")
 	_pannello_cambiato()
 
@@ -176,7 +187,8 @@ func _pannello_cambiato() -> void:
 	fumetto.metti_dentro(pieno, pannello.posto_fumetto, _scena)
 	var cima := barra.fondo() + 6.0
 	var sotto := 8.0 if pannello.largo() or not pannello.coperto().has_area() else 24.0  # non sopra la lineetta del foglio
-	var limiti := Rect2(8, cima, r.size.x - 16.0, r.size.y - cima - sotto)
+	var sano := _fuori_dalla_tacca(r)
+	var limiti := Rect2(sano.position.x + 8.0, cima, sano.size.x - 16.0, sano.end.y - cima - sotto)
 	fumetto.limiti(limiti)
 	# coperta tutta la scena dal foglio, il 3D non serve disegnarlo
 	get_viewport().disable_3d = pieno and pannello.size.y >= pannello.altezza_di(&"pieno") - 1.0
@@ -217,6 +229,27 @@ func scopri_scena() -> void:
 		pannello.metti_stato(&"ridotto")
 
 
+# --- la tastiera del telefono
+
+## Aperta la tastiera su un campo, il pannello sale sopra di lei: sennò copre proprio ciò che si sta scrivendo.
+## Si guarda solo mentre un campo ha il fuoco (e finché non si è richiusa)
+func _process(_delta: float) -> void:
+	var fuoco := get_viewport().gui_get_focus_owner()
+	var scrive := fuoco is LineEdit or fuoco is TextEdit
+	if not scrive and _tastiera == 0.0:
+		return
+	# premendo «Chiedi» il fuoco lascia il campo: finché il dito è giù il pannello non scende, sennò il tasto si perde
+	if not scrive and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	var alta := Misure.tastiera() if scrive else 0.0
+	if is_equal_approx(alta, _tastiera):
+		return
+	_tastiera = alta
+	disponi()
+	if scrive:
+		pannello.scorri.porta_in_vista.call_deferred(fuoco)
+
+
 # --- viste
 
 ## La vista aperta adesso
@@ -235,6 +268,7 @@ func nodo_vista() -> Vista:
 ## Apre una vista: casa, archivio, ricetta, cucina, fine, quaderno, proponi, mappa, impostazioni
 func apri(nuova: StringName, nuovo_slug: String = "", da: StringName = &"tocco") -> void:
 	if nuova == _vista and nuovo_slug == _slug and _nodo:
+		pannello.segna_scheda(_vista)  # ritoccare la scheda già aperta la spegneva
 		scopri_pannello_se(da)
 		return
 	if _nodo and not _nodo.si_puo_uscire():
@@ -371,6 +405,12 @@ func chiudi_sopra() -> bool:
 
 
 func _input(evento: InputEvent) -> void:
+	# Esc in un campo: un colpo solo per uscirne (il campo da sé ne voleva due, e il terzo chiudeva il pannello)
+	var fuoco := get_viewport().gui_get_focus_owner()
+	if fuoco is LineEdit and is_ancestor_of(fuoco) and evento.is_action_pressed(&"ui_cancel") and not get_tree().has_group(&"sopra_tutto"):
+		get_viewport().set_input_as_handled()
+		fuoco.release_focus()
+		return
 	if evento is InputEventKey and evento.pressed:
 		_da_tastiera = true
 	elif evento is InputEventMouseButton and evento.pressed:
