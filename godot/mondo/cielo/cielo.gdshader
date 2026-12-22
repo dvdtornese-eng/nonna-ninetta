@@ -87,12 +87,16 @@ void sky() {
 			vec3 polo = normalize(vec3(0.62, 0.45, 0.64));
 			float b = dot(d, polo);
 			float banda = exp(-b * b * 14.0);
-			float grana = texture(rumore, d.xz * 1.3 + d.y * 0.7).r;
-			float polvere = texture(rumore, d.zy * 2.2 + vec2(0.3, d.x)).r;
+			// coordinate lungo la fascia: proiettato sulle direzioni del mondo il rumore si stirava in strisce.
+			// Tre giri interi di tessitura e livello fisso, così dove l'angolo ricomincia non resta la cucitura
+			vec3 e1 = normalize(cross(polo, vec3(0.0, 1.0, 0.0)));
+			vec2 lungo = vec2(atan(dot(d, cross(polo, e1)), dot(d, e1)) / TAU * 3.0, b * 0.75);
+			float grana = textureLod(rumore, lungo, 0.0).r * 0.7 + textureLod(rumore, lungo * 3.0 + 0.4, 0.0).r * 0.3;
+			float polvere = textureLod(rumore, lungo * 2.0 + vec2(0.3, 0.55), 0.0).r;
 			float via = banda * smoothstep(0.25, 0.85, grana) * (1.0 - 0.75 * smoothstep(0.5, 0.75, polvere) * exp(-b * b * 90.0));
 			float vis = notte * (1.0 - chiaro) * (1.0 - velatura) * smoothstep(0.0, 0.22, d.y);
 			// chiazze chiare dentro la fascia: è lì che si riconosce
-			float nodi = smoothstep(0.45, 0.8, texture(rumore, d.xy * 3.1 + 0.6).r);
+			float nodi = smoothstep(0.45, 0.8, textureLod(rumore, lungo * 5.0 + 0.6, 0.0).r);
 			c += mix(vec3(0.09, 0.12, 0.2), vec3(0.22, 0.18, 0.15), polvere) * via * (1.0 + 1.3 * nodi) * vis * 2.4;
 			float s = stelle(d, 95.0, 0.955) + stelle(d, 210.0, 0.965 - 0.06 * banda) * (0.5 + 0.3 * banda);
 			c += vec3(0.85, 0.9, 1.0) * s * vis;

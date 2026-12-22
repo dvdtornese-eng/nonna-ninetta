@@ -14,8 +14,11 @@ Il cielo non usa `TIME` né `LIGHT0_*`: la luce riflessa dal cielo si rifà solo
 Il mare è `unshaded`: non riceve luci né ombre e non costa passate in più.
 
 ## Numeri scelti
-Esposizione 1,0 di giorno, 1,1 di notte; ACES con bianco a 6. Ombre ortogonali, atlante 2048 / 42 m (piena), 1024 / 30 m (leggera);
+Tonemap AgX. Ombre ortogonali, atlante 1536 / 36 m (piena), 1024 / 28 m (leggera);
 opacità 0,86, meno con le nuvole. Sole mai sotto `ALTEZZA_MINIMA_LUCE` (ombre non infinite). In leggera niente bagliore.
+
+Di notte: riempimento blu (`cielo.gd`), e suolo, muri, intonaco e pozzo perdono colore (`notturno()` in
+`materiali/comune-terra/`); le luci calde no. Stagioni: tinta di cielo, sole e distanza della foschia in `tavolozza.gd`/`cielo.gd`.
 
 ## Come si prova
 ```
