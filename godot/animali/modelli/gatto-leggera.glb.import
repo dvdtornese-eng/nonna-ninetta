@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dwhiii1pdknn6"
-path="res://.godot/imported/asino.glb-85e2851a83848807addebba019bb2815.scn"
+uid="uid://vi7fww6pqhjs"
+path="res://.godot/imported/gatto-leggera.glb-fca3221a8d1ed6a14d6ef6ea8a72056d.scn"
 
 [deps]
 
-source_file="res://modelli/asino.glb"
-dest_files=["res://.godot/imported/asino.glb-85e2851a83848807addebba019bb2815.scn"]
+source_file="res://animali/modelli/gatto-leggera.glb"
+dest_files=["res://.godot/imported/gatto-leggera.glb-fca3221a8d1ed6a14d6ef6ea8a72056d.scn"]
 
 [params]
 
@@ -25,7 +25,7 @@ nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
-meshes/generate_lods=false
+meshes/generate_lods=true
 meshes/create_shadow_meshes=false
 meshes/light_baking=0
 meshes/lightmap_texel_size=0.2

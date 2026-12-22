@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dmx23ma78knfl"
-path="res://.godot/imported/gallina.glb-b83af42e06447fe74691a15c9c7eb3a5.scn"
+uid="uid://dso7w7tcxjocn"
+path="res://.godot/imported/pulcino-leggera.glb-00bb4e95c22613bd8d6272e8a1fd221e.scn"
 
 [deps]
 
-source_file="res://modelli/gallina.glb"
-dest_files=["res://.godot/imported/gallina.glb-b83af42e06447fe74691a15c9c7eb3a5.scn"]
+source_file="res://animali/modelli/pulcino-leggera.glb"
+dest_files=["res://.godot/imported/pulcino-leggera.glb-00bb4e95c22613bd8d6272e8a1fd221e.scn"]
 
 [params]
 
@@ -25,7 +25,7 @@ nodes/import_as_skeleton_bones=false
 nodes/use_name_suffixes=true
 nodes/use_node_type_suffixes=true
 meshes/ensure_tangents=true
-meshes/generate_lods=false
+meshes/generate_lods=true
 meshes/create_shadow_meshes=false
 meshes/light_baking=0
 meshes/lightmap_texel_size=0.2

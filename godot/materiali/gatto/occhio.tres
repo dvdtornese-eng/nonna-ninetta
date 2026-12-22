@@ -1,8 +1,0 @@
-[gd_resource type="ShaderMaterial" load_steps=2 format=3]
-
-[ext_resource type="Shader" path="res://animali/occhio_gatto.gdshader" id="1"]
-
-[resource]
-resource_name = "occhio"
-shader = ExtResource("1")
-
