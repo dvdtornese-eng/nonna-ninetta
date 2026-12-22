@@ -1,0 +1,407 @@
+extends GutTest
+## La camera senza schermo: ferma e in cammino non entra in muri, terreno, chiome o teste e tiene il viso nella
+## parte libera; il dito scorre e due dita avvicinano; toccando un animale lo si va a guardare e poi si torna.
+
+const Luoghi := preload("res://nonna/luoghi.gd")
+const DT := 1.0 / 30.0
+## m: col piano vicino a 0,08 gli angoli dello schermo arrivano a meno di 10 cm; più in là un muro non si taglia
+const TAGLIO := 0.1
+const GIRO := [&"orto", &"uliveto", &"belvedere", &"pozzo", &"tavola", &"cantina", &"sala", &"forno", &"focolare", &"pozzo"]
+
+var nonna: Nonna
+var camera: CameraNonna
+var schermo: Vector2
+var libero: Rect2
+var _ora_prima: float
+var _misura_prima: Vector2i
+
+
+func before_all() -> void:
+	# senza schermo la finestra è minuscola: si prova con quella di un telefono
+	_misura_prima = get_tree().root.size
+	get_tree().root.size = Vector2i(390, 844)
+	_ora_prima = Ambiente.ora
+	Ambiente.fermo = true
+	Ambiente.imposta_ora(0.45)
+
+
+func after_all() -> void:
+	get_tree().root.size = _misura_prima
+	Ambiente.fermo = false
+	Ambiente.imposta_ora(_ora_prima)
+
+
+func before_each() -> void:
+	seed(3)
+	Gioco.in_cucina = false
+	nonna = (load("res://nonna/nonna.tscn") as PackedScene).instantiate()
+	add_child_autofree(nonna)
+	nonna.set_process(false)
+	nonna.giro(false)
+	camera = (load("res://camera/camera.tscn") as PackedScene).instantiate()
+	add_child_autofree(camera)
+	camera.set_process(false)
+	camera.ostacoli.prepara()
+	camera.ostacoli.prepara_chiome()
+	# il pannello: in basso sullo schermo in piedi, di lato su quello largo
+	schermo = camera.get_viewport().get_visible_rect().size
+	libero = Rect2(0, 60, schermo.x, schermo.y * 0.55 - 60) if schermo.x < schermo.y else Rect2(0, 60, schermo.x * 0.65, schermo.y - 60)
+	camera.inquadra_libero(libero)
+	gut.p("    schermo %s" % schermo)
+
+
+func _avanti(s: float) -> void:
+	for i in roundi(s / DT):
+		nonna.passo_mondo(DT)
+		camera.passo_camera(DT)
+
+
+func _difetti() -> Array[String]:
+	var out: Array[String] = []
+	var dentro := nonna.dentro
+	var q := camera.global_position
+	var testa := nonna.testa()
+	var o := camera.ostacoli
+	var maglie: Array = o.maglie_casa() if dentro else o._maglie
+	if o.tocca(q, maglie, TAGLIO) or o.colpisce(testa, q, maglie):
+		out.append("muro")
+	if not dentro and q.y < Quote.altezza(q.x, q.z) + 0.25:
+		out.append("terreno")
+	if not dentro and (o.in_chioma(q, 0.0) or o.chioma_in_mezzo(testa, q)):
+		out.append("chioma")
+	if q.distance_to(testa) < 0.68:
+		out.append("testa a %.2f m" % q.distance_to(testa))
+	var p := camera.unproject_position(testa)
+	if camera.is_position_behind(testa) or not libero.grow(-8.0).has_point(p):
+		out.append("viso coperto %s" % p.round())
+	return out
+
+
+func test_ferma_non_entra_in_niente() -> void:
+	var guasti: Array[String] = []
+	for k: StringName in Luoghi.stazioni():
+		nonna.salta(k)
+		_avanti(1.0)
+		for im: float in [0.0, 1.0, -1.0, 2.2, -2.2, 3.14]:
+			for al: float in [0.0, -0.6, 0.9]:
+				for z: float in [1.0, CameraNonna.ZOOM.x, CameraNonna.ZOOM.y]:
+					camera.imbardata = im
+					camera.alzo = al
+					camera.zoom = z
+					camera.salta_dietro()
+					for i in 45:
+						camera.passo_camera(DT)
+					for d in _difetti():
+						guasti.append("%s %s (%.1f %.1f %.2f)" % [k, d, im, al, z])
+	assert_eq(guasti.slice(0, 6), [] as Array[String], "%d viste guaste" % guasti.size())
+
+
+func test_in_cammino_non_entra_in_niente_e_non_scatta() -> void:
+	var guasti: Array[String] = []
+	var massimo := [0.0, 0.0]  # m per fotogramma: fuori, dentro
+	var in_casa := 0
+	var addosso := 0  # fotogrammi in cui la camera le sta sulle spalle (meno di 1,4 m dalla testa)
+	nonna.salta(&"pozzo")
+	camera.salta_dietro()
+	for meta: StringName in GIRO:
+		nonna.vai_a(meta)
+		for i in 30 * 60:
+			var era_dentro := nonna.dentro
+			var prima := camera.global_position
+			nonna.passo_mondo(DT)
+			camera.passo_camera(DT)
+			if era_dentro == nonna.dentro:  # la porta è dietro il velo nero
+				var j := int(nonna.dentro)
+				massimo[j] = maxf(massimo[j], camera.global_position.distance_to(prima))
+				if nonna.dentro and nonna.in_cammino:
+					in_casa += 1
+					addosso += int(camera.global_position.distance_to(nonna.testa()) < 1.4)
+				for d in _difetti():
+					guasti.append("verso %s: %s, lei a %s" % [meta, d, nonna.position.snappedf(0.1)])
+			if nonna.luogo == meta and not nonna.in_cammino and i > 60:
+				break
+	assert_eq(guasti.slice(0, 6), [] as Array[String], "%d fotogrammi guasti" % guasti.size())
+	gut.p("    in casa camminando: %d fotogrammi, sulle spalle %d" % [in_casa, addosso])
+	assert_lt(float(addosso) / in_casa, 0.08, "in casa non le sta sulle spalle")
+	gut.p("    passo massimo della camera, m a fotogramma: fuori %.2f dentro %.2f" % massimo)
+	assert_lt(massimo[0], 0.2, "fuori non fa scatti")
+	assert_lt(massimo[1], 0.35, "in casa non fa scatti")
+
+
+func _dito(numero: int, dove: Vector2, giu: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = numero
+	e.position = dove
+	e.pressed = giu
+	camera._unhandled_input(e)
+
+
+func _muovi(numero: int, dove: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = numero
+	e.position = dove
+	camera._unhandled_input(e)
+
+
+func _scorri(fermo_s: float = 0.0) -> void:
+	_dito(0, Vector2(300, 200), true)
+	for i in 8:
+		_muovi(0, Vector2(300 - 15 * (i + 1), 200))
+		camera.passo_camera(DT)
+	_avanti(fermo_s)
+	_dito(0, Vector2(180, 200), false)
+
+
+func test_il_dito_scorre_e_si_ferma() -> void:
+	nonna.salta(&"orto")
+	_scorri()
+	var al_distacco := camera.imbardata
+	_avanti(0.3)
+	var poco_dopo := camera.imbardata
+	assert_gt(poco_dopo - al_distacco, 0.1, "staccato il dito la vista scorre ancora")
+	_avanti(2.0)
+	var fine := camera.imbardata
+	_avanti(0.5)
+	assert_almost_eq(camera.imbardata, fine, 0.001, "poi si ferma")
+	assert_lt(fine - al_distacco, 1.2, "senza fare mezzo giro da sola")
+	camera.imbardata = 0.0
+	_scorri(0.5)
+	var fermato := camera.imbardata
+	_avanti(0.5)
+	assert_almost_eq(camera.imbardata, fermato, 0.02, "chi si ferma prima di staccare non lancia la vista")
+
+
+func test_un_tocco_che_trema_non_gira() -> void:
+	_dito(0, Vector2(200, 200), true)
+	_muovi(0, Vector2(203, 201))
+	_dito(0, Vector2(203, 201), false)
+	assert_eq(camera.imbardata, 0.0)
+
+
+func test_dopo_due_dita_quella_rimasta_non_gira() -> void:
+	_dito(0, Vector2(150, 200), true)
+	_dito(1, Vector2(250, 200), true)
+	_muovi(1, Vector2(200, 200))
+	assert_almost_eq(camera.zoom, 2.0, 0.01, "dita che si stringono allontanano")
+	_dito(1, Vector2(200, 200), false)
+	_muovi(0, Vector2(60, 260))
+	_dito(0, Vector2(60, 260), false)
+	assert_eq(camera.imbardata, 0.0)
+	assert_eq(camera.alzo, 0.0)
+
+
+# --- il primo piano sugli animali
+
+func _animali() -> Node3D:
+	var a: Node3D = (load("res://animali/animali.tscn") as PackedScene).instantiate()
+	add_child_autofree(a)
+	a.set_process(false)
+	return a
+
+
+## come il tocco vero: l'animale reagisce e annuncia il gesto mentre la camera ascolta
+func _guarda(b: Bestia) -> void:
+	camera._toccando = true
+	b.reagisci()
+	camera._toccando = false
+
+
+func test_ogni_animale_si_vede_da_vicino_e_poi_si_torna() -> void:
+	var animali := _animali()
+	var fatti := {}
+	for b: Bestia in animali.bestie:
+		var chiave := "%s %s" % [b.specie, b.nel_mondo]
+		if fatti.has(chiave):
+			continue
+		fatti[chiave] = true
+		nonna.salta(&"pozzo" if b.nel_mondo else &"tavola")
+		camera.salta_dietro()
+		_avanti(1.0)
+		var prima := camera.global_position
+		_guarda(b)
+		assert_true(camera.guarda_animale(), "%s: la camera va da lui" % chiave)
+		_avanti(2.0)
+		var punto: Vector3 = b.global_position + Vector3.UP * float(camera._primo.MISURE[b.specie][1])
+		var q := camera.global_position
+		assert_true(libero.has_point(camera.unproject_position(punto)), "%s: sta nella parte libera" % chiave)
+		# quanto è grande sullo schermo rispetto al lato corto della parte libera
+		var ingombro: float = camera._primo.MISURE[b.specie][0]
+		var alto := camera.unproject_position(punto).distance_to(camera.unproject_position(punto + camera.global_basis.x * ingombro))
+		var quota := alto / minf(libero.size.x, libero.size.y)
+		gut.p("    %s: camera a %.2f m, l'ingombro prende %.2f del riquadro" % [chiave, q.distance_to(punto), quota])
+		assert_between(quota, 0.55, 1.0, "%s: da vicino e tutto intero" % chiave)
+		var maglie: Array = camera.ostacoli._maglie if b.nel_mondo else camera.ostacoli.maglie_casa()
+		assert_false(camera.ostacoli.tocca(q, maglie) or camera.ostacoli.colpisce(punto, q, maglie), "%s: senza muri in mezzo" % chiave)
+		assert_gt(q.distance_to(nonna.testa()), 0.5, "%s: non dentro di lei" % chiave)
+		_avanti(5.0)
+		assert_false(camera.guarda_animale(), "%s: poi torna" % chiave)
+		assert_lt(camera.global_position.distance_to(prima), 0.3, "%s: torna dov'era" % chiave)
+	assert_eq(fatti.size(), 7, "asino, cane, due gatti, gallina, gallo, pulcino")
+
+
+func test_il_tocco_vero_il_dito_e_il_ritorno() -> void:
+	var animali := _animali()
+	nonna.salta(&"pozzo")
+	camera.salta_dietro()
+	_avanti(0.5)
+	# la prima gallina che si vede
+	var gallina: Bestia
+	var dove := Vector2.ZERO
+	for b: Bestia in animali.bestie:
+		if b.specie == &"gallina":
+			camera.fissa(true, b.global_position + Vector3(2.5, 1.5, 2.5), b.global_position)
+			camera.fissa(false)
+			camera.global_transform = Transform3D(Basis.IDENTITY, b.global_position + Vector3(2.5, 1.5, 2.5)).looking_at(b.global_position + Vector3.UP * 0.2)
+			gallina = b
+			dove = camera.unproject_position(b.global_position + Vector3.UP * 0.2)
+			break
+	_dito(0, dove, true)
+	_dito(0, dove, false)
+	assert_true(camera.guarda_animale(), "toccata la gallina")
+	for i in 90:
+		animali.passo(DT)
+		camera.passo_camera(DT)
+	var punto := gallina.global_position + Vector3.UP * 0.2
+	assert_true(libero.has_point(camera.unproject_position(punto)), "la segue mentre scappa")
+	assert_lt(camera.global_position.distance_to(punto), 2.5)
+	var prima := camera.global_position
+	_scorri()
+	_avanti(0.5)
+	assert_gt(camera.global_position.distance_to(prima), 0.3, "il dito le gira intorno")
+	assert_eq(camera.imbardata, 0.0, "senza toccare la vista sulla nonna")
+	_dito(0, Vector2(4, libero.position.y + 4), true)
+	_dito(0, Vector2(4, libero.position.y + 4), false)
+	assert_false(camera.guarda_animale(), "un tocco altrove richiude")
+	_avanti(1.5)
+	camera._primo.durata = 30.0  # così non scade da sé
+	_guarda(gallina)
+	nonna.vai_a(&"orto")
+	_avanti(6.0)  # al pozzo prima finisce il suo gesto
+	assert_false(camera.guarda_animale(), "se lei parte si torna da lei")
+
+
+func test_il_gallo_all_alba_non_sposta_la_camera() -> void:
+	var animali := _animali()
+	nonna.salta(&"pozzo")
+	for b: Bestia in animali.bestie:
+		if b.specie == &"gallo":
+			Eventi.gesto.emit(&"gallo", b.global_position)
+	assert_false(camera.guarda_animale())
+
+
+# --- quanto si vede di lei nella parte libera (telefono, iPad in piedi)
+
+func _sta_in(p: Vector3, riquadro: Rect2) -> bool:
+	return not camera.is_position_behind(p) and riquadro.has_point(camera.unproject_position(p))
+
+
+## il telefono col foglio a metà: fra la barra e il foglio restano 328 punti
+func _striscia() -> void:
+	libero = Rect2(0, 52, 390, 328)
+	camera.inquadra_libero(libero)
+
+
+func test_sulla_striscia_del_telefono_si_vedono_viso_e_mani_con_posto_per_il_fumetto() -> void:
+	_striscia()
+	var guasti: Array[String] = []
+	for k: StringName in Luoghi.stazioni():
+		if k == &"porta_fuori" or k == &"porta_dentro":
+			continue
+		nonna.salta(k)
+		camera.salta_dietro()
+		_avanti(1.0)
+		var testa := nonna.testa()
+		var p := camera.unproject_position(testa)
+		if not _sta_in(testa, libero.grow(-30.0)):
+			guasti.append("%s viso %s" % [k, p.round()])
+		if not _sta_in(testa - Vector3.UP * 0.6, libero):
+			guasti.append("%s mani fuori" % k)
+		var sopra := camera.punto_fumetto().y - libero.position.y
+		if sopra < 70.0:
+			guasti.append("%s sopra il viso %d punti" % [k, sopra])
+	assert_eq(guasti, [] as Array[String])
+
+
+func test_al_pozzo_la_conca_sta_sopra_il_foglio() -> void:
+	_striscia()
+	nonna.salta(&"pozzo", &"water")
+	camera.salta_dietro()
+	_avanti(1.0)
+	var conca := nonna.find_child("og_conca_acqua", true, false) as Node3D
+	assert_true(_sta_in(conca.global_position, libero.grow(-10.0)), "conca a %s" % camera.unproject_position(conca.global_position))
+
+
+func _arriva() -> void:
+	nonna.salta(&"pozzo", &"water")
+	camera._arrivo = CameraNonna.Arrivo.new()
+	camera._entra()
+
+
+func test_scendendo_non_esce_mai_dall_inquadratura_e_alla_fine_e_intera() -> void:
+	var casi := [[Vector2i(390, 844), Rect2(0, 52, 390, 328)], [Vector2i(844, 390), Rect2(0, 52, 436, 338)],
+		[Vector2i(820, 1180), Rect2(0, 52, 408, 1128)], [Vector2i(1280, 800), Rect2(0, 52, 730, 748)]]
+	for caso: Array in casi:
+		get_tree().root.size = caso[0]
+		libero = caso[1]
+		camera.inquadra_libero(libero)
+		_arriva()
+		var fuori := 0
+		for i in 6 * 30:
+			camera.passo_camera(DT)
+			fuori += int(not _sta_in(nonna.testa(), libero.grow(-8.0)))
+		assert_eq(fuori, 0, "%s: in vista per tutta la discesa" % caso[0])
+		var piedi := nonna.global_position
+		assert_true(_sta_in(piedi, libero), "%s: intera" % caso[0])
+		var alta := camera.unproject_position(piedi).y - camera.unproject_position(piedi + Vector3.UP * 1.6).y
+		if minf(libero.size.x, libero.size.y) < 500.0:
+			assert_gt(alta, 0.18 * minf(libero.size.x, libero.size.y) * 1.5, "%s: non è un puntino" % caso[0])
+	get_tree().root.size = Vector2i(390, 844)
+
+
+func test_sulle_mani_un_pezzo_di_lei_non_resta_in_scena() -> void:
+	nonna.salta(&"tavola")
+	camera.salta_dietro()
+	var lei := nonna.testa()
+	# sul piano, di fianco a lei, guardando in basso: la testa resta fuori
+	var piano := nonna.global_position + Vector3(1.4, 0.9, 0.0)
+	camera.mani(Transform3D(Basis.IDENTITY, piano + Vector3(0, 0.6, 0.3)).looking_at(piano), 40.0, 0.0)
+	_avanti(0.2)
+	assert_false(nonna.visible, "tolta")
+	camera.lascia_mani()
+	assert_true(nonna.visible, "poi torna")
+	# se invece ci sta col viso, resta
+	camera.mani(Transform3D(Basis.IDENTITY, lei + Vector3(0, 0.2, 2.0)).looking_at(lei), 44.0, 0.0)
+	_avanti(0.2)
+	assert_true(nonna.visible)
+	camera.lascia_mani()
+
+
+func test_col_primo_piano_il_fumetto_si_fa_da_parte() -> void:
+	var animali := _animali()
+	var fumetto := Fumetto.new()
+	add_child_autofree(fumetto)
+	fumetto.limiti(Rect2(8, 58, 374, 298))
+	nonna.salta(&"pozzo")
+	camera.salta_dietro()
+	fumetto._battuta("La pazienza è il primo ingrediente.", 1, 1)
+	fumetto._process(DT)
+	assert_true(fumetto._carta.visible)
+	for b: Bestia in animali.bestie:
+		if b.specie == &"gallina":
+			_guarda(b)
+			break
+	fumetto._process(DT)
+	assert_false(fumetto._carta.visible, "l'animale si vede tutto")
+	assert_true(fumetto.attivo(), "ma il discorso non si perde")
+	camera._primo.chiudi(true)
+	fumetto._process(DT)
+	assert_true(fumetto._carta.visible, "poi torna")
+
+
+func test_il_fumetto_scansa_il_punto_interrogativo_invece_di_scendere() -> void:
+	var limiti := Rect2(8, 58, 374, 298)
+	var aiuto: Array[Rect2] = [Rect2(8, 58, 44, 44)]
+	var testa := Vector2(190, 166)
+	var p := Fumetto.posizione(limiti, Vector2(322, 100), testa, Rect2(), aiuto, 182.0)
+	assert_lt(p.y + 90.0, testa.y, "sta sopra la testa")
+	assert_false(Rect2(p, Vector2(322, 100)).intersects(aiuto[0]), "senza coprire il «?»")

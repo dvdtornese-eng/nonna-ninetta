@@ -1,6 +1,7 @@
 extends Vista
 ## Impostazioni: quattro canali audio, grafica, movimento, la masseria di oggi, crediti e licenze.
 
+const Casa := preload("res://ui/viste/casa.gd")
 const CANALI := [
 	["musica", "Musica", "Brani tranquilli liberi da diritti, scaricati solo quando la accendi."],
 	["ambiente", "Ambiente", "Vento, mare, galline di giorno e grilli di notte."],
@@ -18,6 +19,9 @@ const CREDITI := [
 	["Caratteri", "Gloock, Figtree e Kalam (SIL Open Font License 1.1)."],
 	["Ricette e foto", "Le ricette vengono dalle fonti indicate in ogni scheda; le foto hanno autore e licenza sulla loro scheda."],
 ]
+
+## la qualità con cui il gioco è partito: questa pagina si carica prima che la si possa cambiare
+static var _di_avvio: StringName = Preferenze.qualita()
 
 var _brano: Label  ## che cosa sta suonando
 
@@ -46,8 +50,7 @@ func mostra(_argomento: String) -> void:
 		_canale(c[0], c[1], c[2])
 	_grafica()
 	_movimento()
-	if not Preferenze.tocco:
-		_tasti()
+	_comandi()
 	_masseria()
 	_prima()
 	_crediti()
@@ -71,7 +74,10 @@ func _canale(chiave: String, nome: String, nota: String) -> void:
 		if chiave == "voce" and si and Gioco.nonna:
 			Gioco.nonna.di("Eccomi, ora mi senti?")))
 	c.add_child(riga)
-	c.add_child(Pezzi.cursore("Volume " + nome.to_lower(), float(stato.get("vol", 0.5)), func(v: float) -> void: Suoni.imposta(chiave, "vol", v)))
+	var cursore := Pezzi.cursore("Volume " + nome.to_lower(), float(stato.get("vol", 0.5)), func(v: float) -> void: Suoni.imposta(chiave, "vol", v))
+	if chiave == "effetti":  # lasciando il cursore si sente quanto è forte
+		cursore.drag_ended.connect(func(_cambiato: bool) -> void: Suoni.effetto(&"tocco"))
+	c.add_child(cursore)
 	c.add_child(Pezzi.testo(nota, &"Muto"))
 	if chiave == "musica":
 		var brani := Pezzi.riga()
@@ -81,10 +87,10 @@ func _canale(chiave: String, nome: String, nota: String) -> void:
 			var nome_brano := str(b[1])
 			if Grandezza.fattore() > 1.0:
 				nome_brano = nome_brano.replace(" (", "\n(").replace("Tarantella con ", "Tarantella\ncon ")  # sennò a 320 punti non ci sta
-			var chip := Pezzi.chip(nome_brano, str(stato.get("modo", "auto")) == modo, func(si: bool) -> void:
-				if si:
-					Suoni.imposta("musica", "modo", modo))
+			# a ogni tocco, anche su quello già scelto: con la musica spenta è «fammi sentire questo»
+			var chip := Pezzi.chip(nome_brano, str(stato.get("modo", "auto")) == modo, func(_si: bool) -> void: pass)
 			chip.button_group = gruppo
+			chip.pressed.connect(_suona.bind(modo))
 			brani.add_child(chip)
 		_brano = Pezzi.testo("", &"Forte")
 		c.add_child(_brano)
@@ -98,10 +104,9 @@ func _canale(chiave: String, nome: String, nota: String) -> void:
 func _tua_canzone(c: VBoxContainer, brani: Control, gruppo: ButtonGroup) -> void:
 	var musica := Suoni.musica
 	if not musica.tua.is_empty():
-		var chip := Pezzi.chip("La tua: " + str(musica.tua.nome).left(28), str(Suoni.canali.musica.modo) == "file", func(si: bool) -> void:
-			if si:
-				Suoni.imposta("musica", "modo", "file"))
+		var chip := Pezzi.chip("La tua: " + str(musica.tua.nome).left(28), str(Suoni.canali.musica.modo) == "file", func(_si: bool) -> void: pass)
 		chip.button_group = gruppo
+		chip.pressed.connect(_suona.bind("file"))
 		brani.add_child(chip)
 		var riga := HBoxContainer.new()
 		var t := Pezzi.testo("Ripeti la tua canzone")
@@ -115,15 +120,49 @@ func _tua_canzone(c: VBoxContainer, brani: Control, gruppo: ButtonGroup) -> void
 		c.add_child(Pezzi.testo("Scegli un file audio: resta solo su questo dispositivo e si dimentica chiudendo il gioco.", &"Muto"))
 
 
+## Scegliere un brano è volerlo sentire: la musica si accende, se era spenta
+func _suona(modo: String) -> void:
+	Suoni.imposta("musica", "modo", modo)
+	if not bool(Suoni.canali.musica.on):
+		Suoni.imposta("musica", "on", true)
+		ridisegna.call_deferred()
+
+
+## Rifà la pagina lasciandola dov'era, col fuoco sullo stesso comando
+func ridisegna() -> void:
+	var p := get_parent()
+	while p and not p is ScrollContainer:
+		p = p.get_parent()
+	var y: int = (p as ScrollContainer).scroll_vertical if p else 0
+	var fuoco := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	var nome := ""
+	var con_tastiera := false
+	if fuoco and is_ancestor_of(fuoco):
+		nome = _nome_di(fuoco)
+		con_tastiera = fuoco.has_focus(true)
+	mostra("")
+	if nome != "":
+		for c: Control in find_children("*", "Control", true, false):
+			if c.focus_mode == Control.FOCUS_ALL and _nome_di(c) == nome:
+				c.grab_focus(not con_tastiera)
+				break
+	if p:
+		(p as ScrollContainer).set_deferred(&"scroll_vertical", y)
+
+
+static func _nome_di(c: Control) -> String:
+	return c.accessibility_name if c.accessibility_name != "" else str(c.get("text"))
+
+
 func _testo_grande() -> void:
 	add_child(Pezzi.sezione("Grandezza del testo"))
-	_scelte("testo", Grandezza.SCELTE, "normale")
+	_scelte("testo", Grandezza.SCELTE, "normale", func() -> void: ridisegna.call_deferred())  # i nomi lunghi vanno a capo da sé
 	add_child(Pezzi.largo(Pezzi.versione_da_leggere()))
 	add_child(Pezzi.testo("Le ricette in una pagina semplice, senza la masseria: si ingrandisce, si copia e si stampa.", &"Muto"))
 
 
 ## Un gruppo di scelte: una sola accesa
-func _scelte(chiave: String, voci: Array, di_partenza: String = "auto") -> void:
+func _scelte(chiave: String, voci: Array, di_partenza: String = "auto", dopo: Callable = Callable()) -> void:
 	var riga := Pezzi.riga()
 	var gruppo := ButtonGroup.new()
 	var scelto := str(Preferenze.scelte.get(chiave, di_partenza))
@@ -133,7 +172,9 @@ func _scelte(chiave: String, voci: Array, di_partenza: String = "auto") -> void:
 		var valore: String = v[0]
 		var chip := Pezzi.chip(v[1], scelto == valore, func(si: bool) -> void:
 			if si:
-				Preferenze.scegli(chiave, valore))
+				Preferenze.scegli(chiave, valore)
+				if dopo.is_valid():
+					dopo.call())
 		chip.button_group = gruppo
 		riga.add_child(chip)
 	add_child(riga)
@@ -141,41 +182,49 @@ func _scelte(chiave: String, voci: Array, di_partenza: String = "auto") -> void:
 
 func _grafica() -> void:
 	add_child(Pezzi.sezione("Grafica"))
-	_scelte("qualita", [["auto", "Automatica"], ["piena", "Piena"], ["leggera", "Leggera"]])
-	var ora := "piena: ombre e modelli ricchi" if Preferenze.qualita() == &"piena" else "leggera: meno effetti, consuma meno batteria"
-	add_child(Pezzi.testo("Adesso è %s. Il cambio vale dal prossimo avvio del gioco." % ora, &"Muto"))
+	var nota := Pezzi.testo("", &"Muto")
+	var riavvia := Pezzi.largo(Pezzi.bottone("Riavvia il gioco adesso", riavvia_gioco, &"Velato", &"ricarica"))
+	var scrivi := func() -> void:
+		nota.text = nota_grafica(Preferenze.qualita(), _di_avvio)
+		riavvia.visible = Preferenze.qualita() != _di_avvio and OS.has_feature("web")
+	_scelte("qualita", [["auto", "Automatica"], ["piena", "Piena"], ["leggera", "Leggera"]], "auto", scrivi)
+	add_child(nota)
+	add_child(riavvia)
+	scrivi.call()
+
+
+## Che cosa si sta vedendo e che cosa cambia solo ripartendo
+static func nota_grafica(scelta: StringName, di_avvio: StringName) -> String:
+	var testi := {&"piena": "piena: ombre e modelli ricchi", &"leggera": "leggera: meno effetti, consuma meno batteria"}
+	if scelta == di_avvio:
+		return "Adesso è %s." % testi[scelta]
+	return "Hai scelto la %s. Nitidezza e cielo cambiano subito; case, piante e ombre dal prossimo avvio." % testi[scelta].get_slice(":", 0)
+
+
+static func riavvia_gioco() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.get_interface("location").reload()
 
 
 func _movimento() -> void:
 	add_child(Pezzi.sezione("Movimento"))
 	_scelte("movimento", [["auto", "Come il dispositivo"], ["ridotto", "Ridotto"], ["pieno", "Pieno"]])
-	add_child(Pezzi.testo("Ridotto: niente entrate animate, la camera sta ferma.", &"Muto"))
+	add_child(Pezzi.testo("Ridotto: niente entrate animate, la camera e la nonna cambiano posto senza tragitto. Vale subito.", &"Muto"))
 
 
 ## Le scorciatoie, scritte una volta: sul telefono non servono
-func _tasti() -> void:
-	add_child(Pezzi.sezione("Tasti"))
-	var q := Pezzi.riquadro()
-	var c := Pezzi.colonna(q)
-	c.add_theme_constant_override(&"separation", 4)
-	for voce: Array in [["Tab e Maiusc+Tab", "passa da un comando all'altro"], ["Invio o Spazio", "preme il comando scelto"],
-			["Esc", "esce dal campo di testo, poi chiude il pannello"], ["F", "schermo intero"],
-			["← e →", "in cucina: passo prima e dopo; sul bordo del pannello: lo stringe o allarga"]]:
-		var riga := HBoxContainer.new()
-		riga.add_theme_constant_override(&"separation", 10)
-		var tasto := Pezzi.testo(voce[0], &"Forte")
-		tasto.custom_minimum_size.x = 130 * Grandezza.fattore()
-		tasto.size_flags_horizontal = Control.SIZE_FILL
-		riga.add_child(tasto)
-		riga.add_child(Pezzi.testo(voce[1], &"Muto"))
-		c.add_child(riga)
-	add_child(q)
+## Cosa fa il dito, oppure mouse e tasti: la guida è una sola (`ui/comandi.gd`)
+func _comandi() -> void:
+	add_child(Pezzi.sezione("Comandi"))
+	add_child(Pezzi.largo(Pezzi.bottone("Come si gioca", func() -> void:
+		if Gioco.interfaccia and Gioco.interfaccia.has_method(&"comandi"):
+			Gioco.interfaccia.comandi())))
 
 
 func _masseria() -> void:
 	add_child(Pezzi.sezione("La masseria oggi"))
 	var festa := Calendario.festa(Ambiente.data, Ricettario.ricette)
-	add_child(Pezzi.testo("%s, %s%s." % [Calendario.NOMI_STAGIONE[String(Ambiente.stagione)], Ambiente.tempo, ", " + str(festa.nome) if not festa.is_empty() else ""]))
+	add_child(Pezzi.testo("%s, %s%s." % [Calendario.NOMI_STAGIONE[String(Casa.stagione_di(Ambiente.data))], Ambiente.tempo, ", " + str(festa.nome) if not festa.is_empty() else ""]))
 	add_child(Pezzi.testo("Il tempo è inventato dal gioco, non è il meteo vero.", &"Muto"))
 	if Ricettario.redazione:
 		add_child(Pezzi.sezione("Redazione"))

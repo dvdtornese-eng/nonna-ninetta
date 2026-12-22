@@ -92,7 +92,8 @@ func _controlla(dove: String) -> void:
 		if c is Button and c.text != "":
 			var b := c as Button
 			var serve := b.get_theme_font(&"font").get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size(&"font_size")).x  # la riga più lunga
-			if b.autowrap_mode == TextServer.AUTOWRAP_OFF and b.size.x < serve:
+			# i puntini sono voluti (il titolo del brano sul tasto dei suoni: intero sta nel suo nome)
+			if b.autowrap_mode == TextServer.AUTOWRAP_OFF and b.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING and b.size.x < serve:
 				tagliati.append(_nome(c))
 		if (c is BaseButton or c is LineEdit or c is Range or c is Maniglia or c is Bordo) and c.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 			if r.size.x < 43.5 or r.size.y < 43.5:
@@ -458,3 +459,400 @@ func test_la_stagione_viene_dalla_data() -> void:
 	Ambiente.stagione = &"estate"  # come arriverebbe da un ricettario salvato mesi fa
 	assert_eq(casa.stagione_di({"year": 2026, "month": 12, "day": 22}), &"inverno")
 	Ambiente.stagione = prima
+
+
+# --- i comandi: niente passa alla scena attraverso l'interfaccia
+
+## Ascolta come la camera: ciò che arriva qui muoverebbe la vista
+class Spia extends Node:
+	var visti := 0
+	var cosa: Array[String] = []
+	func _unhandled_input(e: InputEvent) -> void:
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed) or e is InputEventScreenDrag:
+			visti += 1
+			cosa.append(e.as_text() + str(e.position))
+
+
+func _tocco_dito(p: Vector2, trascina: Vector2 = Vector2.ZERO) -> void:
+	var giu := InputEventScreenTouch.new()
+	giu.position = p
+	giu.pressed = true
+	_finestra.push_input(giu, true)
+	if trascina != Vector2.ZERO:
+		var d := InputEventScreenDrag.new()
+		d.position = p + trascina
+		d.relative = trascina
+		_finestra.push_input(d, true)
+	var su := InputEventScreenTouch.new()
+	su.position = p + trascina
+	_finestra.push_input(su, true)
+
+
+func _rotella(p: Vector2) -> void:
+	for tasto: MouseButton in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		for giu: bool in [true, false]:
+			var e := InputEventMouseButton.new()
+			e.button_index = tasto
+			e.pressed = giu
+			e.position = p
+			e.global_position = p
+			_finestra.push_input(e, true)
+
+
+func test_rotella_e_dito_sull_interfaccia_non_muovono_la_scena() -> void:
+	for m: Vector2i in [Vector2i(390, 844), Vector2i(1280, 800)]:
+		await _apri_a(m)
+		var spia := Spia.new()
+		_finestra.add_child(spia)
+		Eventi.battuta.emit("Eccomi qui da te.", 1, 1)
+		await wait_process_frames(6)
+		var p: Pannello = _ui.pannello
+		var punti := {"schede": p.scheda(&"casa"), "titolo": p.testata, "lista": p.scorri, "barra": _ui.barra.ora,
+			"fumetto": _ui.fumetto, "lineetta": p.maniglia if not p.largo() else p.bordo}
+		for nome: String in punti:
+			var centro: Vector2 = (punti[nome] as Control).get_global_rect().get_center()
+			spia.visti = 0
+			_rotella(centro)
+			assert_eq(spia.visti, 0, "%s: la rotella su %s non ingrandisce la scena" % [m, nome])
+			Eventi.battuta.emit("Eccomi qui da te.", 1, 1)
+			await wait_process_frames(2)
+			spia.visti = 0
+			spia.cosa.clear()
+			_tocco_dito(centro, Vector2(0, 2))
+			assert_eq(spia.visti, 0, "%s: il dito su %s non arriva alla scena %s %s" % [m, nome, centro, spia.cosa])
+		spia.visti = 0
+		spia.cosa.clear()
+		_tocco_dito((p.scheda(&"casa") as Control).get_global_rect().get_center(), Vector2(20, 200) - p.scheda(&"casa").get_global_rect().get_center())
+		assert_eq(spia.visti, 0, "%s: partito dal pannello e portato sulla scena, il dito non la gira %s" % [m, spia.cosa])
+		spia.visti = 0
+		_rotella(Vector2(20, 200))
+		_tocco_dito(Vector2(20, 200), Vector2(40, 0))
+		assert_eq(spia.visti, 4, "%s: sulla scena invece sì (due scatti, il tocco, il trascinamento)" % m)
+		_finestra.queue_free()
+		await wait_process_frames(2)
+
+
+func _tasto(codice: Key, unicode: int = 0) -> void:
+	var e := InputEventKey.new()
+	e.keycode = codice
+	e.physical_keycode = codice
+	e.unicode = unicode
+	e.pressed = true
+	_finestra.push_input(e, true)
+
+
+func _guida() -> Comandi:
+	for n in _ui.get_children():
+		if n is Comandi and not n.is_queued_for_deletion():
+			return n
+	return null
+
+
+func test_la_guida_dei_comandi_a_tutte_le_misure() -> void:
+	var tocco := Preferenze.tocco
+	var testo: Variant = Preferenze.scelte.get("testo", "normale")
+	for grande: String in ["normale", "molto"]:
+		Preferenze.scelte.testo = grande
+		for m: Vector2i in MISURE:
+			Preferenze.tocco = m.x < 1000
+			await _apri_a(m)
+			assert_true(_ui.barra.aiuto.is_visible_in_tree(), "il «?» si vede %s" % m)
+			_ui.barra.aiuto.pressed.emit()
+			await wait_process_frames(6)
+			var g := _guida()
+			assert_not_null(g, "il «?» apre la guida %s" % m)
+			assert_true(Rect2(Vector2.ZERO, m).encloses(g._carta.get_global_rect()), "la guida sta nello schermo %s %s: %s" % [m, grande, g._carta.get_global_rect()])
+			_controlla("guida " + grande)
+			assert_eq(g._chiudi.find_next_valid_focus(), g._chiudi as Control, "il fuoco non esce dalla guida")
+			var prima_di_esc: StringName = _ui.pannello.stato
+			_tasto(KEY_ESCAPE)
+			await wait_process_frames(3)
+			assert_null(_guida(), "Esc la chiude")
+			assert_eq(_ui.pannello.stato, prima_di_esc, "Esc chiude solo la guida, non il pannello %s %s" % [m, grande])
+			_finestra.queue_free()
+			await wait_process_frames(2)
+	Preferenze.scelte.testo = testo
+	Preferenze.tocco = tocco
+
+
+func test_la_guida_parla_il_linguaggio_del_dispositivo() -> void:
+	var dito := str(Comandi.gesti(true, false))
+	assert_true(dito.contains("due dita") and dito.contains("Tocca la nonna"))
+	assert_false(dito.contains("Clic") or dito.contains("Rotella"), "col dito non si parla di mouse")
+	var mouse := str(Comandi.gesti(false, true))
+	assert_true(mouse.contains("Rotella") and mouse.contains("Doppio clic"))
+	assert_true(str(Comandi.tasti(true)).contains("Schermo intero"))
+	assert_false(str(Comandi.tasti(true)).contains("↑ ↓"), "di lato non c'è la lineetta")
+
+
+func test_tasto_punto_interrogativo_e_indietro_chiudono_e_aprono() -> void:
+	await _apri_a(Vector2i(1280, 800))
+	_tasto(KEY_SLASH, 63)
+	await wait_process_frames(3)
+	assert_not_null(_guida(), "«?» apre la guida")
+	_ui._da_indirizzo("impostazioni")  # il tasto Indietro del telefono o del browser passa da qui
+	await wait_process_frames(3)
+	assert_null(_guida(), "cambiando pagina la guida si chiude")
+	assert_eq(_ui.vista(), &"impostazioni")
+
+
+## Sul telefono il «?» sta sotto la barra: il fumetto e la scritta breve non lo coprono
+func test_il_punto_interrogativo_non_copre_e_non_e_coperto() -> void:
+	for m: Vector2i in [Vector2i(320, 640), Vector2i(390, 844)]:
+		await _apri_a(m)
+		var aiuto: Button = _ui.barra.aiuto
+		assert_eq(aiuto.get_parent(), _ui.barra, "%s: sotto la riga" % m)
+		assert_false(aiuto.get_global_rect().intersects(_ui.barra.ora.get_global_rect()))
+		assert_lt(aiuto.get_global_rect().end.x, m.x / 3.0, "lascia libero il terzo centrale")
+		Eventi.battuta.emit("Buonasera! Si cena tardi qui, abbiamo tutto il tempo di fare le cose per bene.", 1, 2)
+		Eventi.avviso.emit("Il tempo della masseria è inventato dal gioco: non è il meteo vero.")
+		await wait_process_frames(8)
+		var f: Rect2 = _ui.fumetto.get_global_rect()
+		assert_false(f.intersects(aiuto.get_global_rect()), "%s: il fumetto non copre il «?»: %s" % [m, f])
+		if m.x >= 390:  # a 320 con la frase lunga non c'è posto per tutti e due: la scritta se ne va da sola
+			assert_false(f.intersects(_ui.avvisi.ingombro()), "%s: il fumetto sta fuori dalla scritta: %s / %s" % [m, f, _ui.avvisi.ingombro()])
+		_finestra.queue_free()
+		await wait_process_frames(2)
+
+
+## Nel browser con l'accesso c'è anche «Torna a tornil»: a 320 punti la riga deve starci lo stesso
+func test_la_barra_con_torna_al_sito_sta_nello_schermo() -> void:
+	for m: Vector2i in [Vector2i(320, 640), Vector2i(390, 844), Vector2i(844, 390)]:
+		await _apri_a(m)
+		_ui.barra.casa.visible = true
+		_ui.barra.aggiorna()
+		await wait_process_frames(4)
+		assert_lte(_ui.barra.schermo.get_global_rect().end.x, m.x - 7.0, "%s: l'ultimo tasto non esce" % m)
+		_controlla("barra con casa")
+		_finestra.queue_free()
+		await wait_process_frames(2)
+
+
+func test_la_scritta_breve_non_copre_il_pannello() -> void:
+	var lunga := "Senza rete: uso il ricettario salvato su questo dispositivo."
+	await _apri_a(Vector2i(820, 1180))
+	Eventi.avviso.emit(lunga)
+	await wait_process_frames(4)
+	assert_false(_ui.avvisi.ingombro().intersects(_ui.pannello.get_global_rect()), "di lato: sta sopra la scena %s %s" % [_ui.avvisi.ingombro(), _ui.pannello.get_global_rect()])
+	_finestra.queue_free()
+	await wait_process_frames(2)
+	await _apri_a(Vector2i(390, 844))
+	Eventi.avviso.emit(lunga)
+	await wait_process_frames(4)
+	var a: Rect2 = _ui.avvisi.ingombro()
+	assert_false(a.intersects(_ui.barra.aiuto.get_global_rect()), "sul telefono non copre il «?»: %s" % a)
+	assert_lt(a.end.y, _ui.pannello.position.y, "né il foglio")
+	_finestra.queue_free()
+	await wait_process_frames(2)
+	await _apri_a(Vector2i(390, 844))
+	_ui.pannello.metti_stato(&"pieno", true)
+	Eventi.avviso.emit(lunga)
+	await wait_process_frames(4)
+	assert_gt(_ui.avvisi.ingombro().position.y, 600.0, "a foglio pieno va in basso, le schede restano libere")
+
+
+## iPhone: a foglio pieno niente striscia vuota sopra, e la lineetta resta sotto la tacca
+func test_foglio_pieno_con_la_tacca() -> void:
+	await _apri_a(Vector2i(390, 844))
+	var p: Pannello = _ui.pannello
+	p.disponi(_ui.size, Vector4(0, 47, 0, 34))
+	p.metti_stato(&"pieno", true)
+	await wait_process_frames(4)
+	assert_eq(p.position.y, 0.0, "il foglio arriva in cima")
+	assert_gte(p.scheda(&"casa").get_global_rect().position.y, 47.0, "le schede stanno sotto la tacca")
+	assert_gte(p.maniglia.get_global_rect().position.y, 47.0, "la lineetta pure")
+
+
+func test_telefono_girato_e_rigirato() -> void:
+	await _apri_a(Vector2i(390, 844))
+	_ui.pannello.metti_stato(&"pieno", true)
+	for m: Vector2i in [Vector2i(844, 390), Vector2i(390, 844), Vector2i(844, 390)]:
+		_finestra.size = m
+		await wait_process_frames(6)
+		_controlla("girato")
+		assert_eq(_finestra.disable_3d, not _ui.pannello.largo(), "%s: il 3D si ferma solo se è coperto" % m)
+
+
+func test_fumetto_gira_intorno_a_cio_che_e_occupato() -> void:
+	var limiti := Rect2(8, 60, 374, 340)
+	var m := Vector2(240, 100)
+	var occupato := Rect2(8, 60, 374, 100)
+	var r := Rect2(Fumetto.posizione(limiti, m, Vector2(195, 200), Rect2(), [occupato] as Array[Rect2]), m)
+	assert_false(r.intersects(occupato), "%s" % r)
+	# la nonna lontana: le mani non salgono sopra la testa
+	var mani := Fumetto.zona_mani(Vector2(200, 610), 195.0, 600.0)
+	assert_gte(mani.position.y, 606.0)
+
+
+func test_luoghi_come_nel_gioco_di_prima_e_menu_chiuso_in_se() -> void:
+	var prima := Gioco.nonna
+	var finta := NonnaFinta.new()
+	Gioco.nonna = finta
+	assert_eq(Luoghi.disponibili(), Luoghi.ORDINE, "nell'ordine di sempre, senza il tagliere")
+	await _apri_a(Vector2i(390, 844))
+	_ui.barra.luoghi.pressed.emit()
+	await wait_process_frames(4)
+	var menu: MenuLuoghi = get_tree().get_first_node_in_group(&"sopra_tutto")
+	var primo: Control = menu._carta.find_next_valid_focus()
+	var c := primo
+	for i in Luoghi.disponibili().size() + 1:  # i posti più «La mappa»
+		c = c.find_next_valid_focus()
+		assert_true(menu.is_ancestor_of(c), "col Tab si resta nel menu")
+	assert_eq(c, primo, "e il giro si richiude")
+	Gioco.nonna = prima
+	finta.free()
+
+
+func test_la_mappa_dal_menu_dei_luoghi() -> void:
+	var prima := Gioco.nonna
+	var finta := NonnaFinta.new()
+	Gioco.nonna = finta
+	await _apri_a(Vector2i(390, 844))
+	_ui.barra.luoghi.pressed.emit()
+	await wait_process_frames(4)
+	var menu: MenuLuoghi = get_tree().get_first_node_in_group(&"sopra_tutto")
+	var trovati := menu.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "La mappa")
+	assert_eq(trovati.size(), 1, "c'è la voce La mappa")
+	(trovati[0] as Button).pressed.emit()
+	await wait_process_frames(4)
+	assert_eq(_ui._vista, &"mappa", "apre la pianta")
+	Gioco.nonna = prima
+	finta.free()
+
+
+func test_telefono_girato_in_cucina_senza_schede() -> void:
+	await _apri_a(Vector2i(844, 390))
+	var schede: Control = _ui.pannello.scheda(&"casa").get_parent().get_parent().get_parent()
+	_ui.pannello.segna_scheda(&"cucina")
+	assert_false(schede.visible, "in cucina il passo ha tutto il posto")
+	_ui.pannello.segna_scheda(&"archivio")
+	assert_true(schede.visible, "fuori dalla cucina tornano")
+	await _apri_a(Vector2i(390, 844))
+	_ui.pannello.segna_scheda(&"cucina")
+	assert_true(schede.visible, "in piedi restano")
+	_ui.pannello.segna_scheda(&"casa")
+
+
+func test_impostazioni_ha_come_si_gioca_anche_col_dito() -> void:
+	await _apri_a(Vector2i(390, 844))
+	var tocco := Preferenze.tocco
+	Preferenze.tocco = true
+	_ui.apri(&"impostazioni")
+	await wait_process_frames(4)
+	var trovati := _ui.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Come si gioca")
+	assert_eq(trovati.size(), 1, "il tasto c'è anche sul telefono")
+	Preferenze.tocco = tocco
+
+
+# --- il piatto disegnato delle schede senza foto
+
+func _ricette_complete() -> Array:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://prove/dati/ricettario.json")).ricette
+
+
+func test_ogni_ricetta_ha_il_suo_disegno() -> void:
+	var viste := {}
+	for r: Dictionary in _ricette_complete():
+		var cose := DisegnoCose.di(r)
+		var firma := "%s %s" % [DisegnoPiatto.genere(r), cose]
+		# le pittule sono solo farina e acqua: le riconosce il cesto di palline fritte
+		assert_true(not cose.is_empty() or DisegnoPiatto.genere(r) == &"fritto", "%s: senza ingredienti da disegnare" % r.slug)
+		assert_false(viste.has(firma), "%s si disegna come %s: %s" % [r.slug, viste.get(firma, ""), firma])
+		viste[firma] = r.slug
+
+
+func test_il_disegno_viene_dagli_ingredienti_e_dal_nome() -> void:
+	var per_slug := {}
+	for r: Dictionary in _ricette_complete():
+		per_slug[r.slug] = r
+	assert_eq(DisegnoPiatto.genere(per_slug["frisa"]), &"frisa")
+	assert_eq(DisegnoPiatto.genere(per_slug["fave-e-cicorie"]), &"pure")
+	assert_eq(DisegnoCose.di(per_slug["fave-e-cicorie"]).slice(0, 2), [&"fave", &"verdura"] as Array[StringName])
+	assert_false(DisegnoCose.di(per_slug["sagne-ncannulate"]).has(&"olive"), "l'olio d'oliva non è un'oliva")
+	for caso: Array in [["Pignata di piselli secchi con pane fritto", &"zuppa", &"piselli"], ["Frittata di zucchine", &"frittata", &"zucchina"],
+			["Cozze arraganate", &"teglia", &"cozze"], ["Polpo alla pignata", &"zuppa", &"polpo"], ["Alici marinate", &"pesce", &"pesce"],
+			["Orecchiette alle cime di rapa", &"pasta", &"verdura"], ["Peperonata", &"verdura", &"peperone"], ["Marmellata di fichi", &"conserva", &"fico"],
+			["Conserva di peperoncini", &"conserva", &"peperoncino"], ["Zeppole di san Giuseppe", &"dolce", &""], ["Pitta di patate", &"pitta", &"patata"]]:
+		var r := {"titolo": caso[0]}
+		assert_eq(DisegnoPiatto.genere(r), caso[1], caso[0])
+		if caso[2] != &"":
+			assert_true(DisegnoCose.di(r).has(caso[2]), "%s: %s" % [caso[0], DisegnoCose.di(r)])
+	assert_false(DisegnoCose.di({"titolo": "Gnocchi"}).has(&"noce"), "«gnocchi» non sono noci")
+
+
+## Ogni ingrediente conosciuto e ogni forma di piatto si disegnano senza maglie rotte, anche nella misura più piccola
+func test_la_maglia_del_disegno_e_sana() -> void:
+	var titoli: Array[String] = ["Frisa", "Marmellata", "Frittata", "Pasticciotto", "Purceddhruzzi", "Cartellate", "Mustaccioli",
+		"Zeppole", "Cotognata", "Torta", "Pitta", "Puccia", "Pittule", "Fave e cicorie", "Zuppa", "Ciceri e tria", "Orecchiette",
+		"Gnocchi", "Sagne", "Teglia al forno", "Alici", "Cozze", "Polpo", "Seppie", "Gamberi", "Piatto"]
+	for voce: Array in DisegnoCose.PAROLE:
+		titoli.append(str(voce[1][0]))
+	for titolo in titoli:
+		for misura: Vector2 in [Vector2(116, 92), Vector2(356, 235)]:
+			var d := DisegnoPiatto.new()
+			var bordo := PackedVector2Array([Vector2.ZERO, Vector2(misura.x, 0), misura, Vector2(0, misura.y)])
+			d.componi(misura, bordo, {"titolo": titolo, "slug": titolo}, [])
+			assert_eq(d.facce.size() % 3, 0, titolo)
+			assert_eq(d.punti.size(), d.tinte.size(), titolo)
+			var massimo := 0
+			var finiti := true
+			for i in d.facce:
+				massimo = maxi(massimo, i)
+			for p in d.punti:
+				finiti = finiti and p.is_finite()
+			assert_lt(massimo, d.punti.size(), titolo)
+			assert_true(finiti, "%s: punti non finiti" % titolo)
+
+
+func test_l_invito_alla_voce_non_finisce_sotto_il_menu_dei_luoghi() -> void:
+	var prima := Gioco.nonna
+	var finta := NonnaFinta.new()
+	Gioco.nonna = finta
+	await _apri_a(Vector2i(390, 844))
+	var invito := InvitoVoce.new()
+	_ui._scena.add_child(invito)
+	_ui.barra.luoghi.pressed.emit()
+	await wait_process_frames(4)
+	assert_false(invito.visible, "col menu aperto l'invito aspetta")
+	(get_tree().get_first_node_in_group(&"sopra_tutto") as MenuLuoghi).chiudi()
+	await wait_process_frames(2)
+	assert_true(invito.visible, "chiuso il menu si rivede")
+	Gioco.nonna = prima
+	finta.free()
+
+
+func test_la_barra_scrive_il_vento_da_600_e_il_brano_che_suona() -> void:
+	var musica: Dictionary = Suoni.canali.musica.duplicate()
+	for m: Vector2i in [Vector2i(390, 844), Vector2i(600, 900), Vector2i(844, 390), Vector2i(1280, 800)]:
+		await _apri_a(m)
+		_ui.barra.casa.visible = true
+		Suoni.canali.musica.on = true
+		Suoni.musica.corrente = "calabrese"
+		_ui.barra.aggiorna()
+		await wait_process_frames(4)
+		var audio: Button = _ui.barra.audio
+		assert_eq(_ui.barra.ora.text.contains(Ambiente.vento_nome), m.x >= 600, "%s: vento «%s»" % [m, _ui.barra.ora.text])
+		assert_string_contains(audio.accessibility_name, "Tarantella calabrese")
+		if m.x >= 800:
+			assert_string_contains(audio.text, "Tarantella", "%s" % m)
+		assert_lte(_ui.barra.schermo.get_global_rect().end.x, m.x - 7.0, "%s: l'ultimo tasto non esce" % m)
+		_controlla("barra col brano")
+		Suoni.canali.musica.on = false
+		Suoni.musica.corrente = ""
+		_ui.barra.aggiorna()
+		await wait_process_frames(2)
+		assert_false(audio.text.contains("Tarantella"), "spenta la musica il titolo se ne va")
+		_finestra.queue_free()
+		await wait_process_frames(2)
+	Suoni.canali.musica = musica
+
+
+func test_il_testo_della_ricetta_si_copia_tutto() -> void:
+	var r: Dictionary = _ricette_complete().filter(func(x: Dictionary) -> bool: return x.slug == "frisa")[0]
+	var testo := ParteRicetta.testo_da_copiare(r, int(r.porzioni) * 3)
+	assert_string_contains(testo, str(r.titolo))
+	assert_string_contains(testo, "Per %d persone" % (int(r.porzioni) * 3))
+	assert_string_contains(testo, "Pomodorini: 900 g")
+	assert_string_contains(testo, "1. " + str(r.passi[0].testo))
+	assert_string_contains(testo, str(r.fonti[0].titolo))
+	assert_false(testo.contains("<null>"))

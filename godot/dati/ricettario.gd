@@ -33,6 +33,7 @@ var ia_attiva := false
 var storia_chat: Array = []  ## [{role, content}], solo le risposte dell'IA (contesto per chiedi.php)
 
 var http: RicettarioRete
+var timer: TimerInCorso  ## i timer dei passi avviati
 var _csrf := ""
 var _chi := ""  ## impronta dell'account (mai il nome) per la coda delle scritture
 var _svuotando := false
@@ -43,6 +44,8 @@ var _per_slug := {}
 func _init() -> void:
 	http = RicettarioRete.new()
 	add_child(http)
+	timer = TimerInCorso.new()
+	add_child(timer)
 
 
 func _ready() -> void:
@@ -72,6 +75,7 @@ func carica() -> void:
 	# scrivendo su un quaderno ancora vuoto cancellerebbero preferite e preparate
 	if not account:
 		_mio_locale()
+	timer.riprendi(ricette)
 	caricato.emit()
 	await _carica_mio()
 	await _inizia_ia()
@@ -151,9 +155,14 @@ func chiedi(domanda: String, slug: String = "") -> Dictionary:
 	var aperta_ora := ricetta(slug if slug != "" else aperta)
 	if not ia_attiva or Rete.pubblico():
 		return _offline(domanda, aperta_ora, "")
-	var r := await http.richiesta(Rete.gioco("chiedi.php"), {"domanda": domanda.left(400), "slug": slug,
+	var corpo := {"domanda": domanda.left(400), "slug": slug,
 		"contesto": "Sta cucinando, passo %d." % (passo_corrente + 1) if passo_corrente >= 0 else "",
-		"storia": storia_chat.slice(-8)}, ["X-CSRF-Token: " + _csrf], ATTESA_IA)
+		"storia": storia_chat.slice(-8)}
+	var r := await http.richiesta(Rete.gioco("chiedi.php"), corpo, ["X-CSRF-Token: " + _csrf], ATTESA_IA)
+	if r.codice == 403:  # gettone scaduto: se ne prende uno nuovo e si riprova una volta sola
+		await _sessione()
+		if _csrf != "":
+			r = await http.richiesta(Rete.gioco("chiedi.php"), corpo, ["X-CSRF-Token: " + _csrf], ATTESA_IA)
 	if not r.rete:
 		return _offline(domanda, aperta_ora, Risposte.SENZA_RETE + " ")
 	var d: Variant = r.dati
@@ -163,7 +172,11 @@ func chiedi(domanda: String, slug: String = "") -> Dictionary:
 		return {"testo": str(d.testo), "ia": true, "ricette": []}
 	if r.codice in [401, 403, 503]:
 		ia_attiva = false
-	return _offline(domanda, aperta_ora, "Piano piano, mi gira la testa! " if r.codice == 429 else "")
+	var prima := ""
+	if r.codice == 429:  # il server dice quale limite è (al minuto, di oggi, quota): vale la sua frase
+		prima = str(d.get("errore", "")) if d is Dictionary else ""
+		prima = (prima if prima != "" else "Piano piano, mi gira la testa!") + " "
+	return _offline(domanda, aperta_ora, prima)
 
 
 func _offline(domanda: String, aperta_ora: Dictionary, prima: String) -> Dictionary:

@@ -34,6 +34,7 @@ var _colonna: VBoxContainer
 var _margini: MarginContainer
 var _segmenti: PanelContainer
 var _schede: Dictionary = {}
+var _in_cucina := false
 var _chiedi: Button
 var _chiede := false
 var _cima: Control
@@ -44,6 +45,7 @@ var _dito := {"giu": false, "preso": false, "y": 0.0, "h": 0.0, "passi": []}
 func _init() -> void:
 	theme_type_variation = &"Foglio"
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false  # la rotella sul pannello non deve ingrandire la scena
 	_larghezza_scelta = Memoria.leggi(CHIAVE_LARGHEZZA) != null
 	larghezza = float(Memoria.leggi(CHIAVE_LARGHEZZA, 400))
 	var ricordato := StringName(_stato_ricordato())
@@ -163,6 +165,15 @@ func segna_scheda(vista: StringName) -> void:
 	var accesa: StringName = sotto.get(vista, vista)
 	for v: StringName in _schede:
 		(_schede[v] as Button).set_pressed_no_signal(v == accesa)
+	if _in_cucina != (vista == &"cucina"):
+		_in_cucina = vista == &"cucina"
+		_mostra_schede()
+
+
+## Girato il telefono, mentre si cucina le schede lasciano il posto al passo e ai timer: si esce con Indietro
+func _mostra_schede() -> void:
+	if _segmenti:
+		(_segmenti.get_parent() as Control).visible = not (_in_cucina and Misure.corto(_schermo))
 
 
 func scheda(vista: StringName) -> Button:
@@ -237,7 +248,7 @@ func altezza_di(quale: StringName) -> float:
 			return ceilf(_cima.custom_minimum_size.y + _segmenti.get_combined_minimum_size().y + 6.0 + 2.0 + 10.0 + _sicuri.w + 2.0)
 		&"ridotto":
 			return maxf(340.0, roundf(_schermo.y * 0.55))
-	return _schermo.y - _sicuri.y
+	return _schermo.y  # fin sopra la tacca: sennò resta una striscia grigia (il 3D è fermo)
 
 
 func _applica(anima: bool) -> void:
@@ -252,6 +263,7 @@ func _applica(anima: bool) -> void:
 	_cima.visible = not colonna
 	# a tutto schermo la lineetta non ha scena sopra: si prende il suo posto, sennò copre le schede
 	_cima.custom_minimum_size.y = 34 if pieno else 14
+	_angoli(pieno)
 	var corpo := colonna or not chiuso
 	scorri.visible = corpo
 	if chat:
@@ -262,10 +274,11 @@ func _applica(anima: bool) -> void:
 	var sinistra := 22.0 if colonna and Preferenze.tocco else lati
 	_margini.add_theme_constant_override(&"margin_left", int(sinistra + (0.0 if colonna else _sicuri.x)))
 	_margini.add_theme_constant_override(&"margin_right", int(lati + (0.0 if colonna else _sicuri.z)))
-	_margini.add_theme_constant_override(&"margin_top", 10 if colonna else 2)
+	_margini.add_theme_constant_override(&"margin_top", int(10.0 if colonna else 2.0 + (_sicuri.y if pieno else 0.0)))
 	_margini.add_theme_constant_override(&"margin_bottom", int(10.0 if colonna else 6.0 + _sicuri.w))
 	testata.visible = corpo and _serve_testata()
 	_nomi_schede()
+	_mostra_schede()
 	if _tween:
 		_tween.kill()
 	if colonna:
@@ -285,6 +298,16 @@ func _applica(anima: bool) -> void:
 		_alza(alta)
 
 
+## A tutto schermo niente angoli tondi: dietro non c'è la scena e si vedrebbe il grigio
+func _angoli(dritti: bool) -> void:
+	remove_theme_stylebox_override(&"panel")
+	var s := get_theme_stylebox(&"panel") as StyleBoxFlat
+	if dritti and s:
+		var d := s.duplicate() as StyleBoxFlat
+		d.set_corner_radius_all(0)
+		add_theme_stylebox_override(&"panel", d)
+
+
 func _alza(h: float) -> void:
 	_alta = h
 	size = Vector2(_schermo.x, h)
@@ -293,9 +316,9 @@ func _alza(h: float) -> void:
 
 
 func _fine_misura() -> void:
-	maniglia.position = Vector2(position.x + size.x / 2.0 - 60.0, maxf(0.0, position.y - ALTO_MANIGLIA / 2.0))
+	maniglia.position = Vector2(position.x + size.x / 2.0 - 60.0, maxf(0.0 if largo() else _sicuri.y, position.y - ALTO_MANIGLIA / 2.0))
 	maniglia.size = Vector2(120, ALTO_MANIGLIA)
-	maniglia.linea_y = position.y - maniglia.position.y + 10.0  # la lineetta sta appena dentro il foglio
+	maniglia.linea_y = maxf(position.y, 0.0 if largo() else _sicuri.y) - maniglia.position.y + 10.0  # la lineetta sta appena dentro il foglio
 	maniglia.queue_redraw()
 	bordo.position = position + Vector2(-22, 24)
 	bordo.size = Vector2(44, maxf(0.0, size.y - 48))

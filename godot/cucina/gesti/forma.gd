@@ -1,8 +1,15 @@
 extends GestoMani
-## Formare: le orecchiette col pollice. Si preme un pezzetto e si trascina: la pasta si incava e si arriccia.
+## Formare la pasta: si preme un pezzetto e si trascina. Le parole del passo dicono quale pasta:
+## orecchiette col pollice (si incavano e si arricciano), sagne 'ncannulate (il nastro si attorciglia),
+## gnocchi sulla forchetta (si rigano).
 
-const PEZZI := 12
 const CORSA := 0.1  ## metri di trascinamento per finire un pezzo
+
+var tipo: StringName = &"orecchietta"
+var PEZZI := 12
+var _nodi: Array[MeshInstance3D] = []  ## sagne e gnocchi: un pezzo ciascuno, la maglia cambia lavorandolo
+var _a_che_punto := PackedInt32Array()
+var _forchetta: Node3D
 
 var _mm: MultiMesh  ## tutti i pezzetti in un disegno: (incavo, verso x, verso z, seme) per ognuno
 var _fatti := PackedFloat32Array()
@@ -17,6 +24,16 @@ func prepara() -> void:
 	piano = 0.015
 	elevazione = 62.0
 	spianatoia(0.56, 0.42)
+	tipo = cibo([&"orecchietta", &"sagne", &"gnocchi"], &"orecchietta")
+	if ha_parola(["nastri", "attorcigl"]):
+		tipo = &"sagne"
+	elif ha_parola(["gnocch", "forchetta", "bastoncini"]):
+		tipo = &"gnocchi"
+	elif ha_parola(["orecchiett"]):
+		tipo = &"orecchietta"
+	if tipo != &"orecchietta":
+		_prepara_pezzi()
+		return
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_custom_data = true
@@ -29,7 +46,9 @@ func prepara() -> void:
 	ombre.instance_count = PEZZI
 	for i in PEZZI:
 		ombre.set_instance_transform(i, Transform3D(Basis.IDENTITY, posto(i) + Vector3(0, 0.001, 0)))
-		_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, randf_range(-0.3, 0.3)), posto(i)))
+		# tagliati a mano dal cordone: nessuno ha la misura del vicino
+		var base := Basis(Vector3.UP, 0.55 * Cibo.caso(i, 15)).scaled_local(Cibo.misura(i))
+		_mm.set_instance_transform(i, Transform3D(base, posto(i)))
 		_mm.set_instance_custom_data(i, Color(0, 0, 0, i * 3.7))
 	var strato := MultiMeshInstance3D.new()
 	strato.multimesh = ombre
@@ -48,10 +67,77 @@ func prepara() -> void:
 	var pol := Forme.ombra(self, 0.05, 0.065, Vector3(0, 0.04, 0), 0.4)
 	pol.visible = false
 	_pollice = pol
+	_infarina()
 
 
+## Dove sta il pezzo `i`: in file, ma posati a mano
 func posto(i: int) -> Vector3:
-	return Vector3((i % 4 - 1.5) * 0.088, 0.0, (i / 4 - 1) * 0.09)
+	var a_mano := Vector3(Cibo.caso(i, 16), 0.0, Cibo.caso(i, 17))
+	match tipo:
+		&"sagne":
+			return Vector3((i % 2 - 0.5) * 0.15, 0.0, (i / 2 - 1) * 0.082) + a_mano * 0.006
+		&"gnocchi":
+			return Vector3((i % 4 - 1.5) * 0.092, 0.0, (i / 4 - 0.5) * 0.13 - 0.02) + a_mano * 0.011
+	return Vector3((i % 4 - 1.5) * 0.088, 0.0, (i / 4 - 1) * 0.09) + a_mano * 0.01
+
+
+## La semola sparsa sulla spianatoia: granelli di ogni misura, in un disegno solo
+func _infarina() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var grano := SphereMesh.new()
+	grano.radius = 0.5
+	grano.height = 1.0
+	grano.radial_segments = 5
+	grano.rings = 2
+	mm.mesh = grano
+	mm.instance_count = 260
+	for i in mm.instance_count:
+		var dove := Vector3(Cibo.caso(i, 18) * 0.23, 0.0006, Cibo.caso(i, 19) * 0.165)
+		var largo := 0.0018 + 0.004 * pow(absf(Cibo.caso(i, 20)), 3.0)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(largo, largo * 0.35, largo)), dove))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = Forme.materiale(Color("f3e7c8"), 0.95)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-0.25, 0, -0.18), Vector3(0.5, 0.02, 0.36))
+	add_child(n)
+
+
+func _prepara_pezzi() -> void:
+	PEZZI = 6 if tipo == &"sagne" else 8
+	_fatti.resize(PEZZI)
+	_a_che_punto.resize(PEZZI)
+	if tipo == &"sagne":
+		istruzione = "Passa il dito su ogni nastro e attorciglialo"
+	else:
+		istruzione = "Premi ogni gnocco e trascinalo sulla forchetta"
+		_fai_forchetta()
+	for i in PEZZI:
+		Forme.ombra(self, 0.14 if tipo == &"sagne" else 0.065, 0.045 if tipo == &"sagne" else 0.055, posto(i) + Vector3(0, 0.001, 0), 0.5)
+		var m := Forme.pezzo(self, _maglia_pezzo(0.0, i), Cibo.materiale(0.75), posto(i) + Vector3(0, 0.0 if tipo == &"sagne" else 0.012, 0))
+		m.rotation.y = sin(i * 7.7) * 0.18 if tipo == &"sagne" else PI / 2.0 + Cibo.caso(i, 15) * 0.55
+		m.scale = Cibo.misura(i, 0.8) * (1.12 if tipo == &"sagne" else 1.55)
+		_nodi.append(m)
+	var pol := Forme.ombra(self, 0.05, 0.065, Vector3(0, 0.04, 0), 0.4)
+	pol.visible = false
+	_pollice = pol
+	_infarina()
+
+
+func _maglia_pezzo(k: float, i: int) -> ArrayMesh:
+	return Cibo.sagna(k * 3.0, i + 1) if tipo == &"sagne" else Cibo.gnocco(k, i + 1)
+
+
+## Quattro rebbi e il manico, sotto lo gnocco da rigare
+func _fai_forchetta() -> void:
+	_forchetta = Node3D.new()
+	add_child(_forchetta)
+	var acciaio := Forme.acciaio()
+	for k in 4:
+		Forme.pezzo(_forchetta, Forme.lastra(0.0075, 0.078, 0.004, 0.0032, 0.0008), acciaio, Vector3((k - 1.5) * 0.015, 0.003, 0))
+	Forme.pezzo(_forchetta, Forme.lastra(0.055, 0.018, 0.004, 0.006, 0.0008), acciaio, Vector3(0, 0.003, 0.045))
+	Forme.pezzo(_forchetta, Forme.lastra(0.015, 0.075, 0.005, 0.006, 0.0012), acciaio, Vector3(0, 0.004, 0.09))
 
 
 ## Un disco spesso: sopra e sotto, con abbastanza anelli per incavarsi bene
@@ -98,7 +184,6 @@ func muovi(p: Vector3) -> void:
 	if _fatti[_sotto] >= 1.0:
 		_segna(_sotto, Vector2.ZERO)
 		suono(&"orecchietta", 100)
-		momento(&"farina", posto(_sotto), 1200)
 		vibra(25)
 		_sotto = -1
 		if somma > PEZZI - 0.05:
@@ -113,6 +198,13 @@ func rilascia() -> void:
 
 
 func _segna(i: int, verso: Vector2) -> void:
+	if tipo != &"orecchietta":
+		# la maglia si rifà solo quando cambia abbastanza da vedersi
+		var passo_k := int(_fatti[i] * 10.0)
+		if passo_k != _a_che_punto[i]:
+			_a_che_punto[i] = passo_k
+			_nodi[i].mesh = _maglia_pezzo(passo_k / 10.0, i)
+		return
 	_mm.set_instance_custom_data(i, Color(_fatti[i], verso.x, verso.y, i * 3.7))
 
 
@@ -142,3 +234,8 @@ func accenno(t: float) -> Vector3:
 func _process(_delta: float) -> void:
 	_pollice.visible = premuto
 	_pollice.position = Vector3(dito.x, 0.035, dito.z)
+	if _forchetta:
+		var i := _sotto if _sotto >= 0 else _primo()
+		_forchetta.visible = i >= 0
+		if i >= 0:
+			_forchetta.position = _forchetta.position.lerp(posto(i), 1.0 - exp(-_delta * 14.0))

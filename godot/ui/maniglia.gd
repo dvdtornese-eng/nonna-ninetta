@@ -14,6 +14,7 @@ func _init() -> void:
 	custom_minimum_size = Vector2(120, 44)
 	focus_mode = Control.FOCUS_ALL
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	mouse_default_cursor_shape = Control.CURSOR_DRAG
 
 

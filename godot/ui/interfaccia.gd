@@ -30,6 +30,11 @@ func _enter_tree() -> void:
 	Gioco.interfaccia = self
 
 
+func _exit_tree() -> void:
+	if Gioco.interfaccia == self:
+		Gioco.interfaccia = null  # chi la cerca dopo trova «non c'è», non un oggetto già tolto
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -54,6 +59,8 @@ func _ready() -> void:
 			pannello.metti_stato(&"ridotto")
 		apri(v))
 	pannello.indietro_chiesto.connect(indietro)
+	barra.aiuto_chiesto.connect(comandi)
+	avvisi.cambiato.connect(_ingombri)
 	barra.solo_nonna_chiesto.connect(_solo_nonna)
 	barra.audio_chiesto.connect(func() -> void:
 		scopri_pannello()
@@ -129,8 +136,26 @@ func disponi() -> void:
 	var sicuri := Misure.sicuri()
 	pannello.disponi(size, sicuri)
 	barra.disponi(size, sicuri, pannello.stato == &"linea")
-	avvisi.disponi(barra.fondo())
 	_pannello_cambiato()
+
+
+## La scritta breve e il «?» stanno sulla scena: il fumetto non li copre
+func _ingombri() -> void:
+	var l: Array[Rect2] = []
+	for r: Rect2 in [barra.ingombro(), avvisi.ingombro()]:
+		if r.has_area():
+			l.append(r)
+	fumetto.ingombri = l
+
+
+## «Come si gioca»: una volta aperto resta lì finché non lo si chiude
+func comandi() -> void:
+	if get_tree().has_group(&"sopra_tutto"):
+		return
+	var c := Comandi.new()
+	c.theme = pannello.theme  # col testo grande anche la guida
+	add_child(c)
+	c.apri(pannello.largo(), Misure.sicuri())
 
 
 ## Il rettangolo dello schermo lasciato libero dal pannello, in punti dell'interfaccia
@@ -156,6 +181,8 @@ func _pannello_cambiato() -> void:
 	# coperta tutta la scena dal foglio, il 3D non serve disegnarlo
 	get_viewport().disable_3d = pieno and pannello.size.y >= pannello.altezza_di(&"pieno") - 1.0
 	barra.disponi(size, Misure.sicuri(), pannello.stato == &"linea")
+	avvisi.disponi(barra.fondo(), Rect2() if pieno else r, not pannello.largo())
+	_ingombri.call_deferred()  # la barra e la scritta si assestano dopo il giro di misure
 	_posa_invito()
 	if r == _libero:
 		return
@@ -176,7 +203,7 @@ func _solo_nonna() -> void:
 		Gioco.camera.inquadra()
 	if Gioco.nonna:
 		Gioco.nonna.attivita()
-	barra.nonna.grab_focus(true)
+	barra.nonna.grab_focus(not _da_tastiera)  # l'anello del fuoco solo a chi usa la tastiera
 
 
 func scopri_pannello() -> void:
@@ -320,6 +347,7 @@ func _da_indirizzo(ancora: Variant) -> void:
 	if not (ResourceLoader.exists(VISTE % v) or v in [&"casa", &"archivio", &"ricetta", &"cucina", &"fine", &"quaderno", &"proponi", &"mappa", &"impostazioni"]):
 		v = &"casa"
 	var s := parti[1] if parti.size() > 1 else ""
+	chiudi_sopra()  # col tasto Indietro menu, guida e domande non restano sopra un'altra pagina
 	if not _storia.is_empty() and _storia[-1][0] == v and _storia[-1][1] == s:
 		_storia.pop_back()
 	apri(v, s, &"indirizzo")
@@ -331,6 +359,16 @@ func avviso(testo: String) -> void:
 
 
 # --- tastiera e tasto Indietro
+
+## Chiude ciò che sta sopra tutto (menu, guida, domanda); vero se c'era qualcosa
+func chiudi_sopra() -> bool:
+	var chiuso := false
+	for n in get_tree().get_nodes_in_group(&"sopra_tutto"):
+		if is_ancestor_of(n) and n.has_method(&"chiudi"):
+			n.chiudi()
+			chiuso = true
+	return chiuso
+
 
 func _input(evento: InputEvent) -> void:
 	if evento is InputEventKey and evento.pressed:
@@ -345,6 +383,9 @@ func _unhandled_input(evento: InputEvent) -> void:
 	if evento.is_action_pressed(&"ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_esc()
+	elif evento is InputEventKey and evento.pressed and not evento.echo and (evento.keycode == KEY_F1 or evento.unicode == 63):  # 63 = «?»
+		get_viewport().set_input_as_handled()
+		comandi()
 	elif evento is InputEventKey and evento.pressed and not evento.echo and evento.keycode == KEY_F and not evento.ctrl_pressed and not evento.meta_pressed:
 		get_viewport().set_input_as_handled()
 		Ponte.schermo_intero()
@@ -369,6 +410,8 @@ func _esc() -> void:
 
 func _notification(che: int) -> void:
 	if che == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		if chiudi_sopra():
+			return
 		if _vista != &"casa":
 			indietro()
 		else:

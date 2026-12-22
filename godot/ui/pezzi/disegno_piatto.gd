@@ -1,351 +1,263 @@
 class_name DisegnoPiatto
-extends RefCounted
-## Il piatto disegnato delle schede senza foto. Forma, tovaglia e contenuto cambiano con la categoria e gli ingredienti,
-## i colori sono quelli della ricetta; il contorno a matita e la scritta «DISEGNO» dicono che non è una foto.
-## Tutto finisce in una maglia sola: una chiamata di disegno per scheda, anche in un archivio pieno.
+extends DisegnoForno
+## Il piatto disegnato delle schede senza foto. Forma del piatto dalla categoria e dal nome; dentro e accanto gli
+## ingredienti veri della scheda (disegno_cose.gd), così ogni ricetta si riconosce. Il contorno a matita e la scritta
+## «DISEGNO» dicono che non è una foto.
 
-const INCHIOSTRO := Color("3a2a1c")
-const CREMA := Color("f7f1e2")
-const COCCIO := Color("a85a32")
-const PESCI := ["pesce", "polpo", "seppia", "cozze", "triglie", "frutti di mare", "acciugh", "alici", "baccal", "sarde", "scapece", "gamber"]
-const ZUPPE := ["zuppa", "minestra", "pignat", "brodo"]
-## le lettere di «DISEGNO» a tratti, in una griglia 3×5
-const LETTERE := {
-	"D": [[0, 0, 0, 5, 2, 5, 3, 4, 3, 1, 2, 0, 0, 0]], "I": [[1.5, 0, 1.5, 5]],
-	"S": [[3, 0, 0, 0, 0, 2.5, 3, 2.5, 3, 5, 0, 5]], "E": [[3, 0, 0, 0, 0, 5, 3, 5], [0, 2.5, 2, 2.5]],
-	"G": [[3, 0, 0, 0, 0, 5, 3, 5, 3, 2.8, 1.6, 2.8]], "N": [[0, 5, 0, 0, 3, 5, 3, 0]], "O": [[0, 0, 3, 0, 3, 5, 0, 5, 0, 0]],
-}
-
-var punti := PackedVector2Array()
-var tinte := PackedColorArray()
-var facce := PackedInt32Array()
-
-var _colori: Array = []
-var _seme := 0
+const PASTE := ["orecchiett", "sagne", "gnocch", "maccheron", "pasta", "tria", "minchiareddh", "cavatell", "lasagn", "spaghett"]
+const DOLCI := ["dolc", "pasticciott", "torta", "crostat", "biscott", "zeppol", "cartellat", "purcedd", "mustacc", "cotognata", "crema"]
+const TOVAGLIE := {&"zuppa": "8d9a5b", &"pasta": "2f6f96", &"pesce": "2b8c96", &"teglia": "8c4a3a", &"verdura": "d9c9a0",
+	&"dolce": "b5607a", &"pane": "c59a5e", &"frisa": "5d7f8a", &"pitta": "7d8a52", &"fritto": "41688a", &"conserva": "6d7f4a",
+	&"pure": "a8623f", &"frittata": "4f7a68"}
 
 
-## Che cosa si disegna: zuppa, pasta, pesce, carne, verdura, dolce, pane, fritto, conserva
+## Che forma ha il piatto: frisa, conserva, frittata, dolce, pane, pitta, fritto, pure, zuppa, pasta, teglia, pesce, verdura
 static func genere(r: Dictionary) -> StringName:
 	var cat := str(r.get("categoria", ""))
-	var nome := (str(r.get("slug", "")) + " " + str(r.get("titolo", ""))).to_lower()
-	var cose := nome
-	for i: Variant in r.get("ingredienti", []):
-		cose += " " + str((i as Dictionary).get("nome", "")).to_lower()
-	if cat == "dolci" or (cat == "feste" and ("dolc" in cose or "zucchero" in cose or "miele" in cose)):
-		return &"dolce"
-	if cat == "conserve":
+	var dette := DisegnoCose.parole(str(r.get("titolo", "")) + " " + str(r.get("slug", "")).replace("-", " "))
+	var cose := DisegnoCose.di(r)
+	var si := func(inizi: Array) -> bool: return DisegnoCose.nomina(dette, inizi)
+	if si.call(["frisa", "frise", "frisell"]):
+		return &"frisa"
+	if cat == "conserve" or si.call(["marmellat", "conserva", "confettur", "sottolio", "sottaceto"]):
 		return &"conserva"
-	if cat == "pane" or cat == "feste":
+	if si.call(["frittata"]):
+		return &"frittata"
+	var dolce_dentro := false
+	for i: Variant in r.get("ingredienti", []):
+		var n := str((i as Dictionary).get("nome", "")).to_lower()
+		dolce_dentro = dolce_dentro or n.begins_with("zucchero") or n.begins_with("miele")
+	if cat == "dolci" or si.call(DOLCI) or (cat == "feste" and dolce_dentro):
+		return &"dolce"
+	if si.call(["pitta", "rustico", "focaccia", "calzone", "pizza"]):
+		return &"pitta"
+	var in_brodo: bool = si.call(["zuppa", "minestra", "pignat", "brodo"])
+	# a parole, il pane non vince sulla pentola: la «pignata… con pane fritto» è una zuppa
+	if cat == "pane" or cat == "feste" or cat == "" and not in_brodo and si.call(["puccia", "pane"]):
 		return &"pane"
 	if cat == "fritti":
 		return &"fritto"
-	if ZUPPE.any(func(z: String) -> bool: return z in nome) or cat in ["legumi", "minestre"]:
+	if si.call(["fave"]) and si.call(["cicor", "cicur", "verdur"]):
+		return &"pure"
+	if cat in ["legumi", "minestre"] or in_brodo:
 		return &"zuppa"
-	if cat == "pasta":
+	if si.call(["pittul", "frittell", "fritt", "polpett"]):
+		return &"fritto"
+	if cat == "pasta" or si.call(PASTE):
 		return &"pasta"
-	if PESCI.any(func(p: String) -> bool: return p in cose):
+	if si.call(["forno", "teglia", "taieddh", "parmigian", "ripien", "arragan", "gratin"]):
+		return &"teglia"
+	var mare: Array[StringName] = [&"pesce", &"cozze", &"polpo", &"seppia", &"gambero"]
+	if mare.any(func(m: StringName) -> bool: return cose.has(m)):
 		return &"pesce"
-	return &"carne" if cat == "secondi" else &"verdura"
-
-
-func _colore(i: int, altrimenti: String) -> Color:
-	return Color.from_string(str(_colori[i]), Color(altrimenti)) if i < _colori.size() else Color(altrimenti)
+	return &"teglia" if cat == "secondi" or cose.has(&"carne") else &"verdura"
 
 
 ## Riempie la maglia per un riquadro `misura` con il contorno `bordo`
 func componi(misura: Vector2, bordo: PackedVector2Array, ricetta: Dictionary, colori: Array) -> void:
 	_colori = colori
 	_seme = absi(str(ricetta.get("slug", "")).hash())
+	_cose = DisegnoCose.di(ricetta)
+	_nome = DisegnoCose.parole(str(ricetta.get("titolo", "")))
 	var g := genere(ricetta)
-	var tovaglia: Color = {&"zuppa": Color("8d9a5b"), &"pasta": Color("2f6f96"), &"pesce": Color("2b8c96"),
-		&"carne": Color("8c4a3a"), &"verdura": Color("d9c9a0"), &"dolce": Color("b5607a"), &"pane": Color("c59a5e"),
-		&"fritto": Color("41688a"), &"conserva": Color("6d7f4a")}[g]
-	_tovaglia(misura, bordo, tovaglia)
+	_tovaglia(misura, bordo, Color(str(TOVAGLIE[g])))
 	var c := misura / 2.0 + Vector2(0, misura.y * 0.03)
-	var r := minf(misura.x * 0.38, misura.y * 0.5)
+	# con gli ingredienti ai lati il piatto si stringe un poco
+	var r := minf(misura.x * (0.38 if _cose.is_empty() else 0.33), misura.y * 0.5)
 	match g:
 		&"zuppa": _ciotola(c, r)
 		&"pasta": _pasta(c, r)
 		&"pesce": _pesce(c, r)
-		&"carne": _teglia(c, r)
+		&"teglia": _teglia(c, r)
 		&"verdura": _verdura(c, r)
 		&"dolce": _dolce(c, r)
 		&"pane": _cesto(c, r, false)
+		&"frisa": _frise(c, r)
+		&"pitta": _pitta(c, r)
 		&"fritto": _cesto(c, r, true)
 		&"conserva": _barattolo(c, r)
+		&"pure": _pure(c, r)
+		&"frittata": _frittata(c, r)
+	_accanto(misura, r, g)
 	if misura.x >= 100.0 and misura.y >= 80.0:
 		_firma(misura)
 
 
-## Il fondo: la tovaglia con le sue righe
-func _tovaglia(misura: Vector2, bordo: PackedVector2Array, base: Color) -> void:
-	var primo := punti.size()
-	for v in bordo:
-		punti.append(v)
-		tinte.append(base.lightened(0.08).lerp(base.darkened(0.2), v.y / misura.y))
-	for i in range(1, bordo.size() - 1):
-		facce.append_array([primo, primo + i, primo + i + 1])
-	var passo := maxf(14.0, misura.y / 6.0)
-	var y := passo * (0.6 + (_seme % 5) * 0.1)
-	while y < misura.y - 12.0:
-		_linea([Vector2(3, y), Vector2(misura.x - 3, y)], 1.5, Color(1, 1, 1, 0.13))
-		y += passo
+## Gli ingredienti principali posati sulla tovaglia negli angoli, grandi abbastanza da riconoscerli
+func _accanto(misura: Vector2, r: float, g: StringName) -> void:
+	var s := r * 0.27
+	if s < 8.0:
+		return
+	var via: Array = [&"pane"] if g in [&"pane", &"frisa"] else []
+	var scelte := _cose.filter(func(x: StringName) -> bool: return not via.has(x))
+	# in basso a destra sta la scritta «DISEGNO»
+	var posti := [Vector2(s + 6, s + 7), Vector2(misura.x - s - 6, s + 7), Vector2(s + 6, misura.y - s - 6)]
+	for i in mini(scelte.size(), posti.size()):
+		var p: Vector2 = posti[i]
+		ovale(p + Vector2(0, s * 0.7), s * 0.95, s * 0.32, Color(0, 0, 0, 0.18), 0.0, 0.0, 12)
+		DisegnoCose.disegna(self, scelte[i], p, s, (i - 1) * 0.25)
 
 
-## Un poligono convesso pieno, col contorno a matita
-func _forma(p: PackedVector2Array, colore: Color, matita := 1.4) -> void:
-	var primo := punti.size()
-	for v in p:
-		punti.append(v)
-		tinte.append(colore)
-	for i in range(1, p.size() - 1):
-		facce.append_array([primo, primo + i, primo + i + 1])
-	if matita > 0.0:
-		var giro := Array(p)
-		giro.append(p[0])
-		_linea(giro, matita, Color(INCHIOSTRO, 0.75))
-
-
-func _ovale(c: Vector2, rx: float, ry: float, colore: Color, matita := 1.4, angolo := 0.0, lati := 24) -> void:
-	var p := PackedVector2Array()
-	for i in lati:
-		var t := TAU * i / lati
-		p.append(c + Vector2(cos(t) * rx, sin(t) * ry).rotated(angolo))
-	_forma(p, colore, matita)
-
-
-func _linea(p: Array, spessore: float, colore: Color) -> void:
-	for i in p.size() - 1:
-		var a: Vector2 = p[i]
-		var b: Vector2 = p[i + 1]
-		var lungo := (b - a).normalized() * spessore * 0.5
-		var n := lungo.orthogonal()
-		var primo := punti.size()
-		for v: Vector2 in [a - lungo + n, b + lungo + n, b + lungo - n, a - lungo - n]:
-			punti.append(v)
-			tinte.append(colore)
-		facce.append_array([primo, primo + 1, primo + 2, primo, primo + 2, primo + 3])
-
-
-## Punti sparsi sempre uguali per la stessa ricetta (spirale)
-func _sparsi(c: Vector2, rx: float, ry: float, quanti: int) -> Array[Vector2]:
-	var esito: Array[Vector2] = []
-	for i in quanti:
-		var a := i * 2.39996 + (_seme % 628) / 100.0
-		var d := sqrt((i + 0.5) / quanti)
-		esito.append(c + Vector2(cos(a) * rx, sin(a) * ry) * d)
-	return esito
-
-
-func _ombra(c: Vector2, rx: float, ry: float) -> void:
-	_ovale(c, rx, ry, Color(0, 0, 0, 0.22), 0.0)
-
-
-## Il coccio fondo con i manici, brodo, legumi, foglie e due crostini
+## Il coccio fondo con i manici, il brodo e i suoi ingredienti a galla
 func _ciotola(c: Vector2, r: float) -> void:
 	# coccio rosso o smaltata (verde, crema): due zuppe vicine non sembrano la stessa
 	var coccio: Color = [COCCIO, Color("5f7d5a"), Color("d8c49a")][(_seme / 7) % 3]
 	_ombra(c + Vector2(0, r * 0.42), r * 1.12, r * 0.36)
 	for x: float in [-1.0, 1.0]:
-		_ovale(c + Vector2(x * r * 1.02, -r * 0.08), r * 0.2, r * 0.13, coccio.darkened(0.1))
+		ovale(c + Vector2(x * r * 1.02, -r * 0.08), r * 0.2, r * 0.13, coccio.darkened(0.1))
 	var fianco := PackedVector2Array()
 	for i in 17:
 		var t := PI * i / 16.0
 		fianco.append(c + Vector2(cos(t) * r, -r * 0.1 + sin(t) * r * 0.66))
-	_forma(fianco, coccio)
-	_ovale(c + Vector2(0, -r * 0.1), r, r * 0.42, coccio.lightened(0.18))
-	_ovale(c + Vector2(0, -r * 0.08), r * 0.86, r * 0.33, _colore(0, "#d8b36a"))
+	forma(fianco, coccio)
+	ovale(c + Vector2(0, -r * 0.1), r, r * 0.42, coccio.lightened(0.18))
+	ovale(c + Vector2(0, -r * 0.08), r * 0.86, r * 0.33, _colore(0, "#d8b36a"))
 	var i := 0
-	for p in _sparsi(c + Vector2(0, -r * 0.08), r * 0.7, r * 0.25, 16):
+	var interi := _cose.has(&"polpo")  # il polpo si riconosce intero, non a pezzettini
+	if interi:
+		DisegnoCose.disegna(self, &"polpo", c + Vector2(0, -r * 0.14), r * 0.36)
+	for p in sparsi(c + Vector2(0, -r * 0.09), r * 0.66, r * 0.21, 0 if interi else 9):
+		DisegnoCose.disegna(self, _cosa(i, &"ceci", [&"pane", &"aglio"]), p, r * 0.13, p.x)
 		i += 1
-		if i % 4 == 0:
-			_ovale(p, r * 0.11, r * 0.045, _colore(1, "#3f6b2f"), 1.0, i * 0.7, 10)
-		else:
-			_ovale(p, r * 0.065, r * 0.05, _colore(2, "#c9a64a").lightened(0.12), 1.0, 0.0, 10)
-	for x: float in [-0.3, 0.34]:
-		_forma(PackedVector2Array([c + Vector2(x * r, -r * 0.24), c + Vector2((x + 0.19) * r, -r * 0.2), c + Vector2((x + 0.14) * r, -r * 0.04), c + Vector2((x - 0.04) * r, -r * 0.09)]), Color("d79a4e"))
+	if _nome.has("tria"):  # la tria: strisce di pasta, una parte fritta
+		for k in 4:
+			var q := c + Vector2(-0.45 + k * 0.3, -0.12 + 0.07 * (k % 2)) * r
+			var arco: Array = []
+			for j in 6:
+				arco.append(q + Vector2((j - 2.5) * 0.05, sin(j * 1.4 + k) * 0.05) * r)
+			linea(arco, maxf(3.0, r * 0.075) + 1.6, Color(INCHIOSTRO, 0.55))
+			linea(arco, maxf(3.0, r * 0.075), Color("e9a93a") if k % 2 == 0 else Color("f7dc90"))
 	for x: float in [-0.25, 0.2]:  # il vapore
 		var s: Array = []
 		for k in 7:
 			s.append(c + Vector2(x * r + sin(k * 1.3) * r * 0.07, -r * 0.48 - k * r * 0.085))
-		_linea(s, 2.0, Color(1, 1, 1, 0.55))
+		linea(s, 2.0, Color(1, 1, 1, 0.55))
 
 
-func _piatto_tondo(c: Vector2, r: float, bordino: Color) -> void:
-	_ombra(c + Vector2(0, r * 0.1), r * 1.14, r * 0.66)
-	_ovale(c, r * 1.1, r * 0.64, CREMA, 1.6, 0.0, 36)
-	_ovale(c, r * 0.96, r * 0.54, bordino, 0.0, 0.0, 36)
-	_ovale(c, r * 0.9, r * 0.5, CREMA.darkened(0.04), 0.0, 0.0, 36)
-
-
-## Piatto largo con il nido di pasta (strisce o orecchiette), il sugo e una foglia
+## Piatto largo con la pasta nel suo formato, il sugo e il condimento
 func _pasta(c: Vector2, r: float) -> void:
 	_piatto_tondo(c, r, Color("2f6f96"))
 	var pasta := Color("f1d27a")
-	_ovale(c, r * 0.66, r * 0.34, pasta.darkened(0.12), 0.0)
-	if _seme % 2 == 0:
-		for p in _sparsi(c, r * 0.5, r * 0.26, 14):
-			_ovale(p, r * 0.13, r * 0.085, pasta, 1.2, p.x, 10)
-			_ovale(p, r * 0.05, r * 0.03, pasta.darkened(0.16), 0.0, p.x, 8)
+	ovale(c, r * 0.66, r * 0.34, pasta.darkened(0.12), 0.0)
+	if DisegnoCose.nomina(_nome, ["orecchiett", "cavatell"]):
+		for p in sparsi(c, r * 0.54, r * 0.27, 14):
+			ovale(p, r * 0.13, r * 0.085, pasta, 1.2, p.x, 10)
+			ovale(p, r * 0.05, r * 0.03, pasta.darkened(0.2), 0.0, p.x, 8)
+	elif DisegnoCose.nomina(_nome, ["gnocch"]):
+		for p in sparsi(c, r * 0.52, r * 0.26, 13):
+			ovale(p, r * 0.12, r * 0.09, pasta.lightened(0.1), 1.3, p.y * 0.1, 12)
+			for k: float in [-0.03, 0.03]:
+				linea([p + Vector2(k - 0.02, -0.05) * r, p + Vector2(k + 0.02, 0.05) * r], 1.0, pasta.darkened(0.35))
+	elif DisegnoCose.nomina(_nome, ["sagne", "ncannulat"]):  # nastri attorcigliati, uno per uno
+		var i := 0
+		for p in sparsi(c, r * 0.46, r * 0.21, 10):
+			i += 1
+			var lungo := Vector2.from_angle(i * 1.9) * Vector2(r * 0.2, r * 0.12)
+			linea([p - lungo, p + lungo], maxf(4.0, r * 0.11) + 1.8, Color(INCHIOSTRO, 0.6))
+			linea([p - lungo, p + lungo], maxf(4.0, r * 0.11), pasta.lightened(0.08 * (i % 2)))
+			for k: float in [-0.55, 0.0, 0.55]:
+				var giro := p + lungo * k
+				var mezzo := lungo.normalized().rotated(0.8) * maxf(2.0, r * 0.06)
+				linea([giro - mezzo, giro + mezzo], 1.3, pasta.darkened(0.3))
 	else:
 		var i := 0
-		for p in _sparsi(c, r * 0.4, r * 0.18, 11):
+		for p in sparsi(c, r * 0.4, r * 0.18, 11):
 			i += 1
 			var arco: Array = []
 			for k in 9:
 				var t := i * 1.7 + k * 0.45
 				arco.append(p + Vector2(cos(t) * r * 0.24, sin(t) * r * 0.12))
-			_linea(arco, maxf(3.0, r * 0.07) + 1.6, Color(INCHIOSTRO, 0.4))
-			_linea(arco, maxf(3.0, r * 0.07), pasta)
-	for p in _sparsi(c + Vector2(0, -r * 0.04), r * 0.4, r * 0.18, 7):
-		_ovale(p, r * 0.08, r * 0.06, _colore(0, "#c8402f"), 1.0, 0.0, 10)
-	_foglia(c + Vector2(r * 0.05, -r * 0.08), r * 0.2, -0.5, Color("4f8a3a"))
+			linea(arco, maxf(3.0, r * 0.07) + 1.6, Color(INCHIOSTRO, 0.4))
+			linea(arco, maxf(3.0, r * 0.07), pasta)
+	var condimenti := _cose.filter(func(x: StringName) -> bool: return not x in [&"grano", &"aglio", &"uovo", &"cipolla"])
+	if condimenti.is_empty() or condimenti.has(&"pomodoro") or condimenti.has(&"carne"):
+		for p in sparsi(c + Vector2(0, -r * 0.04), r * 0.4, r * 0.18, 7):
+			ovale(p, r * 0.08, r * 0.06, Color("c8402f") if not condimenti.has(&"carne") else Color("8a3b2c"), 1.0, 0.0, 10)
+	var k := 0
+	for p in sparsi(c + Vector2(0, -r * 0.03), r * 0.3, r * 0.14, 3):
+		if not condimenti.is_empty():
+			DisegnoCose.disegna(self, condimenti[k % condimenti.size()], p, r * 0.12, k * 0.8)
+		k += 1
 
 
-func _foglia(c: Vector2, lunga: float, angolo: float, colore: Color) -> void:
-	var p := PackedVector2Array()
-	for k in 7:
-		var t := k / 6.0
-		p.append(c + Vector2((t - 0.5) * 2.0 * lunga, -sin(t * PI) * lunga * 0.48).rotated(angolo))
-	for k in range(5, 0, -1):
-		var t := k / 6.0
-		p.append(c + Vector2((t - 0.5) * 2.0 * lunga, sin(t * PI) * lunga * 0.48).rotated(angolo))
-	_forma(p, colore, 1.0)
-	_linea([c - Vector2(lunga, 0).rotated(angolo), c + Vector2(lunga * 0.7, 0).rotated(angolo)], 1.0, colore.darkened(0.3))
-
-
-## Vassoio ovale col pesce e le fette di limone
+## Vassoio ovale con quello che viene dal mare (pesce, cozze, polpo…) e le fette di limone
 func _pesce(c: Vector2, r: float) -> void:
 	_ombra(c + Vector2(0, r * 0.1), r * 1.3, r * 0.62)
-	_ovale(c, r * 1.26, r * 0.6, CREMA, 1.6, 0.0, 36)
-	_ovale(c, r * 1.1, r * 0.48, Color("cfe0df"), 0.0, 0.0, 36)
-	var verso := -1.0 if _seme % 2 == 0 else 1.0
-	var pelle := _colore(0, "#c9785a")
-	_forma(PackedVector2Array([c + Vector2(-verso * r * 0.5, 0), c + Vector2(-verso * r * 0.95, -r * 0.27), c + Vector2(-verso * r * 0.86, 0), c + Vector2(-verso * r * 0.95, r * 0.27)]), pelle.darkened(0.15))
-	_ovale(c, r * 0.68, r * 0.27, pelle)
-	_ovale(c + Vector2(verso * r * 0.44, -r * 0.06), r * 0.05, r * 0.05, INCHIOSTRO, 0.0, 0.0, 10)
-	for k in 3:
-		var x := -verso * r * (0.3 - k * 0.2)
-		_linea([c + Vector2(x, -r * 0.16), c + Vector2(x + verso * r * 0.08, 0), c + Vector2(x, r * 0.16)], 1.5, pelle.darkened(0.3))
-	for x: float in [-0.78, 0.72]:
-		var q := c + Vector2(x * r, r * 0.26)
-		_ovale(q, r * 0.19, r * 0.14, Color("f3d24a"))
-		for k in 6:
-			_linea([q, q + Vector2(cos(k * TAU / 6.0) * r * 0.14, sin(k * TAU / 6.0) * r * 0.1)], 1.0, Color("fff5c0"))
+	ovale(c, r * 1.26, r * 0.6, CREMA, 1.6, 0.0, 36)
+	ovale(c, r * 1.1, r * 0.48, Color("cfe0df"), 0.0, 0.0, 36)
+	var che: StringName = &"pesce"
+	for m: StringName in [&"cozze", &"polpo", &"seppia", &"gambero", &"pesce"]:
+		if _cose.has(m):
+			che = m
+			break
+	match che:
+		&"cozze":
+			var i := 0
+			for p in sparsi(c, r * 0.72, r * 0.3, 8):
+				DisegnoCose.disegna(self, &"cozze", p, r * 0.25, i * 0.9)
+				i += 1
+		&"polpo": DisegnoCose.disegna(self, &"polpo", c + Vector2(0, -r * 0.05), r * 0.52)
+		&"seppia":
+			for x: float in [-0.4, 0.4]:
+				DisegnoCose.disegna(self, &"seppia", c + Vector2(x * r, 0), r * 0.38)
+		&"gambero":
+			var i := 0
+			for p in sparsi(c, r * 0.66, r * 0.26, 5):
+				DisegnoCose.disegna(self, &"gambero", p, r * 0.3, i * 1.2)
+				i += 1
+		_:
+			# le alici e le sarde sono tante e piccole, gli altri pesci uno o due
+			var piccoli := DisegnoCose.nomina(_nome, ["alic", "sard", "acciug", "scapece"])
+			var posti: Array = [Vector2(-0.4, -0.13), Vector2(0.34, -0.14), Vector2(-0.1, 0.12), Vector2(0.54, 0.1)] if piccoli else [Vector2.ZERO]
+			for q: Vector2 in posti:
+				DisegnoCose.disegna(self, &"pesce", c + q * r, r * (0.3 if piccoli else 0.66), 0.08 if _seme % 2 == 0 else -0.08)
+	var contorno := _cose.filter(func(x: StringName) -> bool: return not x in [&"pesce", &"cozze", &"polpo", &"seppia", &"gambero", &"aglio"])
+	for i in mini(2, contorno.size()):
+		DisegnoCose.disegna(self, contorno[i], c + Vector2(-0.82 if i == 0 else 0.8, 0.24) * r, r * 0.16)
 
 
-## Teglia di coccio con i pezzi arrostiti, le patate e il rosmarino
+## Teglia di coccio con i suoi pezzi (carne, patate, verdure) a filari
 func _teglia(c: Vector2, r: float) -> void:
 	_ombra(c + Vector2(0, r * 0.14), r * 1.24, r * 0.64)
-	_ovale(c, r * 1.18, r * 0.62, COCCIO, 1.6, 0.0, 32)
-	_ovale(c, r * 1.02, r * 0.5, COCCIO.darkened(0.3), 0.0, 0.0, 32)
+	ovale(c, r * 1.18, r * 0.62, COCCIO, 1.6, 0.0, 32)
+	var fondo := _colore(1, "#c98a3a").darkened(0.15) if _cose.has(&"riso") else COCCIO.darkened(0.3)
+	ovale(c, r * 1.02, r * 0.5, fondo, 0.0, 0.0, 32)
+	if _cose.has(&"riso"):
+		for p in sparsi(c, r * 0.94, r * 0.45, 40):
+			ovale(p, r * 0.05, r * 0.028, Color("fdf6dc"), 0.0, p.x, 6)
 	var i := 0
-	for p in _sparsi(c, r * 0.78, r * 0.34, 9):
+	for p in sparsi(c, r * 0.72, r * 0.3, 7):
+		DisegnoCose.disegna(self, _cosa(i, &"erbe", [&"riso"]), p, r * 0.2, p.y)
 		i += 1
-		if i % 2 == 0:
-			_ovale(p, r * 0.17, r * 0.13, Color("e3b75e"), 1.3, i, 8)
-		else:
-			_ovale(p, r * 0.22, r * 0.15, _colore(0, "#8a5a3a"), 1.3, i * 0.8, 9)
-			_linea([p + Vector2(-r * 0.1, 0), p + Vector2(r * 0.08, -r * 0.05)], 2.0, Color(1, 0.85, 0.6, 0.6))
-	for k in 6:
-		var p := c + Vector2(-r * 0.3 + k * r * 0.1, r * 0.12 - k * r * 0.05)
-		_linea([p, p + Vector2(r * 0.02, -r * 0.14)], 2.0, Color("3f6b2f"))
-		_linea([p, p + Vector2(r * 0.1, -r * 0.02)], 2.0, Color("4f7a3a"))
+	if DisegnoCose.nomina(_nome, ["parmigian", "gratin", "arragan", "ripien"]):  # la crosta dorata
+		for p in sparsi(c, r * 0.8, r * 0.36, 14):
+			ovale(p, r * 0.07, r * 0.035, Color("f0c25a", 0.85), 0.0, p.y, 8)
 
 
-## Piatto con fette, foglie e ortaggi a pezzi
+## Piatto tondo con gli ingredienti a pezzi
 func _verdura(c: Vector2, r: float) -> void:
 	_piatto_tondo(c, r, Color("6f8a4a"))
 	var i := 0
-	for p in _sparsi(c, r * 0.62, r * 0.3, 13):
+	var solo_verde := _cose.all(func(x: StringName) -> bool: return x in [&"verdura", &"erbe", &"aglio", &"peperoncino"])
+	for p in sparsi(c, r * 0.56, r * 0.27, 13 if solo_verde else 8):
+		if _cose.is_empty() or solo_verde and i % 5 != 4:  # le foglie grandi, ammucchiate
+			foglia(p, r * 0.3, i * 1.1, _colore(0, "#4f7a3a").lightened(0.08 * (i % 3)))
+		else:
+			DisegnoCose.disegna(self, _cose[i % mini(_cose.size(), 4)], p, r * 0.19, p.x)
 		i += 1
-		match (i + _seme) % 3:
-			0: _foglia(p, r * 0.2, i * 1.1, _colore(0, "#6f8a4a"))
-			1:
-				_ovale(p, r * 0.15, r * 0.11, _colore(1, "#c8402f"), 1.2, 0.0, 14)
-				_ovale(p, r * 0.07, r * 0.05, _colore(1, "#c8402f").lightened(0.35), 0.0, 0.0, 10)
-			_: _ovale(p, r * 0.16, r * 0.06, _colore(2, "#d9a05b"), 1.2, i * 0.9, 10)
 
 
-## L'alzata con i dolcetti lucidi
-func _dolce(c: Vector2, r: float) -> void:
-	_ombra(c + Vector2(0, r * 0.66), r * 0.62, r * 0.16)
-	_forma(PackedVector2Array([c + Vector2(-r * 0.14, r * 0.2), c + Vector2(r * 0.14, r * 0.2), c + Vector2(r * 0.4, r * 0.66), c + Vector2(-r * 0.4, r * 0.66)]), CREMA.darkened(0.06))
-	_ovale(c + Vector2(0, r * 0.2), r * 1.15, r * 0.34, CREMA, 1.6, 0.0, 36)
-	var pasta := _colore(0, "#d89a3e")
-	var dove := [Vector2(-0.5, 0.04), Vector2(0.02, -0.04), Vector2(0.54, 0.05), Vector2(-0.24, 0.2), Vector2(0.3, 0.2)]
-	for d: Vector2 in dove:
-		var q := c + d * r
-		if _seme % 3 == 0:  # pallette col miele e i confettini
-			for k in 6:
-				var p := q + Vector2(cos(k * 1.05) * r * 0.12, sin(k * 1.05) * r * 0.07)
-				_ovale(p, r * 0.08, r * 0.075, pasta, 1.0, 0.0, 10)
-				_ovale(p + Vector2(-2, -2), 1.6, 1.6, [Color("fff5f0"), Color("d9486a"), Color("5a9ac0")][k % 3], 0.0, 0.0, 6)
-		else:  # pasticciotti
-			_ovale(q + Vector2(0, r * 0.04), r * 0.26, r * 0.15, pasta.darkened(0.2))
-			_ovale(q - Vector2(0, r * 0.03), r * 0.25, r * 0.13, pasta)
-			_ovale(q - Vector2(r * 0.07, r * 0.07), r * 0.09, r * 0.03, Color(1, 0.96, 0.8, 0.75), 0.0, -0.3, 10)
-
-
-## Il cesto intrecciato con il tovagliolo: pagnotte, o frittelle dorate
-func _cesto(c: Vector2, r: float, fritto: bool) -> void:
-	_ombra(c + Vector2(0, r * 0.48), r * 1.14, r * 0.3)
-	_ovale(c, r * 1.1, r * 0.34, Color("7d5326"))
-	_ovale(c, r * 0.98, r * 0.28, CREMA)
-	var pane := _colore(0, "#d9a05b")
-	if fritto:
-		var i := 0
-		for p in _sparsi(c + Vector2(0, -r * 0.16), r * 0.72, r * 0.24, 11):
-			i += 1
-			_ovale(p, r * 0.2, r * 0.17, pane.darkened(0.04 * (i % 3)), 1.3, i, 9)
-			_ovale(p - Vector2(r * 0.06, r * 0.06), r * 0.06, r * 0.03, Color(1, 0.93, 0.7, 0.7), 0.0, -0.4, 8)
-	else:
-		for d: Vector2 in [Vector2(-0.45, -0.14), Vector2(0.45, -0.12), Vector2(0.0, -0.22)]:
-			var q := c + d * r
-			_ovale(q, r * 0.42, r * 0.27, pane.darkened(0.1))
-			_ovale(q - Vector2(0, r * 0.04), r * 0.35, r * 0.2, pane.lightened(0.1), 0.0)
-			for k: float in [-0.14, 0.04, 0.2]:
-				_linea([q + Vector2(k - 0.06, -0.13) * r, q + Vector2(k + 0.06, 0.02) * r], 2.5, pane.darkened(0.3))
-	var sponda := PackedVector2Array()
-	for i in 13:
-		var t := PI * i / 12.0
-		sponda.append(c + Vector2(cos(t) * r * 1.1, sin(t) * r * 0.34))
-	for i in range(12, -1, -1):
-		var t := PI * i / 12.0
-		sponda.append(c + Vector2(cos(t) * r * 0.92, r * 0.34 + sin(t) * r * 0.24))
-	for i in 12:  # la sponda non è convessa: si riempie a spicchi
-		_forma(PackedVector2Array([sponda[i], sponda[i + 1], sponda[24 - i], sponda[25 - i]]), Color("b07c3c").darkened(0.14 * (i % 2)), 1.0)
-
-
-## Il barattolo di vetro col tappo di stoffa e l'etichetta
-func _barattolo(c: Vector2, r: float) -> void:
-	_ombra(c + Vector2(0, r * 0.68), r * 0.78, r * 0.18)
-	var vetro := PackedVector2Array()
-	for v: Vector2 in [Vector2(-0.46, -0.56), Vector2(0.46, -0.56), Vector2(0.62, -0.38), Vector2(0.62, 0.56), Vector2(0.48, 0.68), Vector2(-0.48, 0.68), Vector2(-0.62, 0.56), Vector2(-0.62, -0.38)]:
-		vetro.append(c + v * r)
-	_forma(vetro, Color(0.85, 0.94, 0.9, 0.75), 1.6)
+## Metà purè di fave, metà cicorie, con il filo d'olio
+func _pure(c: Vector2, r: float) -> void:
+	_piatto_tondo(c, r, Color("a8623f"))
+	var fave := Color("e9d584")
+	ovale(c + Vector2(-0.28, 0.0) * r, r * 0.52, r * 0.36, fave)
+	ovale(c + Vector2(-0.32, -0.04) * r, r * 0.34, r * 0.21, fave.lightened(0.22), 0.0)
+	var giro: Array = []
+	for i in 16:
+		giro.append(c + Vector2(-0.3, -0.03) * r + Vector2.from_angle(i * 0.55) * Vector2(r * (0.3 - i * 0.016), r * (0.17 - i * 0.009)))
+	linea(giro, maxf(1.6, r * 0.035), Color("b9b12c"))
 	var i := 0
-	for p in _sparsi(c + Vector2(0, r * 0.14), r * 0.5, r * 0.46, 18):
+	for p in sparsi(c + Vector2(0.36, -0.01) * r, r * 0.34, r * 0.27, 12):
+		foglia(p, r * 0.19, i * 1.3, Color("3f6b2f").lightened(0.07 * (i % 3)))
 		i += 1
-		_ovale(p, r * 0.12, r * (0.09 if i % 3 else 0.17), _colore(i % 2, "#c8402f" if i % 2 else "#5b7a2a"), 1.0, i * 0.8, 10)
-	_linea([c + Vector2(-0.48, -0.3) * r, c + Vector2(-0.48, 0.45) * r], 3.0, Color(1, 1, 1, 0.55))
-	_forma(PackedVector2Array([c + Vector2(-0.3, 0.06) * r, c + Vector2(0.3, 0.06) * r, c + Vector2(0.3, 0.38) * r, c + Vector2(-0.3, 0.38) * r]), CREMA)
-	_linea([c + Vector2(-0.18, 0.22) * r, c + Vector2(0.18, 0.22) * r], 2.0, Color(INCHIOSTRO, 0.6))
-	_forma(PackedVector2Array([c + Vector2(-0.44, -0.8) * r, c + Vector2(0.44, -0.8) * r, c + Vector2(0.64, -0.5) * r, c + Vector2(-0.64, -0.5) * r]), Color("c8402f"))
-	for x: float in [-0.3, 0.0, 0.3]:
-		_linea([c + Vector2(x * 0.8, -0.78) * r, c + Vector2(x * 1.25, -0.52) * r], 2.0, Color(1, 1, 1, 0.6))
-
-
-## La targhetta «DISEGNO» nell'angolo, a tratti dentro la stessa maglia
-func _firma(misura: Vector2) -> void:
-	var u := 1.5  # punti per quadretto
-	var parola := "DISEGNO"
-	var lunga := parola.length() * 4.6 * u
-	var da := Vector2(misura.x - lunga - 10.0, misura.y - 5.0 * u - 9.0)
-	_forma(PackedVector2Array([da + Vector2(-5, -4), da + Vector2(lunga + 2, -4), da + Vector2(lunga + 2, 5.0 * u + 4), da + Vector2(-5, 5.0 * u + 4)]), Color(CREMA, 0.93), 0.0)
-	for n in parola.length():
-		for tratto: Array in LETTERE[parola[n]]:
-			var p: Array = []
-			for k in range(0, tratto.size(), 2):
-				p.append(da + Vector2(n * 4.6 + float(tratto[k]), float(tratto[k + 1])) * u)
-			_linea(p, 1.2, INCHIOSTRO)

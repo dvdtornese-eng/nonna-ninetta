@@ -5,21 +5,36 @@
 - `CucinaMani.si_puo(passo)` · `comincia(passo, finito)` · `lascia()` · `CucinaMani.attiva`.
   `finito` si chiama senza argomenti, una volta, sia a gesto compiuto sia lasciato.
 - Niente punti, tempo o errori. «Fai tu, nonna» o Esc per lasciare. Da tastiera: spazio o una freccia tenuti giù.
-- Gesti (`gesti/`, base `gesto.gd`): `knead` impasta, `cut` taglia, `stir` mescola, `pour` `water` `sprinkle` versa,
-  `roll` stendi, `shape` forma (12 orecchiette), `plate` impiatta, `oven` forno (pala, teglia, chiusino), `fry` friggi
-  (7 pezzi, girati due volte), `pick` monda (baccelli o foglie nella ciotola), `taste` assaggia (pesca, soffia, porgi).
-  `wait` non ha gesto. Il dito arriva come punti sul piano: la tastiera usa `guida(t)`.
-- Ortaggio, liquido, polvere e cibo si scelgono dalle parole del testo del passo; se non ce n'è una nota, forma generica.
-- Traccia del dito (`ombra_dito.gd`): fa vedere il movimento e lo ripete finché non si tocca; torna dopo 6 s fermi.
-  Nei versamenti (`tieni_fermo`) è un cerchio che dice «tieni premuto». `accenno(t)` non deve cambiare niente.
+- Gesti (`gesti/`, base `gesto.gd`): `knead` impasta (`rigira` se nella teglia c'è la carne), `cut` taglia, `stir` mescola,
+  `pour` `water` `sprinkle` versa, `roll` stendi (coi tagli se dice «a strisce»), `shape` forma (orecchiette, sagne
+  'ncannulate, gnocchi), `stampini` (pasticciotti) o `cucchiaio` (pittule nell'olio), `plate` impiatta, `oven` forno,
+  `fry` friggi, `pick` monda, `taste` assaggia. `wait` non ha gesto. La scelta è in `CucinaMani.quale`.
+  Il dito arriva come punti sul piano: la tastiera usa `guida(t)`.
+- Il cibo (`cibo.gd`): riconosce le parole (da inizio parola) nel passo, poi nel titolo, poi negli ingredienti della
+  ricetta (`GestoMani.cibo`), e ne fa le forme: legumi, ortaggi, carne, paste, pittule, pasticciotti, frisa… Nel tegame,
+  nella terrina, in teglia, nell'olio e nel piatto ci va quello della ricetta; i colori del sugo in `mescola.COLORI`, i piatti in `portata.PIATTI`. Se una parola manca, forma generica.
+- Niente pezzi clonati: `Cibo.misura/tinta/caso` danno a ognuno misura e colore suoi (sempre uguali fra una prova e
+  l'altra), `Cibo.maglia(nome, variante)` un'altra foglia.
+- Telefono sdraiato (basso e largo): scritta e anello a sinistra, tasto a destra (`di_lato`), in mezzo solo il lavoro.
+- La mano che fa vedere (`ombra_dito.gd`): un dito che percorre la strada tratteggiata (freccia sola se
+  `sola_andata`, due se avanti e indietro, in tondo) finché non si tocca; torna dopo 6 s fermi. Strada corta = onde di
+  «premi qui»; `tieni_fermo` = cerchio che si riempie; spargendo cadono i granelli. `accenno(t)` non cambia niente.
+- Quanto manca: un filo che si riempie (`anello.gd`), non un cerchio (sembrava un tasto spento).
 - Senza trascinare: dito o mouse fermo (entro 18 punti, anche se trema) per 0,6 s = come tenere spazio; un tocco = 0,7 s
   di movimento. Se il dito poi si muove, torna a chi gioca.
 - Riuscita: la nonna dice una riga fissa, suono `bravo`, faville dorate, spunta nel cerchio. Niente punti.
-- La nonna si toglie i suoi oggetti (`nascondi_oggetti`) e la casa i suoi: niente doppioni.
+- Durante il gesto la nonna non si vede (da vicino restavano un corpo tagliato e il braccio dentro il tavolo): torna
+  appena finito. Si tolgono anche i suoi oggetti (`nascondi_oggetti`) e quelli della casa: niente doppioni.
 - Quantità: ogni gesto chiede circa 2–3 m di dito (i versamenti 9 s di tasto): 10–15 secondi di movimento normale.
-- Il forno si fa sulla soglia della bocca vera (`TOCCO_forno_bocca`); la nonna si fa da parte.
+- Il forno si fa sulla soglia della bocca vera (`TOCCO_forno_bocca`).
 - Se la casa c'è: la nonna va al posto (`ManiCasa.POSTI`), guarda le mani, camera `mani()`. Se non c'è: banco di ripiego a y = −400.
 - Il pannello va a `linea` durante il gesto e torna com'era.
+
+## Fine ricetta e «Fammi vedere»
+- `piatto_finale.gd` (usato da `ui/viste/fine.gd`): il piatto in 3D in un `SubViewport`, con `portata.gd` (lo stesso di
+  «impiatta»): maiolica o coccio, cibo, condimento, vapore. Appena finita: faville e il piatto che si presenta per 6 s,
+  poi si ferma (`UPDATE_ONCE`). Chiama `Gioco.nonna.festeggia()` se c'è.
+- «Fammi vedere» (`ui/viste/cucina.gd`): rifà il gesto, chiama `Gioco.nonna.sprona()` se c'è e fa lo sbuffo di farina.
 
 ## Suoni usati (`Suoni.effetto` / `continuo`)
 `impasto coltello mattarello orecchietta spolvera piatto bravo soffia posa tonfo bicchiere pala forno_apre forno_chiude`,
@@ -27,15 +42,17 @@ continui `mestolo versa friggere`; via `Eventi.gesto`: `farina mescola posa`. Il
 `suoni/baccello_*.ogg` (sintesi nostra, CC0, `python3 cucina/suoni/genera.py`).
 
 ## Come si prova
-- `strumenti/unita.sh test_cucina` (finiscono, si lasciano, da tastiera).
+- `strumenti/unita.sh test_cucina` (finiscono, si lasciano, da tastiera; con ogni passo delle ricette di `prove/dati`).
 - `cucina/foto.sh 390x844 '[{"chiama":["ProvaCucina","tasto",[true]]},{"aspetta":2},{"foto":"/tmp/a.png"}]' --azione=stir --testo=fave`
 - Nel gioco intero: `{"chiama":["Principale/Mondo/CucinaMani","prova_gesto",["knead"]]}`.
 - Giocati con un dito vero e fotografati (`prova_dito.gd`):
   `{"chiama":["Principale/Mondo/CucinaMani","prova_dito",["/tmp/g",["cut","roll:gira","stir:fermo","knead:tocchi"]]]}` e poi
-  `{"aspetta":900}` (il 3D si disegna solo per le foto, sennò qui non finisce più).
+  `{"aspetta":900}` (il 3D si disegna solo per le foto, sennò qui non finisce più). `"frisa#3"` al posto dell'azione
+  gioca il passo vero (contando da zero) di quella ricetta. Sono circa 5 s a gesto, versamenti compresi.
 
 ## Numeri
-Per differenza nel gioco vero (con e senza il gesto): 700 – 19 000 triangoli, 1 – 11 chiamate (massimo: `cut` 19 000, `fry` 11).
+Gli oggetti di un gesto, contati sui passi veri: al massimo circa 35 000 triangoli (il grano nel piatto, gocce comprese)
+e 24 disegni (gli gnocchi). Misure fatte prima nel gioco vero (con e senza gesto): 700 – 19 000 triangoli, 1 – 11 chiamate.
 
 ## Trappole già viste
 - Nelle prove lente la camera impiega parecchi fotogrammi ad arrivare: prima di fotografare o toccare un punto preciso
@@ -44,3 +61,4 @@ Per differenza nel gioco vero (con e senza il gesto): 700 – 19 000 triangoli, 
 
 ## Manca
 Telefono vero e browser (WebGL2), vibrazione e suono ascoltati. Le mani non si vedono, di proposito.
+Di altri reparti: accanto alla spianatoia l'avambraccio della nonna finisce dentro il tavolo (la mano non si vede).

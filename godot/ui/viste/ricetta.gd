@@ -4,12 +4,13 @@ extends Vista
 
 const PORZIONI_MASSIME := 40
 const DUE_COLONNE := 580.0  ## da questa larghezza ingredienti e procedimento stanno affiancati
+const ALTO_PER_INDICE := 500.0  ## con lo schermo più basso (telefono girato) l'indice fermo toglierebbe troppo alla lettura
 
 var _slug := ""
 var _ricetta: Dictionary = {}
 var _porzioni := 4
 var _presi: Dictionary = {}  ## indice dell'ingrediente (stringa) → spuntato
-var _quantita: Array[Label] = []
+var _quantita: Array[RigaIngrediente] = []
 var _conta: Label
 var _preferita: Button
 var _salvata: Button
@@ -95,10 +96,8 @@ func _testa() -> void:
 ## Tempo, difficoltà e il resto, ognuno con la sua icona
 func _dati() -> Control:
 	var voci: Array[Control] = []
-	var t := Formati.tempo(Formati.minuti(_ricetta))
+	var t := Formati.tempi(_ricetta)
 	if t != "":
-		if Formati.attesa(_ricetta) > 0:
-			t += " + " + Formati.tempo(Formati.attesa(_ricetta)) + " di attesa"
 		voci.append(_dato(&"orologio", t))
 	voci.append(_dato(&"pentola", str(Formati.NOMI_DIFF.get(int(_ricetta.get("difficolta") if _ricetta.get("difficolta") else 1), ""))))
 	var stagioni: Array = (_ricetta.get("stagioni", []) as Array).map(func(x: String) -> String: return str(Calendario.NOMI_STAGIONE.get(x, x)))
@@ -129,23 +128,51 @@ func _azioni() -> void:
 	_salvata = Pezzi.chip("Salva", false, func(si: bool) -> void: Ricettario.segna(_slug, "salvata", si), &"segnalibro")
 	_salvata.accessibility_name = "Salva per dopo"
 	var condividi := Pezzi.bottone("Condividi", func() -> void: ViaRicette.condividi(_ricetta), &"Velato", &"condividi")
-	add_child(Pezzi.riga([_preferita, _salvata, condividi, Pezzi.versione_da_leggere(_slug)]))
+	# il disegno di Godot non si seleziona: il testo si prende con un tasto
+	var copia := Pezzi.bottone("Copia il testo", copia_testo, &"Velato", &"quaderno")
+	copia.accessibility_name = "Copia il testo della ricetta"
+	add_child(Pezzi.riga([_preferita, _salvata, condividi, copia, Pezzi.versione_da_leggere(_slug)]))
 	_aggiorna_segni()
 
 
-## «Cuciniamola insieme» fermo in fondo e l'indice che compare in cima
+## Negli appunti del dispositivo la ricetta intera, con le dosi per le porzioni scelte
+func copia_testo() -> void:
+	DisplayServer.clipboard_set(ParteRicetta.testo_da_copiare(_ricetta, _porzioni))
+	Eventi.avviso.emit("Ricetta copiata: ora la puoi incollare.")
+
+
+## «Cuciniamola insieme» fermo in fondo (o «Riprendi», se si era a metà) e l'indice che compare in cima
 func _fissa_pezzi() -> void:
 	if not (_ricetta.get("passi", []) as Array).is_empty():
-		var cucina := Pezzi.bottone("Cuciniamola insieme", _cuciniamola, &"Pieno", &"pentola")
-		Pezzi.largo(cucina)
-		_piede = cucina
-		ViaRicette.fissa(self, cucina)
+		_piede = _tasti_cucina()
+		ViaRicette.fissa(self, _piede)
 	var s := ViaRicette.scorrimento(self)
 	if s:
-		_indice_fisso = _indice()
-		ViaRicette.fissa(self, _indice_fisso, true)
+		if get_viewport_rect().size.y >= ALTO_PER_INDICE:
+			_indice_fisso = _indice()
+			ViaRicette.fissa(self, _indice_fisso, true)
 		if not s.get_v_scroll_bar().value_changed.is_connected(_segui_indice):
 			s.get_v_scroll_bar().value_changed.connect(_segui_indice)
+
+
+## A cucina già iniziata «Cuciniamola» ripartirebbe dal primo passo: qui si riprende, e da capo si chiede a parte
+func _tasti_cucina() -> Control:
+	var salvata := CucinaSalvata.leggi(_slug)
+	var passo := CucinaSalvata.passo(salvata, _ricetta) if salvata.get("cucina", false) else 0
+	var avvia := Pezzi.bottone("Cuciniamola insieme" if passo == 0 else "Riprendi dal passo %d" % (passo + 1),
+		func() -> void: _cuciniamola(passo), &"Pieno", &"pentola")
+	Pezzi.largo(avvia)
+	if passo == 0:
+		return avvia
+	var riga := HBoxContainer.new()
+	riga.add_theme_constant_override(&"separation", 10)
+	riga.add_child(avvia)
+	var capo := Pezzi.bottone("Da capo", func() -> void:
+		Ricettario.timer.togli(_slug)
+		_cuciniamola(0))
+	capo.accessibility_name = "Ricomincia dal primo passo"
+	riga.add_child(capo)
+	return riga
 
 
 ## Quando l'indice della scheda esce dall'alto ne compare uno uguale fermo in cima; lo scorrimento si sposta di
@@ -157,6 +184,8 @@ func _segui_indice(_v: float = 0.0) -> void:
 	var alta := _indice_fisso.get_combined_minimum_size().y + (ViaRicette.in_colonna(s).get_parent() as VBoxContainer).get_theme_constant(&"separation")
 	# calcolato dal valore di scorrimento: nel momento del segnale le posizioni sullo schermo sono ancora quelle di prima
 	var passato := _indice_dentro.global_position.y - global_position.y + _indice_dentro.size.y - s.scroll_vertical
+	# passato il nome in cima alla scheda, lo dice la testata
+	titolo = str(_ricetta.titolo) if passato < 0.0 else "Ricetta"
 	var serve := s.visible and (passato < (-alta if _indice_fisso.visible == false else 0.0))
 	if serve == _indice_fisso.visible:
 		return
@@ -188,7 +217,7 @@ func _indice() -> Control:
 	var voci: Array[Control] = []
 	for coppia: Array in [["ingredienti", "Ingredienti"], ["procedimento", "Procedimento"], ["storia", "Storia"], ["fonti", "Fonti"]]:
 		var chiave: String = coppia[0]
-		if chiave == "storia" and ParteRicetta.storia(_ricetta) == null:
+		if chiave == "storia" and not ParteRicetta.ha_storia(_ricetta):
 			continue
 		voci.append(Pezzi.bottone(coppia[1], func() -> void: vai_a_sezione(chiave), &"Link"))
 	return Pezzi.riga(voci)
@@ -272,25 +301,12 @@ func _sezione_ingredienti(dove: Control) -> void:
 func _riga_ingrediente(k: int, i: Dictionary) -> Control:
 	var chiave := str(k)
 	var nome := str(i.nome) + (" (facoltativo)" if i.get("facoltativo", false) else "")
-	if i.get("nota"):
-		nome += "\n" + str(i.nota)
-	var riga := HBoxContainer.new()
-	riga.add_theme_constant_override(&"separation", 10)
-	var spunta := Pezzi.chip(nome, bool(_presi.get(chiave, false)), func(si: bool) -> void:
+	var riga := RigaIngrediente.new(nome, str(i.nota) if i.get("nota") else "", bool(_presi.get(chiave, false)))
+	riga.toggled.connect(func(si: bool) -> void:
 		_presi[chiave] = si
 		_scrivi_presi()
-		_ricorda(), &"spunta" if bool(_presi.get(chiave, false)) else &"")
-	spunta.toggled.connect(func(si: bool) -> void: spunta.icon = Pezzi.icona(&"spunta") if si else null)
-	Pezzi.largo(spunta)
-	spunta.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	riga.add_child(spunta)
-	var q := Pezzi.testo("", &"Forte")
-	q.size_flags_horizontal = Control.SIZE_SHRINK_END
-	q.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	q.custom_minimum_size.x = 84
-	_quantita.append(q)
-	riga.add_child(q)
+		_ricorda())
+	_quantita.append(riga)
 	return riga
 
 
@@ -315,13 +331,13 @@ func _cambia_porzioni(di: int) -> void:
 
 func _scrivi_quantita() -> void:
 	var f := float(_porzioni) / maxf(1.0, float(_ricetta.get("porzioni") if _ricetta.get("porzioni") else 1))
-	_conta.text = "%d %s" % [_porzioni, _ricetta.get("unita_porzioni") if _ricetta.get("unita_porzioni") else "persone"]
+	_conta.text = Formati.porzioni(_porzioni, _ricetta.get("unita_porzioni"))
 	_torna.visible = _porzioni != _porzioni_scheda()
 	_torna.text = "Torna alla dose della ricetta (%d)" % _porzioni_scheda()
 	var ingredienti: Array = _ricetta.get("ingredienti", [])
 	for k in ingredienti.size():
 		var u: Variant = ingredienti[k].get("unita")
-		_quantita[k].text = Formati.quantita(ingredienti[k].get("quantita"), "" if u == null else str(u), f)
+		_quantita[k].scrivi_quantita(Formati.quantita(ingredienti[k].get("quantita"), "" if u == null else str(u), f))
 
 
 func _ricorda() -> void:
@@ -345,9 +361,10 @@ func _entra() -> void:
 	ViaRicette.nonna_dice(frase, {"stato": &"Spiegazione", "perche": "apre la scheda"})
 
 
-func _cuciniamola() -> void:
-	CucinaSalvata.scrivi(_slug, {"cucina": true, "passo": 0, "serv": _porzioni, "got": _presi})
+func _cuciniamola(passo: int = 0) -> void:
+	CucinaSalvata.scrivi(_slug, {"cucina": true, "passo": passo, "serv": _porzioni, "got": _presi})
 	if Gioco.nonna:
 		Gioco.nonna.vai_stato(&"Cucina", "inizia a cucinare")
-	ViaRicette.nonna_dice(ViaRicette.frase("inizio"), {"stato": &"Spiegazione", "perche": "inizio cucina"})
+	if passo == 0:  # riprendendo, «Rieccoci» lo dice la cucina
+		ViaRicette.nonna_dice(ViaRicette.frase("inizio"), {"stato": &"Spiegazione", "perche": "inizio cucina"})
 	ViaRicette.apri(&"cucina", _slug)

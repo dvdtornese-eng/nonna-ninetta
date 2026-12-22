@@ -1,8 +1,10 @@
 extends Vista
 ## La cucina passo passo: un passo alla volta, gli ingredienti che il passo nomina, il timer, avanti e indietro
 ## anche con le frecce e scorrendo col dito. Lo schermo resta acceso; il punto si ricorda (chiave nn-cucina-<slug>).
+## I timer avviati continuano cambiando passo (Ricettario.timer): quelli degli altri passi stanno sopra i tasti.
 
 const SCORRIMENTO_MINIMO := 60.0  ## punti di dito in orizzontale per cambiare passo
+const ALTO_COMODO := 500.0  ## con lo schermo più basso (telefono girato) il passo sta nella testata e si scrive più piccolo
 
 var _slug := ""
 var _ricetta: Dictionary = {}
@@ -10,6 +12,8 @@ var _passo := 0
 var _porzioni := 4
 var _timer: TimerCucina
 var _tempo: Label
+var _altri: HFlowContainer  ## i timer avviati negli altri passi
+var _altri_tasti: Dictionary = {}  ## passo → tasto
 var _tasto_timer: Button
 var _azzera: Button
 var _dito := Vector2.INF
@@ -19,13 +23,16 @@ var _mani: Node  ## la CucinaMani in corso, o null
 
 
 func _ready() -> void:
+	add_theme_constant_override(&"separation", 10)  # testo e timer devono stare nel foglio a metà
 	Gioco.in_cucina = true
 	Ponte.sveglio(true)
+	Ricettario.timer.cambiati.connect(_mostra_timer)
+	Eventi.tutto_pronto.connect(_mani_arrivate)
 
 
 func _exit_tree() -> void:
 	_lascia_mani()
-	Sveglia.togli()
+	Ricettario.timer.cambiati.disconnect(_mostra_timer)
 	Suoni.continuo(&"friggere", 0.0)
 	Gioco.in_cucina = false
 	Ricettario.passo_corrente = -1
@@ -52,6 +59,7 @@ func _apri() -> void:
 		_senza_ricetta()
 		return
 	Ricettario.aperta = _slug
+	Ricettario.timer.riprendi([_ricetta])
 	var stato := CucinaSalvata.leggi(_slug)
 	_passo = CucinaSalvata.passo(stato, _ricetta)
 	_porzioni = int(float(stato.get("serv", _ricetta.get("porzioni") if _ricetta.get("porzioni") else 4)))
@@ -70,7 +78,6 @@ func _senza_ricetta() -> void:
 
 func _disegna() -> void:
 	_lascia_mani()
-	Sveglia.togli()
 	_togli_piede()
 	svuota()
 	var passi: Array = _ricetta.passi
@@ -80,20 +87,27 @@ func _disegna() -> void:
 	CucinaSalvata.scrivi(_slug, {"cucina": true, "passo": _passo, "serv": _porzioni})
 	Ricettario.passo_corrente = _passo
 	Gioco.in_cucina = true
-	_testa(p, passi.size())
-	add_child(Pezzi.testo(str(p.testo), &"Sottotitolo"))
+	var basso := get_viewport_rect().size.y < ALTO_COMODO
+	if basso:  # niente riga del passo: lo dice la testata, e si esce con la sua freccia
+		titolo = "Passo %d di %d" % [_passo + 1, passi.size()]
+	else:
+		_testa(p, passi.size())
+	add_child(Pezzi.testo(str(p.testo), &"Forte" if basso else &"Sottotitolo"))
 	if _passo == ParteRicetta.passo_con_uova(_ricetta):
 		add_child(ParteRicetta.riquadro_avviso(ParteRicetta.avviso_uova(_ricetta)))
 	if _passo == 0 and ParteRicetta.avviso_sicurezza(_ricetta) != "":
 		add_child(ParteRicetta.riquadro_avviso(ParteRicetta.avviso_sicurezza(_ricetta), "Attenzione"))
-	_aiuti(p)  # prima della nota: sul telefono col foglio a metà i tasti devono vedersi senza scorrere
+	# timer e tasti prima della nota: sul telefono col foglio a metà devono vedersi senza scorrere
+	_timer = null
+	_tempo = null
+	if p.get("timer") != null and int(p.timer) > 0:
+		_riquadro_timer(int(p.timer))
+	_aiuti(p)
 	if str(p.get("nota", "")) != "":
 		add_child(Pezzi.testo(str(p.nota), &"Mano"))
 	_ingredienti(str(p.testo))
-	_timer = null
-	if p.get("timer") != null and int(p.timer) > 0:
-		_riquadro_timer(int(p.timer))
 	_naviga(ultimo)
+	_mostra_timer()
 	var dato := p.duplicate()
 	dato["stazione"] = str(p.get("luogo", ""))
 	Eventi.passo_ricetta.emit(_slug, _passo, dato)
@@ -126,11 +140,27 @@ func _aiuti(p: Dictionary) -> void:
 	var vedi := Pezzi.bottone("Fammi vedere", _fammi_vedere, &"Velato", &"occhio")
 	vedi.accessibility_name = "Fammi vedere: la nonna rifà il gesto di questo passo"
 	var tasti: Array[Control] = [leggi, vedi]
+	_fai_tasto_mani(p)
+	add_child(Pezzi.riga(tasti))
+
+
+func _fai_tasto_mani(p: Dictionary) -> void:
 	_mani_tasto = null
 	var mani := _trova_mani()
 	if mani and bool(mani.call(&"si_puo", p)):
 		_mani_tasto = Pezzi.bottone("Lo faccio io", _tocco_mani, &"Pieno")  # va nella riga ferma: vedi _naviga
-	add_child(Pezzi.riga(tasti))
+
+
+## La cucina delle mani arriva per ultima, col pacco della casa: chi sta già leggendo un passo riceve il tasto appena
+## c'è. Si rifanno solo i tasti in fondo: la nonna non ricomincia il passo
+func _mani_arrivate() -> void:
+	if _ricetta.is_empty() or _mani_tasto or not is_inside_tree():
+		return
+	_fai_tasto_mani(_ricetta.passi[_passo])
+	if _mani_tasto:
+		_togli_piede()
+		_naviga(_passo == (_ricetta.passi as Array).size() - 1)
+		_mostra_timer()
 
 
 ## La classe la scrive il reparto cucina: si cerca il nodo (gruppo «cucina_mani» o nome CucinaMani), senza nominarla
@@ -209,58 +239,74 @@ func _ingredienti(testo: String) -> void:
 	add_child(box)
 
 
+## Una riga sola: il tempo grande, Avvia/Pausa e, se è partito, Azzera
 func _riquadro_timer(secondi: int) -> void:
-	_timer = TimerCucina.new(secondi)
+	_timer = Ricettario.timer.timer(_slug, _passo, secondi)
 	var box := Pezzi.riquadro(&"Festa")
-	var col := Pezzi.colonna(box)
+	var riga := HBoxContainer.new()
+	riga.add_theme_constant_override(&"separation", 10)
+	riga.add_child(Pezzi.figura(&"orologio", 22.0))
 	_tempo = Pezzi.testo("", &"Numero")
-	_tempo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(Pezzi.testo("Timer di " + Formati.secondi(secondi), &"Muto"))
-	col.add_child(_tempo)
-	_tasto_timer = Pezzi.bottone("Avvia", func() -> void:
-		_timer.tocco()
-		if _timer.stato == &"corre":
-			Sveglia.metti(_timer.resta(), "Tempo! " + str(_ricetta.titolo))
-		else:
-			Sveglia.togli()
-		_mostra_timer(), &"Velato", &"orologio")
-	_azzera = Pezzi.bottone("Azzera", func() -> void:
-		_timer.azzera()
-		Sveglia.togli()
-		_mostra_timer())
-	col.add_child(Pezzi.riga([_tasto_timer, _azzera]))
+	_tempo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_tempo.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_tempo.tooltip_text = "Timer di " + Formati.secondi(secondi)
+	riga.add_child(_tempo)
+	var t := _timer
+	var passo := _passo
+	_tasto_timer = Pezzi.bottone("Avvia", func() -> void: Ricettario.timer.tocco(_slug, passo, t), &"Pieno")
+	_azzera = Pezzi.bottone_icona(&"ricarica", "Azzera il timer", func() -> void: Ricettario.timer.azzera(_slug, passo, t), &"Velato")
+	riga.add_child(_tasto_timer)
+	riga.add_child(_azzera)
+	Pezzi.colonna(box).add_child(riga)
 	add_child(box)
-	_mostra_timer()
 
 
+## Aggiorna il timer di questo passo e i richiami degli altri (chiamata quando cambiano)
 func _mostra_timer() -> void:
-	_tempo.text = "Tempo!" if _timer.stato == &"finito" else Formati.orologio(_timer.resta())
-	_tasto_timer.text = _timer.etichetta()
-	_tasto_timer.accessibility_name = "%s. %s" % [_timer.etichetta(), _timer.descrizione()]
-	_azzera.visible = _timer.stato != &"ferma"
-	set_process(_timer.stato == &"corre")
+	if _ricetta.is_empty():
+		return
+	if _timer and is_instance_valid(_tempo):
+		_tasto_timer.text = _timer.etichetta()
+		_tasto_timer.accessibility_name = "%s. %s" % [_timer.etichetta(), _timer.descrizione()]
+		_azzera.visible = _timer.stato != &"ferma"
+	_richiami()
+	_scrivi_tempi()
+	set_process(Ricettario.timer.di(_slug).any(func(v: Dictionary) -> bool: return v.t.stato == &"corre"))
+
+
+## I timer degli altri passi: «Passo 2 · 4:32», toccato riporta lì
+func _richiami() -> void:
+	if not is_instance_valid(_altri):
+		return
+	for f in _altri.get_children():
+		_altri.remove_child(f)
+		f.queue_free()
+	_altri_tasti.clear()
+	for v: Dictionary in Ricettario.timer.di(_slug):
+		if v.passo == _passo:
+			continue
+		var n: int = v.passo
+		var b := Pezzi.bottone("", func() -> void: vai_al_passo(n), &"Velato", &"orologio")
+		_altri.add_child(b)
+		_altri_tasti[n] = [b, v.t]
+	_altri.visible = not _altri_tasti.is_empty()
+
+
+func _scrivi_tempi() -> void:
+	if _timer and is_instance_valid(_tempo):
+		var testo := "Tempo!" if _timer.stato == &"finito" else Formati.orologio(_timer.resta())
+		if testo != _tempo.text:
+			_tempo.text = testo
+	for n: int in _altri_tasti:
+		var t: TimerCucina = _altri_tasti[n][1]
+		var testo := "Passo %d · %s" % [n + 1, "Tempo!" if t.stato == &"finito" else Formati.orologio(t.resta())]
+		var b: Button = _altri_tasti[n][0]
+		if testo != b.text:
+			b.text = testo
 
 
 func _process(_delta: float) -> void:
-	if not _timer or _timer.stato != &"corre":
-		set_process(false)
-		return
-	if _timer.scaduto():
-		_suona()
-	if _timer.stato == &"finito":
-		_mostra_timer()
-		return
-	var testo := Formati.orologio(_timer.resta())
-	if testo != _tempo.text:
-		_tempo.text = testo
-
-
-func _suona() -> void:
-	Suoni.effetto(&"timer")
-	Ponte.vibra(900)
-	Ponte.annuncia("Tempo!", true)
-	Eventi.timer_finito.emit(_slug)
-	ViaRicette.nonna_dice(ViaRicette.frase("timer"), {"stato": &"Spiegazione"})
+	_scrivi_tempi()
 
 
 func _naviga(ultimo: bool) -> void:
@@ -278,7 +324,13 @@ func _naviga(ultimo: bool) -> void:
 		_mani_tasto.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		riga.add_child(_mani_tasto)
 	riga.add_child(dopo)
-	_fissa(riga)
+	var piede := VBoxContainer.new()
+	piede.add_theme_constant_override(&"separation", 6)
+	_altri = Pezzi.riga()
+	_altri_tasti = {}
+	piede.add_child(_altri)
+	piede.add_child(riga)
+	_fissa(piede)
 
 
 ## Indietro e Avanti restano sempre in vista, anche col pannello ridotto
@@ -310,6 +362,11 @@ func avanti() -> void:
 	ViaRicette.apri(&"fine", _slug)
 
 
+func vai_al_passo(n: int) -> void:
+	_passo = clampi(n, 0, (_ricetta.passi as Array).size() - 1)
+	_cambiato.call_deferred()  # il tasto toccato sta nel piede che si ridisegna
+
+
 func _cambiato() -> void:
 	_disegna()
 	var s := ViaRicette.scorrimento(self)
@@ -325,7 +382,16 @@ func _fammi_vedere() -> void:
 			Gioco.nonna.rifai()  # è già lì: ripete il gesto da capo
 		else:
 			Gioco.nonna.vai_a(luogo, StringName(str(p.get("azione", ""))))
+		_con_lena()
 	ViaRicette.nonna_dice(ViaRicette.frase("aiuto"), {"stato": &"Spiegazione"})
+
+
+## Come nel gioco di prima: rifà il gesto a mani più leste, con uno sbuffo di farina dalle dita
+func _con_lena() -> void:
+	if Gioco.nonna.has_method(&"sprona"):
+		Gioco.nonna.call(&"sprona")
+	if Gioco.nonna.visible:
+		Eventi.gesto.emit(&"farina", Gioco.nonna.mano_destra())
 
 
 func _esci() -> void:

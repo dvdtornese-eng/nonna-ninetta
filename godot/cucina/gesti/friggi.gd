@@ -1,10 +1,13 @@
 extends GestoMani
 ## Friggere: si calano i pezzi nell'olio e si girano con la schiumarola finché sono dorati.
 
-const PEZZI := 7
 const R := 0.15
-const COLORI := [Color("f1e3bd"), Color("e0ac4e"), Color("b9741f")]  ## crudo, girato una volta, dorato
+## tinte sopra il colore del cibo: crudo (chiaro), girato una volta, dorato
+const COLORI := [Color(1.12, 1.14, 1.22), Color(1.02, 0.98, 0.9), Color(0.82, 0.68, 0.5)]
 
+var PEZZI := 7
+var quale: StringName = &"pittula"
+var _forma := Vector3.ONE
 var _mm: MultiMesh
 var _schiumarola := Node3D.new()
 var _bolle: CPUParticles3D
@@ -24,30 +27,29 @@ func prepara() -> void:
 	var ferro := Forme.materiale(Color("2e2a28"), 0.4, 0.75)
 	Forme.pezzo(self, Forme.tornio([Vector2(0.001, -0.008), Vector2(R * 0.9, -0.006), Vector2(R * 1.1, 0.06), Vector2(R * 1.14, 0.07), Vector2(R * 1.06, 0.068), Vector2(R * 0.92, 0.012), Vector2(0.001, 0.01)], 44), ferro)
 	Forme.pezzo(self, Forme.lastra(0.14, 0.032, 0.018, 0.012), Forme.legno(false), Vector3(R * 1.55, 0.062, 0))
-	var olio := Forme.materiale(Color("b98a14"), 0.08, 0.2)
+	# olio ambrato e lustro nel ferro nero
+	var olio := Forme.materiale(Color(0.7, 0.56, 0.08, 0.9), 0.05, 0.1)
+	olio.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	Forme.pezzo(self, Forme.tornio([Vector2(R * 1.0, 0.038), Vector2(R * 0.5, 0.039), Vector2(0.001, 0.039)], 40), olio)
-	var forma := [Vector3(1.0, 0.75, 0.9), 0.008]
-	var mezzaluna := ha_parola(["panzerott", "calzon", "raviol"])
-	if mezzaluna:
-		forma = [Vector3(1.45, 0.55, 0.8), 0.003]
-	elif ha_parola(["melanzan", "zucchin", "patat", "fett"]):
-		forma = [Vector3(1.25, 0.35, 1.1), 0.002]
-	_mm = MultiMesh.new()
-	_mm.transform_format = MultiMesh.TRANSFORM_3D
-	_mm.use_colors = true
-	_mm.mesh = Forme.grumi(Forme.tornio(Forme.sagoma_palla(0.03, 0.024, 10), 22), forma[1])
-	_mm.instance_count = PEZZI
-	_mm.visible_instance_count = 0
-	var m := Forme.materiale(Color.WHITE, 0.45)
-	m.vertex_color_use_as_albedo = true
-	var tutti := MultiMeshInstance3D.new()
-	tutti.multimesh = _mm
-	tutti.material_override = m
-	tutti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tutti.custom_aabb = AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.15, 0.4))
-	tutti.set_meta(&"forma", forma[0])
+	# che cosa si frigge lo dicono le parole del passo
+	quale = cibo([&"patata", &"tria", &"pittula", &"melanzana", &"zucchina", &"peperone", &"carne"], &"pittula")
+	if ha_parola(["panzerott", "calzon", "raviol"]):
+		quale = &"pittula"
+		_forma = Vector3(1.45, 0.55, 0.8)
+	elif ha_parola(["melanzan", "zucchin", "fett"]) and quale != &"patata":
+		_forma = Vector3(1.25, 0.35, 1.1)
+		quale = &"pittula"
+	elif quale == &"tria":
+		_forma = Vector3(0.85, 1.9, 1.45)  # le striscioline si devono vedere nell'olio
+		PEZZI = 10
+	elif quale == &"patata":
+		_forma = Vector3.ONE * 1.15
+		PEZZI = 9
+	_quanti()
+	var tutti := Cibo.mucchio(self, quale, PEZZI)
 	tutti.name = "Pezzi"
-	add_child(tutti)
+	_mm = tutti.multimesh
+	_mm.visible_instance_count = 0
 	_giri.resize(PEZZI)
 	_salto.resize(PEZZI)
 	add_child(_schiumarola)
@@ -67,12 +69,17 @@ func prepara() -> void:
 	_bolle.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 
 
+## Il cucchiaio (cucchiaio.gd) ne vuole un numero suo
+func _quanti() -> void:
+	pass
+
+
 func _cala(p: Vector3) -> void:
 	var q := Vector3(p.x, 0.045, p.z)
 	if _posti.size() >= PEZZI or Vector2(q.x, q.z).length() > R * 0.85:
 		return
 	for altro in _posti:
-		if altro.distance_to(q) < 0.062:
+		if altro.distance_to(q) < (0.062 if PEZZI <= 7 else 0.048):
 			return
 	var i := _posti.size()
 	_posti.append(q)
@@ -83,7 +90,7 @@ func _cala(p: Vector3) -> void:
 	_punti_bolle()
 	vibra(15)
 	fatto = 0.3 * _posti.size() / PEZZI
-	if _posti.size() == PEZZI:
+	if _posti.size() == PEZZI and fatto < 1.0:
 		istruzione = "Ora girali: passaci sopra con la schiumarola, due volte"
 
 
@@ -99,8 +106,7 @@ func _punti_bolle() -> void:
 
 func _metti(i: int) -> void:
 	var u := clampf(_salto[i] / 0.35, 0.0, 1.0)
-	var forma: Vector3 = get_node("Pezzi").get_meta(&"forma")
-	var base := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, (_giri[i] - u) * PI) * Basis.IDENTITY.scaled(forma)
+	var base := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, (_giri[i] - u) * PI) * Basis.IDENTITY.scaled(_forma)
 	_mm.set_instance_transform(i, Transform3D(base, _posti[i] + Vector3(0, sin(u * PI) * 0.045, 0)))
 
 
