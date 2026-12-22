@@ -88,6 +88,19 @@ static func zitta() -> void:
 		_js.zitta()
 
 
+## Tacca e barra del telefono in punti dell'interfaccia: sinistra, sopra, destra, sotto (come Misure.sicuri)
+static func margini() -> Vector4:
+	if _ponte() == null:
+		return Vector4.ZERO
+	var m := str(_js.margini()).split_floats(",")
+	return Vector4(m[3], m[0], m[1], m[2]) if m.size() == 4 else Vector4.ZERO
+
+
+static func ricarica() -> void:
+	if _ponte():
+		_js.ricarica()
+
+
 ## La schermata d'attesa della pagina: quota 0…1; 1 la toglie
 static func attesa(quota: float, testo: String = "") -> void:
 	if _ponte():

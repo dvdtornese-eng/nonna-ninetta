@@ -205,6 +205,10 @@ func passo(dt: float) -> void:
 		_posa_macchie()
 
 
+func _enter_tree() -> void:
+	add_to_group(&"animali")
+
+
 ## Il tocco di chi gioca, in punti dell'interfaccia: true se c'era un animale
 func tocca(pos_schermo: Vector2) -> bool:
 	var cam := get_viewport().get_camera_3d()

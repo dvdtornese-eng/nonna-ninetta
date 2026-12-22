@@ -52,7 +52,7 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	near = 0.08
-	far = 1400.0
+	far = 3000.0  # il mare arriva a 2.600 m
 	current = true
 	_pos = position
 	Eventi.mondo_pronto.connect(_entra)
@@ -336,6 +336,8 @@ func _su(dito: int, dove: Vector2, annullato: bool) -> void:
 		Gioco.nonna.guarda_chi_gioca(4.0)
 		Eventi.nonna_toccata.emit()
 		Gioco.nonna.tocco()
+	else:
+		get_tree().call_group(&"animali", &"tocca", dove)
 
 
 ## Il punto dello schermo cade sulla nonna? Capsula dai fianchi alla testa, portata sullo schermo (i raggi di Godot

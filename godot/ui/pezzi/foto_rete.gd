@@ -42,7 +42,8 @@ func _scarica() -> void:
 	http.use_threads = false
 	http.timeout = 20.0
 	add_child(http)
-	if http.request(indirizzo) != OK:
+	var cookie := Avvio.parametro("cookie")  # solo nelle prove native: sul web lo manda il browser
+	if http.request(indirizzo, PackedStringArray(["Cookie: " + cookie]) if cookie != "" else PackedStringArray()) != OK:
 		http.queue_free()
 		return
 	var r: Array = await http.request_completed
