@@ -8,8 +8,8 @@
   gocce dai cornicioni, polvere al sole, foglie d'autunno.
 - `leggera`: quantità ridotte. `calmo`: tutto fermo e spento.
 - `tessiture/atlante.png` si rifà con `strumenti/tessiture.py`.
-- Punti scritti a mano in `effetti.gd`: comignoli, bordi dei cornicioni, chiome, pentola, brace, forno: se le case o
-  l'arredo cambiano vanno aggiornati.
+- Brace, pentola e forno si leggono dalla casa (`Casa.attiva.punto`). Scritti a mano in `effetti.gd`: comignoli, bordi
+  dei cornicioni, chiome: se le case o gli alberi cambiano vanno aggiornati.
 
 Prova: `SCENA=res://effetti/prova_effetti.tscn animali/prova.sh 640x400 '[…]'`.
 

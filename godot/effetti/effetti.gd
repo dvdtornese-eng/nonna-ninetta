@@ -11,9 +11,9 @@ const COMIGNOLI := [[Vector3(9.2, 9.68, -35.2), 1.0], [Vector3(20.6, 9.38, -37.4
 ## cornicioni e cime dei muri sul lato sud: x iniziale, x finale, quota, z
 const CORNICI := [[-10.0, -5.6, 6.45, -9.98], [-5.4, -0.8, 6.45, -9.58], [3.0, 7.4, 3.05, -7.4], [9.2, 14.8, 5.95, -7.36], [17.8, 20.4, 3.05, -7.4], [22.0, 25.6, 7.05, -3.13]]
 ## chiome che perdono foglie d'autunno: x, z, quota della chioma, raggio
-const CHIOME := [[3.6, 9.5, 2.3, 1.3], [3.9, 15.0, 2.4, 1.3], [3.5, 20.5, 2.2, 1.2], [12.6, 9.0, 2.4, 1.3], [12.8, 17.0, 2.0, 1.1], [-1.6, 29.1, 2.3, 1.3], [12.6, 28.5, 2.2, 1.3], [17.7, 6.0, 2.4, 1.4], [-14.0, 29.5, 2.2, 1.2], [-8.0, 6.5, 1.0, 1.6], [-16.0, 6.5, 1.0, 1.6]]
+const CHIOME := [[3.6, 9.5, 2.3, 1.3], [3.9, 15.0, 2.4, 1.3], [3.5, 20.5, 2.2, 1.2], [12.6, 9.0, 2.4, 1.3], [12.8, 17.0, 2.0, 1.1], [-1.6, 29.1, 2.3, 1.3], [12.6, 28.5, 2.2, 1.3], [21.0, 29.0, 2.0, 1.1], [17.7, 6.0, 2.4, 1.4], [-14.0, 29.5, 2.2, 1.2], [-8.0, 6.5, 1.0, 1.6], [-16.0, 6.5, 1.0, 1.6]]
 const AIA := AABB(Vector3(-4.0, 0.2, -8.0), Vector3(18.0, 2.8, 13.0))
-## punti di casa, in coordinate della stanza
+## punti di casa, in coordinate della stanza: valgono finché non c'è la casa; poi si leggono dal suo modello (`_allinea_casa`)
 const PENTOLA := Vector3(0.1, 0.8, -2.25)
 const BRACE := Vector3(0.09, 0.53, -2.25)
 const FORNO := Vector3(-2.27, 1.02, -1.19)
@@ -28,6 +28,8 @@ var _q := 1.0  ## quantità: 1 piena, 0,5 leggera
 var _calmo := false
 var _in_casa := false
 var _getti: Array[Getto] = []
+var _brace := BRACE
+var _allineata := false
 var _acc_brace := 0.0
 var _acc_scintille := 0.0
 var _controllo := 0.0
@@ -116,6 +118,22 @@ func _aggiorna() -> void:
 	_luci()
 
 
+## La brace, la pentola sopra e la bocca del forno dove le ha davvero il modello della casa
+func _allinea_casa() -> void:
+	var casa := Casa.attiva
+	if _allineata or casa == null or not casa.is_inside_tree():
+		return
+	var brace := casa.to_local(casa.punto(&"brace_cima"))
+	var bocca := casa.to_local(casa.punto(&"TOCCO_forno_bocca"))
+	# un segno che manca nel modello torna l'origine della stanza: allora restano le misure di riserva
+	if brace.length() > 0.1:
+		_brace = brace
+		_vapore.position = brace + Vector3(0.0, 0.27, 0.0) - PENTOLA
+	if bocca.length() > 0.1:
+		_forno.position = bocca + Vector3(0.0, 0.07, 0.0) - FORNO
+	_allineata = true
+
+
 ## La luce che tinge fumo e particelle: segue l'ora (e un po' il cielo coperto)
 func _luci() -> void:
 	var c := Color(0.2, 0.25, 0.4).lerp(Color(1.0, 0.97, 0.92), Ambiente.giorno_k)
@@ -135,6 +153,7 @@ func _process(delta: float) -> void:
 	if _controllo <= 0.0:
 		_controllo = 0.4
 		_aggiorna()
+		_allinea_casa()
 	if _calmo:
 		return
 	for g in _getti:
@@ -152,7 +171,7 @@ func _process(delta: float) -> void:
 
 ## Le scintille e le braci che salgono dal focolare, a colpetti
 func _focolare(dt: float) -> void:
-	var p := _dentro.position + BRACE
+	var p := _dentro.position + _brace
 	_acc_brace += dt * 3.0 * _q
 	while _acc_brace >= 1.0:
 		_acc_brace -= 1.0
@@ -345,8 +364,8 @@ func _crea_continui() -> void:
 		var n := int(26 * float(c[1]) * _q)
 		for i in n:
 			bocche.append([c[0], Color((i + r.randf() * 0.5) / n, r.randf(), c[1])])
-	_camini = _nuvola(_fuori, "fumo", bocche.size(), {"vita": 9.0, "salita": 4.2, "deriva": 6.5, "misura": Vector2(0.35, 2.3),
-		"colore": Color(0.55, 0.51, 0.49), "colore_fine": Color(0.86, 0.85, 0.85), "alfa": 0.5, "agita": 0.45},
+	_camini = _nuvola(_fuori, "fumo", bocche.size(), {"vita": 9.0, "salita": 4.2, "deriva": 5.5, "misura": Vector2(0.45, 3.1),
+		"colore": Color(0.74, 0.71, 0.69), "colore_fine": Color(0.92, 0.91, 0.9), "alfa": 0.26, "agita": 0.75},
 		func(i: int) -> Array: return [bocche[i][0], bocche[i][1]])
 	_camini.custom_aabb = AABB(Vector3(2, 8, -46), Vector3(28, 12, 18))
 
@@ -361,7 +380,7 @@ func _crea_continui() -> void:
 
 	_pioggia = _nuvola(_fuori, "pioggia", int(1100 * _q), {}, func(_i: int) -> Array: return [Vector3.ZERO, a_caso.call()])
 	_pioggia.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
-	_schizzi = _nuvola(_fuori, "schizzi", int(220 * _q), {"quote": _tessitura_quote(), "plastico": Vector4(Quote.PLASTICO.position.x, Quote.PLASTICO.position.y, Quote.PLASTICO.size.x, Quote.PLASTICO.size.y)},
+	_schizzi = _nuvola(_fuori, "schizzi", int(300 * _q), {"quote": _tessitura_quote(), "plastico": Vector4(Quote.PLASTICO.position.x, Quote.PLASTICO.position.y, Quote.PLASTICO.size.x, Quote.PLASTICO.size.y)},
 		func(_i: int) -> Array: return [Vector3.ZERO, a_caso.call()])
 	_schizzi.custom_aabb = _pioggia.custom_aabb
 
