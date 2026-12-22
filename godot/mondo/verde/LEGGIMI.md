@@ -7,6 +7,7 @@
 | `verde.gd` | montaggio, stagioni, pioggia, vento calmo (`Preferenze.calmo()`) |
 | `alberi.gd` | ulivi: maglia intera → leggera → impostore; fichi d'India: maglia intera → semplificata (niente impostore); ombre a macchia |
 | `piante_basse.gd` | gerani, pomodori coi pali, zucchine col fiore (maglie costruite in codice) |
+| `spogli.gd` | d'inverno: viti ad alberello pugliese (in tutte le stagioni, sotto le foglie) e chioma di rametti nudi su fico, mandorlo, melograno (casella 2ª colonna, 4ª riga di `foglie.webp`); corteccia chiara `CORTECCIA_CHIARA` in `verde.gd`, stessa chiamata per tutti i tronchi |
 | `erba.gd`, `suolo_verde.gd` | fili d'erba veri entro 12 m (7,5 in leggera, 2 MultiMesh rifatti quando la camera si muove), cartelli oltre; papaveri e margherite a chiazze; dove: miscela e sentieri del suolo del reparto terra |
 | `campagna.gd`, `pezzi_campagna.gd` | dove stanno uliveti, erba, muretti e filari lontani; le loro maglie |
 | `geometrie.gd` | unire maglie (con normali morbide), alleggerirle, togliere le carte isolate, MultiMesh |

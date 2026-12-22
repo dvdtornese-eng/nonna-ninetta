@@ -210,7 +210,35 @@ def foglie():
     for k in range(5):
         c.rametto(rg.uniform(150, 360), 505, rg.uniform(280, 420), (76, 92, 52), 40, 13, coppie=10, rami=3, apertura=1.1, nervi=0)
     c.chiudi()
+    rametti(big, 1, 3)
     salva(big, "foglie.webp", (1024, 1024))
+
+
+def rametti(big, col, riga):
+    """la casella dell'erba secca (che non usa più nessuno) diventa un ventaglio di rametti nudi, grigio-bruni
+    chiari: è la chioma d'inverno di mandorlo, melograno e fico. Ha il suo caso: le altre caselle non cambiano."""
+    caso = np.random.default_rng(5)
+    big.paste((0, 0, 0, 0), (col * S, riga * S, (col + 1) * S, (riga + 1) * S))
+    c = Cella(big, col, riga)
+
+    def ramo(x, y, a, lungo, largo, liv):
+        punti = [(x, y)]
+        for i in range(4):
+            a += caso.normal(0, 0.2)
+            x += math.sin(a) * lungo / 4
+            y -= math.cos(a) * lungo / 4
+            punti.append((x, y))
+        k = 1 + caso.uniform(-0.12, 0.16)
+        colore = (int(146 * k), int(132 * k), int(116 * k), 255)
+        for i in range(4):
+            c.linea(punti[i:i + 2], colore, largo * (1 - i * 0.14))
+        if liv > 0:
+            for i, lato in ((1, -1), (2, 1), (3, -1), (4, 1), (4, -0.2)):
+                ramo(*punti[i], a + lato * caso.uniform(0.5, 1.0), lungo * caso.uniform(0.5, 0.7), largo * 0.62, liv - 1)
+
+    for x, a, lungo in ((256, 0.0, 230), (250, -0.75, 190), (262, 0.75, 190)):
+        ramo(x, 505, a, lungo, 17, 2)
+    c.chiudi()
 
 
 def geranio(c):
