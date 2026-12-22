@@ -34,3 +34,7 @@ Piena 1024×640: 46-131 mila triangoli, 15-37 chiamate. Leggera 390×844: 43-64 
 
 ## Manca
 Prova nel browser (WebGL2) e su telefono vero.
+
+## Terzo giro
+Calce senza scrostature sopra 1,5 m (sembravano adesivi), terrazzi puliti e caldi; lastre calde e campi d'inverno
+rosso-bruni con un velo di seminato verde (prima tutto virava al grigio-blu).

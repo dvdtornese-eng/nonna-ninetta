@@ -14,6 +14,7 @@ uniform float notte = 0.0;
 uniform float copertura = 0.3;
 uniform float pioggia = 0.0;
 uniform vec2 deriva = vec2(0.0);
+uniform float squarcio = 0.0;  // buchi di sereno nella coltre del maltempo
 
 global uniform float tempo_mondo;
 
@@ -72,8 +73,17 @@ void sky() {
 			nc += vec3(0.25, 0.3, 0.42) * pow(m, 20.0) * notte * (1.0 - velatura);
 			// col brutto tempo la coltre ha chiazze più scure
 			nc *= 1.0 - pioggia * 0.35 * smoothstep(0.35, 0.75, texture(rumore, q * 0.06 + 0.5).r);
-			nubi = vec4(nc, cop * mix(0.92, 1.0, velatura));
+			// squarci: la coltre si apre a chiazze larghe, con gli orli accesi
+			float buco = squarcio * smoothstep(0.5, 0.68, texture(rumore, q * 0.045 + 0.19).r + (n - 0.5) * 0.35);
+			float orlo_buco = buco * (1.0 - buco) * 4.0;
+			nc += sole_colore * orlo_buco * sole_vis * 0.22;
+			cop *= 1.0 - buco * 0.92;
+			nubi = vec4(nc, cop * mix(0.92, 1.0, velatura * (1.0 - buco)));
 		}
+	}
+
+	if (squarcio > 0.0 && sole_vis > 0.0 && d.y > 0.05) {
+		c = mix(c, vec3(0.16, 0.34, 0.62), squarcio * sole_vis * 0.55 * smoothstep(0.05, 0.3, d.y) * (1.0 - nubi.a));
 	}
 
 	if (AT_CUBEMAP_PASS) {

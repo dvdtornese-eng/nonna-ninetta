@@ -62,6 +62,8 @@ static func calcola() -> Dictionary:
 static func _tempo_e_stagione(d: Dictionary) -> void:
 	var velo: float = VELATURA.get(Ambiente.tempo, 0.0)
 	d.velatura = velo
+	# quanto la coltre si apre: solo col cielo coperto, di più d'inverno
+	d.squarcio = 0.0 if velo <= 0.0 else (0.9 if Ambiente.stagione == &"inverno" else 0.4)
 	d.copertura = COPERTURA.get(Ambiente.tempo, 0.3)
 	# inverno più limpido e freddo, estate un filo di foschia calda all'orizzonte
 	var tinta: Color = {&"inverno": Color(0.88, 0.95, 1.08), &"estate": Color(1.08, 1.01, 0.88), &"autunno": Color(1.1, 0.97, 0.84), &"primavera": Color(0.97, 1.02, 1.0)}.get(Ambiente.stagione, Color.WHITE)
@@ -80,5 +82,11 @@ static func _tempo_e_stagione(d: Dictionary) -> void:
 		if nome == "zenit":
 			grigio = grigio.lerp(d.orizzonte, 0.3 * sole_alto)
 		d[nome] = c.lerp(grigio * (1.0 - 0.18 * velo), velo)
-	d.energia *= 1.0 - 0.68 * velo
+	# d'inverno il maltempo lascia passare squarci: più luce e un orizzonte chiaro e caldo, non una coperta grigia
+	var inverno := Ambiente.stagione == &"inverno"
+	d.energia *= 1.0 - (0.5 if inverno else 0.68) * velo
+	if inverno:
+		var lama := velo * sole_alto
+		d.orizzonte_sole = (d.orizzonte_sole as Color).lerp(Color("f2dcb8"), 0.5 * lama)
+		d.luce = (d.luce as Color).lerp(Color("ffe6c0"), 0.6 * lama)
 	d.ambiente *= 1.0 + 0.2 * velo

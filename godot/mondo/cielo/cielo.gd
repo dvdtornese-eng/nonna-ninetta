@@ -44,7 +44,7 @@ func _process(delta: float) -> void:
 
 
 func _aggiorna_cielo(t: Dictionary) -> void:
-	for nome: String in ["zenit", "orizzonte", "orizzonte_sole", "antisole", "nube_luce", "nube_ombra", "sole_dir", "luna_dir", "sole_vis", "notte", "copertura", "velatura"]:
+	for nome: String in ["zenit", "orizzonte", "orizzonte_sole", "antisole", "nube_luce", "nube_ombra", "sole_dir", "luna_dir", "sole_vis", "notte", "copertura", "velatura", "squarcio"]:
 		_cielo.set_shader_parameter(nome, t[nome])
 	# il disco e l'alone hanno il colore del sole, anche quando la luce accesa è la luna
 	var basso := smoothstep(0.0, 0.35, Ambiente.alto)
