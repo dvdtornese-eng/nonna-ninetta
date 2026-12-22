@@ -96,6 +96,11 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 			p["speculare"] = 0.25
 		"maioliche":
 			p["ruvido"] = 0.18
+		"Baked.001":
+			# la botte con gli agrumi nella penombra era una massa scura: la sua tessitura le fa da luce tenue
+			p["emis_tex"] = v.albedo_texture
+			p["emis_col"] = Color(1.0, 0.76, 0.52)
+			p["emis_k"] = 0.2
 		"interni_cotto":
 			# cibi e oggetti ricotti in un atlante solo: un filo di luce propria, che in cantina e di sera non diventino macchie scure
 			p["emis_tex"] = v.albedo_texture

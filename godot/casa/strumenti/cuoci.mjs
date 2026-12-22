@@ -21,7 +21,7 @@ const PYTHON = process.env.BPY || '/home/claude/venv-bpy/v/bin/python';
 
 // scansioni: nome del nodo -> [triangoli, casella nell'atlante 1024 (x, y, lato)]
 const SCANSIONI = {
-  botte_agrumi_rifatto: [11000, 0, 0, 512], ciotola_rifatto: [4000, 512, 0, 256], 'piatto_spaghetti-carbonara_rifatto': [2200, 768, 0, 256],
+  'piatto_spaghetti-carbonara_rifatto': [2200, 768, 0, 256],
   panino_tonno_rifatto: [2600, 512, 256, 256], panino_pesto_rifatto: [2200, 768, 256, 256], 'piatto_zuppa-di-pesce_rifatto': [2000, 0, 512, 256],
   'piatto_pizza-margherita_rifatto': [1400, 256, 512, 256], vaso_fiori_rifatto: [2600, 512, 512, 256], ramo_ulivo_rifatto: [2000, 768, 512, 256],
   formaggio_rifatto: [1100, 0, 768, 256], prosciutto_rifatto: [1100, 256, 768, 256], 'ricordo_piazza-vizinada_rifatto': [1400, 512, 768, 256],
@@ -30,6 +30,8 @@ const SCANSIONI = {
 };
 // arredi con UV buone: nodo -> triangoli (chi non è qui resta com'è)
 const ARREDI = {
+  // scansione che ricotta perdeva la forma: tiene UV e tessitura sue
+  ciotola_rifatto: 7000,
   wine_barrel_01: 1800, 'wine_barrel_01.001': 1800, wine_bottles_01_alsace: 800, wine_bottles_01_bordeaux: 800,
   wine_bottles_01_burgundy: 800, wine_bottles_01_champagne: 800, wicker_basket_01: 1400, wicker_basket_02_base: 1100,
   wicker_basket_02_lid: 1000, jug_01: 1700, ceramic_pot: 1700, brass_pot_01: 1600, folding_wooden_stool: 1500,
@@ -68,9 +70,12 @@ for (const [nome, k] of [['interni', 1], ['interni-leggera', 0.65]]) {
         const f = fs.readdirSync(d).find((x) => /unpacked_rgba_BC7_RGBA_0_0000\.png$/.test(x));
         fs.copyFileSync(path.join(d, f), png);
       } else await sharp(`modelli/tex/${tex}`).png().toFile(png);
-      // la botte è a foglie e frutti: rifatta a voxel diventava un sasso
-      oggetti[suo] = { voxel: chiave !== 'botte_agrumi_rifatto', nome: chiave, meta: Math.round(meta * k), cella: lato, colore: png, uscita: path.join(tmp, `${nome}-${suo}.png`) };
-    } else if (ARREDI[chiave]) oggetti[suo] = { nome: chiave, meta: Math.round(ARREDI[chiave] * k) };
+      oggetti[suo] = { nome: chiave, meta: Math.round(meta * k), cella: lato, colore: png, uscita: path.join(tmp, `${nome}-${suo}.png`) };
+    } else if (ARREDI[chiave]) {
+      oggetti[suo] = { nome: chiave, meta: Math.round(ARREDI[chiave] * k), salda: chiave.endsWith('_rifatto') };
+      // senza rilievo e ruvidezza: pesano più del colore e in penombra non si vedono
+      if (chiave.endsWith('_rifatto')) for (const q of n.getMesh().listPrimitives()) Object.assign(info.materiali[q.getMaterial().getName()], { normali: null, orm: null, ruvido: 0.75 });
+    }
   }
   const lavoro = path.join(tmp, nome + '.json'), uscita = path.join(tmp, nome + '-maglie.json');
   fs.writeFileSync(lavoro, JSON.stringify({ glb: path.resolve(glb), oggetti, uscita }));
@@ -103,6 +108,8 @@ for (const [nome, k] of [['interni', 1], ['interni-leggera', 0.65]]) {
     nuovi.forEach((q) => mesh.addPrimitive(q));
     if (cella) caselle.push({ input: await sharp(oggetti[suo].uscita).resize(cella[3], cella[3]).toBuffer(), left: cella[1], top: cella[2] });
   }
+  // la botte degli agrumi resta intera (ridotta, il fusto si sfaccettava): si toglie solo il peso di rilievo e ruvidezza
+  Object.assign(info.materiali['Baked.001'], { normali: null, orm: null, ruvido: 0.75 });
   // il guscio: stesse UV e colori, meno triangoli sulle superfici piane
   const casa = doc.getRoot().listNodes().find((n) => n.getName() === 'casa' && n.getMesh());
   for (const q of casa.getMesh().listPrimitives()) {

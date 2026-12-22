@@ -95,6 +95,9 @@ for o in [o for o in scena.objects if o.type == "MESH"]:
     nomi = [m.name for m in o.data.materials]
     prima = triangoli(o)
     if "cella" not in spec:
+        if spec.get("salda"):
+            # saldati i vertici doppi (le UV restano per angolo), la riduzione non apre crepe lungo le cuciture
+            salda(o, max(o.dimensions) * 0.0002 / max(o.matrix_world.to_scale()))
         riduci(o, spec["meta"])
         scrivi(o, fatti, nomi)
     else:
