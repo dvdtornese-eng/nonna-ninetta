@@ -4,7 +4,7 @@
    (prove/regista.gd, ?prova=1) e raccoglie foto, tempi, byte scaricati, memoria ed errori in console.
 
    Uso: node strumenti/prova-web.mjs [--dir esporta] [--foto CARTELLA] [--vista telefono|computer|tutte] [--passi file.json]
-                                     [--breve] [--tastiera] [--qualita piena|leggera] [--densita 2] [--webkit]
+                                     [--breve] [--tastiera] [--qualita piena|leggera] [--densita 2] [--webkit] [--guasti]
    Dietro il cancello vero: --url https://…/apps/nonna-ninetta/godot/ --utente NOME (la password da NINETTA_PASSWORD)
    Link pubblico: --url http://…/p/<token>/godot/ (senza accesso; si controlla che il gioco legga soltanto)
    Playwright: quello installato, o PLAYWRIGHT=/cartella/di/node_modules/playwright. */
@@ -34,7 +34,7 @@ const CSP = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src
   + "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 const NASCOSTI = new Set(['md', 'json', 'sqlite', 'sqlite3', 'db', 'sql', 'csv', 'tsv', 'py', 'sh', 'ts', 'tsx', 'jsx', 'ini', 'toml', 'yml', 'yaml', 'env', 'log', 'bak', 'lock', 'map']);
 const TIPI = {html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', txt: 'text/plain; charset=utf-8',
-  png: 'image/png', webp: 'image/webp', woff2: 'font/woff2', wasm: 'application/wasm', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav'};
+  png: 'image/png', webp: 'image/webp', woff2: 'font/woff2', wasm: 'application/wasm', webmanifest: 'application/manifest+json', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav'};
 const BASE = '/apps/nonna-ninetta/godot/';
 const servito = {byte: 0, richieste: [], rifiutati: []};
 
@@ -222,6 +222,35 @@ async function pagine(browser, indirizzo, lanciaSenzaGl) {
   return bene;
 }
 
+/* ---- un pacco che non arriva: al suo posto l'ingresso del sito (accesso scaduto), o il gioco aggiornato nel frattempo ---- */
+async function guasti(browser, indirizzo) {
+  let bene = true;
+  for (const [caso, parola] of [['scaduto', 'scaduto'], ['nuova', 'aggiornata']]) {
+    const contesto = await browser.newContext({...VISTE.telefono, deviceScaleFactor: 1, qualita: undefined, locale: 'it-IT'});
+    const pagina = await contesto.newPage();
+    let chiesti = 0;
+    const ingresso = r => r.fulfill({status: 200, contentType: 'text/html', body: '<!doctype html><title>Entra</title>'});
+    await pagina.route('**/nonna-comune.pck*', r => { chiesti++; return ingresso(r); });
+    // la domanda «che cosa è successo?» (ponte.js) è una fetch della pagina: la navigazione resta quella vera
+    await pagina.route(u => u.pathname.endsWith('/godot/'), async r => {
+      if (r.request().resourceType() !== 'fetch') return r.continue();
+      if (caso === 'scaduto') return ingresso(r);
+      const vera = await r.fetch();
+      return r.fulfill({response: vera, body: (await vera.text()).replace(/data-v-pck="[^"]*"/, 'data-v-pck="altra"')});
+    });
+    const u = new URL(indirizzo);
+    u.searchParams.set('qualita', 'leggera');
+    await pagina.goto(u.href);
+    const visto = await pagina.waitForSelector('#striscia', {timeout: ATTESA}).then(e => e.textContent(), () => '');
+    await pagina.screenshot({path: path.join(FOTO, 'striscia-' + caso + '.png'), timeout: 0});
+    const ok = visto.includes(parola) && chiesti === 1;
+    console.log(`  ${ok ? '✓' : '✗'} pacco non arrivato, «${caso}»: avviso ${visto ? '«' + visto.slice(0, 50) + '…»' : 'assente'}, richieste ${chiesti}`);
+    bene &&= ok;
+    await contesto.close();
+  }
+  return bene;
+}
+
 /* ---- giro ---- */
 fs.mkdirSync(FOTO, {recursive: true});
 const server = arg('url') ? null : await cancello();
@@ -236,10 +265,11 @@ if (c_e('webkit')) {
 } else browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required']});
 let bene = true;
 const vista = arg('vista', 'tutte');
-for (const n of vista === 'tutte' ? (c_e('webkit') ? ['telefono'] : ['telefono', 'computer']) : [vista]) bene = (await prova(browser, n, indirizzo)) && bene;
+for (const n of c_e('guasti') ? [] : vista === 'tutte' ? (c_e('webkit') ? ['telefono'] : ['telefono', 'computer']) : [vista]) bene = (await prova(browser, n, indirizzo)) && bene;
 if (vista === 'tutte' && !c_e('breve') && !c_e('tastiera') && !c_e('webkit') && server) {
   bene = (await pagine(browser, indirizzo, () => chromium.launch({args: ['--disable-webgl', '--disable-webgl2', '--disable-3d-apis']}))) && bene;
 }
+if (c_e('guasti') || (vista === 'tutte' && !c_e('breve') && !c_e('tastiera') && !c_e('webkit') && server)) bene = (await guasti(browser, indirizzo)) && bene;
 await browser.close();
 server?.close();
 if (server && servito.rifiutati.length) console.log('  rifiutati dal cancello: ' + [...new Set(servito.rifiutati)].join(' '));
