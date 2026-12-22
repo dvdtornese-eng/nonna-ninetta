@@ -124,7 +124,7 @@ func _riprendi() -> void:
 		foto.raggio_basso = 12.0
 		foto.raggio_alto = 12.0
 		var m: Dictionary = preload("res://ui/pezzi/scheda_ricetta.gd").foto_di(r)
-		foto.imposta(Rete.gioco("ricettario.php?azione=media&id=%d&m=1" % int(m.id)) if not m.is_empty() else "", r.get("colori", []))
+		foto.imposta(Rete.gioco("ricettario.php?azione=media&id=%d&m=1" % int(m.id)) if not m.is_empty() else "", r)
 		cima.add_child(foto)
 	var testi := VBoxContainer.new()
 	testi.size_flags_horizontal = Control.SIZE_EXPAND_FILL

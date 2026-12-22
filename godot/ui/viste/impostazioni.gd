@@ -20,6 +20,8 @@ const CREDITI := [
 ]
 
 func mostra(_argomento: String) -> void:
+	if not Suoni.musica.canzone_scelta.is_connected(_canzone_nuova):
+		Suoni.musica.canzone_scelta.connect(_canzone_nuova)
 	svuota()
 	titolo = "Impostazioni"
 	add_child(Pezzi.testo("Il gioco funziona anche in silenzio. Ogni suono si accende e si regola da solo.", &"Muto"))
@@ -30,6 +32,10 @@ func mostra(_argomento: String) -> void:
 	_masseria()
 	_prima()
 	_crediti()
+
+
+func _canzone_nuova() -> void:
+	mostra("")
 
 
 func _canale(chiave: String, nome: String, nota: String) -> void:
@@ -59,7 +65,29 @@ func _canale(chiave: String, nome: String, nota: String) -> void:
 			chip.button_group = gruppo
 			brani.add_child(chip)
 		c.add_child(brani)
+		_tua_canzone(c, brani, gruppo)
 	add_child(q)
+
+
+## La canzone presa dal dispositivo: si sceglie dal file, si ripete o no; il volume è quello della musica
+func _tua_canzone(c: VBoxContainer, brani: Control, gruppo: ButtonGroup) -> void:
+	var musica := Suoni.musica
+	if not musica.tua.is_empty():
+		var chip := Pezzi.chip("La tua: " + str(musica.tua.nome).left(28), str(Suoni.canali.musica.modo) == "file", func(si: bool) -> void:
+			if si:
+				Suoni.imposta("musica", "modo", "file"))
+		chip.button_group = gruppo
+		brani.add_child(chip)
+		var riga := HBoxContainer.new()
+		var t := Pezzi.testo("Ripeti la tua canzone")
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		riga.add_child(t)
+		riga.add_child(Pezzi.interruttore("Ripeti la tua canzone", bool(Suoni.canali.musica.get("ripeti", true)), func(si: bool) -> void:
+			Suoni.imposta("musica", "ripeti", si)))
+		c.add_child(riga)
+	if OS.has_feature("web"):
+		c.add_child(Pezzi.largo(Pezzi.bottone("Una tua canzone…" if musica.tua.is_empty() else "Cambia canzone…", musica.scegli_canzone, &"Velato", &"suono")))
+		c.add_child(Pezzi.testo("Scegli un file audio: resta solo su questo dispositivo e si dimentica chiudendo il gioco.", &"Muto"))
 
 
 ## Un gruppo di scelte: una sola accesa

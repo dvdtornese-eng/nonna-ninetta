@@ -187,6 +187,8 @@ func disponi(schermo: Vector2, sicuri: Vector4) -> void:
 func metti_stato(nuovo: StringName, subito: bool = false) -> void:
 	if not nuovo in STATI:
 		return
+	if nuovo != stato and is_inside_tree():
+		Suoni.effetto(&"foglio")
 	stato = nuovo
 	Memoria.scrivi(CHIAVE_STATO, String(nuovo))
 	_applica(not subito)

@@ -26,6 +26,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	_lascia_mani()
 	Sveglia.togli()
+	Suoni.continuo(&"friggere", 0.0)
 	Gioco.in_cucina = false
 	Ricettario.passo_corrente = -1
 	Ponte.sveglio(false)
@@ -96,6 +97,7 @@ func _disegna() -> void:
 	Eventi.passo_ricetta.emit(_slug, _passo, dato)
 	if str(p.get("azione", "")) == "fry":
 		Suoni.effetto(&"sfrigolio")
+	Suoni.continuo(&"friggere", 0.35 if str(p.get("azione", "")) == "fry" else 0.0)
 	if _passo > 0 and str(p.get("nota", "")) != "":
 		ViaRicette.nonna_dice(str(p.nota), {"stato": &"Spiegazione", "perche": "passo %d" % (_passo + 1)})
 	Ponte.annuncia("Passo %d di %d. %s" % [_passo + 1, passi.size(), p.testo])

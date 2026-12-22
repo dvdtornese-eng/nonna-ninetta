@@ -1,7 +1,7 @@
 class_name FotoRete
 extends Control
 ## La foto di un piatto presa dal sito, con gli angoli tondi e il ritaglio che riempie.
-## Finché non arriva (o se non c'è) si vede il piatto disegnato con i colori della ricetta.
+## Finché non arriva (o se non c'è) si vede il piatto disegnato (disegno_piatto.gd).
 ## Si scarica solo quando è in vista; le foto già viste restano in memoria.
 
 const MASSIME := 40  ## foto tenute in memoria
@@ -9,13 +9,11 @@ static var _tenute: Dictionary = {}
 
 var indirizzo := ""
 var colori: Array = []
+var ricetta: Dictionary = {}  ## serve a scegliere che cosa disegnare
 var raggio_alto := 16.0
 var raggio_basso := 0.0
 var _foto: Texture2D
 var _chiesta := false
-var _punti := PackedVector2Array()  ## la maglia del piatto disegnato
-var _tinte := PackedColorArray()
-var _facce := PackedInt32Array()
 
 
 func _init() -> void:
@@ -23,9 +21,10 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
-func imposta(url: String, colori_piatto: Array) -> void:
+func imposta(url: String, r: Dictionary) -> void:
 	indirizzo = url
-	colori = colori_piatto
+	ricetta = r
+	colori = r.get("colori", [])
 	_foto = _tenute.get(url)
 	_chiesta = _foto != null or url == ""
 	queue_redraw()
@@ -114,56 +113,7 @@ func _draw() -> void:
 			uv.append((v - origine) / (m * k))
 		draw_polygon(bordo, PackedColorArray([Color.WHITE]), uv, _foto)
 		return
-	_piatto(bordo)
-
-
-func _colore(i: int, altrimenti: String) -> Color:
-	return Color.from_string(str(colori[i]), Color(altrimenti)) if i < colori.size() else Color(altrimenti)
-
-
-func _piatto(bordo: PackedVector2Array) -> void:
-	# tovaglia: blu di maiolica, più chiara in alto
-	var tinte := PackedColorArray()
-	for v in bordo:
-		tinte.append(Color("3d83a8").lerp(Color("245a78"), v.y / size.y))
-	draw_polygon(bordo, tinte)
-	var c := size / 2.0 + Vector2(0, size.y * 0.02)
-	var r := minf(size.x * 0.4, size.y * 0.62)
-	var schiaccia := Vector2(1.0, minf(0.62, size.y * 0.42 / r))
-	_ovale(c + Vector2(0, r * 0.07), r * 1.04, schiaccia, Color(0, 0.05, 0.1, 0.25))
-	_ovale(c, r, schiaccia, Color("f7f1e2"))
-	for i in 18:
-		var t := TAU * i / 18.0
-		_ovale(c + Vector2(cos(t), sin(t)) * r * 0.87 * schiaccia, r * 0.028, Vector2.ONE, Color("2f6f96"), 10)
-	_ovale(c, r * 0.74, schiaccia, Color("e9e0ca"))
-	_ovale(c, r * 0.68, schiaccia, _colore(0, "#d9a05b"))
-	for i in 14:
-		var g := i * 2.4
-		var d := r * (0.1 + (i % 4) * 0.14)
-		var p := c + Vector2(cos(g) * d, sin(g) * d) * schiaccia
-		var colore := _colore(1 + i % 2, "#c8402f" if i % 2 == 0 else "#4f7a3a")
-		_ovale(p + Vector2(0, 1.5), r * (0.055 + (i % 3) * 0.02), Vector2.ONE, Color(0, 0, 0, 0.18), 14)
-		_ovale(p, r * (0.055 + (i % 3) * 0.02), Vector2.ONE, colore, 14)
+	var d := DisegnoPiatto.new()
+	d.componi(size, bordo, ricetta, colori)
 	# tutto il piatto in un disegno solo: erano 50 a scheda, e in un archivio pieno pesavano più della masseria
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _facce, _punti, _tinte)
-	_punti.clear()
-	_tinte.clear()
-	_facce.clear()
-
-
-## Un ovale pieno col bordo sfumato di un punto, aggiunto alla maglia del piatto
-func _ovale(centro: Vector2, raggio: float, schiaccia: Vector2, colore: Color, lati: int = 40) -> void:
-	var primo := _punti.size()
-	var fuori := Color(colore, 0.0)
-	_punti.append(centro)
-	_tinte.append(colore)
-	for i in lati:
-		var t := TAU * i / lati
-		var verso := Vector2(cos(t), sin(t))
-		_punti.append(centro + verso * raggio * schiaccia)
-		_punti.append(centro + verso * raggio * schiaccia + verso)
-		_tinte.append(colore)
-		_tinte.append(fuori)
-		var a := primo + 1 + i * 2
-		var b := primo + 1 + ((i + 1) % lati) * 2
-		_facce.append_array([primo, a, b, a, a + 1, b, b, a + 1, b + 1])
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), d.facce, d.punti, d.tinte)

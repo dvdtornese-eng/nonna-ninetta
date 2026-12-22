@@ -10,6 +10,7 @@ const CHIAVI := ["ninetta-cache", "ninetta-locale", "ninetta"]  ## più nn-cucin
 class ReteFinta:
 	extends RicettarioRete
 	var spenta := false
+	var cadute := 0  ## quante delle prossime «tutte» non arrivano
 	var account := false
 	var richieste: Array = []
 	var dati: Dictionary = {}
@@ -18,6 +19,9 @@ class ReteFinta:
 		richieste.append([url, corpo])
 		await (Engine.get_main_loop() as SceneTree).process_frame
 		if spenta:
+			return {"rete": false, "codice": 0, "dati": null}
+		if cadute > 0 and url.contains("azione=tutte"):
+			cadute -= 1
 			return {"rete": false, "codice": 0, "dati": null}
 		if url.ends_with("sessione.php"):
 			return {"rete": true, "codice": 200, "dati": {"ok": true, "csrf": "gettone"}}
@@ -424,3 +428,35 @@ func test_archivio_con_150_ricette() -> void:
 	gut.p("150 ricette: apertura %.0f ms, fotogramma peggiore scorrendo %.0f ms, carte vive al massimo %d" % [apri, peggio, vive])
 	assert_lt(apri, 150.0, "l'archivio si apre in meno di 150 ms")
 	assert_lt(vive, 30, "esistono solo le carte in vista")
+
+
+func test_un_inciampo_solo_si_riprova_in_silenzio() -> void:
+	Ricettario._mondo_visto = true
+	Memoria.scrivi(Ricettario.CACHE, {"quando": 0, "d": dati})
+	var avvisi: Array = []
+	var ascolta := func(t: String) -> void: avvisi.append(t)
+	Eventi.avviso.connect(ascolta)
+	finta.cadute = 1
+	await Ricettario.carica()
+	assert_eq(Ricettario.rete, &"ok")
+	assert_eq(avvisi, [])
+	finta.cadute = 2
+	await Ricettario.carica()
+	assert_eq(Ricettario.rete, &"cache")
+	assert_eq(avvisi.size(), 1, "dopo due fallimenti veri l'avviso c'è")
+	Eventi.avviso.disconnect(ascolta)
+
+
+func test_durante_il_caricamento_l_avviso_aspetta() -> void:
+	Ricettario._mondo_visto = false
+	Memoria.scrivi(Ricettario.CACHE, {"quando": 0, "d": dati})
+	var avvisi: Array = []
+	var ascolta := func(t: String) -> void: avvisi.append(t)
+	Eventi.avviso.connect(ascolta)
+	finta.spenta = true
+	await Ricettario.carica()
+	assert_eq(avvisi, [], "non sopra la schermata d'attesa")
+	Eventi.mondo_pronto.emit()
+	assert_eq(avvisi.size(), 1)
+	Eventi.avviso.disconnect(ascolta)
+	Ricettario._mondo_visto = true

@@ -234,6 +234,10 @@ def main():
     scrivi("bravo_1", bravo, -8, filtro=100)
     scrivi("mestolo_1", mestolo, -10, giro=True, filtro=120)
     scrivi("versa_1", versa, -11, giro=True, filtro=150)
+    scrivi("friggere_1", friggere, -11, giro=True, filtro=800)
+    for fn, picco, quante in [(voltapagina, -16, 3), (foglio, -14, 2), (pala, -9, 2)]:
+        for v in range(quante):
+            scrivi(f"{fn.__name__}_{v + 1}", lambda: fn(v), picco)
     for suolo, picco in [("ghiaia", -8), ("terra", -9), ("erba", -11), ("foglie", -10), ("bagnato", -10), ("pietra", -9), ("cotto", -9)]:
         for v in range(3):
             scrivi(f"passo_{suolo}_{v + 1}", lambda: passo(v, suolo), picco)

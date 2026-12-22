@@ -388,3 +388,33 @@ def bravo():
         nota = modi(d, [(f, 1, 0.22), (f * 2, 0.22, 0.1), (f * 3, 0.06, 0.05)])
         metti(x, nota * curva(d, [(0, 0), (0.02, 1), (0.8, 0.8), (1, 0)]), q)
     return x
+
+
+def voltapagina(v):
+    d = 0.2                             # un foglio di quaderno girato piano
+    u = curva(d, [(0, 0), (0.35, 1), (0.65, 0.3), (1, 0)])
+    return banda(rumore(d), 1200 + 200 * v, 5000, 1) * u * (0.6 + 0.4 * lento(d, 30))
+
+
+def foglio(v):
+    d = 0.26                            # il foglio delle ricette che scivola: un soffio e un appoggio morbido
+    x = banda(rumore(d), 300 + 40 * v, 2200, 1) * curva(d, [(0, 0), (0.5, 0.7), (0.8, 0.2), (1, 0)])
+    metti(x, modi(0.07, [(180 + 20 * v, 1, 0.012), (410, 0.4, 0.008)]), 0.18, 0.5)
+    return x
+
+
+def pala(v):
+    d = 0.75                            # la pala di legno che entra nel forno strisciando sul cotto, poi si sfila
+    striscia = banda(rumore(d), 250, 3200, 1) * curva(d, [(0, 0), (0.15, 1), (0.4, 0.5), (0.55, 0.1), (0.7, 0.8), (1, 0)])
+    x = striscia * (0.45 + 0.55 * lento(d, 55))
+    metti(x, modi(0.2, [(150 + 15 * v, 1, 0.03), (390 + 30 * v, 0.6, 0.018)]), 0.3, 1.4)
+    return x
+
+
+def friggere():
+    s = 4.0                             # ciclo: l'olio che frigge, un fruscio fitto con gli scoppiettii
+    x = ciclo(banda(rumore(s + 0.4), 3200, 10000, 1), 0.4) * (0.16 + 0.1 * lento(s, 9))
+    for _ in range(int(s * 140)):
+        k = rng.uniform(0.002, 0.008)
+        metti(x, banda(rumore(k), rng.uniform(1500, 4500), 11000) * colpo(k, 0.0003, k / 4), rng.uniform(0, s), rng.random() ** 3, giro=True)
+    return x
