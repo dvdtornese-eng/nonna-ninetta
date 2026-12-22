@@ -16,6 +16,7 @@ const ORTAGGI := {
 	&"ortaggio": [[], 0.18, 0.045, "7c8f36", "e9e3b4", "d5cd90", 1],
 }
 const FETTE := 18
+const SEME := Color("f6dc92")
 
 var quale: StringName = &"ortaggio"
 var _fette: Array[MeshInstance3D] = []
@@ -125,8 +126,8 @@ func _fetta(x0: float, x1: float, d: Array) -> ArrayMesh:
 			var anelli := [[0.0, cuore], [0.28, polpa], [0.47, cuore if quale in [&"cipolla", &"cicoria"] else polpa], [0.56, polpa], [0.73, cuore], [0.82, polpa], [0.91, buccia], [1.0, buccia]]
 			for n in anelli.size() - 1:
 				var c: Color = anelli[n][1]
-				if quale == &"pomodoro" and n == 2 and j % 5 < 3:
-					c = cuore
+				if quale == &"pomodoro":
+					c = _colore_pomodoro(n, j, polpa, cuore, buccia)
 				if forma == 2:
 					c = [polpa, cuore, buccia.lightened(0.2), buccia][(j * 3 + n * 5) % 4]
 				var k0: float = anelli[n][0]
@@ -135,6 +136,18 @@ func _fetta(x0: float, x1: float, d: Array) -> ArrayMesh:
 				tri.call(c, punto.call(x, a0, k0), punto.call(x, a1, k1), punto.call(x, a1, k0))
 	st.generate_normals()
 	return st.commit()
+
+
+## Il pomodoro non è fatto ad anelli (così sembrava una cipolla rossa): tre logge col gelatinoso e i semi, la parete
+## di polpa tutto intorno e fra una loggia e l'altra. `n` è la corona dal centro, `j` lo spicchio (su 30)
+static func _colore_pomodoro(n: int, j: int, polpa: Color, cuore: Color, buccia: Color) -> Color:
+	if n >= 6:
+		return buccia
+	if n == 0:
+		return polpa.lightened(0.25)
+	if n >= 4 or j % 10 >= 7:
+		return polpa
+	return SEME if n == 2 and j % 10 in [2, 4] else cuore
 
 
 func _fai_coltello() -> void:

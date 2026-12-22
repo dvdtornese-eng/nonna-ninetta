@@ -257,6 +257,21 @@ func test_chat_risposta_lunga_si_legge_dall_inizio() -> void:
 	assert_almost_eq(float(c._scorre.scroll_vertical), minf(ultima.position.y, c._messaggi.size.y - c._scorre.size.y), 2.0)
 
 
+func test_chat_scelta_una_ricetta_lo_storico_si_chiude() -> void:
+	_con_ricette()
+	var c := _chat()
+	c._campo.text = "che ricette hai con i ceci?"
+	await c.chiedi()
+	assert_true(c._riquadro.visible, "la risposta si vede nello storico")
+	var tasto: Button = null
+	for b: Button in c._messaggi.find_children("*", "Button", true, false):
+		tasto = b
+		break
+	assert_not_null(tasto, "la risposta propone una ricetta")
+	tasto.pressed.emit()
+	assert_false(c._riquadro.visible, "aperta la ricetta, lo storico non la copre")
+
+
 ## Telefono girato e tastiera che stringe la pagina: il campo non deve mai uscire dallo schermo
 func test_chat_il_campo_resta_sullo_schermo() -> void:
 	_con_ricette()

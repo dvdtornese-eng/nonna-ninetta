@@ -27,6 +27,7 @@ func _ready() -> void:
 	Gioco.in_cucina = true
 	Ponte.sveglio(true)
 	Ricettario.timer.cambiati.connect(_mostra_timer)
+	Eventi.tutto_pronto.connect(_mani_arrivate)
 
 
 func _exit_tree() -> void:
@@ -139,11 +140,27 @@ func _aiuti(p: Dictionary) -> void:
 	var vedi := Pezzi.bottone("Fammi vedere", _fammi_vedere, &"Velato", &"occhio")
 	vedi.accessibility_name = "Fammi vedere: la nonna rifà il gesto di questo passo"
 	var tasti: Array[Control] = [leggi, vedi]
+	_fai_tasto_mani(p)
+	add_child(Pezzi.riga(tasti))
+
+
+func _fai_tasto_mani(p: Dictionary) -> void:
 	_mani_tasto = null
 	var mani := _trova_mani()
 	if mani and bool(mani.call(&"si_puo", p)):
 		_mani_tasto = Pezzi.bottone("Lo faccio io", _tocco_mani, &"Pieno")  # va nella riga ferma: vedi _naviga
-	add_child(Pezzi.riga(tasti))
+
+
+## La cucina delle mani arriva per ultima, col pacco della casa: chi sta già leggendo un passo riceve il tasto appena
+## c'è. Si rifanno solo i tasti in fondo: la nonna non ricomincia il passo
+func _mani_arrivate() -> void:
+	if _ricetta.is_empty() or _mani_tasto or not is_inside_tree():
+		return
+	_fai_tasto_mani(_ricetta.passi[_passo])
+	if _mani_tasto:
+		_togli_piede()
+		_naviga(_passo == (_ricetta.passi as Array).size() - 1)
+		_mostra_timer()
 
 
 ## La classe la scrive il reparto cucina: si cerca il nodo (gruppo «cucina_mani» o nome CucinaMani), senza nominarla

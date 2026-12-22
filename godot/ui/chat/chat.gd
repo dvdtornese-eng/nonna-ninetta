@@ -151,13 +151,19 @@ func _risposta(r: Dictionary) -> void:
 	for slug: String in r.ricette:
 		var ricetta := Ricettario.ricetta(slug)
 		if not ricetta.is_empty():
-			var b := Pezzi.bottone(str(ricetta.titolo), func() -> void: ViaRicette.apri(&"ricetta", slug), &"Link", &"libro")
+			var b := Pezzi.bottone(str(ricetta.titolo), func() -> void: _apri_ricetta(slug), &"Link", &"libro")
 			Pezzi.largo(b)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			c.add_child(b)
 	_messaggio(c)
 	ViaRicette.nonna_dice(str(r.testo), {"stato": &"Interazione", "perche": "risposta IA" if r.ia else "domanda senza IA", "ia": r.ia})
 	Ponte.annuncia(("Risposta scritta dall'IA. " if r.ia else "") + str(r.testo))
+
+
+## Scelta una ricetta dalla risposta, lo storico si chiude: sennò resta sopra la scheda (nel telefono ne copriva metà)
+func _apri_ricetta(slug: String) -> void:
+	_mostra_storico(false)
+	ViaRicette.apri(&"ricetta", slug)
 
 
 ## Spedita la domanda con il telefono girato il campo si richiude e si vede la nonna
