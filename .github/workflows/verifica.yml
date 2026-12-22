@@ -80,6 +80,10 @@ jobs:
       - name: Prepara Godot
         run: godot/strumenti/ci-godot.sh .godot-motore
 
+      # per compilare gli shader serve un disegno vero: schermo finto e OpenGL in software
+      - name: Schermo finto per gli shader
+        run: command -v xvfb-run >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri)
+
       - name: Importa e controlla script, scene e shader
         run: GODOT="$GODOT" godot/strumenti/controlla.sh
 
@@ -87,8 +91,7 @@ jobs:
         run: godot/strumenti/unita.sh
 
       - name: Esporta per il web
-        # prova aperta: la qualità leggera supera ancora il suo tetto (21,8 MB su 18). Tolto lo sforamento, togliere --senza-tetti
-        run: godot/strumenti/pubblica.sh --senza-tetti
+        run: godot/strumenti/pubblica.sh
 
       - name: Prova nel browser
         run: |

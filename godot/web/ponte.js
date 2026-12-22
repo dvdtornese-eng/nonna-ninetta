@@ -105,6 +105,39 @@
       return [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft].map(v => parseFloat(v) || 0).join(",");
     },
     ricarica() { location.reload(); },
+    /* Perché un pacco non è arrivato: senza rete, accesso scaduto (arriva la pagina d'ingresso), gioco aggiornato
+       nel frattempo, link pubblico tolto, o il server che inciampa (e allora si riprova) */
+    async perche(dopo) {
+      if (navigator.onLine === false) { dopo("rete"); return; }
+      try {
+        const r = await fetch(location.pathname, { cache: "no-store" });
+        if (r.status === 404 && location.pathname.indexOf("/p/") === 0) { dopo("link"); return; }
+        if (r.status === 401 || r.status === 403) { dopo("scaduto"); return; }
+        if (!r.ok) { dopo("server"); return; }
+        const m = (await r.text()).match(/data-v-pck="([^"]*)"/);
+        if (!m) { dopo("scaduto"); return; }
+        dopo(m[1] !== document.querySelector('meta[name="ninetta"]').dataset.vPck ? "nuova" : "server");
+      } catch (e) { dopo("rete"); }
+    },
+    /* Una striscia in basso, che non ferma il gioco: ciò che c'è già continua a funzionare */
+    avviso(tipo) {
+      const che = {
+        scaduto: ["L'accesso è scaduto. Entra di nuovo per avere il resto della masseria.", "Entra"],
+        nuova: ["La masseria è stata aggiornata mentre giocavi: ricarica per avere tutto in ordine.", "Ricarica"],
+        qualita: ["La nuova qualità si vede per intero dopo aver ricaricato.", "Ricarica"],
+        link: ["Questo link pubblico non è più attivo.", ""],
+        rete: ["Manca la connessione: riprendo da solo appena torna.", ""]
+      }[tipo];
+      let a = $("striscia");
+      if (!che) { if (a) a.remove(); return; }
+      if (!a) { a = document.createElement("div"); a.id = "striscia"; a.setAttribute("role", "alert"); document.body.appendChild(a); }
+      a.textContent = "";
+      const t = document.createElement("p"); t.textContent = che[0]; a.appendChild(t);
+      const tasto = (nome, fai) => { const b = document.createElement("button"); b.type = "button"; b.textContent = nome; b.addEventListener("click", fai); a.appendChild(b); };
+      // ricaricando, il cancello del sito porta all'ingresso e poi riporta qui
+      if (che[1]) tasto(che[1], () => location.reload());
+      tasto("Chiudi", () => a.remove());
+    },
     attesa(quota, testo) {
       const a = $("attesa"); if (!a) return;
       if (quota >= 1) { a.classList.add("via"); setTimeout(() => a.remove(), 700); return; }

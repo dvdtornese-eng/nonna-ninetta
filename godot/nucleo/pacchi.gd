@@ -18,6 +18,8 @@ var _aperti: Dictionary[String, bool] = {}  ## file .pck già caricati
 var _in_arrivo: Dictionary[StringName, bool] = {}
 var _chiesti: Dictionary[StringName, bool] = {}  ## pacchi aperti almeno una volta
 var _mondo_visto := false
+var _qualita: StringName = &""
+var _fermo := ""  ## perché non ha più senso scaricare: «scaduto», «nuova», «link»
 
 
 func _enter_tree() -> void:
@@ -30,6 +32,8 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	Preferenze.cambiate.connect(_cambiate)
+	Eventi.tutto_pronto.connect(_scalda, CONNECT_ONE_SHOT)
+	_qualita = Preferenze.qualita()
 
 
 ## I file che servono a questo pacco con la qualità di adesso e non ancora caricati
@@ -68,11 +72,107 @@ func apri(nome: StringName) -> bool:
 	return riuscito
 
 
-## Cambiata la qualità: ciò che è già aperto va completato con l'altra metà
+## Cambiata la qualità: ciò che è già aperto va completato con l'altra metà. Le immagini e le forme già in memoria
+## però restano quelle di prima: si propone di ricaricare.
 func _cambiate() -> void:
+	if Preferenze.qualita() == _qualita:
+		return
+	_qualita = Preferenze.qualita()
+	if not _elenco.is_empty() and not _chiesti.is_empty():
+		_avvisa("qualita")
 	for nome: StringName in _chiesti.keys():
 		if not pronto(nome):
 			apri(nome)
+
+
+## Gli shader si compilano la prima volta che qualcosa si vede: senza questo, entrando in casa il gioco si inchioda.
+## Si fa in un mondo a parte, disegnato in una finestrella fuori dallo schermo: copie dei pezzi della casa (e della
+## nonna) con le lampade e l'ambiente di casa e senza il sole, cioè le varianti che serviranno dentro. Un pezzo per
+## fotogramma, e la scena vera non si tocca. Se la casa ha un suo scalda(), fa lei.
+func _scalda() -> void:
+	var dentro := Gioco.dentro
+	if dentro == null or dentro.visible:
+		return
+	for figlio in dentro.get_children():
+		if figlio.has_method(&"scalda"):
+			await figlio.call(&"scalda")
+			return
+	var vista := SubViewport.new()
+	vista.size = Vector2i(64, 64)
+	vista.own_world_3d = true
+	vista.msaa_3d = get_viewport().msaa_3d
+	vista.scaling_3d_scale = get_viewport().scaling_3d_scale
+	vista.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vista)
+	var occhio := Camera3D.new()
+	occhio.projection = Camera3D.PROJECTION_ORTHOGONAL
+	occhio.size = 24.0  # metri: tutta la casa, da cucina a cantina
+	occhio.far = 40.0
+	occhio.environment = load("res://casa/ambiente_casa.tres") as Environment
+	vista.add_child(occhio)
+	occhio.global_transform = Transform3D(Basis.from_euler(Vector3(-PI / 2.0, 0.0, 0.0)), Vector3(0.0, Quote.INTERNI_Y + 20.0, 0.0))
+	for luce: Light3D in dentro.find_children("*", "Light3D", true, false):
+		if luce.visible:
+			var copia := luce.duplicate(0) as Light3D
+			vista.add_child(copia)
+			copia.global_transform = luce.global_transform
+	var pezzi: Array[Node] = dentro.find_children("*", "MeshInstance3D", true, false)
+	pezzi.append_array(dentro.find_children("*", "MultiMeshInstance3D", true, false))
+	if Gioco.nonna != null:
+		pezzi.append_array(Gioco.nonna.find_children("*", "MeshInstance3D", true, false))
+	# un pezzo per ogni insieme di materiali mai visto: gli altri userebbero gli stessi shader
+	var visti: Dictionary[String, bool] = {}
+	for g: GeometryInstance3D in pezzi:
+		var chiave := _materiali_di(g)
+		if visti.has(chiave):
+			continue
+		visti[chiave] = true
+		var copia := _copia(g)
+		vista.add_child(copia)
+		# al centro della finestrella, sennò la camera lo scarta senza compilare niente
+		var scatola := copia.get_aabb()
+		copia.global_position = Vector3(0.0, Quote.INTERNI_Y, 0.0) - scatola.get_center()
+		await get_tree().process_frame
+		if not is_instance_valid(g):
+			break
+	await get_tree().process_frame
+	vista.queue_free()
+
+
+func _copia(g: GeometryInstance3D) -> GeometryInstance3D:
+	var copia: GeometryInstance3D
+	if g is MeshInstance3D:
+		var m := MeshInstance3D.new()
+		m.mesh = (g as MeshInstance3D).mesh
+		for i in (g as MeshInstance3D).get_surface_override_material_count():
+			m.set_surface_override_material(i, (g as MeshInstance3D).get_surface_override_material(i))
+		copia = m
+	else:
+		var mm := MultiMeshInstance3D.new()
+		mm.multimesh = (g as MultiMeshInstance3D).multimesh
+		copia = mm
+	copia.material_override = g.material_override
+	copia.material_overlay = g.material_overlay
+	copia.cast_shadow = g.cast_shadow
+	return copia
+
+
+func _materiali_di(g: GeometryInstance3D) -> String:
+	var chiave := g.get_class()
+	if g.material_override != null:
+		return chiave + str(g.material_override.get_rid().get_id())
+	var maglia: Mesh = null
+	if g is MeshInstance3D:
+		maglia = (g as MeshInstance3D).mesh
+	elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null:
+		maglia = (g as MultiMeshInstance3D).multimesh.mesh
+	if maglia != null:
+		for i in maglia.get_surface_count():
+			var m := maglia.surface_get_material(i)
+			if g is MeshInstance3D and (g as MeshInstance3D).get_surface_override_material(i) != null:
+				m = (g as MeshInstance3D).get_surface_override_material(i)
+			chiave += " " + str(m.get_rid().get_id() if m != null else 0)
+	return chiave
 
 
 func _mondo_pronto() -> void:
@@ -93,6 +193,8 @@ func _barra(nome: StringName, quota: float) -> void:
 
 
 func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> bool:
+	if _fermo != "":
+		return false
 	# Nella cartella temporanea: sul web è solo in memoria. In user:// finirebbe nell'archivio del browser due volte.
 	var destinazione := OS.get_temp_dir().path_join(str(file.nome))
 	var http := HTTPRequest.new()
@@ -100,7 +202,9 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 	http.use_threads = false
 	http.accept_gzip = false
 	add_child(http)
-	for tentativo in TENTATIVI:
+	var riuscito := false
+	var tentativo := 0
+	while tentativo < TENTATIVI:
 		var esito: Array = []
 		var fatto := func(r: int, codice: int, _i: PackedStringArray, _c: PackedByteArray) -> void: esito.append_array([r, codice])
 		http.request_completed.connect(fatto, CONNECT_ONE_SHOT)
@@ -112,17 +216,51 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 			await get_tree().process_frame
 		# il peso si controlla: una pagina d'accesso scaduto o un file a metà non devono passare per un pacco
 		if esito[0] == HTTPRequest.RESULT_SUCCESS and esito[1] == 200 and _peso(destinazione) == int(file.peso):
-			http.queue_free()
-			if not ProjectSettings.load_resource_pack(destinazione):
+			riuscito = ProjectSettings.load_resource_pack(destinazione)
+			if riuscito:
+				_aperti[str(file.nome)] = true
+			else:
 				push_error("Pacco non leggibile: " + str(file.nome))
-				return false
-			_aperti[str(file.nome)] = true
-			return true
-		if tentativo < TENTATIVI - 1:
-			await get_tree().create_timer(1.0 + tentativo * 2.0).timeout
-	push_warning("Pacco non scaricato: " + str(file.nome))
+			break
+		var perche: String = await _perche()
+		if perche in ["scaduto", "nuova", "link"]:
+			_fermo = perche
+			_avvisa(perche)
+			break
+		if perche == "rete":
+			# senza rete i tentativi non si consumano: si aspetta che torni e si ricomincia il file
+			_avvisa("rete")
+			while perche == "rete":
+				await get_tree().create_timer(3.0).timeout
+				perche = await _perche()
+			_avvisa("")
+			continue
+		tentativo += 1
+		if tentativo < TENTATIVI:
+			await get_tree().create_timer(2.0 * tentativo - 1.0).timeout
+	if not riuscito:
+		push_warning("Pacco non scaricato: " + str(file.nome))
 	http.queue_free()
-	return false
+	return riuscito
+
+
+## Che cosa è successo, chiesto al browser (web/ponte.js); fuori dal web non si sa e si riprova
+func _perche() -> String:
+	var ponte := JavaScriptBridge.get_interface("NinettaPonte") if OS.has_feature("web") else null
+	if ponte == null:
+		return "server"
+	var risposta: Array[String] = []
+	var richiamo := JavaScriptBridge.create_callback(func(a: Array) -> void: risposta.append(str(a[0])))
+	ponte.perche(richiamo)
+	while risposta.is_empty():
+		await get_tree().process_frame
+	return risposta[0]
+
+
+func _avvisa(tipo: String) -> void:
+	var ponte := JavaScriptBridge.get_interface("NinettaPonte") if OS.has_feature("web") else null
+	if ponte != null:
+		ponte.avviso(tipo)
 
 
 func _peso(percorso: String) -> int:
