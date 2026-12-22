@@ -18,6 +18,9 @@ const VICINO := {&"focolare": 0.44, &"tavola": 0.16, &"sala": 0.84, &"forno": 0.
 const LATO := {&"tagliere": -0.52}
 const STAGIONI: Array[StringName] = [&"inverno", &"primavera", &"estate", &"autunno"]  ## l'ordine che legge vista.gdshader
 const SEGNO := {&"porta_dentro": "porta", &"tagliere": "tavola"}
+## dove il punto di vista di Blender non serve: quello della dispensa stava dietro il battente della porta; da qui si
+## guarda a ovest, con la credenza dietro la nonna e il forno fuori campo
+const CAMERE := {&"dispensa": Vector3(-1.25, 1.75, 2.45)}
 const LUOGHI: Array[StringName] = [&"tavola", &"focolare", &"forno", &"dispensa", &"sala", &"cantina", &"porta_dentro", &"tagliere"]
 
 var ambiente: Environment
@@ -89,6 +92,7 @@ func _ready() -> void:
 	add_child(ManiCasa.spianatoia(_modello.materiale_legno(Color(0.62, 0.45, 0.24))))
 	Eventi.dentro_fuori.connect(_dentro_fuori)
 	_ombre.call_deferred()
+	ChiusinoCasa.vesti.call_deferred(_dettagli.lucido)
 	scalda.call_deferred()
 	_dentro_fuori(Gioco.nonna != null and Gioco.nonna.dentro)
 
@@ -213,6 +217,8 @@ func ancora(nome: StringName) -> Transform3D:
 
 
 func camera_di(nome: StringName) -> Vector3:
+	if CAMERE.has(nome):
+		return global_transform * (CAMERE[nome] as Vector3)
 	var segno := "CAM_" + String(SEGNO.get(nome, nome))
 	if _punti.has(segno):
 		return global_transform * (_punti[segno] as Transform3D).origin

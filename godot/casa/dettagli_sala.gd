@@ -17,6 +17,7 @@ static func costruisci(o: F, l: F) -> void:
 	_orologio(o, l)
 	_lampada(o, l, LAMPADA)
 	_cesto_pomodori(o, l, Vector3(8.0, 0.0, 1.9))
+	_friselle(o, l, Vector3(7.19, 0.768, -0.1))
 	# due quadri sul muro dell'arco: la masseria a sud, la natura morta a nord (la faccia guarda +x)
 	C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.66, 1.65)), 0.66, 0.48, F.PAESAGGIO)
 	C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.62, -1.65)), 0.4, 0.46, F.NATURA)
@@ -41,6 +42,29 @@ static func _tappeto(o: F) -> void:
 			var storto := 0.008 * sin(k * 7.3 + x)
 			o.quadro(Vector3(x, 0.008, z - 0.007), Vector3(x, 0.008, z + 0.007), Vector3(x + sg * 0.085, 0.003, z + storto + 0.003),
 				Vector3(x + sg * 0.085, 0.003, z + storto - 0.003), F.PAGLIA, Color(0.82, 0.74, 0.55))
+
+
+## Sulla tavola, dove il modello aveva una pizza senza piatto: un piatto di ceramica con tre friselle al pomodoro
+static func _friselle(o: F, l: F, dove: Vector3) -> void:
+	l.tornio(C.profilo([[0.0, 0.0], [0.11, 0.0], [0.172, 0.022], [0.163, 0.028], [0.108, 0.01], [0.0, 0.01]]),
+		C.a(dove.x, dove.y, dove.z), F.LISCIO, Color(0.9, 0.85, 0.74), 20)
+	var filo := PackedVector3Array()
+	for k in 21:
+		filo.append(dove + Vector3(cos(TAU * k / 20.0) * 0.167, 0.027, sin(TAU * k / 20.0) * 0.167))
+	l.tubo(filo, PackedFloat32Array([0.0045]), F.LISCIO, Color(0.16, 0.3, 0.55), 4)
+	var pane := C.profilo([[0.018, 0.0], [0.058, 0.0], [0.066, 0.014], [0.052, 0.028], [0.028, 0.026], [0.016, 0.012], [0.018, 0.0]])
+	var caso := RandomNumberGenerator.new()
+	caso.seed = 7
+	for k in 3:
+		var an := TAU * k / 3.0 + 0.5
+		var p := dove + Vector3(cos(an) * 0.068, 0.012 + 0.003 * k, sin(an) * 0.068)
+		o.tornio(pane, C.a(p.x, p.y, p.z), F.PAGLIA, Color(1.0, 0.86, 0.6).darkened(0.05 * k), 12)
+		for m in 7:  # il pomodoro a pezzetti
+			var q := p + Vector3(caso.randf_range(-0.035, 0.035), 0.031, caso.randf_range(-0.035, 0.035))
+			l.scatola(q, Vector3(0.017, 0.012, 0.015), F.LISCIO, Color(0.74, 0.12, 0.05).lightened(caso.randf() * 0.14),
+				Basis(Vector3.UP, caso.randf() * TAU) * Basis(Vector3.RIGHT, caso.randf_range(-0.4, 0.4)))
+		var verso := Vector3(cos(an + 2.0), 0.15, sin(an + 2.0)).normalized()
+		o.foglia(p + Vector3(0, 0.042, 0), verso, verso.cross(Vector3.UP), 0.045, 0.014, Color(0.24, 0.45, 0.14))
 
 
 static func _crocifisso(o: F, dove: Vector3) -> void:

@@ -32,11 +32,23 @@ func _init(leggera: bool) -> void:
 	radice.name = "Modello"
 	pannelli = ShaderMaterial.new()
 	pannelli.shader = VISTA
+	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
+	_togli("piatto_pizza-margherita")
 	for nome_glb: String in ["interni-forno", "interni-oggetti"]:
 		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
+	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
+	_togli("forno_ferro")
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		_vesti(nodo)
 	_dividi_guscio()
+
+
+## Toglie dal modello un pezzo che non si vuole disegnare (se c'è)
+func _togli(nome: String) -> void:
+	var n := radice.find_child(nome, true, false)
+	if n:
+		n.get_parent().remove_child(n)
+		n.free()
 
 
 func _vesti(nodo: MeshInstance3D) -> void:
