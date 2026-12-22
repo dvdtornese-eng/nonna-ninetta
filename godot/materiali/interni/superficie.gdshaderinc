@@ -16,6 +16,7 @@ uniform float emis_k = 1.0;
 uniform float alfa_taglio = 0.0;
 uniform bool colore_vertice = false;
 
+uniform float gonfia = 0.0;          // metri lungo la normale (le etichette sulle bottiglie, che sennò sfarfallano)
 uniform float riflesso = 0.0;        // 0 opaco, 1 lucido
 uniform float rimbalzo = 0.6;        // la luce che risale dal pavimento sulle facce che guardano giù
 uniform bool fuliggine = false;
@@ -36,6 +37,7 @@ varying vec3 mondo;
 varying vec3 normale_mondo;
 
 void vertex() {
+	VERTEX += NORMAL * gonfia;
 	mondo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	normale_mondo = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }

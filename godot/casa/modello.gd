@@ -98,6 +98,13 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 			p["emis_col"] = Color.WHITE
 	if v.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 		p["alfa_taglio"] = v.alpha_scissor_threshold
+	if nome.begins_with("wine_bottles_01_") and not (nome.contains("glass") or nome.contains("cork")):
+		p["gonfia"] = 0.0007
+	if nome.begins_with("wine_bottles_01_glass"):
+		# vetro scuro e lucido (senza trasparenza: il vino dentro non si disegna)
+		p["albedo_col"] = v.albedo_color * Color(0.42, 0.5, 0.3)
+		p["ruvido"] = 0.55
+		p["riflesso"] = 0.7
 	match nome:
 		"interni_casa":
 			p["fuliggine"] = true

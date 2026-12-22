@@ -12,16 +12,14 @@ await MeshoptSimplifier.ready;
 
 // quanti triangoli deve avere ciascun nodo (chiave = nome del padre della maglia nel GLB)
 const METE = {
-  piena: { botte_agrumi_rifatto: 6000, ciotola_rifatto: 4500, 'piatto_spaghetti-carbonara_rifatto': 3000,
+  piena: { botte_agrumi_rifatto: 17000, ciotola_rifatto: 11000, 'piatto_spaghetti-carbonara_rifatto': 3000,
     'ricordo_piazza-vizinada_rifatto': 2500, panino_tonno_rifatto: 2500, 'piatto_zuppa-di-pesce_rifatto': 2500,
     panino_pesto_rifatto: 2000, 'piatto_pizza-margherita_rifatto': 2000, vaso_fiori_rifatto: 2000, ramo_ulivo_rifatto: 2500,
-    wine_bottles_01_alsace: 1200, wine_bottles_01_bordeaux: 1200, wine_bottles_01_burgundy: 1200, wine_bottles_01_champagne: 1200,
     wicker_basket_02_base: 1700, wicker_basket_02_lid: 1500, Lantern_01: 1800, Lantern_01_glass: 500, pot_enamel_01_base: 2200,
     pot_enamel_01_lid: 1500, jug_01: 2200, ceramic_pot: 2200, folding_wooden_stool: 2200, brass_pot_01: 2400 },
-  leggera: { botte_agrumi_rifatto: 3000, ciotola_rifatto: 2500, 'piatto_spaghetti-carbonara_rifatto': 1600,
+  leggera: { botte_agrumi_rifatto: 12000, ciotola_rifatto: 7000, 'piatto_spaghetti-carbonara_rifatto': 1600,
     'ricordo_piazza-vizinada_rifatto': 1200, panino_tonno_rifatto: 1400, 'piatto_zuppa-di-pesce_rifatto': 1400,
-    panino_pesto_rifatto: 1000, 'piatto_pizza-margherita_rifatto': 1000, vaso_fiori_rifatto: 1400, ramo_ulivo_rifatto: 1500,
-    wine_bottles_01_alsace: 700, wine_bottles_01_bordeaux: 700, wine_bottles_01_burgundy: 700, wine_bottles_01_champagne: 700 },
+    panino_pesto_rifatto: 1000, 'piatto_pizza-margherita_rifatto': 1000, vaso_fiori_rifatto: 1400, ramo_ulivo_rifatto: 1500 },
 };
 
 function riduci(out, buf, mesh, prim, meta) {
@@ -38,7 +36,7 @@ function riduci(out, buf, mesh, prim, meta) {
   const idx = new Uint32Array(prim.getIndices().getArray());
   let nuovi = idx;
   if (meta * 3 < idx.length) {
-    [nuovi] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, att, 5, [0.3, 0.3, 0.3, 1.0, 1.0],
+    [nuovi] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, att, 5, [0.5, 0.5, 0.5, 4.0, 4.0],
       null, meta * 3, 0.05, ['Permissive', 'Prune']);
   }
   // si tengono solo i vertici usati
