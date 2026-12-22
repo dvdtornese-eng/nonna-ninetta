@@ -1,6 +1,8 @@
 # Compila il motore di Godot ridotto per il web (meno moduli, ottimizzato per il peso) e lo mette in cache.
 # Si lancia a mano. La pubblicazione lo usa da sé se il profilo (ricavato dalle classi usate) è ancora lo stesso;
 # altrimenti usa il modello ufficiale: il gioco funziona con entrambi.
+# Non fallisce mai per una compilazione andata male: finisce verde con un avviso, non salva la cache e la
+# pubblicazione continua col motore ufficiale (per questo ogni passo ha «continue-on-error»).
 name: Motore Godot ridotto
 
 on:
@@ -26,20 +28,27 @@ jobs:
 
       - name: Ricava il profilo dalle classi usate
         id: profilo
+        continue-on-error: true
         run: |
+          set -e
           node godot/strumenti/profilo-motore.mjs > "$RUNNER_TEMP/profilo.gdbuild"
           cat "$RUNNER_TEMP/profilo.gdbuild"
           echo "impronta=$(sha256sum "$RUNNER_TEMP/profilo.gdbuild" | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
+      # solo lettura: si salva in fondo, e solo se il motore ha passato la prova
       - name: Motore già compilato per questo profilo?
         id: pronto
-        uses: actions/cache@v5
+        if: steps.profilo.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/restore@v5
         with:
           path: .motore-ridotto
           key: godot-motore-4.8-${{ steps.profilo.outputs.impronta }}
 
       - name: Sorgenti di Godot
-        if: steps.pronto.outputs.cache-hit != 'true'
+        id: sorgenti
+        if: steps.profilo.outcome == 'success' && steps.pronto.outputs.cache-hit != 'true'
+        continue-on-error: true
         uses: actions/checkout@v5
         with:
           repository: godotengine/godot
@@ -48,15 +57,22 @@ jobs:
 
       # la stessa versione di Emscripten dei modelli ufficiali (.github/workflows/web_builds.yml di Godot)
       - name: Emscripten
-        if: steps.pronto.outputs.cache-hit != 'true'
+        id: emsdk
+        if: steps.sorgenti.outcome == 'success'
+        continue-on-error: true
         uses: emscripten-core/setup-emsdk@v16
         with:
           version: 6.0.12
 
       - name: Compila
-        if: steps.pronto.outputs.cache-hit != 'true'
+        id: compila
+        if: steps.emsdk.outcome == 'success'
+        continue-on-error: true
+        # sotto il limite del lavoro: a tempo scaduto il passo fallisce, il flusso no
+        timeout-minutes: 90
         working-directory: .godot-sorgenti
         run: |
+          set -e
           pip install --quiet scons
           scons platform=web target=template_release threads=no production=yes optimize=size lto=full \
             build_profile="$RUNNER_TEMP/profilo.gdbuild" -j"$(nproc)"
@@ -64,6 +80,7 @@ jobs:
           cp bin/godot.web.template_release.wasm32.nothreads.zip ../.motore-ridotto/web_nothreads_release.zip
 
       - name: Cache di Godot e dei modelli di esportazione
+        continue-on-error: true
         uses: actions/cache@v5
         with:
           path: |
@@ -72,7 +89,12 @@ jobs:
           key: godot-4.8-stable-web-v1
 
       - name: Prova il gioco col motore ridotto
+        id: prova
+        if: steps.compila.outcome == 'success' || steps.pronto.outputs.cache-hit == 'true'
+        continue-on-error: true
+        timeout-minutes: 20
         run: |
+          set -e
           rm -rf .godot-sorgenti
           godot/strumenti/ci-godot.sh .godot-motore
           MODELLO_WEB="$PWD/.motore-ridotto/web_nothreads_release.zip" godot/strumenti/pubblica.sh
@@ -80,10 +102,24 @@ jobs:
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" node godot/strumenti/prova-web.mjs --vista telefono --foto "$RUNNER_TEMP/foto" --attesa 600
 
+      - name: Salva il motore provato
+        if: steps.prova.outcome == 'success' && steps.pronto.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: .motore-ridotto
+          key: godot-motore-4.8-${{ steps.profilo.outputs.impronta }}
+
       - name: Tieni il modello
+        if: steps.prova.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: motore-ridotto
           path: .motore-ridotto
           include-hidden-files: true
           retention-days: 30
+
+      - name: Avvisa se il motore ridotto non va
+        if: always() && steps.prova.outcome != 'success'
+        run: echo "::warning::Motore ridotto non compilato o non superata la prova. Niente cache: si pubblica col motore ufficiale."

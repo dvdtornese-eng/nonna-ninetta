@@ -8,6 +8,14 @@ in linea va in `apps/nonna-ninetta/godot/`, dietro lo stesso accesso.
 - `index.html` — il guscio (lo riempie `pubblica.sh`: pesi e versioni in `<meta name="ninetta">`). Niente script o stili dentro.
 - `avvio.js` — WebGL2, motore compresso (`index.wasm.gz` + `DecompressionStream`, ripiego `terzi/fflate.js`, MIT), barra, avvisi, contesto perso.
 - `stile.css` — attesa e avvisi. `ponte.js` — l'altra metà di `nucleo/ponte.gd` (in più: `margini()`, `ricarica()`, `perche()`, `avviso()`).
+- `leggi.html`, `leggi.js`, `leggi.css` — il ricettario da leggere, senza 3D (`leggi.html#<slug>`; vale anche `#ricetta/<slug>`).
+  Dati da `../ricettario.php?azione=tutte` (copia `ninetta-cache` senza rete), anche dal link pubblico; «Segna come preparata»
+  solo con l'accesso. Pagina, stile, script e i due caratteri: 58 KB (senza foto né dati). Senza JavaScript non mostra le ricette.
+  Ci portano: il collegamento prima del canvas, la schermata d'attesa, gli avvisi (niente WebGL2, motore che non parte), `<noscript>`.
+- Rete 2g/3g o risparmio dati: `avvio.js` aggiunge `?qualita=leggera&rete=lenta` (una qualità scelta a mano vince).
+  «Riduci movimento» lo legge già il gioco (`Preferenze.calmo()`).
+- Link pubblico: a masseria pronta un velo «Tocca per giocare a schermo intero» (dove il browser lo permette).
+- `PASSAGGIO.md` — come il gioco Godot prenderà il posto di quello di oggi (non attivo).
 - `nonna.webmanifest`, `icona-*.png` — schermata Home a tutto schermo (il manifest si chiede con le credenziali: c'è il cancello).
 
 ## Come arriva il gioco
@@ -53,6 +61,7 @@ macchina carica): 7,2 s prima, 2,2 s dopo. Su un telefono vero è molto meno, ma
 
     strumenti/pubblica.sh                      # esporta, divide, comprime, tabella dei pesi (errore oltre i tetti)
     node strumenti/prova-web.mjs               # nel browser: telefono (leggera), computer (piena), attesa, niente WebGL2, grafica persa
+    node strumenti/prova-web.mjs --leggi                    # solo il ricettario da leggere (pochi secondi; gira in ogni prova)
     node strumenti/prova-web.mjs --tastiera --vista telefono
     node strumenti/prova-web.mjs --guasti                  # schermate della pagina e pacchi che non arrivano
     node strumenti/prova-web.mjs --webkit --breve          # col motore di Safari, se Playwright ce l'ha già
@@ -64,7 +73,7 @@ macchina carica): 7,2 s prima, 2,2 s dopo. Su un telefono vero è molto meno, ma
 
 - `verifica.yml` → lavoro «Versione Godot» (controlli, prove, esportazione, prova breve).
 - `pubblica.yml` → compila e carica `godot/` con un passo FTP suo; se la compilazione fallisce il gioco attuale esce lo stesso.
-- `godot-motore.yml` (a mano) → motore ridotto, con il profilo di `strumenti/profilo-motore.mjs`; si usa solo se il profilo coincide.
+- `godot-motore.yml` (a mano; verde con un avviso se non riesce, e la cache si salva solo se la prova passa) → motore ridotto, con il profilo di `strumenti/profilo-motore.mjs`; si usa solo se il profilo coincide.
 
 ## Da verificare
 
