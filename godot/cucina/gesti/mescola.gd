@@ -2,7 +2,7 @@ extends GestoMani
 ## Mescolare: il mestolo segue il cerchio del dito nel tegame di coccio; il sugo fa l'onda e la scia e si addensa.
 
 const R := 0.14
-const GIRI := 5.0
+const GIRI := 6.0
 
 var _liquido: ShaderMaterial
 var _mestolo := Node3D.new()
@@ -15,6 +15,26 @@ var _veloce := 0.0
 var _resto := 0.0
 
 
+## La sagoma del tegame di coccio di raggio `r`
+static func tegame(r: float) -> Array:
+	return [Vector2(0.001, -0.01), Vector2(r * 0.82, -0.008), Vector2(r * 0.99, 0.015), Vector2(r * 1.1, 0.075), Vector2(r * 1.14, 0.1),
+		Vector2(r * 1.1, 0.108), Vector2(r * 1.035, 0.102), Vector2(r, 0.072), Vector2(r * 0.9, 0.022), Vector2(r * 0.7, 0.012), Vector2(0.001, 0.012)]
+
+
+## I due colori del sugo, dalle parole del passo
+static func colori(g: GestoMani) -> Array:
+	var colori := [Color("c4501f"), Color("8e2a12")]
+	if g.ha_parola(["latte", "crema", "besciamella", "zucchero"]):
+		colori = [Color("f0e2bd"), Color("d9b46a")]
+	elif g.ha_parola(["fave", "legum", "ceci", "cicerchie", "purè", "purea"]):
+		colori = [Color("d8bd6a"), Color("b9953c")]
+	elif g.ha_parola(["verdur", "cicori", "rape", "minestra", "brodo"]):
+		colori = [Color("9c9a3e"), Color("5d6a23")]
+	elif g.ha_parola(["mosto", "vincotto", "vino", "miele"]):
+		colori = [Color("7a2418"), Color("35100d")]
+	return colori
+
+
 func prepara() -> void:
 	istruzione = "Gira il mestolo nel tegame, in tondo"
 	raggio = 0.22
@@ -23,9 +43,7 @@ func prepara() -> void:
 	centro = Vector3(0, 0.05, 0)
 	elevazione = 58.0
 	Forme.ombra(self, 0.46, 0.46, Vector3(0, -0.012, 0), 0.6)
-	var sagoma := [Vector2(0.001, -0.01), Vector2(R * 0.82, -0.008), Vector2(R * 0.99, 0.015), Vector2(R * 1.1, 0.075), Vector2(R * 1.14, 0.1),
-		Vector2(R * 1.1, 0.108), Vector2(R * 1.035, 0.102), Vector2(R, 0.072), Vector2(R * 0.9, 0.022), Vector2(R * 0.7, 0.012), Vector2(0.001, 0.012)]
-	Forme.pezzo(self, Forme.tornio(sagoma, 48), Forme.coccio())
+	Forme.pezzo(self, Forme.tornio(tegame(R), 48), Forme.coccio())
 	for lato: float in [-1.0, 1.0]:
 		var ansa := TorusMesh.new()
 		ansa.inner_radius = 0.022
@@ -36,22 +54,14 @@ func prepara() -> void:
 	_liquido = ShaderMaterial.new()
 	_liquido.shader = load("res://cucina/liquido.gdshader")
 	_liquido.set_shader_parameter(&"raggio", R * 1.02)
-	var colori := [Color("c4501f"), Color("8e2a12")]
-	if ha_parola(["latte", "crema", "besciamella", "zucchero"]):
-		colori = [Color("f0e2bd"), Color("d9b46a")]
-	elif ha_parola(["fave", "legum", "ceci", "cicerchie", "purè", "purea"]):
-		colori = [Color("d8bd6a"), Color("b9953c")]
-	elif ha_parola(["verdur", "cicori", "rape", "minestra", "brodo"]):
-		colori = [Color("9c9a3e"), Color("5d6a23")]
-	elif ha_parola(["mosto", "vincotto", "vino", "miele"]):
-		colori = [Color("7a2418"), Color("35100d")]
-	_liquido.set_shader_parameter(&"chiaro", colori[0])
-	_liquido.set_shader_parameter(&"denso", colori[1])
+	var tinte := colori(self)
+	_liquido.set_shader_parameter(&"chiaro", tinte[0])
+	_liquido.set_shader_parameter(&"denso", tinte[1])
 	var disco := PlaneMesh.new()
 	disco.size = Vector2.ONE * R * 2.04
 	disco.subdivide_width = 40
 	disco.subdivide_depth = 40
-	Forme.pezzo(self, disco, _liquido, Vector3(0, 0.062, 0))
+	Forme.pezzo(self, disco, _liquido, Vector3(0, 0.062, 0)).name = "Sugo"
 	add_child(_mestolo)
 	var paletta := Forme.pezzo(_mestolo, Forme.tornio(Forme.sagoma_palla(0.032, 0.012, 10), 20), Forme.legno(false), Vector3(0, 0.063, 0))
 	paletta.scale = Vector3(1.0, 1.0, 1.25)
@@ -116,6 +126,8 @@ func _process(delta: float) -> void:
 	_liquido.set_shader_parameter(&"mosso", clampf(absf(_veloce) / 3.0, 0.0, 1.0))
 	_liquido.set_shader_parameter(&"verso", signf(_veloce))
 	_liquido.set_shader_parameter(&"addensato", fatto)
+	# addensandosi il sugo cala un poco e fuma meno
+	(get_node("Sugo") as Node3D).position.y = 0.062 - 0.012 * fatto
 
 
 func _exit_tree() -> void:

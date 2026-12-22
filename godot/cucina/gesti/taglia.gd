@@ -15,7 +15,7 @@ const ORTAGGI := {
 	&"melanzana": [["melanzan"], 0.21, 0.048, "3b1c43", "ece3c0", "d6c795", 1],
 	&"ortaggio": [[], 0.18, 0.045, "7c8f36", "e9e3b4", "d5cd90", 1],
 }
-const FETTE := 8
+const FETTE := 18
 
 var quale: StringName = &"ortaggio"
 var _fette: Array[MeshInstance3D] = []
@@ -44,7 +44,7 @@ static func scegli(testo: String) -> StringName:
 
 func prepara() -> void:
 	istruzione = "Passa il coltello sull'ortaggio, avanti e indietro"
-	raggio = 0.245
+	raggio = 0.27
 	alto = 0.16
 	elevazione = 55.0
 	piano = 0.04
@@ -166,9 +166,10 @@ func taglia() -> void:
 	_tagliate += 1
 	_colpo = 1.0
 	var passo_x := _lungo / FETTE
-	# la fetta si corica e scivola verso destra, sfalsata come sul tagliere vero
-	var meta := Vector3(minf(0.165, _lungo / 2.0 + 0.012 + _tagliate * 0.008), passo_x / 2.0 + 0.0015 * _tagliate, (0.038 if _tagliate % 2 == 0 else -0.038))
-	var giro := Vector3(0, randf_range(-0.25, 0.25), deg_to_rad(-90.0))
+	# la fetta si corica in fila, ognuna appoggiata alla precedente, come sul tagliere di chi sa tagliare
+	var meta := Vector3(_lungo / 2.0 + 0.022 + (_tagliate - 1) * minf(passo_x, 0.09 / FETTE), passo_x / 2.0 + 0.0008, 0.0)
+	meta.x = minf(meta.x, 0.19)
+	var giro := Vector3(0, 0, deg_to_rad(-66.0))
 	if calmo:
 		f.position = meta
 		f.rotation = giro
