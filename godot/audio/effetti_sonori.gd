@@ -19,6 +19,7 @@ const INTERFACCIA: Array[StringName] = [&"tocco", &"pagina", &"timer", &"festa",
 const CASA: Array[StringName] = [&"porta"]  ## la porta, quando la nonna entra o esce
 const CONTINUI: Array[StringName] = [&"mestolo", &"versa", &"friggere", &"secchiata"]  ## vedi continuo()
 const SUOLI: Array[StringName] = [&"ghiaia", &"terra", &"erba", &"foglie", &"bagnato", &"pietra", &"cotto"]
+const PIU_PIANO := {&"gallo": -4.0}  ## dB: il canto registrato usciva sopra la voce della nonna
 const RIBATTUTA_MS := 90  ## lo stesso suono non riparte prima
 const UNA_SOLA_MS := 700  ## timer e festa: li annunciano in due, si sentono una volta
 const CICLO_SU_S := 0.12  ## un suono continuo entra in questo tempo…
@@ -171,7 +172,7 @@ func gesto(nome: StringName, dove: Vector3) -> void:
 	if nome == &"versa_fine":
 		for v: Array in VERSATE.values():
 			continuo(v[0], 0.0)
-	suona_qui(ALTRI_NOMI.get(nome, nome), dove)
+	suona_qui(ALTRI_NOMI.get(nome, nome), dove, PIU_PIANO.get(nome, 0.0))
 
 
 func _versa(nome: StringName, dove: Vector3) -> void:
@@ -186,9 +187,10 @@ func _versa(nome: StringName, dove: Vector3) -> void:
 
 func passo(dove: Vector3, in_casa: bool) -> void:
 	var s := suolo(dove, in_casa, Ambiente.stagione, Ambiente.tempo)
-	# la clip può annunciare anche «passo_ghiaia» nello stesso istante: conta il passo vero
-	_quando[&"passo_ghiaia"] = Time.get_ticks_msec()
 	suona_qui(StringName("passo_" + s), dove, -4.0)
+	# la clip può annunciare anche «passo_ghiaia» nello stesso istante: conta il passo vero. Si segna dopo averlo
+	# suonato, sennò sulla ghiaia il passo vero si zittiva da sé
+	_quando[&"passo_ghiaia"] = Time.get_ticks_msec()
 
 
 ## Quante varianti ha un nome (0 = nessun suono)
