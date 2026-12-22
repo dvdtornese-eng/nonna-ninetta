@@ -13,7 +13,9 @@ const CHIAVE_STATO := "nn-pannello"
 const SCHEDE := [[&"casa", "Casa", "casa"], [&"archivio", "Ricette", "libro"], [&"quaderno", "Quaderno", "quaderno"], [&"impostazioni", "Impostazioni", "regolazioni"]]
 const MARGINE := 12.0  ## dal bordo dello schermo, nella colonna
 const ALTO_MANIGLIA := 44.0
+const SPORGE := 12.0  ## quanto i 44 punti della lineetta salgono sulla scena: di più, toccando la nonna si apriva il pannello
 const CIMA := 62.0  ## sotto la barra in alto, nella colonna
+const LISTA_MINIMA := 88.0  ## punti di lista che a metà foglio restano sempre (due righe col testo più grande)
 
 var stato: StringName = &"ridotto"
 var larghezza := 400.0
@@ -28,6 +30,7 @@ var maniglia: Maniglia
 
 var _schermo := Vector2(390, 844)
 var _sicuri := Vector4.ZERO
+var _tastiera := 0.0  ## punti coperti in basso dalla tastiera del telefono
 var _alta := 0.0  ## altezza del foglio sul telefono, anche mentre si trascina
 var _tween: Tween
 var _colonna: VBoxContainer
@@ -68,11 +71,12 @@ static func stato_da_testo(testo: String) -> String:
 func _ready() -> void:
 	_margini = MarginContainer.new()
 	add_child(_margini)
+	_margini.minimum_size_changed.connect(_fai_posto, CONNECT_DEFERRED)
 	_colonna = VBoxContainer.new()
 	_colonna.add_theme_constant_override(&"separation", 4)
 	_margini.add_child(_colonna)
 	_cima = Control.new()  # il posto della lineetta, che sta a cavallo del bordo per avere 44 punti da toccare
-	_cima.custom_minimum_size.y = 14
+	_cima.custom_minimum_size.y = 26
 	_cima.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_colonna.add_child(_cima)
 	maniglia = Maniglia.new()
@@ -104,6 +108,7 @@ func _ready() -> void:
 	_sfuma = Sfumatura.new()
 	_sfuma.size_flags_vertical = Control.SIZE_SHRINK_END
 	zona.add_child(_sfuma)
+	scorri.margine_sotto = _sfuma.get_combined_minimum_size().y
 	scorri.visibility_changed.connect(func() -> void: zona.visible = scorri.visible)
 	var barretta := scorri.get_v_scroll_bar()
 	barretta.changed.connect(_aggiorna_sfumatura)
@@ -173,10 +178,15 @@ func segna_scheda(vista: StringName) -> void:
 		_mostra_schede()
 
 
-## Girato il telefono, mentre si cucina le schede lasciano il posto al passo e ai timer: si esce con Indietro
+## Girato il telefono, mentre si cucina le schede lasciano il posto al passo e ai timer: si esce con Indietro.
+## Lo stesso mentre si scrive e la tastiera lascia poco: resta il posto per il campo
 func _mostra_schede() -> void:
 	if _segmenti:
-		(_segmenti.get_parent() as Control).visible = not (_in_cucina and Misure.corto(_schermo))
+		(_segmenti.get_parent() as Control).visible = not ((_in_cucina and Misure.corto(_schermo)) or _stretto_per_scrivere())
+
+
+func _stretto_per_scrivere() -> bool:
+	return _tastiera > 0.0 and _schermo.y - _tastiera < Misure.CORTO
 
 
 func scheda(vista: StringName) -> Button:
@@ -191,7 +201,7 @@ func metti_titolo(testo: String, con_indietro: bool) -> void:
 
 
 func _serve_testata() -> bool:
-	return testata.tasto.visible or _chiedi.visible or not Misure.corto(_schermo)
+	return not _stretto_per_scrivere() and (testata.tasto.visible or _chiedi.visible or not Misure.corto(_schermo))
 
 
 func largo() -> bool:
@@ -203,11 +213,22 @@ func coperto() -> Rect2:
 	return Rect2(position, size) if visible else Rect2()
 
 
+## Ciò che sta fermo nel pannello è cresciuto o calato: a metà foglio l'altezza si rifà
+func _fai_posto() -> void:
+	if largo() or stato != &"ridotto" or _dito.giu or (_tween and _tween.is_running()):
+		return
+	if not is_equal_approx(altezza_di(stato), _alta):
+		_alza(altezza_di(stato))
+
+
 ## Lo schermo è cambiato: si rifanno le misure
-func disponi(schermo: Vector2, sicuri: Vector4) -> void:
+func disponi(schermo: Vector2, sicuri: Vector4, tastiera: float = 0.0) -> void:
 	var era_largo := largo()
 	_schermo = schermo
 	_sicuri = sicuri
+	_tastiera = tastiera
+	if tastiera > 0.0:
+		_sicuri.w = 0.0  # la barra di casa è sotto la tastiera
 	if era_largo != largo():
 		_chiede = false
 	if not _larghezza_scelta:
@@ -250,8 +271,10 @@ func altezza_di(quale: StringName) -> float:
 			# mai meno di quello che le schede chiedono (sennò il foglio sborda sotto)
 			return ceilf(_cima.custom_minimum_size.y + _segmenti.get_combined_minimum_size().y + 6.0 + 2.0 + 10.0 + _sicuri.w + 2.0)
 		&"ridotto":
-			return maxf(340.0, roundf(_schermo.y * 0.55))
-	return _schermo.y  # fin sopra la tacca: sennò resta una striscia grigia (il 3D è fermo)
+			# su uno schermo piccolo, col testo grande e il piede della cucina, il foglio si alza quanto serve alla lista
+			var serve := _margini.get_combined_minimum_size().y + LISTA_MINIMA if is_node_ready() else 0.0
+			return minf(maxf(maxf(340.0, serve), roundf(_schermo.y * 0.55)), _schermo.y - _tastiera)
+	return _schermo.y - _tastiera  # fin sopra la tacca: sennò resta una striscia grigia (il 3D è fermo)
 
 
 func _applica(anima: bool) -> void:
@@ -265,7 +288,7 @@ func _applica(anima: bool) -> void:
 	maniglia.visible = not colonna
 	_cima.visible = not colonna
 	# a tutto schermo la lineetta non ha scena sopra: si prende il suo posto, sennò copre le schede
-	_cima.custom_minimum_size.y = 34 if pieno else 14
+	_cima.custom_minimum_size.y = 34 if pieno else 26
 	_angoli(pieno)
 	var corpo := colonna or not chiuso
 	scorri.visible = corpo
@@ -288,7 +311,9 @@ func _applica(anima: bool) -> void:
 		var massimo := maxf(320.0, minf(960.0, _schermo.x * 0.65))
 		var w := clampf(larghezza, 320.0, massimo)
 		var cima := _sicuri.y + (58.0 if Misure.corto(_schermo) else CIMA)
-		var fondo := _sicuri.w + (8.0 if Misure.corto(_schermo) else MARGINE)
+		if _stretto_per_scrivere():
+			cima = _sicuri.y + 8.0  # sopra la barra: finché si scrive serve tutto
+		var fondo := _tastiera + _sicuri.w + (8.0 if Misure.corto(_schermo) else MARGINE)
 		position = Vector2(_schermo.x - _sicuri.z - w - (8.0 if Misure.corto(_schermo) else MARGINE), cima)
 		size = Vector2(w, _schermo.y - cima - fondo)
 		_fine_misura()
@@ -314,16 +339,16 @@ func _angoli(dritti: bool) -> void:
 func _alza(h: float) -> void:
 	_alta = h
 	size = Vector2(_schermo.x, h)
-	position = Vector2(0, _schermo.y - size.y)  # se le schede chiedono di più, il foglio sale invece di sbordare
+	position = Vector2(0, _schermo.y - _tastiera - size.y)  # se le schede chiedono di più, il foglio sale invece di sbordare
 	_fine_misura()
 
 
 func _fine_misura() -> void:
-	maniglia.position = Vector2(position.x + size.x / 2.0 - 60.0, maxf(0.0 if largo() else _sicuri.y, position.y - ALTO_MANIGLIA / 2.0))
+	maniglia.position = Vector2(position.x + size.x / 2.0 - 60.0, maxf(0.0 if largo() else _sicuri.y, position.y - SPORGE))
 	maniglia.size = Vector2(120, ALTO_MANIGLIA)
 	maniglia.linea_y = maxf(position.y, 0.0 if largo() else _sicuri.y) - maniglia.position.y + 10.0  # la lineetta sta appena dentro il foglio
 	maniglia.queue_redraw()
-	bordo.position = position + Vector2(-22, 24)
+	bordo.position = position + Vector2(-30, 24)  # entra nel pannello di 14 punti: il suo margine, non i tasti
 	bordo.size = Vector2(44, maxf(0.0, size.y - 48))
 	bordo.valore = size.x
 	cambiato.emit()
