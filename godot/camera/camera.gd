@@ -19,6 +19,10 @@ const ZOOM := Vector2(0.55, 2.2)
 const ALZO := Vector2(-0.6, 0.9)
 const ENTRATA_S := 5.0
 const ENTRATA_DA := Vector3(24.0, 20.0, 30.0)
+## la ripresa d'arrivo, da ponente verso levante: la nonna al pozzo, la masseria a sinistra, a destra il mare e il cielo.
+## Resta finché lei non si muove e nessuno gira o ingrandisce la vista.
+const ARRIVO_DA := Vector3(-9.0, 4.2, -1.0)
+const ARRIVO_A := Vector3(8.0, 2.2, 1.8)
 const TOCCO_S := 0.3
 const TOCCO_PUNTI := 10.0
 const DOPPIO_S := 0.32
@@ -33,6 +37,7 @@ var _pos := Vector3(7, 4.5, 12)
 var _sguarda := Vector3(0, 1.4, 0)
 var _alza := 0.0  ## quanto sta più in alto del solito per vederle le gambe oltre un muretto
 var _fissa := false
+var _arrivo := false  ## si sta ancora sulla ripresa d'arrivo
 var _entrata := 0.0
 var _senza_entrata := false  ## si è già aperta una ricetta: niente discesa dall'alto
 var _da_saltare := false  ## passata la porta: si riposiziona al primo fotogramma, quando lei è già di là
@@ -106,7 +111,11 @@ func _proietta() -> void:
 
 func _entra() -> void:
 	_ostacoli.prepara()
-	if Preferenze.calmo() or not Gioco.nonna or _fissa or _senza_entrata:
+	if not Gioco.nonna or _fissa or _senza_entrata:
+		return
+	_arrivo = true
+	if Preferenze.calmo():
+		salta_dietro()
 		return
 	_entrata = ENTRATA_S
 	_pos = Gioco.nonna.global_position + ENTRATA_DA
@@ -116,6 +125,7 @@ func _entra() -> void:
 ## Chi apre una ricetta vuole vedere lei subito: la discesa iniziale si chiude (o non parte nemmeno)
 func _chiudi_entrata() -> void:
 	_senza_entrata = true
+	_arrivo = false
 	if _entrata > 0.0:
 		salta_dietro()
 
@@ -132,6 +142,7 @@ func mani(trasformazione: Transform3D, campo: float, durata: float) -> void:
 	_mani_dur = 0.01 if Preferenze.calmo() else maxf(0.01, durata)
 	_mani_t = 0.0
 	_mani = true
+	_arrivo = false
 	_entrata = 0.0
 	_tocchi.clear()
 
@@ -184,6 +195,7 @@ func inquadra_libero(rettangolo: Rect2) -> void:
 
 ## «Solo nonna»: torna davanti a lei, un po' più vicina
 func inquadra() -> void:
+	_arrivo = false
 	imbardata = 0.0
 	alzo = 0.0
 	zoom = 0.72
@@ -268,8 +280,16 @@ func _passo_entrata(dt: float) -> void:
 	_applica()
 
 
+## vale solo al pozzo, ferma, con la vista non toccata: al primo cambio si lascia per sempre
+func _in_arrivo() -> bool:
+	if _arrivo:
+		var n := Gioco.nonna
+		_arrivo = not n.dentro and not n.in_cammino and n.luogo == &"pozzo" and imbardata == 0.0 and alzo == 0.0 and zoom == 1.0
+	return _arrivo
+
+
 func _quanto_alzare() -> float:
-	if Gioco.nonna.dentro:
+	if Gioco.nonna.dentro or _in_arrivo():
 		return 0.0
 	return _ostacoli.alzata(Gioco.nonna.global_position, _pos)
 
@@ -283,6 +303,8 @@ func _applica() -> void:
 ## dove guarda: in altezza mette la testa al suo posto nella parte libera (sopra ci sta il fumetto, sotto le mani);
 ## di lato va verso il punto scritto dalla scena del gesto, senza far uscire il viso
 func _mira() -> Vector3:
+	if _in_arrivo():
+		return ARRIVO_A
 	var testa := Gioco.nonna.testa()
 	var quota := _quota_libera()
 	var mezza := _pos.distance_to(testa) * tan(deg_to_rad(_campo) / 2.0)  # mezzo schermo in metri, alla testa
@@ -308,6 +330,8 @@ func _quota_libera() -> float:
 
 ## la posizione che la camera vorrebbe adesso, con i limiti di stanza, terreno e muri
 func _voluta() -> Vector3:
+	if _in_arrivo():
+		return ARRIVO_DA
 	var nonna := Gioco.nonna
 	var p := nonna.global_position
 	var st: Dictionary = Luoghi.stazioni().get(nonna.luogo, {})

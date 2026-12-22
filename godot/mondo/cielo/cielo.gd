@@ -77,11 +77,13 @@ func _aggiorna_aria(t: Dictionary) -> void:
 	# al crepuscolo il riempimento si scalda di più: la calce in ombra prende il color pesca, non il grigio
 	var dorata := Ambiente.crepuscolo_k * (1.0 - float(t.velatura))
 	e.ambient_light_color = (t.zenit as Color).lerp(t.orizzonte, 0.5).lerp(Color("fff1dc").lerp(Color("ffb47a"), dorata), 0.35 + 0.3 * dorata)
-	# di notte il riempimento è blu pieno: si capisce che è notte e le finestre risaltano
-	e.ambient_light_color = e.ambient_light_color.lerp(Color("5a6ea8"), Ambiente.notte_k)
+	# di notte il riempimento è freddo ma poco saturo (la calce resta calce, non blu elettrico); al crepuscolo
+	# tiene il viola del cielo, poi si spegne piano fino alla notte fonda
+	var notturno := Color("6a5e86").lerp(Color("58627c"), smoothstep(0.25, 0.65, -Ambiente.alto))
+	e.ambient_light_color = e.ambient_light_color.lerp(notturno, Ambiente.notte_k)
 	e.ambient_light_sky_contribution = lerpf(0.55 - 0.25 * dorata, 0.3, Ambiente.notte_k)
 	# di giorno meno riempimento, così la calce tiene la grana; di notte di più, o fuori non si vede la nonna
-	e.ambient_light_energy = t.ambiente * lerpf(lerpf(0.6, 0.8, Ambiente.crepuscolo_k), 1.5 + 1.1 * float(t.velatura), Ambiente.notte_k)
+	e.ambient_light_energy = t.ambiente * lerpf(lerpf(0.6, 0.8, Ambiente.crepuscolo_k), 1.0 + 1.3 * float(t.velatura), Ambiente.notte_k)
 	e.tonemap_exposure = t.esposizione
 	var velo: float = t.velatura
 	var nebbia: Color = (t.orizzonte as Color).lerp(t.orizzonte_sole, 0.3 * Ambiente.crepuscolo_k)
@@ -91,7 +93,7 @@ func _aggiorna_aria(t: Dictionary) -> void:
 	e.fog_depth_begin = lerpf(28.0, 10.0, velo) * afa
 	e.fog_depth_end = lerpf(520.0, 260.0, velo) * afa
 	e.fog_sun_scatter = 0.25 * Ambiente.crepuscolo_k * (1.0 - velo)
-	e.adjustment_saturation = 1.14 - 0.16 * velo - 0.14 * Ambiente.notte_k - 0.05 * Ambiente.crepuscolo_k
+	e.adjustment_saturation = 1.14 - 0.16 * velo - 0.24 * Ambiente.notte_k - 0.05 * Ambiente.crepuscolo_k
 	e.glow_intensity = lerpf(0.35, 0.7, Ambiente.lampade_k)
 
 
