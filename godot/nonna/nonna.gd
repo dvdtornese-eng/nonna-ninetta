@@ -16,6 +16,7 @@ const Parlato := preload("res://nonna/parlato.gd")
 const Velo := preload("res://nonna/velo.gd")
 const Gesti := preload("res://nonna/gesti.gd")
 const Giro := preload("res://nonna/giro.gd")
+const Piatto := preload("res://nonna/piatto.gd")
 const MODELLO := "res://modelli/nonna-ninetta.glb"
 const MODELLO_HD := "res://modelli/nonna-ninetta-hd.glb"  ## solo le immagini grandi, per la qualità piena
 
@@ -49,6 +50,7 @@ var _oggetti := Oggetti.new()
 var _parlato := Parlato.new()
 var gesti := Gesti.new()
 var _giro := Giro.new()
+var _piatto := Piatto.new()
 var _velo: CanvasLayer
 var _modello: Node3D
 var _scheletro: Skeleton3D
@@ -113,6 +115,7 @@ func _monta_modello() -> void:
 	_sguardo.prepara(_scheletro)
 	_piedi.prepara(_scheletro, SCALA)
 	_oggetti.prepara(_modello, SCALA)
+	_piatto.prepara(self, _scheletro, _anim, _oggetti)
 	_mano = _scheletro.find_bone("mixamorig_RightHand")
 	_testa = _scheletro.find_bone("mixamorig_Head")
 
@@ -142,10 +145,42 @@ func _veste_hd() -> void:
 ## Manda la nonna in un luogo a fare un atto (vuoto = quello del luogo). Se ha le mani occupate prima finisce.
 func vai_a(dove: StringName, che_cosa: StringName = &"") -> void:
 	gesti.osserva = false
+	_posa_piatto()
 	if Preferenze.calmo():
 		salta(dove, che_cosa)
 		return
 	_cammino.vai(dove, che_cosa)
+
+
+## Porta il piatto in sala (o al belvedere, «dove») e lo serve: è la fine di una ricetta
+func servi(dove: StringName = &"sala") -> void:
+	if not Luoghi.stazioni().has(dove):
+		return
+	vai_a(dove, &"plate")
+	_piatto.comincia()
+	gesti.al_posto = &""
+
+
+func _posa_piatto() -> void:
+	_piatto.togli()
+	gesti.al_posto = &""
+
+
+## arrivata col piatto: in sala lo posa e lo offre, al belvedere si volta e lo porge
+func _servire() -> void:
+	if _piatto.fase == &"porta" and not _cammino.occupata() and _cammino.voluto.is_empty():
+		if _cammino.luogo == &"sala":
+			_piatto.fase = &"serve"
+			gesti.al_posto = &"Serve"
+		elif _cammino.luogo == &"belvedere":
+			_piatto.fase = &"offre"
+			gesti.al_posto = &"Idle"
+			_cammino.accosta(Vector2(position.x, position.z), PI)
+	elif _piatto.fase == &"serve" and _anim.corrente() == &"Serve" and _anim.voce().t >= _anim.durata(&"Serve") - 0.05:
+		_piatto.fase = &"servito"
+		gesti.al_posto = &"Idle"
+	if _piatto.fase == &"servito" or _piatto.fase == &"offre":
+		_guarda_t = maxf(_guarda_t, 1.0)
 
 
 ## Compare subito nel luogo (movimento ridotto, prove)
@@ -153,6 +188,7 @@ func salta(dove: StringName, che_cosa: StringName = &"") -> void:
 	if not Luoghi.stazioni().has(dove):
 		return
 	gesti.osserva = false
+	_posa_piatto()
 	_saluto.in_corso = {}
 	_anim.strati.clear()
 	_forzata = {}
@@ -431,6 +467,8 @@ func passo_mondo(dt: float) -> void:
 		_approva(dt)
 	_saluto.avanza(dt, _anim)
 	_cammino.avanza(dt)
+	_servire()
+	_piatto.strato(dt)
 	_giro.avanza(dt)
 	# passi più corti quando va piano (curve, casa, partenza): un piede a terra gira meno intorno a lei
 	var meta_passo := lerpf(0.62, 1.0, clampf((_cammino.v - 0.45) / 0.85, 0.0, 1.0)) if _cammino.in_moto and _cammino.v > 0.0 else 1.0
@@ -454,6 +492,7 @@ func _posa(dt: float) -> void:
 		_piedi.fermi_sul_posto = not _cammino.occupata()
 		_piedi.applica(maxf(dt, 0.001), position, not _cammino.dentro, cala, _passo, Vector3(sin(rotation.y), 0, cos(rotation.y)))
 	_oggetti.ritendi_corda()
+	_piatto.segui(dt)
 	if dt > 0.0 and _forzata.is_empty():
 		_oggetti.annuncia(_anim.voce(), mano_destra())
 
@@ -531,7 +570,9 @@ func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 
 
 func _su_ricetta_finita(slug: String) -> void:
-	vai_a(&"sala", &"plate")
+	# nel tardo pomeriggio di una bella giornata si mangia al belvedere, se no in sala
+	var ora := Ambiente.ora * 24.0
+	servi(&"belvedere" if ora > 17.0 and ora < 20.0 and Ambiente.tempo != &"pioggia" else &"sala")
 	var frase := str(Ricettario.ricetta(slug).get("frase_fine", ""))
 	di(frase if frase != "" else str(dialoghi.cucina.fine), {"stato": &"Spiegazione"})
 

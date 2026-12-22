@@ -282,3 +282,29 @@ func test_guarda_mani_si_fa_di_lato_e_torna() -> void:
 		nonna.passo_mondo(DT)
 	assert_almost_eq(nonna.position.distance_to(posto), 0.0, 0.05, "torna al posto")
 	assert_eq(nonna.clip_corrente(), &"Tavola", "riprende il lavoro")
+
+
+func test_serve_il_piatto_in_sala() -> void:
+	nonna.salta(&"tavola", &"knead")
+	nonna.servi(&"sala")
+	var fasi: Array[StringName] = []
+	for i in 60 * 40:
+		nonna.passo_mondo(DT)
+		var f: StringName = nonna._piatto.fase
+		if fasi.is_empty() or fasi.back() != f:
+			fasi.append(f)
+		if f == &"servito":
+			break
+	assert_eq(fasi, [&"porta", &"serve", &"servito"] as Array[StringName])
+	var tavola: Node3D = nonna._oggetti.nodo("og_piatto")
+	assert_almost_eq(nonna._piatto.piatto.global_position.distance_to(tavola.global_position), 0.0, 0.03, "il piatto è in tavola")
+	nonna.vai_a(&"tavola", &"knead")
+	assert_false(nonna._piatto.piatto.visible)
+
+
+func test_gesti_nuovi() -> void:
+	for c: Array in [[&"dispensa", &"touch", &"Dispensa"], [&"uliveto", &"pick", &"Uliveto"]]:
+		nonna.salta(c[0], c[1])
+		for i in 60:
+			nonna.passo_mondo(DT)
+		assert_eq(nonna.clip_corrente(), c[2])
