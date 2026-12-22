@@ -127,8 +127,16 @@ func guida(t: float) -> Vector3:
 	return Vector3.ZERO
 
 
+## Il primo pezzetto ancora da fare
+func _primo() -> int:
+	for i in PEZZI:
+		if _fatti[i] < 1.0:
+			return i
+	return -1
+
+
 func accenno(t: float) -> Vector3:
-	return posto(5) + Vector3(0, piano, fmod(t, 0.75) * 0.08 - 0.03)
+	return posto(maxi(0, _primo())) + Vector3(0, piano, fmod(t, 0.75) * 0.08 - 0.03)
 
 
 func _process(_delta: float) -> void:

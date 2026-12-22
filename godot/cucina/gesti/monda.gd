@@ -136,6 +136,7 @@ func _metti(i: int) -> void:
 			var b := a + k * 2.1
 			_chicchi.set_instance_transform(_fatti * 3 + k, Transform3D(Basis(Vector3.UP, b), dentro + Vector3(cos(b), 0, sin(b)) * 0.016))
 		_chicchi.visible_instance_count = _fatti * 3 + 3
+		_schiocco()
 		# la buccia vuota va nel mucchio degli scarti
 		var scarto := Vector3(0.1 + (_fatti % 3) * 0.035, 0.008 + 0.002 * _fatti, 0.12)
 		_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, 1.2 + sin(a) * 0.5).scaled(Vector3(0.6, 0.45, 0.8)), scarto))
@@ -146,6 +147,17 @@ func _metti(i: int) -> void:
 	fatto = float(_fatti) / PEZZI
 	suono(&"posa", 150)
 	vibra(18)
+
+
+## Il baccello che si apre: suono nostro (cucina/suoni/genera.py)
+func _schiocco() -> void:
+	var p := AudioStreamPlayer.new()
+	p.bus = &"Effetti"
+	p.stream = load("res://cucina/suoni/baccello_%d.ogg" % (1 + _fatti % 2))
+	p.pitch_scale = randf_range(0.94, 1.06)
+	p.finished.connect(p.queue_free)
+	add_child(p)
+	p.play()
 
 
 ## Lasciato per strada: torna al suo posto
@@ -174,4 +186,4 @@ func _process(_delta: float) -> void:
 
 
 func accenno(t: float) -> Vector3:
-	return _sul_tavolo(8).origin.lerp(CIOTOLA, fmod(t, 0.75) / 0.75)
+	return _sul_tavolo(maxi(0, _stato.find(0))).origin.lerp(CIOTOLA, fmod(t, 0.75) / 0.75)

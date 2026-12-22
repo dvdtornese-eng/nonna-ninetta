@@ -31,7 +31,7 @@ func prepara() -> void:
 	_matterello.add_child(_rullo)
 	var sagoma := [Vector2(0.001, -0.25), Vector2(0.011, -0.248), Vector2(0.013, -0.21), Vector2(0.009, -0.18), Vector2(0.027, -0.172), Vector2(0.029, 0.0),
 		Vector2(0.027, 0.172), Vector2(0.009, 0.18), Vector2(0.013, 0.21), Vector2(0.011, 0.248), Vector2(0.001, 0.25)]
-	var m := Forme.pezzo(_rullo, Forme.tornio(sagoma, 24), Forme.legno(false))
+	var m := Forme.pezzo(_rullo, Forme.tornio(sagoma, 24), Forme.legno())
 	m.rotation.z = deg_to_rad(90.0)
 	_matterello.position = Vector3(0, 0.07, 0.13)
 
