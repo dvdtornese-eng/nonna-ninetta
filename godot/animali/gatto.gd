@@ -4,6 +4,11 @@ extends Bestia
 ## si stira, si siede a lavarsi, guarda la nonna.
 
 var corpo: Quadrupede
+const PASSO_M_S := 0.24
+## i punti fra cui passeggia (coordinate del padre): la cima del muretto, o il pavimento fino al focolare
+var posti: PackedVector3Array = []
+var _meta := 0
+var _da_quando := 0.0  ## s nello stato: si parte solo dopo essersi alzato
 var fondo := Color(0.86, 0.55, 0.24)
 var righe := Color(0.55, 0.27, 0.08)
 
@@ -43,6 +48,14 @@ func altezza_corpo() -> float:
 
 
 func scegli() -> void:
+	var va := posti.size() > 1 and not calmo
+	if stato == &"cammina":
+		# arrivato: si lava o si accuccia dove sta
+		cambia(&"lava" if randf() < 0.6 else &"sveglio", randf_range(3.0, 7.0))
+		return
+	if (stato == &"stira" and va and randf() < 0.7) or (stato == &"lava" and va and randf() < 0.45):
+		cambia(&"cammina", 30.0)
+		return
 	if stato == &"dorme":
 		if Ambiente.notte_k > 0.7 and nel_mondo and randf() < 0.7:
 			cambia(&"dorme", randf_range(20.0, 40.0))
@@ -61,7 +74,15 @@ func entra() -> void:
 	for k: String in ["sdraiato", "seduto", "inarca", "collo", "testa", "collo_gira", "testa_gira", "coda_gira", "coda_alza", "abbassa", "orecchie"]:
 		v[k] = 0.0
 	v.occhi = 1.0
+	_da_quando = 0.0
+	if stato != &"cammina":
+		fermati()
 	match stato:
+		&"cammina":
+			_meta = (_meta + 1) % posti.size()
+			_strada = PackedVector2Array([Vector2(posti[_meta].x, posti[_meta].z)])
+			v.coda_alza = 0.95  # coda dritta di gatto che passeggia
+			v.collo = -0.1
 		&"dorme":
 			v.sdraiato = 1.0
 			v.occhi = 0.0
@@ -85,9 +106,10 @@ func entra() -> void:
 			v.coda_alza = -0.3
 
 
+## Al tocco si tira su e si stiracchia, poi guarda chi l'ha chiamato
 func reagisci() -> void:
 	super()
-	cambia(&"sveglio", 4.0)
+	cambia(&"stira", 3.0)
 	corpo.voglio.orecchie = -0.2
 
 
@@ -111,5 +133,24 @@ func anima(dt: float) -> void:
 	corpo.aggiorna(dt)
 
 
-func _muovi(_dt: float) -> void:
-	pass
+## Niente recinto: va dritto da un punto all'altro (il muretto è stretto), girandosi piano
+func _muovi(dt: float) -> void:
+	_da_quando += dt
+	velocita = 0.0
+	if _strada.is_empty() or _da_quando < 0.9:
+		return
+	var d := _strada[0] - piano()
+	var lungo := d.length()
+	if lungo < 0.04:
+		_strada.clear()
+		_resta = 0.0
+		return
+	var scarto := angle_difference(_yaw, atan2(d.x, d.y))
+	_yaw += clampf(scarto, -2.8 * dt, 2.8 * dt)
+	rotation.y = _yaw
+	velocita = PASSO_M_S * clampf(1.0 - absf(scarto) / 1.0, 0.0, 1.0)
+	var passo := minf(velocita * dt, lungo)
+	var quota_meta: float = posti[_meta].y
+	position.y = lerpf(position.y, quota_meta, passo / lungo)
+	position.x += d.x / lungo * passo
+	position.z += d.y / lungo * passo

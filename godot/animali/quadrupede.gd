@@ -26,6 +26,7 @@ var voglio := {
 	"inarca": 0.0,  ## stiracchiata: schiena giù davanti
 	"gratta": 0.0,  ## una zampa dietro gratta il fianco
 	"bruca": 0.0,  ## la bocca mastica
+	"allunga": 0.0,  ## il collo si distende (frazione in più fra le sue ossa): per arrivare all'erba
 }
 var morbido := 4.0  ## quanto in fretta si raggiunge la posa
 
@@ -265,10 +266,15 @@ func _posa() -> void:
 			_p[i] = perno + corpo * (_rp[i] - perno) - Vector3(0, giu_vero, 0)
 		else:
 			_delta[i] = _delta[p] * locale
-			_p[i] = _p[p] + _delta[p] * (_rp[i] - _rp[p])
+			_p[i] = _p[p] + _delta[p] * (_rp[i] - _rp[p]) * (1.0 + _stira(i))
 	for g in gambe:
 		_gamba(g, sdr, sed)
 	_scrivi()
+
+
+## Di quanto si distende il pezzo che porta a quest'osso: la testa e le vertebre del collo dopo la prima
+func _stira(i: int) -> float:
+	return float(_adesso.allunga) if _ruolo[i] == R_TESTA or (_ruolo[i] == R_COLLO and _quanto[i] > 0) else 0.0
 
 
 ## Cinematica inversa di una gamba: anca (dal corpo) → piede (dal passo, o ripiegato se sdraiato o seduto)
@@ -358,5 +364,7 @@ func _scrivi() -> void:
 		if _ruolo[i] == R_PALPEBRA:
 			scheletro.set_bone_pose_scale(i, Vector3.ONE * clampf(1.0 - _adesso.occhi, 0.02, 1.0))
 		scheletro.set_bone_pose_rotation(i, locale.get_rotation_quaternion())
+		if _ruolo[i] == R_TESTA or _ruolo[i] == R_COLLO:
+			scheletro.set_bone_pose_position(i, scheletro.get_bone_rest(i).origin * (1.0 + _stira(i)))
 		if p < 0:
 			scheletro.set_bone_pose_position(i, inv_t * _p[i])
