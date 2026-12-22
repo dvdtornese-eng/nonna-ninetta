@@ -7,7 +7,7 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 | `nonna.gd` | ordine del fotogramma e ciò che usano gli altri reparti |
 | `luoghi.gd` `percorso.gd` `cammino.gd` | grafo dei luoghi, strada a curve, esecuzione (porta col `velo.gd`) |
 | `animazioni.gd` `gesti.gd` `saluto.gd` | miscelatore delle clip, lavoro di ogni luogo, saluti (anche camminando) |
-| `viso.gd` `viso.gdshader` `viso_uv.png` | palpebre e bocca disegnate sul viso (mappa da `mappa_viso.py`) |
+| `viso.gd` `viso.gdshader` `viso_*.png` | occhi che guardano, palpebre, bocca a tre forme, sorriso e sopracciglia disegnati sul viso (immagini da `mappa_viso.gd`) |
 | `sguardo.gd` `piedi.gd` `oggetti.gd` | collo e testa, piedi a terra, oggetti `og_*` e corda del pozzo |
 | `respiro.gd` | petto e spalle che si muovono piano (fermo col movimento ridotto) |
 | `piatto.gd` | fine ricetta: porta il piatto, lo posa in sala (o lo porge al belvedere) |
@@ -63,9 +63,15 @@ Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo
 
 ## Da sapere
 - Dopo `strumenti/converti.mjs` va rilanciato `python3 nonna/sana_modello.py` (scale a zero che rompono l'importazione).
-- Il modello non ha forme del viso né ossa per le stoffe: palpebre e bocca le disegna lo shader, niente SpringBone.
-  Batte le palpebre ogni 2-5 s; la bocca si muove solo quando `Suoni` parla (ferma col movimento ridotto).
-  Prove: `Gioco.nonna.viso.forza(palpebre, bocca)`, `forza(-1)` per liberarlo. Se cambia il modello: `mappa_viso.py`.
+- Il modello non ha forme del viso né ossa per le stoffe: il viso lo disegna lo shader, niente SpringBone.
+  `viso_uv.png` dice dove sta sulla testa ogni punto dell'immagine, `viso_fronte.png` è il viso di fronte da cui si
+  ripesca la pelle quando si sposta. Se cambia il modello: `godot --headless --path godot -s res://nonna/mappa_viso.gd`
+  (e si rimisurano `OCCHIO_*` e `BOCCA_X` nello shader).
+- Batte le palpebre ogni 2-5 s; l'iride segue chi gioca (o le mani di chi cucina); la bocca cambia forma a ogni sillaba
+  quando `Suoni` parla. Espressioni: `viso.umore(&"…")` di fondo, `viso.espressione(&"…", secondi)` per un momento
+  (`sorriso` `cordiale` `concentrata` `sorpresa`). Col movimento ridotto bocca e occhi stanno fermi.
+  Prove: `Gioco.nonna.viso.forza(palpebre, bocca, forma, sorriso, sopracciglia, stupore)`, `forza(-1)` per liberarlo.
+- La pelle usa la luce standard: una luce «morbida» (avvolgente) faceva affiorare le ombre a scalini sul viso.
 - Sguardo curioso: ferma e con la camera entro 3,6 m, ogni 10 s alza la testa per 4 s (massimo 35°).
 - Il portello del forno (`og_chiusino`) sta a terra; va sulla bocca solo durante la clip `Forno` (`oggetti.riponi`).
 - `rifai()` («Fammi vedere») ricomincia il gesto del passo, anche senza un gesto proprio del luogo.

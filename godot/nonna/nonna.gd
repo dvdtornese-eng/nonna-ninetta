@@ -299,6 +299,7 @@ func tocco() -> void:
 	if attivita() or tempo - _sveglia_t < 0.6:
 		return
 	guarda_chi_gioca(4.0)
+	viso.espressione(&"sorpresa", 0.7)  # toccata: alza gli occhi, poi sorride
 	if _parlato.base == &"AttivitaQuotidiana" and tempo - _tocco_t < SECONDO_TOCCO:
 		var k := cambia()
 		if k != &"":
@@ -507,6 +508,7 @@ func passo_mondo(dt: float) -> void:
 	tempo += dt
 	_fermo += dt
 	_parlato.avanza(dt, Suoni.sta_parlando())
+	viso.umore(_umore_viso())
 	viso.avanza(dt, Suoni.bocca() if Suoni.sta_parlando() else 0.0, Preferenze.calmo())
 	_segui_cucina()
 	if _fermo > RIPOSO_DOPO and _parlato.stato == &"AttivitaQuotidiana" and not sta_parlando():
@@ -548,6 +550,8 @@ func _posa(dt: float) -> void:
 		var cala := 0.015 if not _cammino.occupata() and gesti.qui() != &"" else 0.12
 		_piedi.fermi_sul_posto = not _cammino.occupata()
 		_piedi.applica(maxf(dt, 0.001), position, not _cammino.dentro, cala, _passo, Vector3(sin(rotation.y), 0, cos(rotation.y)))
+		# gli occhi su chi gioca; mentre guarda le mani di chi cucina, sulle mani
+		viso.segui(_scheletro, _testa, _mani_punto if gesti.osserva and not sta_parlando() and not _saluto.attivo() else _occhio())
 	_oggetti.ritendi_corda()
 	_piatto.segui(dt)
 	if dt > 0.0 and _forzata.is_empty():
@@ -555,6 +559,19 @@ func _posa(dt: float) -> void:
 
 
 # --- lo sguardo
+
+## La faccia di fondo: sorride salutando e servendo, è cordiale quando parla, concentrata sul lavoro
+func _umore_viso() -> StringName:
+	if _saluto.attivo() or _piatto.fase in [&"serve", &"offre", &"servito"]:
+		return &"sorriso"
+	if sta_parlando() or _guarda_t > 0.0:
+		return &"cordiale"
+	# al belvedere e in sala non lavora: guarda il mare, apparecchia con calma
+	var lavora := not _cammino.occupata() and gesti.qui() != &"" and _anim.corrente() == gesti.qui() and not _cammino.luogo in [&"belvedere", &"sala"]
+	if gesti.osserva or lavora:
+		return &"concentrata"
+	return &""
+
 
 func _occhio() -> Vector3:
 	return Gioco.camera.global_position if Gioco.camera else to_global(Vector3(0, 1.5, 3))
