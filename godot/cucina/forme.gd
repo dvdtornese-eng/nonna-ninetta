@@ -28,6 +28,20 @@ static func tornio(profilo: Array, spicchi: int = 40, colore: Callable = Callabl
 	return st.commit()
 
 
+## Rende irregolare una maglia (cibo nel piatto): sposta i vertici lungo la normale, sempre allo stesso modo
+static func grumi(maglia: ArrayMesh, quanto: float) -> ArrayMesh:
+	var dati := MeshDataTool.new()
+	dati.create_from_surface(maglia, 0)
+	var rumore := FastNoiseLite.new()
+	rumore.frequency = 38.0
+	for i in dati.get_vertex_count():
+		var p := dati.get_vertex(i)
+		dati.set_vertex(i, p + dati.get_vertex_normal(i) * rumore.get_noise_3dv(p) * quanto)
+	var nuova := ArrayMesh.new()
+	dati.commit_to_surface(nuova)
+	return nuova
+
+
 ## Sagoma di una palla schiacciata
 static func sagoma_palla(r: float, alto: float, punti: int = 16) -> Array:
 	var s: Array = []

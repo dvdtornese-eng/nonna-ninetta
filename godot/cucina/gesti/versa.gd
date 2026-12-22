@@ -79,7 +79,7 @@ func prepara() -> void:
 		_granelli.custom_aabb = AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.1, 0.4))
 		add_child(_granelli)
 		# il fondo di terrina più scuro fa vedere i granelli chiari
-		Forme.pezzo(self, Forme.tornio([Vector2(0.001, 0.0115), Vector2(R * 0.55, 0.0112)], 36), Forme.materiale(Color("8f4526"), 0.5))
+		Forme.pezzo(self, Forme.tornio([Vector2(R * 0.55, 0.0112), Vector2(0.001, 0.0115)], 36), Forme.materiale(Color("8f4526"), 0.5))
 	else:
 		var brocca := [Vector2(0.001, -0.06), Vector2(0.038, -0.058), Vector2(0.056, -0.02), Vector2(0.046, 0.025), Vector2(0.028, 0.045), Vector2(0.036, 0.068), Vector2(0.031, 0.067), Vector2(0.022, 0.045), Vector2(0.001, 0.03)]
 		Forme.pezzo(_brocca, Forme.tornio(brocca, 32), Forme.coccio())
@@ -104,7 +104,7 @@ func prepara() -> void:
 		c.cap_bottom = false
 		_filo = Forme.pezzo(self, c, liquido)
 		_filo.visible = false
-		_fondo = Forme.pezzo(self, Forme.tornio([Vector2(0.001, 0.002), Vector2(0.7, 0.001), Vector2(1.0, 0.0)], 40), liquido, Vector3(0, 0.012, 0))
+		_fondo = Forme.pezzo(self, Forme.tornio([Vector2(1.0, 0.0), Vector2(0.7, 0.001), Vector2(0.001, 0.002)], 40), liquido, Vector3(0, 0.012, 0))
 		_fondo.visible = false
 		_pioggia = Forme.nuvola(self, 14, 0.3, 0.008, colore.lightened(0.2), Vector3(0, -1.6, 0), 0.22, 60.0)
 	_pioggia.emitting = false
@@ -126,7 +126,7 @@ func _process(delta: float) -> void:
 	if not spruzzo and premuto and not calmo:
 		_brocca.rotation.z += sin(Time.get_ticks_msec() * 0.03) * 0.1
 	var cola := _china > 0.75
-	var bocca := _brocca.transform * (Vector3(-0.034, 0.067, 0) if spruzzo else Vector3(-0.045, 0.016, 0))
+	var bocca := _brocca.transform * (Vector3(-0.028, 0.062, 0) if spruzzo else Vector3(-0.045, 0.016, 0))
 	var livello := 0.012 + fatto * 0.042
 	_pioggia.emitting = cola and not calmo
 	_pioggia.position = bocca if not spruzzo else Vector3(bocca.x, livello + 0.004, bocca.z)

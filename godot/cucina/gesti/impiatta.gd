@@ -40,8 +40,8 @@ func prepara() -> void:
 	m.albedo_texture = Forme.tessitura("cibo" + cibo.to_html(false), cibo.darkened(0.35), cibo.lightened(0.28), Vector2.ONE, 0.16)
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3.ONE * 7.0
-	var mucchio: Array = [Vector2(0.092, 0.006), Vector2(0.08, 0.019), Vector2(0.055, 0.035), Vector2(0.03, 0.043), Vector2(0.001, 0.047)]
-	_porzione = Forme.pezzo(self, Forme.tornio(mucchio, 30), m)
+	var mucchio: Array = [Vector2(0.094, 0.006), Vector2(0.086, 0.015), Vector2(0.074, 0.024), Vector2(0.06, 0.031), Vector2(0.046, 0.037), Vector2(0.03, 0.042), Vector2(0.015, 0.045), Vector2(0.001, 0.046)]
+	_porzione = Forme.pezzo(self, Forme.grumi(Forme.tornio(mucchio, 40), 0.012), m)
 	_porzione.visible = false
 	add_child(_mestolo)
 	var coppa := [Vector2(0.001, -0.028), Vector2(0.026, -0.022), Vector2(0.042, 0.004), Vector2(0.038, 0.006), Vector2(0.024, -0.015), Vector2(0.001, -0.02)]
@@ -73,6 +73,9 @@ func prepara() -> void:
 	c.radial_segments = 8
 	_goccia = Forme.pezzo(self, c, olio)
 	_goccia.visible = false
+	# l'ampolla dell'olio, sopra il filo
+	var ampolla := Forme.pezzo(_goccia, Forme.tornio([Vector2(0.004, -0.045), Vector2(0.008, -0.02), Vector2(0.026, 0.0), Vector2(0.022, 0.022), Vector2(0.001, 0.028)], 20), Forme.coccio(), Vector3(0.014, 0.085, 0))
+	ampolla.rotation.z = deg_to_rad(38.0)
 
 
 func muovi(p: Vector3) -> void:
@@ -107,7 +110,7 @@ func guida(t: float) -> Vector3:
 func _process(delta: float) -> void:
 	_goccia.visible = _fase == 1 and premuto
 	_goccia.position = Vector3(dito.x, 0.1, dito.z)
-	var meta := Vector3(-0.19, 0.07, 0.11)
+	var meta := Vector3(-0.11, 0.05, 0.2)
 	if _fase == 0:
 		if premuto:
 			meta = Vector3(dito.x, 0.11, dito.z)

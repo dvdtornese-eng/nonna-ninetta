@@ -11,7 +11,7 @@ var _largo := Vector2(1.0, 1.0)
 
 func prepara() -> void:
 	istruzione = "Passa il mattarello sulla pasta, in su e in giù"
-	raggio = 0.27
+	raggio = 0.285
 	alto = 0.21
 	piano = 0.04
 	elevazione = 62.0

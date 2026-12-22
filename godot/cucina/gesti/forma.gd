@@ -4,7 +4,7 @@ extends GestoMani
 const PEZZI := 8
 const CORSA := 0.07  ## metri di trascinamento per finire un pezzo
 
-var _pezzi: Array[MeshInstance3D] = []
+var _mm: MultiMesh  ## tutti i pezzetti in un disegno: (incavo, verso x, verso z, seme) per ognuno
 var _fatti := PackedFloat32Array()
 var _sotto := -1
 var _pollice: MeshInstance3D
@@ -17,21 +17,33 @@ func prepara() -> void:
 	piano = 0.015
 	elevazione = 62.0
 	Forme.pezzo(self, Forme.lastra(0.56, 0.42, 0.03, 0.04), Forme.legno(), Vector3(0, -0.015, 0))
-	var pasta := load("res://cucina/orecchietta.gdshader") as Shader
-	var disco: Array = []
-	for i in 13:
-		disco.append(Vector2(maxf(0.001, 0.036 * i / 12.0), 0.0))
-	var maglia := _cuscino()
+	_mm = MultiMesh.new()
+	_mm.transform_format = MultiMesh.TRANSFORM_3D
+	_mm.use_custom_data = true
+	_mm.mesh = _cuscino()
+	_mm.instance_count = PEZZI
+	var ombre := MultiMesh.new()
+	ombre.transform_format = MultiMesh.TRANSFORM_3D
+	var una := Forme.ombra(self, 0.082, 0.082, Vector3.ZERO, 0.5)
+	ombre.mesh = una.mesh
+	ombre.instance_count = PEZZI
 	for i in PEZZI:
-		var p := posto(i)
-		Forme.ombra(self, 0.082, 0.082, p + Vector3(0, 0.001, 0), 0.5)
-		var m := ShaderMaterial.new()
-		m.shader = pasta
-		m.set_shader_parameter(&"seme", float(i) * 3.7)
-		var n := Forme.pezzo(self, maglia, m, p)
-		n.rotation.y = randf_range(-0.3, 0.3)
-		n.custom_aabb = AABB(Vector3(-0.05, 0, -0.05), Vector3(0.1, 0.05, 0.1))
-		_pezzi.append(n)
+		ombre.set_instance_transform(i, Transform3D(Basis.IDENTITY, posto(i) + Vector3(0, 0.001, 0)))
+		_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, randf_range(-0.3, 0.3)), posto(i)))
+		_mm.set_instance_custom_data(i, Color(0, 0, 0, i * 3.7))
+	var strato := MultiMeshInstance3D.new()
+	strato.multimesh = ombre
+	strato.material_override = una.material_override
+	add_child(strato)
+	una.queue_free()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://cucina/orecchietta.gdshader")
+	var tutti := MultiMeshInstance3D.new()
+	tutti.multimesh = _mm
+	tutti.material_override = m
+	tutti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tutti.custom_aabb = AABB(Vector3(-0.2, 0, -0.12), Vector3(0.4, 0.05, 0.24))
+	add_child(tutti)
 	_fatti.resize(PEZZI)
 	var pol := Forme.ombra(self, 0.05, 0.065, Vector3(0, 0.04, 0), 0.4)
 	pol.visible = false
@@ -78,16 +90,13 @@ func muovi(p: Vector3) -> void:
 		_sotto = _vicino(p)
 		return
 	_fatti[_sotto] = minf(1.0, _fatti[_sotto] + passo_dito / CORSA)
-	var m := _pezzi[_sotto].material_override as ShaderMaterial
-	m.set_shader_parameter(&"incavo", _fatti[_sotto])
-	var verso := Vector2(p.x - posto(_sotto).x, p.z - posto(_sotto).z)
-	m.set_shader_parameter(&"verso", verso.limit_length(0.04))
+	_segna(_sotto, Vector2(p.x - posto(_sotto).x, p.z - posto(_sotto).z).limit_length(0.04))
 	var somma := 0.0
 	for f in _fatti:
 		somma += f
 	fatto = somma / PEZZI
 	if _fatti[_sotto] >= 1.0:
-		m.set_shader_parameter(&"verso", Vector2.ZERO)
+		_segna(_sotto, Vector2.ZERO)
 		suono(&"pollice", 100)
 		momento(&"farina", posto(_sotto), 1200)
 		vibra(25)
@@ -99,8 +108,12 @@ func muovi(p: Vector3) -> void:
 func rilascia() -> void:
 	super()
 	if _sotto >= 0:
-		(_pezzi[_sotto].material_override as ShaderMaterial).set_shader_parameter(&"verso", Vector2.ZERO)
+		_segna(_sotto, Vector2.ZERO)
 	_sotto = -1
+
+
+func _segna(i: int, verso: Vector2) -> void:
+	_mm.set_instance_custom_data(i, Color(_fatti[i], verso.x, verso.y, i * 3.7))
 
 
 ## Dalla tastiera il pollice passa su un pezzetto alla volta
