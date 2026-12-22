@@ -401,6 +401,8 @@ func test_ingresso_si_salta_e_mai_se_calmo() -> void:
 func test_testo_molto_grande_senza_tagli() -> void:
 	var prima: Variant = Preferenze.scelte.get("testo", "normale")
 	Preferenze.scelte.testo = "molto"
+	var redazione := Ricettario.redazione
+	Ricettario.redazione = true  # il tasto in più che vede chi cura le ricette
 	for m: Vector2i in [Vector2i(320, 640), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 800)]:
 		await _apri_a(m)
 		assert_not_null(_ui.pannello.theme, "il pannello ha il tema ingrandito")
@@ -414,6 +416,7 @@ func test_testo_molto_grande_senza_tagli() -> void:
 		_finestra.queue_free()
 		await wait_process_frames(2)
 	Preferenze.scelte.testo = prima
+	Ricettario.redazione = redazione
 
 
 func test_fumetto_non_copre_le_mani() -> void:

@@ -179,7 +179,7 @@ func _masseria() -> void:
 	add_child(Pezzi.testo("Il tempo è inventato dal gioco, non è il meteo vero.", &"Muto"))
 	if Ricettario.redazione:
 		add_child(Pezzi.sezione("Redazione"))
-		add_child(Pezzi.bottone("Apri la redazione del ricettario", func() -> void: Ponte.apri(Rete.gioco("redazione.html")), &"Velato", &"quaderno"))
+		add_child(Pezzi.largo(Pezzi.bottone("Apri la redazione del ricettario", func() -> void: Ponte.apri(Rete.gioco("redazione.html")), &"Velato", &"quaderno")))
 
 
 func _crediti() -> void:
