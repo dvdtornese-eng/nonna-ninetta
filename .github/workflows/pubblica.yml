@@ -67,7 +67,7 @@ jobs:
         id: profilo
         run: |
           node godot/strumenti/profilo-motore.mjs > "$RUNNER_TEMP/profilo.gdbuild"
-          echo "impronta=$(sha256sum "$RUNNER_TEMP/profilo.gdbuild" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "impronta=$(cat "$RUNNER_TEMP/profilo.gdbuild" godot/strumenti/motore/*.patch | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       # c'è solo se godot-motore.yml l'ha compilato per questo stesso profilo; sennò si usa quello ufficiale
       - name: Riprendi il motore ridotto

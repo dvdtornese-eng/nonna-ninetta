@@ -11,7 +11,10 @@ const ELENCO := "res://pacchi.json"
 ## I pacchi che servono prima di vedere la masseria, nell'ordine in cui arrivano, e la barra che riempiono
 const PRIMA_DEL_MONDO: Array[StringName] = [&"fuori", &"nonna"]
 const QUOTA_MOTORE := 0.55  ## la parte di barra già riempita da web/avvio.js
+const QUOTA_PACCHI := 0.8  ## fin qui arrivano i pacchi; il resto è la grafica che si prepara
 const TENTATIVI := 3
+const FERMO_S := 20.0  ## se in questo tempo non arriva neanche un byte, si ricomincia il file
+const PREPARA_MAX_S := 45.0  ## oltre, si apre lo stesso: ciò che manca compare man mano
 
 var _elenco: Dictionary = {}
 var _aperti: Dictionary[String, bool] = {}  ## file .pck già caricati
@@ -135,8 +138,29 @@ func _scalda() -> void:
 		await get_tree().process_frame
 		if not is_instance_valid(g):
 			break
-	await get_tree().process_frame
+	await _grafica_pronta(PREPARA_MAX_S)
 	vista.queue_free()
+
+
+## Prima di togliere il velo si aspetta che la grafica in vista sia pronta: la barra avanza e la pagina non si blocca
+func prepara() -> void:
+	await _grafica_pronta(PREPARA_MAX_S, func(quota: float) -> void:
+		if not _mondo_visto:
+			Ponte.attesa(QUOTA_PACCHI + (0.99 - QUOTA_PACCHI) * quota, "Preparo la luce del Salento…"))
+
+
+func _grafica_pronta(massimo: float, avanza: Callable = Callable()) -> void:
+	var inizio := Time.get_ticks_msec()
+	var fermi := 0
+	var tanti := 1
+	# tre fotogrammi di fila senza richieste nuove: il primo disegno di un pezzo ne chiede altre (ombre, luci)
+	while fermi < 3 and Time.get_ticks_msec() - inizio < massimo * 1000.0:
+		await get_tree().process_frame
+		var mancano := Ponte.da_preparare()
+		fermi = fermi + 1 if mancano == 0 else 0
+		tanti = maxi(tanti, mancano)
+		if avanza.is_valid() and mancano > 0:
+			avanza.call(1.0 - float(mancano) / tanti)
 
 
 func _copia(g: GeometryInstance3D) -> GeometryInstance3D:
@@ -189,7 +213,7 @@ func _barra(nome: StringName, quota: float) -> void:
 	if _mondo_visto or i < 0:
 		return
 	var testo := "Apro la masseria…" if nome == &"fuori" else "La nonna sta arrivando…"
-	Ponte.attesa(minf(0.99, QUOTA_MOTORE + (1.0 - QUOTA_MOTORE) * (i + quota) / PRIMA_DEL_MONDO.size()), testo)
+	Ponte.attesa(QUOTA_MOTORE + (QUOTA_PACCHI - QUOTA_MOTORE) * (i + quota) / PRIMA_DEL_MONDO.size(), testo)
 
 
 func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> bool:
@@ -201,6 +225,8 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 	http.download_file = destinazione
 	http.use_threads = false
 	http.accept_gzip = false
+	# senza thread ne legge un pezzo per fotogramma: con i 64 kB di partenza un pacco da 10 MB vorrebbe 160 fotogrammi
+	http.download_chunk_size = 2 * 1024 * 1024
 	add_child(http)
 	var riuscito := false
 	var tentativo := 0
@@ -211,8 +237,20 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 		if http.request(Rete.vicino(str(file.nome) + "?v=" + str(file.versione))) != OK:
 			http.request_completed.disconnect(fatto)
 			break
+		var arrivati := 0
+		var ultimo := Time.get_ticks_msec()
 		while esito.is_empty():
-			_barra(nome, (indice + clampf(http.get_downloaded_bytes() / maxf(1.0, float(file.peso)), 0.0, 1.0)) / quanti)
+			var adesso := http.get_downloaded_bytes()
+			if adesso != arrivati:
+				arrivati = adesso
+				ultimo = Time.get_ticks_msec()
+			elif Time.get_ticks_msec() - ultimo > FERMO_S * 1000.0:
+				# il server ha smesso di rispondere senza chiudere: HTTPRequest aspetterebbe per sempre
+				http.request_completed.disconnect(fatto)
+				http.cancel_request()
+				esito = [HTTPRequest.RESULT_TIMEOUT, 0]
+				break
+			_barra(nome, (indice + clampf(arrivati / maxf(1.0, float(file.peso)), 0.0, 1.0)) / quanti)
 			await get_tree().process_frame
 		# il peso si controlla: una pagina d'accesso scaduto o un file a metà non devono passare per un pacco
 		if esito[0] == HTTPRequest.RESULT_SUCCESS and esito[1] == 200 and _peso(destinazione) == int(file.peso):

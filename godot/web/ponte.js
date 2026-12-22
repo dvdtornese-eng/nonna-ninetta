@@ -171,6 +171,8 @@
       if (che[1]) tasto(che[1], () => location.reload());
       tasto("Chiudi", () => a.remove());
     },
+    // quanti pezzi di grafica il browser sta ancora preparando: lo scrive il motore ridotto (strumenti/motore/)
+    daPreparare() { return globalThis.ninettaDaPreparare || 0; },
     attesa(quota, testo) {
       const a = $("attesa"); if (!a) return;
       if (quota >= 1) { a.classList.add("via"); setTimeout(() => a.remove(), 700); veloIntero(); return; }

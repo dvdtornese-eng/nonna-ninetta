@@ -33,7 +33,7 @@ jobs:
           set -e
           node godot/strumenti/profilo-motore.mjs > "$RUNNER_TEMP/profilo.gdbuild"
           cat "$RUNNER_TEMP/profilo.gdbuild"
-          echo "impronta=$(sha256sum "$RUNNER_TEMP/profilo.gdbuild" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "impronta=$(cat "$RUNNER_TEMP/profilo.gdbuild" godot/strumenti/motore/*.patch | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       # solo lettura: si salva in fondo, e solo se il motore ha passato la prova
       - name: Motore già compilato per questo profilo?
@@ -73,6 +73,8 @@ jobs:
         working-directory: .godot-sorgenti
         run: |
           set -e
+          # le nostre modifiche al motore (che cosa fanno e perché: godot/strumenti/motore/)
+          for p in ../godot/strumenti/motore/*.patch; do patch -p1 --fuzz=0 < "$p"; done
           pip install --quiet scons
           scons platform=web target=template_release threads=no production=yes optimize=size lto=full \
             build_profile="$RUNNER_TEMP/profilo.gdbuild" -j"$(nproc)"

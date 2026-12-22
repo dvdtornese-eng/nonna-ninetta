@@ -11,6 +11,10 @@ on:
         description: Anche nell'iPhone simulato (circa 15 minuti, vedi il limite scritto in cima al file)
         type: boolean
         default: false
+      pubblicazione:
+        description: Numero della corsa di «Pubblica su Aruba» da confrontare con il server
+        type: string
+        default: '50998914813'
 
 permissions:
   contents: read
@@ -38,7 +42,7 @@ jobs:
       - id: profilo
         run: |
           node godot/strumenti/profilo-motore.mjs > "$RUNNER_TEMP/profilo.gdbuild"
-          echo "impronta=$(sha256sum "$RUNNER_TEMP/profilo.gdbuild" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "impronta=$(cat "$RUNNER_TEMP/profilo.gdbuild" godot/strumenti/motore/*.patch | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v5
         with:
           path: .motore-ridotto
@@ -72,6 +76,60 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends webkit2gtk-driver xvfb libgl1-mesa-dri
       - continue-on-error: true
         run: node godot/strumenti/prova-iphone.mjs --attesa 240 --apri "xvfb-run -a /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser"
+
+  # il computer vero di chi gioca: Chrome e Safari su un Mac, dove gli shader passano da Metal e si compilano piano
+  mac:
+    needs: esporta
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v6
+        with:
+          name: esporta
+          path: godot/esporta
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install chromium webkit
+      - continue-on-error: true
+        env:
+          PLAYWRIGHT: ${{ runner.temp }}/pw/node_modules/playwright
+        run: |
+          for q in piena leggera; do
+            node godot/strumenti/prova-tempi.mjs --browser chromium --argomenti "--use-angle=metal" --qualita $q --attesa 240 || true
+            node godot/strumenti/prova-tempi.mjs --browser webkit --qualita $q --attesa 240 || true
+          done
+          node godot/strumenti/guasti-mac.mjs
+
+  # ciò che sta davvero sul server, confrontato con ciò che è stato compilato (solo lettura)
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: godot-web
+          path: compilati
+          run-id: ${{ inputs.pubblicazione || '50998914813' }}
+          github-token: ${{ github.token }}
+      - env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          mkdir sito; diversi=0
+          for f in $(cd compilati && ls -p | grep -v /); do
+            curl -sS -k --ssl-reqd --max-time 120 -u "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$FTP_SERVER/www.tornil.it/_privato/apps/nonna-ninetta/godot/$f" -o "sito/$f" || echo "✗ $f non si legge"
+            if cmp -s "compilati/$f" "sito/$f"; then echo "= $f $(stat -c %s "sito/$f")"; else echo "✗ $f: $(stat -c %s "compilati/$f") compilato, $(stat -c %s "sito/$f" 2>/dev/null) sul server"; diversi=1; fi
+          done
+          echo "== come risponde il sito senza accesso"
+          for u in index.html index.wasm.gz fuori-piena.pck; do echo "-- $u"; curl -sS -o /dev/null -D - --max-time 40 "https://www.tornil.it/apps/nonna-ninetta/godot/$u" | tr -d '\r' | grep -iE '^(HTTP|server|via|content-|x-|cache|vary|location)' ; done
 
   iphone:
     needs: esporta
