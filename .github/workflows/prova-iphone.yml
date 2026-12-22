@@ -27,16 +27,52 @@ jobs:
             ~/.local/share/godot/export_templates/4.8.stable
           key: godot-4.8-stable-web-v1
       - run: godot/strumenti/ci-godot.sh .godot-motore
-      - run: godot/strumenti/pubblica.sh
+      # lo stesso motore che si pubblica: quello ridotto, se c'è per questo profilo
+      - id: profilo
+        run: |
+          node godot/strumenti/profilo-motore.mjs > "$RUNNER_TEMP/profilo.gdbuild"
+          echo "impronta=$(sha256sum "$RUNNER_TEMP/profilo.gdbuild" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v5
+        with:
+          path: .motore-ridotto
+          key: godot-motore-4.8-${{ steps.profilo.outputs.impronta }}
+      - run: |
+          if [ -f .motore-ridotto/web_nothreads_release.zip ]; then export MODELLO_WEB="$PWD/.motore-ridotto/web_nothreads_release.zip"; echo "motore ridotto"; fi
+          godot/strumenti/pubblica.sh
       - uses: actions/upload-artifact@v6
         with:
           name: esporta
           path: godot/esporta
           retention-days: 1
 
+  # il motore di Safari su Linux: risponde in due minuti, senza aspettare un Mac
+  webkit:
+    needs: esporta
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: 1
+      LIBGL_ALWAYS_SOFTWARE: 1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v6
+        with:
+          name: esporta
+          path: godot/esporta
+      - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends webkit2gtk-driver xvfb libgl1-mesa-dri
+      - continue-on-error: true
+        run: node godot/strumenti/prova-iphone.mjs --attesa 240 --apri "xvfb-run -a /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser"
+
   iphone:
     needs: esporta
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -59,21 +95,22 @@ jobs:
       - name: Gioca
         continue-on-error: true
         run: |
+          node godot/strumenti/prova-iphone.mjs --pagina prima.html --attesa 75 --foto "$RUNNER_TEMP/foto" 2>&1 | tee -a "$RUNNER_TEMP/esito.txt" || true
           for q in leggera piena; do
-            node godot/strumenti/prova-iphone.mjs --qualita $q --foto "$RUNNER_TEMP/foto" --attesa 200 2>&1 | tee -a "$RUNNER_TEMP/esito.txt" || true
+            node godot/strumenti/prova-iphone.mjs --qualita $q --foto "$RUNNER_TEMP/foto" --attesa 170 2>&1 | tee -a "$RUNNER_TEMP/esito.txt" || true
           done
           # se il gioco si ferma, che cosa dice il telefono della pagina
           if grep -q '✗' "$RUNNER_TEMP/esito.txt"; then
             xcrun simctl spawn booted log show --last 8m --style compact --predicate 'process CONTAINS "WebContent" OR process CONTAINS "WebKit.GPU"' 2>/dev/null \
               | grep -iE 'error|fault|crash|jetsam|memory|exceeded|terminat|unrespons' | cut -c1-260 | tail -40 || true
-            ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
+            node godot/strumenti/guasti-mac.mjs
           fi
           { echo '```'; cat "$RUNNER_TEMP/esito.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cp "$RUNNER_TEMP/esito.txt" "$RUNNER_TEMP/foto/"
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: foto-iphone
+          name: foto-iphone-${{ matrix.mac }}
           path: ${{ runner.temp }}/foto
           if-no-files-found: ignore
           retention-days: 7

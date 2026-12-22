@@ -5,6 +5,7 @@
    il gioco parte, si vede e non dà errori, non quanto va veloce né quanta memoria regge un telefono vero.
    Ogni 5 s la pagina dice a che punto è («battito»): se il gioco si ferma si legge dove, anche senza foto.
    Uso: node strumenti/prova-iphone.mjs [--dir esporta] [--foto CARTELLA] [--qualita leggera|piena] [--attesa 240]
+     [--pagina prima.html]  un'altra pagina del gioco, solo foto dopo l'attesa: serve da confronto (è il gioco three.js)
      [--apri "xvfb-run -a …/MiniBrowser"]  un altro browser con lo stesso motore, senza simulatore né foto (su Linux: webkit2gtk) */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +15,7 @@ import {apri, servito, BASE} from './cancello-finto.mjs';
 
 const QUI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (nome, altrimenti) => { const i = process.argv.indexOf('--' + nome); return i < 0 ? altrimenti : (process.argv[i + 1] || ''); };
-const FOTO = path.resolve(arg('foto', '/tmp/ninetta-iphone')), QUALITA = arg('qualita', 'leggera'), ATTESA = Number(arg('attesa', '240')) * 1000, APRI = arg('apri', '');
+const FOTO = path.resolve(arg('foto', '/tmp/ninetta-iphone')), QUALITA = arg('qualita', 'leggera'), ATTESA = Number(arg('attesa', '240')) * 1000, APRI = arg('apri', ''), PAGINA_SOLA = arg('pagina', '');
 const PASSI = [{attendi: 'mondo_pronto'}, {aspetta: 7}, {misure: 'arrivo'}, {foto: 'arrivo'}, {vista: ['archivio']}, {aspetta: 1}, {foto: 'ricette'},
   {salta: 'orto'}, {aspetta: 3}, {foto: 'orto'}, {misure: 'orto'}, {salta: 'forno'}, {aspetta: 5}, {foto: 'forno'}, {misure: 'forno'},
   {salta: 'focolare'}, {ora: 0.93}, {aspetta: 4}, {foto: 'focolare-notte'}, {salta: 'pozzo'}, {aspetta: 4}, {foto: 'pozzo-notte'}, {misure: 'pozzo-notte'}];
@@ -81,6 +82,13 @@ function registro(q, r, u) {
 }
 
 const server = await apri(path.resolve(arg('dir', path.join(QUI, 'esporta'))), {extra: registro, testa: '<script src="prova-iphone.js"></script>'});
+if (PAGINA_SOLA) {
+  console.log(`== iPhone simulato, solo ${PAGINA_SOLA}`);
+  simctl('openurl', 'booted', `http://127.0.0.1:${server.address().port}${BASE}../${PAGINA_SOLA}`);
+  await new Promise(si => setTimeout(si, ATTESA));
+  scatta(path.basename(PAGINA_SOLA, '.html'));
+  process.exit(0);
+}
 const indirizzo = `http://127.0.0.1:${server.address().port}${BASE}?prova=1&auto=0&qualita=${QUALITA}`;
 console.log(`== ${APRI ? 'browser ' + APRI : 'iPhone simulato'}, qualità ${QUALITA}`);
 t0 = Date.now();
