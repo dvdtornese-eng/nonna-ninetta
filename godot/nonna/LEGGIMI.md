@@ -7,6 +7,7 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 | `nonna.gd` | ordine del fotogramma e ciò che usano gli altri reparti |
 | `luoghi.gd` `percorso.gd` `cammino.gd` | grafo dei luoghi, strada a curve, esecuzione (porta col `velo.gd`) |
 | `animazioni.gd` `gesti.gd` `saluto.gd` | miscelatore delle clip, lavoro di ogni luogo, saluti (anche camminando) |
+| `viso.gd` `viso.gdshader` `viso_uv.png` | palpebre e bocca disegnate sul viso (mappa da `mappa_viso.py`) |
 | `sguardo.gd` `piedi.gd` `oggetti.gd` | collo e testa, piedi a terra, oggetti `og_*` e corda del pozzo |
 | `piatto.gd` | fine ricetta: porta il piatto, lo posa in sala (o lo porge al belvedere) |
 | `parlato.gd` `giro.gd` | stati e fumetto a pagine, giro quotidiano |
@@ -41,5 +42,11 @@ Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo
 
 ## Da sapere
 - Dopo `strumenti/converti.mjs` va rilanciato `python3 nonna/sana_modello.py` (scale a zero che rompono l'importazione).
-- Il modello non ha forme del viso né ossa per le stoffe: niente occhi/bocca (annuisce) e niente SpringBone.
+- Il modello non ha forme del viso né ossa per le stoffe: palpebre e bocca le disegna lo shader, niente SpringBone.
+  Batte le palpebre ogni 2-5 s; la bocca si muove solo quando `Suoni` parla (ferma col movimento ridotto).
+  Prove: `Gioco.nonna.viso.forza(palpebre, bocca)`, `forza(-1)` per liberarlo. Se cambia il modello: `mappa_viso.py`.
+- Sguardo curioso: ferma e con la camera entro 3,6 m, ogni 10 s alza la testa per 4 s (massimo 35°).
+- Il portello del forno (`og_chiusino`) sta a terra; va sulla bocca solo durante la clip `Forno` (`oggetti.riponi`).
+- `rifai()` («Fammi vedere») ricomincia il gesto del passo, anche senza un gesto proprio del luogo.
+- Foto nel gioco intero: `{"mostra":"res://nonna/inquadra.tscn"}`, poi `chiama ["Principale/Inquadra","viso"|"gesto"|"posto"|"dove",[…]]`.
 - Prove visive: `nonna/prova.sh 390x844 '[…]'` sulla scena `prova_nonna.tscn` (modelli grezzi, terreno bianco).
