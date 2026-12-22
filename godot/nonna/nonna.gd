@@ -704,6 +704,7 @@ func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 func _su_ricetta_finita(slug: String) -> void:
 	# nel tardo pomeriggio di una bella giornata si mangia al belvedere, se no in sala
 	var ora := Ambiente.ora * 24.0
+	_piatto.cucinato(Ricettario.ricetta(slug))
 	servi(&"belvedere" if ora > 17.0 and ora < 20.0 and Ambiente.tempo != &"pioggia" else &"sala")
 	var frase := str(Ricettario.ricetta(slug).get("frase_fine", ""))
 	di(frase if frase != "" else str(dialoghi.cucina.fine), {"stato": &"Spiegazione"})
