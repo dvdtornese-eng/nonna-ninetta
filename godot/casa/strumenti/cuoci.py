@@ -104,7 +104,7 @@ for o in [o for o in scena.objects if o.type == "MESH"]:
         lato = max(o.dimensions)
         salda(basso, lato * 0.0025 / max(o.matrix_world.to_scale()))
         riduci(basso, spec["meta"])
-        if triangoli(basso) > spec["meta"] * 1.2:
+        if spec.get("voxel", True) and triangoli(basso) > spec["meta"] * 1.2:
             # la maglia è a brandelli e non scende: si rifà la pelle a voxel, poi si riduce pulita
             v = basso.modifiers.new("v", "REMESH")
             v.mode = "VOXEL"

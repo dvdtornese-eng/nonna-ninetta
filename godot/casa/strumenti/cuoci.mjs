@@ -21,7 +21,7 @@ const PYTHON = process.env.BPY || '/home/claude/venv-bpy/v/bin/python';
 
 // scansioni: nome del nodo -> [triangoli, casella nell'atlante 1024 (x, y, lato)]
 const SCANSIONI = {
-  botte_agrumi_rifatto: [7000, 0, 0, 512], ciotola_rifatto: [4000, 512, 0, 256], 'piatto_spaghetti-carbonara_rifatto': [2200, 768, 0, 256],
+  botte_agrumi_rifatto: [11000, 0, 0, 512], ciotola_rifatto: [4000, 512, 0, 256], 'piatto_spaghetti-carbonara_rifatto': [2200, 768, 0, 256],
   panino_tonno_rifatto: [2600, 512, 256, 256], panino_pesto_rifatto: [2200, 768, 256, 256], 'piatto_zuppa-di-pesce_rifatto': [2000, 0, 512, 256],
   'piatto_pizza-margherita_rifatto': [1400, 256, 512, 256], vaso_fiori_rifatto: [2600, 512, 512, 256], ramo_ulivo_rifatto: [2000, 768, 512, 256],
   formaggio_rifatto: [1100, 0, 768, 256], prosciutto_rifatto: [1100, 256, 768, 256], 'ricordo_piazza-vizinada_rifatto': [1400, 512, 768, 256],
@@ -68,7 +68,8 @@ for (const [nome, k] of [['interni', 1], ['interni-leggera', 0.65]]) {
         const f = fs.readdirSync(d).find((x) => /unpacked_rgba_BC7_RGBA_0_0000\.png$/.test(x));
         fs.copyFileSync(path.join(d, f), png);
       } else await sharp(`modelli/tex/${tex}`).png().toFile(png);
-      oggetti[suo] = { nome: chiave, meta: Math.round(meta * k), cella: lato, colore: png, uscita: path.join(tmp, `${nome}-${suo}.png`) };
+      // la botte è a foglie e frutti: rifatta a voxel diventava un sasso
+      oggetti[suo] = { voxel: chiave !== 'botte_agrumi_rifatto', nome: chiave, meta: Math.round(meta * k), cella: lato, colore: png, uscita: path.join(tmp, `${nome}-${suo}.png`) };
     } else if (ARREDI[chiave]) oggetti[suo] = { nome: chiave, meta: Math.round(ARREDI[chiave] * k) };
   }
   const lavoro = path.join(tmp, nome + '.json'), uscita = path.join(tmp, nome + '-maglie.json');

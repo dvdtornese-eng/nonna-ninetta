@@ -28,10 +28,13 @@ var _modello: ModelloCasa
 var _luci: LuciCasa
 var _fuoco: FuocoCasa
 var _aria: AriaCasa
+var _bocca: BoccaForno
 var _lampade: LampadeCasa
 var _punti: Dictionary = {}  ## nome -> Transform3D locale
 var _visibili: Array[StringName] = [StanzeCasa.CUCINA]
 var _taglio_k := 0.0
+var _pareti := Vector4.ZERO  ## quanto è aperto ogni muro (est, ovest, sud, nord)
+var _volte := 0.0
 var _dentro := false
 var _tolti: Dictionary = {}  ## gruppo di oggetti -> true quando è tolto
 
@@ -63,6 +66,8 @@ func _ready() -> void:
 	fuori.y = 0.0
 	_fuoco = FuocoCasa.new(brace, bocca, fuori.normalized(), leggera)
 	add_child(_fuoco)
+	_bocca = BoccaForno.new(bocca, fuori.normalized())
+	add_child(_bocca)
 	_aria = AriaCasa.new(leggera)
 	add_child(_aria)
 	var rame := _materiale(&"rame")
@@ -75,6 +80,8 @@ func _ready() -> void:
 	_soglia()
 	add_child(ManiCasa.spianatoia())
 	Eventi.dentro_fuori.connect(_dentro_fuori)
+	_ombre.call_deferred()
+	scalda.call_deferred()
 	_dentro_fuori(Gioco.nonna != null and Gioco.nonna.dentro)
 
 
@@ -98,6 +105,26 @@ func _materiale(nome: StringName) -> ShaderMaterial:
 		if m.resource_name == nome:
 			return m
 	return null
+
+
+## Disegna la casa una volta di nascosto (shader compilati prima del primo ingresso)
+func scalda() -> void:
+	await ScaldaCasa.fai(self)
+
+
+## Ombre di contatto sotto la nonna e sotto il gatto del focolare
+func _ombre() -> void:
+	if Gioco.nonna != null:
+		add_child(OmbraContatto.new(Gioco.nonna, 0.42, global_position.y))
+	if Gioco.dentro != null:
+		for n in Gioco.dentro.find_children("*", "Node3D", true, false):
+			if n is Gatto:
+				add_child(OmbraContatto.new(n as Node3D, 0.3, global_position.y))
+
+
+## Quali muri devono aprirsi: quelli oltre i quali si trova la camera (coordinate globali)
+static func pareti_volute(cam: Vector3, minimo: Vector3, massimo: Vector3) -> Vector4:
+	return Vector4(float(cam.x > massimo.x), float(cam.x < minimo.x), float(cam.z > massimo.z), float(cam.z < minimo.z))
 
 
 func _dentro_fuori(dentro: bool) -> void:
@@ -257,10 +284,13 @@ func _process(delta: float) -> void:
 	var t := Ambiente.secondi
 	var calmo := Preferenze.calmo()
 	_fuoco.aggiorna(t, calmo)
+	_bocca.forza(_fuoco.intensita[&"forno"] * _fuoco.tremolio)
 	var bersaglio := _bersaglio(cam)
 	_aggiorna_stanze(cam, bersaglio)
 	var k_fuoco: float = _fuoco.intensita[&"focolare"]
 	_luci.aggiorna(_fuoco.tremolio, k_fuoco, _visibili)
+	var n := Gioco.nonna
+	_luci.viso_su(n if _dentro and n != null and is_instance_valid(n) else null)
 	_aria.aggiorna(_luci.giorno_col, _luci.giorno_forza, _visibili)
 	_lampade.aggiorna(t, _fuoco.tremolio)
 	_aggiorna_materiali(cam, bersaglio, delta, k_fuoco)
@@ -291,6 +321,7 @@ func _aggiorna_stanze(cam: Camera3D, bersaglio: Vector3) -> void:
 	for stanza: StringName in _lampade.per_stanza:
 		(_lampade.per_stanza[stanza] as Node3D).visible = viste.has(stanza)
 	_fuoco.visible = viste.has(StanzeCasa.CUCINA)
+	_bocca.visible = _fuoco.visible
 
 
 func _arco_in_vista(cam: Camera3D, v: Dictionary) -> bool:
@@ -320,7 +351,13 @@ func _aggiorna_materiali(cam: Camera3D, bersaglio: Vector3, delta: float, k_fuoc
 	var box := StanzeCasa.volume(stanza_di(bersaglio))
 	var a := global_position + box.position
 	var b := global_position + box.end
+	var volute := pareti_volute(cam.global_position, a, b)
+	for i in 4:
+		_pareti[i] = move_toward(_pareti[i], volute[i], delta * 5.0)
+	_volte = move_toward(_volte, float(cam.global_position.y > b.y), delta * 5.0)
 	for m in _modello.materiali:
+		m.set_shader_parameter("pareti_k", _pareti)
+		m.set_shader_parameter("volte_k", _volte)
 		m.set_shader_parameter("taglio_k", _taglio_k)
 		m.set_shader_parameter("taglio_punto", bersaglio)
 		m.set_shader_parameter("stanza_min", a)
