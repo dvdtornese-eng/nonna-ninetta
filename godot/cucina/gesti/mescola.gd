@@ -3,6 +3,21 @@ extends GestoMani
 
 const R := 0.14
 const GIRI := 6.0
+## parole → colore fresco, colore addensato (vale la prima riga che combacia)
+const COLORI := [
+	["(passata|pomodor|pelati|sugo)", "c4501f", "8e2a12"],
+	["(latte|crema si|besciamella|zucchero|tuorl|amido)", "f8e496", "eebc45"],
+	["(fav[ae]\\b|purè|purea|legum)", "d8bd6a", "b9953c"],
+	["(cec[ei]\\b|cicerchi)", "cda45a", "a97c34"],
+	["(polpa|maionese|melanzan)", "c3b184", "a0875a"],
+	["(conigl|agnello|carne\\b)", "9a5a2a", "6a3416"],
+	["(soffri|appassire|rosola|scalda.*olio|litri d'olio)", "d9a62c", "b47c14"],
+	["(verdur|cicori|rape\\b|minestra|brodo)", "9c9a3e", "5d6a23"],
+	["(mosto|vincotto|vino\\b|miele)", "7a2418", "35100d"],
+]
+## quanti pezzi di ogni cibo stanno nel tegame
+const NEL_TEGAME := {&"ceci": 34, &"fave": 18, &"cipolla": 18, &"aglio": 4, &"peperone": 11, &"carciofo": 9, &"carne": 6,
+	&"patata": 9, &"pomodoro": 7, &"tria": 16, &"alloro": 3, &"sedano": 4, &"basilico": 5, &"cicoria": 6}
 
 var _liquido: ShaderMaterial
 var _mestolo := Node3D.new()
@@ -13,6 +28,9 @@ var _angolo := 0.0
 var _gira := 0.0  ## angolo percorso dal sugo
 var _veloce := 0.0
 var _resto := 0.0
+var _mucchi: Array[MultiMeshInstance3D] = []
+var _posa: Array = []  ## per ogni mucchio: [raggio, angolo] di ogni pezzo
+var _si_disfa := false  ## «riduci in crema»: i pezzi si sciolgono girando
 
 
 ## La sagoma del tegame di coccio di raggio `r`
@@ -21,18 +39,28 @@ static func tegame(r: float) -> Array:
 		Vector2(r * 1.1, 0.108), Vector2(r * 1.035, 0.102), Vector2(r, 0.072), Vector2(r * 0.9, 0.022), Vector2(r * 0.7, 0.012), Vector2(0.001, 0.012)]
 
 
-## I due colori del sugo, dalle parole del passo
+## I due colori del sugo: [fresco, addensato]. Parla il passo; se tace, la ricetta.
 static func colori(g: GestoMani) -> Array:
-	var colori := [Color("c4501f"), Color("8e2a12")]
-	if g.ha_parola(["latte", "crema", "besciamella", "zucchero"]):
-		colori = [Color("f0e2bd"), Color("d9b46a")]
-	elif g.ha_parola(["fave", "legum", "ceci", "cicerchie", "purè", "purea"]):
-		colori = [Color("d8bd6a"), Color("b9953c")]
-	elif g.ha_parola(["verdur", "cicori", "rape", "minestra", "brodo"]):
-		colori = [Color("9c9a3e"), Color("5d6a23")]
-	elif g.ha_parola(["mosto", "vincotto", "vino", "miele"]):
-		colori = [Color("7a2418"), Color("35100d")]
-	return colori
+	for testo: String in [g.testo_passo(), g.ricetta_nome + " " + g.ingredienti]:
+		for c: Array in COLORI:
+			if Cibo.dice(testo, c[0]):
+				return [Color(str(c[1])), Color(str(c[2]))]
+	return [Color("c8973f"), Color("95601f")]
+
+
+## I pezzi che si vedono nel tegame: quelli che il passo nomina (se non ne nomina, quelli della ricetta)
+static func pezzi(g: GestoMani) -> Array[StringName]:
+	var testo := g.testo_passo()
+	var trovati := Cibo.quali(testo, NEL_TEGAME.keys())
+	if trovati.is_empty() and not Cibo.dice(testo, "(latte|crema si|polpa|maionese|litri|brodo)"):
+		trovati = Cibo.quali(g.ricetta_nome, NEL_TEGAME.keys())
+	if Cibo.dice(testo, "passata"):
+		trovati.erase(&"pomodoro")
+	if Cibo.dice(testo, "togli l'alloro"):
+		trovati.erase(&"alloro")
+	if Cibo.dice(testo, "toglilo"):
+		trovati.erase(&"aglio")
+	return trovati.slice(0, 4)
 
 
 func prepara() -> void:
@@ -63,20 +91,24 @@ func prepara() -> void:
 	disco.subdivide_depth = 40
 	Forme.pezzo(self, disco, _liquido, Vector3(0, 0.062, 0)).name = "Sugo"
 	add_child(_mestolo)
-	var paletta := Forme.pezzo(_mestolo, Forme.tornio(Forme.sagoma_palla(0.032, 0.012, 10), 20), Forme.legno(false), Vector3(0, 0.063, 0))
-	paletta.scale = Vector3(1.0, 1.0, 1.25)
+	# mestolo di legno: una conca ovale con l'orlo, piena di quello che sta girando
+	var conca := [Vector2(0.001, -0.012), Vector2(0.024, -0.009), Vector2(0.038, 0.007), Vector2(0.031, 0.009), Vector2(0.02, -0.002), Vector2(0.001, -0.004)]
+	var paletta := Forme.pezzo(_mestolo, Forme.tornio(conca, 24), Forme.legno(), Vector3(0, 0.069, 0))
+	paletta.scale = Vector3(1.0, 1.0, 1.35)
+	paletta.rotation = Vector3(deg_to_rad(14.0), deg_to_rad(65.0), 0)
 	var manico := CylinderMesh.new()
 	manico.top_radius = 0.011
 	manico.bottom_radius = 0.008
-	manico.height = 0.27
+	manico.height = 0.23
 	manico.radial_segments = 12
 	_mestolo.add_child(_manico_perno)
-	var m := Forme.pezzo(_manico_perno, manico, Forme.legno(), Vector3(0, 0.175, 0.07))
+	var m := Forme.pezzo(_manico_perno, manico, Forme.legno(), Vector3(0, 0.158, 0.06))
 	m.rotation.x = deg_to_rad(32.0)
 	# il manico esce di lato, verso la mano destra, così si vede tutto
 	_manico_perno.rotation.y = deg_to_rad(65.0)
 	_mestolo.position = Vector3(0, 0, 0.06)
-	_vapore = Forme.nuvola(self, 18, 2.2, 0.085, Color(1, 0.97, 0.92, 0.2), Vector3(0, 0.02, 0), 0.07, 16.0, true)
+	_metti_pezzi()
+	_vapore = Forme.nuvola(self, 11, 2.0, 0.06, Color(1, 0.97, 0.92, 0.13), Vector3(0, 0.02, 0), 0.07, 16.0, true)
 	_vapore.emission_sphere_radius = R * 0.6
 	_vapore.position = Vector3(0, 0.1, -0.02)
 	_vapore.emitting = not calmo
@@ -88,6 +120,41 @@ func prepara() -> void:
 	_bolle.emission_ring_height = 0.001
 	_bolle.position = Vector3(0, 0.067, 0)
 	_bolle.emitting = not calmo
+
+
+func _metti_pezzi() -> void:
+	_si_disfa = Cibo.dice(testo_passo(), "(crema|frulla|riduci|disf|schiaccia)")
+	var quali := pezzi(self)
+	var i := 0
+	for nome in quali:
+		var quanti := int(NEL_TEGAME[nome] / (1.0 if quali.size() == 1 else 1.5))
+		var n := Cibo.mucchio(self, nome, maxi(3, quanti))
+		var posa: Array = []
+		for k in n.multimesh.instance_count:
+			i += 1
+			posa.append([R * 0.86 * sqrt(fmod(i * 0.618, 1.0) * 0.92 + 0.04), i * 2.39996])
+		_mucchi.append(n)
+		_posa.append(posa)
+	_galleggia()
+
+
+## I pezzi girano col sugo, si scansano dal mestolo e, se deve venire una crema, si disfano
+func _galleggia() -> void:
+	var y := 0.0625 - 0.012 * fatto
+	var grandezza := 1.0 - (0.8 * fatto if _si_disfa else 0.0)
+	var m := Vector2(_mestolo.position.x, _mestolo.position.z)
+	for n in _mucchi.size():
+		var mm := _mucchi[n].multimesh
+		for k in mm.instance_count:
+			var r: float = _posa[n][k][0]
+			var a: float = _posa[n][k][1] + _gira * (1.0 - r / R * 0.18)
+			var p := Vector2(cos(a), sin(a)) * r
+			var via := p - m
+			if via.length() < 0.042:
+				p = m + (via.normalized() if via.length() > 0.001 else Vector2.RIGHT) * 0.042
+			p = p.limit_length(R * 0.9)
+			var base := Basis(Vector3.UP, -a + k * 1.7) * Basis(Vector3.RIGHT, sin(k * 5.3 + _gira * 0.7) * 0.35)
+			mm.set_instance_transform(k, Transform3D(base.scaled(Vector3.ONE * grandezza), Vector3(p.x, y + 0.0025 * sin(k * 3.1 + _gira), p.y)))
 
 
 func premi(p: Vector3) -> void:
@@ -121,6 +188,7 @@ func _process(delta: float) -> void:
 	_mestolo.position = _mestolo.position.lerp(meta, 1.0 - exp(-delta * 16.0))
 	_veloce = lerpf(_veloce, 0.0, 1.0 - exp(-delta * 1.8))
 	continuo(&"mestolo", clampf(absf(_veloce) / 2.0, 0.0, 1.0) if premuto else 0.0)
+	_galleggia()
 	_liquido.set_shader_parameter(&"mestolo", Vector2(_mestolo.position.x, _mestolo.position.z))
 	_liquido.set_shader_parameter(&"gira", _gira)
 	_liquido.set_shader_parameter(&"mosso", clampf(absf(_veloce) / 3.0, 0.0, 1.0))

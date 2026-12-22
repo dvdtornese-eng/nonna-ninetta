@@ -5,11 +5,16 @@
 - `CucinaMani.si_puo(passo)` · `comincia(passo, finito)` · `lascia()` · `CucinaMani.attiva`.
   `finito` si chiama senza argomenti, una volta, sia a gesto compiuto sia lasciato.
 - Niente punti, tempo o errori. «Fai tu, nonna» o Esc per lasciare. Da tastiera: spazio o una freccia tenuti giù.
-- Gesti (`gesti/`, base `gesto.gd`): `knead` impasta, `cut` taglia, `stir` mescola, `pour` `water` `sprinkle` versa,
-  `roll` stendi, `shape` forma (12 orecchiette), `plate` impiatta, `oven` forno (pala, teglia, chiusino), `fry` friggi
-  (7 pezzi, girati due volte), `pick` monda (baccelli o foglie nella ciotola), `taste` assaggia (pesca, soffia, porgi).
-  `wait` non ha gesto. Il dito arriva come punti sul piano: la tastiera usa `guida(t)`.
-- Ortaggio, liquido, polvere e cibo si scelgono dalle parole del testo del passo; se non ce n'è una nota, forma generica.
+- Gesti (`gesti/`, base `gesto.gd`): `knead` impasta (`rigira` se nella teglia c'è la carne), `cut` taglia, `stir` mescola,
+  `pour` `water` `sprinkle` versa, `roll` stendi (coi tagli se dice «a strisce»), `shape` forma (orecchiette, sagne
+  'ncannulate, gnocchi), `stampini` (pasticciotti) o `cucchiaio` (pittule nell'olio), `plate` impiatta, `oven` forno,
+  `fry` friggi, `pick` monda, `taste` assaggia. `wait` non ha gesto. La scelta è in `CucinaMani.quale`.
+  Il dito arriva come punti sul piano: la tastiera usa `guida(t)`.
+- Il cibo (`cibo.gd`): riconosce le parole (da inizio parola) nel passo, poi nel titolo, poi negli ingredienti della
+  ricetta (`GestoMani.cibo`), e ne fa le forme: legumi, ortaggi, carne, paste, pittule, pasticciotti, frisa… Nel tegame,
+  nella terrina, in teglia, nell'olio e nel piatto ci va quello della ricetta; i piatti stanno in `impiatta.PIATTI`,
+  i colori del sugo in `mescola.COLORI`. Se una parola manca, forma generica.
+- Telefono sdraiato (basso e largo): scritta e anello a sinistra, tasto a destra (`di_lato`), in mezzo solo il lavoro.
 - Traccia del dito (`ombra_dito.gd`): fa vedere il movimento e lo ripete finché non si tocca; torna dopo 6 s fermi.
   Nei versamenti (`tieni_fermo`) è un cerchio che dice «tieni premuto». `accenno(t)` non deve cambiare niente.
 - Senza trascinare: dito o mouse fermo (entro 18 punti, anche se trema) per 0,6 s = come tenere spazio; un tocco = 0,7 s
@@ -27,15 +32,17 @@ continui `mestolo versa friggere`; via `Eventi.gesto`: `farina mescola posa`. Il
 `suoni/baccello_*.ogg` (sintesi nostra, CC0, `python3 cucina/suoni/genera.py`).
 
 ## Come si prova
-- `strumenti/unita.sh test_cucina` (finiscono, si lasciano, da tastiera).
+- `strumenti/unita.sh test_cucina` (finiscono, si lasciano, da tastiera; con ogni passo delle ricette di `prove/dati`).
 - `cucina/foto.sh 390x844 '[{"chiama":["ProvaCucina","tasto",[true]]},{"aspetta":2},{"foto":"/tmp/a.png"}]' --azione=stir --testo=fave`
 - Nel gioco intero: `{"chiama":["Principale/Mondo/CucinaMani","prova_gesto",["knead"]]}`.
 - Giocati con un dito vero e fotografati (`prova_dito.gd`):
   `{"chiama":["Principale/Mondo/CucinaMani","prova_dito",["/tmp/g",["cut","roll:gira","stir:fermo","knead:tocchi"]]]}` e poi
-  `{"aspetta":900}` (il 3D si disegna solo per le foto, sennò qui non finisce più).
+  `{"aspetta":900}` (il 3D si disegna solo per le foto, sennò qui non finisce più). `"frisa#3"` al posto dell'azione
+  gioca il passo vero (contando da zero) di quella ricetta. Sono circa 5 s a gesto, versamenti compresi.
 
 ## Numeri
-Per differenza nel gioco vero (con e senza il gesto): 700 – 19 000 triangoli, 1 – 11 chiamate (massimo: `cut` 19 000, `fry` 11).
+Gli oggetti di un gesto, contati sui passi veri: al massimo circa 35 000 triangoli (il grano nel piatto, gocce comprese)
+e 24 disegni (gli gnocchi). Misure fatte prima nel gioco vero (con e senza gesto): 700 – 19 000 triangoli, 1 – 11 chiamate.
 
 ## Trappole già viste
 - Nelle prove lente la camera impiega parecchi fotogrammi ad arrivare: prima di fotografare o toccare un punto preciso
@@ -44,3 +51,4 @@ Per differenza nel gioco vero (con e senza il gesto): 700 – 19 000 triangoli, 
 
 ## Manca
 Telefono vero e browser (WebGL2), vibrazione e suono ascoltati. Le mani non si vedono, di proposito.
+Di altri reparti: accanto alla spianatoia l'avambraccio della nonna finisce dentro il tavolo (la mano non si vede).

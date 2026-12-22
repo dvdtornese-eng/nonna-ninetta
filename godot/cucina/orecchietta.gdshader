@@ -15,14 +15,14 @@ vec3 forma(vec3 p, float k, vec2 verso, float s) {
 	p.y *= 1.0 - 0.45 * r * r * r * (1.0 - k);
 	float bordo = smoothstep(0.45, 1.0, r);
 	p.xz *= 1.0 + k * 0.16 + sin(a * 3.0 + s) * 0.05;
-	p.y *= mix(1.0, mix(0.3, 0.75, bordo), k);
-	p.y += k * 0.012 * bordo * bordo;
+	p.y *= mix(1.0, mix(0.32, 0.7, bordo), k);
+	p.y += k * 0.008 * bordo * bordo;
 	p.xz += verso * 0.35 * (1.0 - r) * step(0.004, p.y);
-	// finita, si rovescia sul pollice: cupoletta con la schiena rugosa
-	float cupola = smoothstep(0.85, 1.0, k);
-	float colmo = max(0.0, 1.0 - r * r);
-	p.y += cupola * 0.018 * colmo;
-	p.y += cupola * 0.0016 * sin(p.x * 900.0 + s) * sin(p.z * 1100.0 - s) * step(0.004, p.y);
+	// finita ha la forma a orecchio: un po' ovale, bordo grosso e tondo, conca ruvida
+	float orlo = exp(-pow((r - 0.8) * 4.5, 2.0)) * step(0.004, p.y);
+	p.y += k * 0.003 * orlo;
+	p.x *= 1.0 + 0.14 * k;
+	p.z *= 1.0 - 0.06 * k;
 	return p;
 }
 
@@ -43,11 +43,16 @@ void vertex() {
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void fragment() {
-	float centro = smoothstep(0.022, 0.006, length(posto.xz)) * incavo;
-	float ruga = smoothstep(0.85, 1.0, incavo) * hash(floor(posto.xz * 420.0 + seme));
-	float grana = hash(floor(posto.xz * 900.0 + seme));
-	// dentro resta ruvida (il pollice la tira), fuori liscia
-	ALBEDO = pow(vec3(0.90, 0.83, 0.63), vec3(2.2)) * (1.0 + (grana - 0.5) * (0.12 + centro * 0.5)) * (1.0 - centro * 0.12) * (1.0 - ruga * 0.14);
-	ROUGHNESS = 0.78;
+	float r = length(vec2(posto.x / (1.0 + 0.14 * incavo), posto.z)) / 0.031;
+	float centro = smoothstep(0.85, 0.35, r) * incavo;
+	// la conca è ruvida (il pollice la tira), a puntini larghi che si vedono anche da lontano
+	float ruga = hash(floor(posto.xz * 340.0 + seme)) - 0.5;
+	float grana = hash(floor(posto.xz * 700.0 + seme)) - 0.5;
+	vec3 c = pow(vec3(0.95, 0.90, 0.72), vec3(2.2)) * (1.0 + grana * 0.07 + ruga * centro * 0.28);
+	// ombra dentro la conca, luce sul bordo: si legge la forma anche dall'alto
+	c *= 1.0 - centro * 0.2;
+	c *= 1.0 + exp(-pow((r - 0.95) * 5.0, 2.0)) * incavo * 0.22;
+	ALBEDO = c;
+	ROUGHNESS = 0.82;
 	SPECULAR = 0.2;
 }

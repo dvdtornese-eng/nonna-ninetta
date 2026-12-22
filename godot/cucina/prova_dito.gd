@@ -2,6 +2,7 @@ extends Node
 ## Solo per le prove: gioca i gesti nel gioco intero con un dito vero (eventi del mouse, come chi gioca) e fotografa
 ## all'inizio, a metà e alla fine. Si avvia col regista:
 ##   {"chiama":["Principale/Mondo/CucinaMani","prova_dito",["/tmp/foto",["knead","cut"]]]} e poi {"aspetta":…}
+## "frisa#3" gioca il passo 3 (da zero) di quella ricetta, col testo vero di prove/dati/ricettario.json.
 ## Modi: "trascina" (predefinito), "fermo" (dito fermo), "tocchi" (tocco ripetuto), "gira" (finestra girata a metà). Scrive righe «PROVA gesto».
 
 const TESTI := {"knead": "Impasta la semola", "cut": "Affetta le zucchine", "stir": "Mescola le fave", "pour": "Versa l'olio",
@@ -23,12 +24,29 @@ func gioca(cartella: String, azioni: Array, modo: String) -> void:
 	print("PROVA gesto FINITI")
 
 
-func _uno(cartella: String, azione: String, modo: String) -> void:
-	mani.comincia({"azione": azione, "testo": TESTI[azione]}, Callable())
+## Il passo di prova: finto per un'azione («cut»), vero per «slug#numero»
+static func passo_di(nome: String) -> Dictionary:
+	if not "#" in nome:
+		return {"azione": nome, "testo": TESTI[nome]}
+	var dati: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prove/dati/ricettario.json"))
+	for r: Dictionary in dati.ricette:
+		if r.slug == nome.get_slice("#", 0):
+			var passo: Dictionary = (r.passi[int(nome.get_slice("#", 1))] as Dictionary).duplicate()
+			passo["ricetta"] = r.titolo
+			passo["ingredienti"] = ", ".join((r.ingredienti as Array).map(func(i: Dictionary) -> String: return str(i.nome)))
+			return passo
+	return {}
+
+
+func _uno(cartella: String, nome: String, modo: String) -> void:
+	var passo := passo_di(nome)
+	var azione := str(passo.azione)
+	nome = nome.replace("#", "-")
+	mani.comincia(passo, Callable())
 	var g := mani.gesto
 	await _arriva()
+	await _foto("%s/%s_0.png" % [cartella, nome])
 	if azione in ["cut", "roll", "oven"]:
-		await _foto("%s/%s_0.png" % [cartella, azione])
 		var scia: PackedVector2Array = (mani.get(&"_ombra_dito") as Control).get(&"scia")
 		print("PROVA gesto %s traccia=%d toccato=%s t=%.2f" % [azione, scia.size(), mani.get(&"_toccato"), mani.get(&"_t_accenno")])
 	var meta := false
@@ -63,16 +81,16 @@ func _uno(cartella: String, azione: String, modo: String) -> void:
 				_alza()  # il dito si rialza, come quando si gira il telefono
 				await _arriva()
 				get_viewport().disable_3d = true
-				await _foto("%s/%s_girato.png" % [cartella, azione])
+				await _foto("%s/%s_girato.png" % [cartella, nome])
 				get_viewport().disable_3d = true
 				print("PROVA gesto %s girato %s prima=%.2f dopo=%.2f" % [azione, get_viewport().get_visible_rect().size, prima, g.fatto])
-			await _foto("%s/%s_1.png" % [cartella, azione])
+			await _foto("%s/%s_1.png" % [cartella, nome])
 	_alza()
 	await _fotogrammi(2)  # la riuscita la annuncia la cucina al suo fotogramma
 	mani.set(&"_chiude", 60.0)  # il gesto resta a schermo per la foto
-	print("PROVA gesto %s %s fatto=%.2f giri=%d chiamate=%d triangoli=%d" % [azione, modo, g.fatto, giri,
+	print("PROVA gesto %s %s fatto=%.2f giri=%d chiamate=%d triangoli=%d" % [nome, modo, g.fatto, giri,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
-	await _foto("%s/%s_2.png" % [cartella, azione])
+	await _foto("%s/%s_2.png" % [cartella, nome])
 	mani.lascia()
 	await _fotogrammi(3)
 
@@ -80,6 +98,8 @@ func _uno(cartella: String, azione: String, modo: String) -> void:
 ## Un passo del dito, come lo farebbe chi gioca (senza toccare lo stato del gesto)
 func _mossa(g: GestoMani, t: float) -> void:
 	var azione := str(g.passo.azione)
+	if azione == "shape" and not g.has_method(&"_primo"):
+		azione = "fry"  # le pittule col cucchiaio
 	match azione:
 		"oven":
 			var fase: int = g.get(&"_fase")
