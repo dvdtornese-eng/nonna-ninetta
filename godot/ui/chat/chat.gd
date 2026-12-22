@@ -74,15 +74,19 @@ func _in_fondo() -> void:
 		_scorre.scroll_vertical = int(_messaggi.size.y)
 
 
-## Il pannello lo chiama col tasto «Chiedi alla nonna»: il campo pronto per scrivere
+## Il pannello lo chiama col tasto «Chiedi alla nonna»: il campo pronto per scrivere (sul telefono con la tastiera)
 func apri_campo() -> void:
 	_campo.grab_focus()
+	_campo.edit()
 
 
 ## Manda la domanda che sta nel campo
 func chiedi() -> void:
 	var q := _campo.text.strip_edges()
-	if q == "" or _occupata:
+	if _occupata:
+		return  # la domanda scritta intanto resta nel campo
+	if q == "":
+		apri_campo()
 		return
 	_occupata = true
 	_manda.disabled = true
@@ -93,7 +97,8 @@ func chiedi() -> void:
 		Gioco.nonna.vai_stato(&"Interazione", "domanda")
 		Gioco.nonna.pensa()
 	_apri_storico.visible = true
-	_messaggio(Pezzi.testo("Tu: " + q, &"Muto"))
+	var domanda := Pezzi.testo("Tu: " + q, &"Muto")
+	_messaggio(domanda)
 	var attesa := Pezzi.testo("Fammi pensare…", &"Mano")
 	_messaggio(attesa)
 	_mostra_storico(true)
@@ -104,6 +109,7 @@ func chiedi() -> void:
 	_messaggi.remove_child(attesa)
 	attesa.queue_free()
 	_risposta(r)
+	_mostra_da(domanda)
 	_occupata = false
 	_manda.disabled = false
 
@@ -124,7 +130,14 @@ func _risposta(r: Dictionary) -> void:
 	_messaggio(c)
 	ViaRicette.nonna_dice(str(r.testo), {"stato": &"Interazione", "perche": "risposta IA" if r.ia else "domanda senza IA", "ia": r.ia})
 	Ponte.annuncia(("Risposta scritta dall'IA. " if r.ia else "") + str(r.testo))
-	_in_fondo()
+
+
+## Una risposta lunga si legge dall'inizio: si scorre alla domanda, non in fondo
+func _mostra_da(domanda: Control) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(domanda) and is_instance_valid(_scorre):
+		_scorre.scroll_vertical = int(domanda.position.y)
 
 
 func _messaggio(m: Control) -> void:

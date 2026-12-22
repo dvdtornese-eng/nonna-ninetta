@@ -1,19 +1,26 @@
 extends Vista
-## «Nonna, cosa preparo?»: propone solo ricette del ricettario (dal server, senza rete da qui).
+## «Nonna, cosa preparo?»: propone solo ricette del ricettario. Domanda e proposte restano quando si torna indietro
+## da una ricetta (sul telefono riscriverle è una fatica).
+
+static var _ultima := {}  ## {q, frase, slug: []} dell'ultima proposta
 
 var _campo: LineEdit
 var _risultati: VBoxContainer
 var _tasto: Button
+var _rete: Control
 
 
 func mostra(_argomento: String) -> void:
 	titolo = "Nonna, cosa preparo?"
 	Ricettario.assicura()
 	svuota()
+	_rete = VBoxContainer.new()
+	add_child(_rete)
 	add_child(Pezzi.testo("Dimmi cosa hai in casa o che voglia hai: ti propongo solo ricette del ricettario.", &"Muto"))
 	_campo = Pezzi.campo("Es. ho dei ceci, un dolce")
 	_campo.accessibility_name = "Cosa vorresti cucinare"
 	_campo.max_length = 300
+	_campo.text = str(_ultima.get("q", ""))
 	_campo.text_submitted.connect(func(_t: String) -> void: proponi())
 	add_child(_campo)
 	_tasto = Pezzi.bottone("Proponi", proponi, &"Pieno")
@@ -22,12 +29,32 @@ func mostra(_argomento: String) -> void:
 	_risultati = VBoxContainer.new()
 	_risultati.add_theme_constant_override(&"separation", 10)
 	add_child(_risultati)
+	if not Ricettario.caricato.is_connected(_arrivato):
+		Ricettario.caricato.connect(_arrivato)
+	_arrivato()
+
+
+## Il ricettario è arrivato (o no): l'avviso di rete e, se c'erano, le proposte di prima
+func _arrivato() -> void:
+	for f in _rete.get_children():
+		_rete.remove_child(f)
+		f.queue_free()
+	var box := ViaRicette.box_rete()
+	if box:
+		_rete.add_child(box)
+	if not _ultima.is_empty() and _risultati.get_child_count() == 0:
+		_disegna()
 
 
 func proponi() -> void:
 	var q := _campo.text.strip_edges()
-	if q == "" or _tasto.disabled:
+	if _tasto.disabled:
 		return
+	if q == "":
+		_campo.grab_focus()
+		_campo.edit()
+		return
+	_campo.release_focus()  # sul telefono chiude la tastiera: sotto ci sono le proposte
 	_tasto.disabled = true
 	_pulisci()
 	_risultati.add_child(Pezzi.testo("Ci penso…", &"Muto"))
@@ -35,18 +62,30 @@ func proponi() -> void:
 	if not is_inside_tree():
 		return
 	_tasto.disabled = false
-	_pulisci()
-	var ricette: Array = (d.ricette as Array).map(func(s: String) -> Dictionary: return Ricettario.ricetta(s)).filter(func(r: Dictionary) -> bool: return not r.is_empty())
-	if ricette.is_empty():
-		_risultati.add_child(Pezzi.testo("Il ricettario adesso non è disponibile.", &"Muto"))
+	var titoli := PackedStringArray()
+	for slug: String in d.ricette:
+		if not Ricettario.ricetta(slug).is_empty():
+			titoli.append(str(Ricettario.ricetta(slug).titolo))
+	if titoli.is_empty():
+		_ultima = {}
+		_pulisci()
+		_risultati.add_child(Pezzi.testo("Il ricettario adesso non è disponibile: riprova tra poco.", &"Muto"))
 		return
-	var titoli := PackedStringArray(ricette.map(func(r: Dictionary) -> String: return str(r.titolo)))
 	var frase := "Con quello che mi dici, io farei %s." % " oppure ".join(titoli) if d.trovate else "Nel ricettario non trovo niente che corrisponda proprio. Intanto guarda queste."
-	_risultati.add_child(Pezzi.testo(frase, &"Mano"))
+	_ultima = {"q": q, "frase": frase, "slug": d.ricette}
+	_disegna()
+	ViaRicette.nonna_dice(frase, {"stato": &"Interazione", "perche": "proponi"})
+
+
+func _disegna() -> void:
+	var ricette: Array = (_ultima.slug as Array).map(func(s: String) -> Dictionary: return Ricettario.ricetta(s)).filter(func(r: Dictionary) -> bool: return not r.is_empty())
+	_pulisci()
+	if ricette.is_empty():
+		return
+	_risultati.add_child(Pezzi.testo(str(_ultima.frase), &"Mano"))
 	var e := ElencoRicette.new()
 	_risultati.add_child(e)
 	e.imposta(ricette)
-	ViaRicette.nonna_dice(frase, {"stato": &"Interazione", "perche": "proponi"})
 
 
 func _pulisci() -> void:

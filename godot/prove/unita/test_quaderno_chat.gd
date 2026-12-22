@@ -127,3 +127,131 @@ func test_tutte_le_ricette_reggono_le_domande_comuni() -> void:
 		for d: String in DOMANDE:
 			var testo := str(Risposte.rispondi(d, ricette, r, -1).testo)
 			assert_true(testo.length() > 5 and not testo.contains("<null>") and not testo.contains(": ."), "%s / %s → %s" % [r.slug, d, testo])
+
+
+# --- le viste e la chat
+
+## Una rete finta: le ricette ci sono già, chiedi.php non si chiama (IA spenta)
+func _con_ricette() -> void:
+	Ricettario.usa(JSON.parse_string(FileAccess.get_file_as_string(DATI)))
+	Ricettario.rete = &"ok"
+	Ricettario.ia_attiva = false
+
+
+func _vista(nome: String) -> Vista:
+	var v: Vista = (load("res://ui/viste/%s.tscn" % nome) as PackedScene).instantiate()
+	v.size = Vector2(360, 700)
+	add_child_autofree(v)
+	v.mostra("")
+	return v
+
+
+func _testi(n: Node) -> String:
+	var t := PackedStringArray()
+	for c: Node in n.find_children("*", "Control", true, false):
+		if c is Label or c is Button:
+			t.append(str(c.get("text")))
+	return "\n".join(t)
+
+
+func test_quaderno_senza_schede_non_dice_che_e_vuoto() -> void:
+	Ricettario.ricette = []
+	Ricettario.rete = &"errore"
+	Ricettario.mio = StatoPersonale.vuoto()
+	Ricettario.mio.preferite = ["frisa", "pittule"]
+	var t := _testi(_vista("quaderno"))
+	assert_string_contains(t, "2 ricette segnate: tornano appena arriva il ricettario.")
+	assert_false(t.contains("per ritrovarla qui"))
+	Ricettario.mio = StatoPersonale.vuoto()
+	Ricettario.rete = &"attesa"
+
+
+func test_quaderno_con_ricetta_tolta_dal_ricettario() -> void:
+	_con_ricette()
+	Ricettario.mio = StatoPersonale.vuoto()
+	Ricettario.mio.cronologia = [{"slug": "frisa", "titolo": "Frisa salentina", "porzioni": 4, "quando": "2026-12-20 12:00:00"},
+		{"slug": "tolta", "titolo": "Ricetta tolta", "porzioni": 2, "quando": "2026-11-02 19:00:00"}]
+	Ricettario.mio.scoperte = [{"tipo": "territorio", "chiave": "santa-maria"}]
+	var v := _vista("quaderno")
+	var bottoni := v.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text)
+	assert_has(bottoni, "Frisa salentina")
+	assert_does_not_have(bottoni, "Ricetta tolta")
+	assert_string_contains(_testi(v), "20/12/2026 · per 4 persone")
+	assert_string_contains(_testi(v), "Santa Maria")
+	Ricettario.mio = StatoPersonale.vuoto()
+
+
+func test_la_proposta_resta_tornando_indietro() -> void:
+	_con_ricette()
+	var finta := Ricettario.http
+	var muta := RicettarioMuta.new()
+	add_child_autofree(muta)
+	Ricettario.http = muta
+	var v := _vista("proponi")
+	v._campo.text = "ho dei ceci"
+	await v.proponi()
+	assert_string_contains(_testi(v), "Con quello che mi dici")
+	var dopo := _vista("proponi")
+	assert_eq(dopo._campo.text, "ho dei ceci")
+	assert_string_contains(_testi(dopo), "Con quello che mi dici")
+	assert_eq(muta.chiamate, 1, "tornando non si richiede al server")
+	Ricettario.http = finta
+	dopo.get_script()._ultima = {}
+
+
+## Il server non risponde: conta le richieste
+class RicettarioMuta:
+	extends RicettarioRete
+	var chiamate := 0
+
+	func richiesta(_url: String, _corpo: Variant = null, _intestazioni: PackedStringArray = [], _attesa: float = 20.0) -> Dictionary:
+		chiamate += 1
+		await (Engine.get_main_loop() as SceneTree).process_frame
+		return {"rete": false, "codice": 0, "dati": null}
+
+
+func _chat() -> VBoxContainer:
+	var c: VBoxContainer = (load("res://ui/chat/chat.tscn") as PackedScene).instantiate()
+	c.size = Vector2(360, 100)
+	add_child_autofree(c)
+	return c
+
+
+func test_chat_campo_vuoto_tastiera_e_doppio_invio() -> void:
+	_con_ricette()
+	var finta := Ricettario.http
+	var muta := RicettarioMuta.new()  # l'IA c'è ma la risposta tarda, poi la rete cade
+	add_child_autofree(muta)
+	Ricettario.http = muta
+	Ricettario.ia_attiva = true
+	var c := _chat()
+	c.apri_campo()
+	assert_true(c._campo.is_editing(), "«Chiedi alla nonna» apre la tastiera")
+	c._campo.text = "   "
+	c.chiedi()
+	assert_eq(c._messaggi.get_child_count(), 0, "niente domande vuote")
+	c._campo.text = "quanto ci vuole per la frisa?"
+	c.chiedi()
+	c._campo.text = "e le pittule?"
+	c.chiedi()  # mentre la prima è ancora in corso
+	assert_eq(c._campo.text, "e le pittule?", "la seconda resta nel campo")
+	await wait_physics_frames(5)
+	assert_eq(c._messaggi.get_child_count(), 2, "una domanda e una risposta")
+	assert_false(c._manda.disabled)
+	assert_eq(muta.chiamate, 1)
+	assert_string_contains(_testi(c), "Dal ricettario")
+	assert_string_contains(_testi(c), Risposte.SENZA_RETE)
+	Ricettario.http = finta
+	Ricettario.ia_attiva = false
+
+
+func test_chat_risposta_lunga_si_legge_dall_inizio() -> void:
+	_con_ricette()
+	var c := _chat()
+	for q: String in ["ingredienti della zuppa di ceci alla salentina", "che ingredienti servono per l'agnello con patate al forno e che storia ha"]:
+		c._campo.text = q
+		await c.chiedi()
+	await wait_physics_frames(6)
+	var domande: Array = c._messaggi.get_children().filter(func(n: Node) -> bool: return n is Label)
+	var ultima: Label = domande[-1]
+	assert_almost_eq(float(c._scorre.scroll_vertical), minf(ultima.position.y, c._messaggi.size.y - c._scorre.size.y), 2.0)
