@@ -30,7 +30,9 @@ func _dalla_roccia(img: Image, x: float, z: float) -> float:
 
 func test_la_mappa_cotta_segue_la_costa_vera() -> void:
 	var maglie := RivaMare.maglie(terra)
-	assert_eq(maglie.size(), 2, "scogliera e costa lontana")
+	var nomi := maglie.map(func(m: MeshInstance3D) -> String: return String(m.name))
+	assert_true(nomi.has("CostaLontana"), "c'è la costa lontana")
+	assert_true(nomi.any(func(n: String) -> bool: return n.begins_with("Scogliera")), "c'è la scogliera, anche a riquadri")
 	var cotta := _mappa()
 	var oggi := RivaMare.distanze(RivaMare.linea(maglie), ScogliMare.SCOGLI)
 	assert_eq(cotta.get_size(), oggi.get_size())

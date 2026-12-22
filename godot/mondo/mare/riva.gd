@@ -11,13 +11,14 @@ const DISTANZA_MASSIMA := 32.0  ## metri: il bianco pieno della mappa
 const FILE := "res://mondo/mare/riva.res"
 
 
-## Le maglie che fanno la riva, dentro un nodo «Terra» già montato
+## Le maglie che fanno la riva, dentro un nodo «Terra» già montato. La scogliera arriva spezzata a riquadri
+## («Scogliera_x_z», vedi `terra.gd`): si prendono tutti, sennò la schiuma perde la costa vera
 static func maglie(terra: Node) -> Array[MeshInstance3D]:
 	var v: Array[MeshInstance3D] = []
-	for nome: String in ["scogliera", "CostaLontana"]:
-		var n := terra.find_child(nome, true, false) as MeshInstance3D
-		if n != null:
-			v.append(n)
+	for n: Node in terra.find_children("*", "MeshInstance3D", true, false):
+		var nome := String(n.name)
+		if (nome == "CostaLontana" or nome == "scogliera" or nome.begins_with("Scogliera_")) and not n.is_queued_for_deletion():
+			v.append(n as MeshInstance3D)
 	return v
 
 

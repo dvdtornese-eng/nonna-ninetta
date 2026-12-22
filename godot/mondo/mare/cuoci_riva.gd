@@ -9,7 +9,7 @@ func _ready() -> void:
 	add_child(terra)
 	await get_tree().process_frame
 	var maglie := RivaMare.maglie(terra)
-	if maglie.size() < 2:
+	if maglie.size() < 2:  # almeno un riquadro di scogliera e la costa lontana
 		push_error("cuoci_riva: non trovo scogliera e CostaLontana dentro terra.tscn")
 		get_tree().quit(1)
 		return
