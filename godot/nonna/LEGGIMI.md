@@ -24,6 +24,19 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 Focolare: `Focolare` e `Legna` (atto `wood`). Orto: `Orto` e `Semina` (atto `sow`). Il secondo sta in `luoghi.GESTO_ALTRO`,
 nel giro si alterna col primo e i suoi dati di scena hanno il nome in coda (`libera_Legna`, `mira_Legna`…).
 
+## Un gesto per ogni atto della ricetta
+`luoghi.GESTO_ATTO` dice quale clip fa ogni atto: tavola `roll` → `Stendi`, `shape` → `Forma`, `sprinkle` → `Spargi`,
+`stir` → `Ciotola` (`knead` → `Tavola`); focolare `fry`/`shape` → `Friggi`, `taste` → `Assaggia`, `pour` → `Aggiungi`
+(`stir` → `Focolare`, `wood` → `Legna`). `luoghi.GIRO_ATTI` li alterna nel giro quotidiano. I dati di scena portano il nome
+in coda (`libera_Friggi`…), i momenti stanno in `gesti.MOMENTI`. Alla pentola, in dispensa e nell'uliveto, quando la destra
+lavora, la sinistra accompagna le parole (`DiceS1-2`, `gesti.SINISTRA`).
+Scene: `scene_impasto.py`, `scene_pentola.py`; le maglie nuove (mattarello, ciotola, schiumarola, sgabello, piatto) in
+`maglie_atti.py`. Un nome `og_*` nuovo non deve già esistere nel modello: il primo trovato vincerebbe.
+
+## Al passo di una ricetta
+`cammino.sbrigati`: se la strada dura più di 4 s si spegne (`velo`), ricompare a 1,2 m dalla stazione senza scavalcare la
+porta e finisce a piedi (2-6 s in tutto, prima 10-44). `luogo` e `atto` valgono subito. Vicina, ci va camminando.
+
 ## Per chi si collega
 - Cucina: `Gioco.nonna.vai_a/salta(luogo)`, poi `Gioco.nonna.guarda_mani(punto)` (si fa di lato, osserva, approva col capo) e `Gioco.camera.mani(trasformazione, campo, durata)`; `Gioco.camera.lascia_mani()` libera tutti e due.
 - Fine ricetta: `Gioco.nonna.servi(&"sala" | &"belvedere")` (la chiama già lei a `ricetta_finita`: belvedere fra le 17 e le 20 se non piove).

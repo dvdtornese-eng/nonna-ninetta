@@ -10,6 +10,8 @@ const ATTESA_CASA_S := 25.0  ## oltre, se gli interni non arrivano, si torna al 
 const GIRO_PRONTO := 5.0  ## 1/s
 const GIRO_MAX := 1.6  ## rad/s
 const GIRO_ACC := 7.0  ## rad/s²
+const SVELTA_OLTRE_S := 4.0  ## ricetta: se a piedi ci vuole più di tanto, passa in dissolvenza
+const INGRESSO_M := 1.2  ## da quanto lontano ricompare, per fare a piedi gli ultimi passi
 
 var pos := Vector3(0, 0, 0.7)
 var faccia := PI
@@ -31,6 +33,8 @@ var casa_pronta: Callable = func() -> bool: return true
 var velo: CanvasLayer
 ## chi compare quando la casa arriva: la nonna intera (passi, camera), non solo il cammino
 var riprova_salto: Callable = salta
+## chiamata quando ricompare dopo la dissolvenza (la nonna rimette a posto ossa, cose e camera)
+var comparsa: Callable = func() -> void: pass
 
 ## ferma fuori postazione (accanto a chi cucina), girata così; NAN = quella della postazione
 var faccia_fine := NAN
@@ -91,6 +95,84 @@ func vai(nome: StringName, a: StringName) -> void:
 	_ripianifica()
 	if in_moto and partiva:
 		Eventi.nonna_partita.emit(nome)
+
+
+## Come «vai», ma chi aspetta ha fretta (un passo di ricetta): se è lontana si spegne e ricompare a due passi dalla
+## meta, che raggiunge camminando. Mai correndo: i piedi scivolerebbero.
+func sbrigati(nome: StringName, a: StringName) -> void:
+	if nome == &"tavola" and a == &"cut":
+		nome = &"tagliere"
+	if porta_attiva and _porta_fase == &"svelta":
+		_dirigi(nome, a)  # ha già cominciato a spegnersi: cambia solo dove ricompare
+		return
+	var stazioni := Luoghi.stazioni()
+	if not stazioni.has(nome) or (Luoghi.nodi()[nome].dentro and not casa_pronta.call()) or _quanto_ci_vuole(nome) <= SVELTA_OLTRE_S:
+		vai(nome, a)
+		return
+	_dirigi(nome, a)
+	voluto = {}
+	_salto_dopo = {}
+	pezzi = []
+	in_moto = false
+	v = 0.0
+	porta_attiva = true
+	_porta_fase = &"svelta"
+	_porta_t = 0.0
+	if velo:
+		velo.buio(true)
+
+
+## dove va (si sa subito, come con «vai»)
+func _dirigi(nome: StringName, a: StringName) -> void:
+	if luogo != nome:
+		prima = luogo
+	luogo = nome
+	atto = a if a != &"" else Luoghi.ATTO_GIRO.get(nome, &"wait")
+
+
+## secondi a piedi (circa): la strada a passo di casa, più il tempo di posare quello che ha in mano
+func _quanto_ci_vuole(nome: StringName) -> float:
+	if luogo == nome and not in_moto and is_nan(faccia_fine):
+		return 0.0
+	var p: Vector3 = Luoghi.nodi()[nodo].p
+	var strada := Vector2(p.x - pos.x, p.z - pos.z).length() + (0.0 if nodo == nome else _lungo(nodo, nome))
+	return strada / Percorso.V_DENTRO + (0.0 if in_moto or mani_libere.call() else 2.0)
+
+
+## al buio: si mette sull'ultimo tratto della strada verso la meta (senza ripassare la porta) e riapre
+func _ricompari() -> void:
+	var nome := luogo
+	var nodi := Luoghi.nodi()
+	var punti: Array = [nodo]
+	punti.append_array(Luoghi.percorso(nodo, nome))
+	var i := punti.size() - 1
+	var lungo := 0.0
+	while i > 0 and lungo < INGRESSO_M and not Luoghi.passa_porta(punti[i - 1], punti[i]):
+		lungo += (nodi[punti[i - 1]].p as Vector3).distance_to(nodi[punti[i]].p)
+		i -= 1
+	if i >= punti.size() - 1:  # è già sul nodo della meta: ci compare
+		salta(nome, atto)
+		comparsa.call()
+		return
+	var q: Vector3 = nodi[punti[i]].p
+	var avanti: Vector3 = nodi[punti[i + 1]].p
+	q = q.move_toward(avanti, maxf(0.0, lungo - INGRESSO_M))
+	nodo = punti[i]
+	faccia_fine = NAN
+	_fuori_strada = false
+	_entra(nodi[nome].dentro)
+	pos = q
+	faccia = Percorso.rotta(Vector2(q.x, q.z), Vector2(avanti.x, avanti.z))
+	pezzi = piano.pianifica({"x": q.x, "z": q.z, "h": faccia, "v": 0.0, "dentro": dentro, "da": nodo}, punti.slice(i + 1), nome)
+	in_moto = not pezzi.is_empty()
+	if in_moto:
+		_avvia()
+	_porta_fase = &"luce"
+	_porta_t = 0.0
+	if velo:
+		velo.buio(false)
+	comparsa.call()
+	Eventi.nonna_partita.emit(nome)
 
 
 ## Compare subito in un luogo
@@ -241,7 +323,11 @@ func avanza(dt: float) -> void:
 		var s := _salto_dopo
 		_salto_dopo = {}
 		riprova_salto.call(s.luogo, s.atto)
-	if porta_attiva and _porta_fase == &"luce":
+	if porta_attiva and _porta_fase == &"svelta":
+		_porta_t += dt
+		if _porta_t >= BUIO_S:
+			_ricompari()
+	elif porta_attiva and _porta_fase == &"luce":
 		_porta_t += dt
 		if _porta_t > BUIO_S:
 			porta_attiva = false

@@ -40,13 +40,12 @@ func cambia() -> StringName:
 	return k
 
 
-## che cosa va a fare in un luogo: una volta il lavoro di sempre, la volta dopo l'altro (se c'è)
+## che cosa va a fare in un luogo: dove i lavori sono più d'uno, a ogni visita il successivo
 func atto_di(k: StringName) -> StringName:
 	var volta: int = _visite.get(k, 0)
 	_visite[k] = volta + 1
-	if Luoghi.GESTO_ALTRO.has(k) and volta % 2 == 1:
-		return Luoghi.GESTO_ALTRO[k][1][0]
-	return Luoghi.ATTO_GIRO.get(k, &"wait")
+	var atti: Array = Luoghi.GIRO_ATTI.get(k, [Luoghi.ATTO_GIRO.get(k, &"wait")])
+	return atti[volta % atti.size()]
 
 
 func _cammina(dt: float) -> void:
