@@ -73,6 +73,9 @@ func _mondo_pronto() -> void:
 	barra.aggiorna()
 	_libero = Rect2()
 	_pannello_cambiato()
+	if Ingresso.serve(Preferenze.calmo(), _vista, Avvio.parametro("prova"), Avvio.parametro("intro")):
+		var velati: Array[CanvasItem] = [_scena, barra, pannello, pannello.bordo, pannello.maniglia, avvisi]
+		add_child(Ingresso.new(velati))
 	if Gioco.nonna and _vista != &"ricetta":
 		Gioco.nonna.saluto_arrivo({"stagione": Ambiente.stagione, "tempo": Ambiente.tempo, "festa": Calendario.festa(Ambiente.data, Ricettario.ricette)})
 

@@ -111,6 +111,13 @@ func _etichette() -> void:
 	_etichetta(&"Chiaro", _medio, 14, FOGLIO)
 	_etichetta(&"Sopra", _grasso, 12, FICO)  # il nome sopra il fumetto, le etichette delle sezioni
 	_etichetta(&"Forte", _grasso, 16, INCHIOSTRO)
+	_etichetta(&"Ingresso", _titolo, 46, FOGLIO, -6)
+	_etichetta(&"IngressoSotto", _mano, 22, FOGLIO)
+	for v: StringName in [&"Ingresso", &"IngressoSotto"]:
+		t.set_color(&"font_outline_color", v, Color(NOTTE, 0.55))
+		t.set_constant(&"outline_size", v, 10)
+		t.set_color(&"font_shadow_color", v, Color(NOTTE, 0.45))
+		t.set_constant(&"shadow_offset_y", v, 3)
 
 
 ## Un bottone con i suoi stati; `stati` = [normale, sopra, premuto] e colore del testo per normale e premuto

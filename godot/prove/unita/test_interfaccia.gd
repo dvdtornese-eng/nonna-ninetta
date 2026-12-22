@@ -379,3 +379,20 @@ func test_a_320_le_schede_restano_intere_anche_col_tasto_della_chat() -> void:
 	_ui.pannello.testata.visible = true
 	await wait_process_frames(4)
 	_controlla("con la chat")
+
+
+func test_ingresso_si_salta_e_mai_se_calmo() -> void:
+	assert_false(Ingresso.serve(true, &"casa", "", ""), "movimento ridotto")
+	assert_false(Ingresso.serve(false, &"ricetta", "", ""), "arrivando da un collegamento")
+	assert_false(Ingresso.serve(false, &"casa", "1", ""), "nelle prove")
+	assert_true(Ingresso.serve(false, &"casa", "", ""))
+	await _apri_a(Vector2i(320, 640))
+	var velati: Array[CanvasItem] = [_ui.pannello]
+	var i := Ingresso.new(velati)
+	_ui.add_child(i)
+	await wait_process_frames(3)
+	assert_eq(_ui.pannello.modulate.a, 0.0)
+	_evento_tasto(Vector2(160, 300), true)
+	await wait_seconds(Ingresso.SFUMA + 0.2)
+	assert_false(is_instance_valid(i), "un tocco lo salta")
+	assert_eq(_ui.pannello.modulate.a, 1.0)
