@@ -87,8 +87,7 @@ jobs:
         run: godot/strumenti/unita.sh
 
       - name: Esporta per il web
-        # prova aperta: la qualità leggera supera ancora il suo tetto (21,8 MB su 18). Tolto lo sforamento, togliere --senza-tetti
-        run: godot/strumenti/pubblica.sh --senza-tetti
+        run: godot/strumenti/pubblica.sh
 
       - name: Prova nel browser
         run: |

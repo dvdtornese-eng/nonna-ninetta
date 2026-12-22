@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {mezza} from './mezza-misura.mjs';
 
 const [PCK, DIP, LAVORO, USCITA] = process.argv.slice(2);
 const PROGETTO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -54,12 +55,17 @@ function raggruppa(voci) {
 /* ---- le regole ---- */
 const comeEspressione = g => new RegExp('^' + g.split(/(\*\*\/|\*\*|\*)/).map(x =>
   x === '**/' ? '(?:.*/)?' : x === '**' ? '.*' : x === '*' ? '[^/]*' : x.replace(/[.+^${}()|[\]\\?]/g, '\\$&')).join('') + '$');
-const regole = fs.readFileSync(path.join(PROGETTO, 'pacchi.cfg'), 'utf8').split('\n')
-  .map(r => r.replace(/#.*/, '').trim()).filter(Boolean).map(r => {
+const righe = fs.readFileSync(path.join(PROGETTO, 'pacchi.cfg'), 'utf8').split('\n').map(r => r.replace(/#.*/, '').trim()).filter(Boolean);
+// «@mezza <pacchi…>»: nella qualità leggera le loro immagini vanno a metà misura; «@intera <percorso>»: queste no
+const aMeta = new Set(righe.filter(r => r.startsWith('@mezza ')).flatMap(r => r.split(/\s+/).slice(1)));
+const regole = righe.filter(r => !r.startsWith('@')).map(r => {
     const [pacco, percorso, parte] = r.split(/\s+/);
     if (!ORDINE.includes(pacco) || !percorso || (parte && !PARTI.includes(parte))) errori.push('pacchi.cfg, riga non valida: ' + r);
     return {pacco, re: comeEspressione(percorso || ''), parte};
   });
+
+const intere = righe.filter(r => r.startsWith('@intera ')).map(r => comeEspressione(r.split(/\s+/)[1]));
+if ([...aMeta].some(p => p === 'base' || !ORDINE.includes(p))) errori.push('pacchi.cfg, @mezza: «base» non può dipendere dalla qualità e i nomi devono essere di pacchi');
 
 const voci = leggiPck(PCK);
 const gruppi = raggruppa(voci);
@@ -155,12 +161,34 @@ if (errori.length) {
   process.exit(1);
 }
 
+/* ---- immagini a metà misura: stesso percorso res://, contenuto diverso nei pacchi piena e leggera ---- */
+const ridotte = new Map(); // file del pck → contenuto per la leggera
+for (const [nome, file] of gruppi) {
+  const p = posto.get(nome);
+  if (!p || !aMeta.has(p.pacco) || p.parte === 'piena' || intere.some(re => re.test(nome))) continue;
+  for (const f of file) {
+    const piccola = mezza(f, voci.get(f));
+    if (!piccola) continue;
+    const comune = p.pacco + '/comune';
+    if (p.parte === 'comune') {
+      pacchi.get(comune).splice(pacchi.get(comune).indexOf(f), 1);
+      for (const parte of ['piena', 'leggera']) {
+        const chiave = p.pacco + '/' + parte;
+        if (!pacchi.has(chiave)) pacchi.set(chiave, []);
+        pacchi.get(chiave).push(f);
+      }
+    }
+    ridotte.set(f, piccola);
+  }
+}
+console.log(`  immagini a metà misura per la leggera: ${ridotte.size}`);
+
 /* ---- scrittura ---- */
 const stanza = path.join(LAVORO, 'file');
-const sorgente = f => {
-  const d = path.join(stanza, f);
+const sorgente = (f, ridotta) => {
+  const d = path.join(ridotta ? stanza + '-mezza' : stanza, f);
   fs.mkdirSync(path.dirname(d), {recursive: true});
-  if (!fs.existsSync(d)) fs.writeFileSync(d, voci.get(f));
+  if (!fs.existsSync(d)) fs.writeFileSync(d, ridotta || voci.get(f));
   return d;
 };
 function scrivi(elenco) {
@@ -168,9 +196,9 @@ function scrivi(elenco) {
   fs.writeFileSync(file, JSON.stringify(elenco));
   execFileSync(GODOT, ['--headless', '--path', PROGETTO, '-s', 'res://strumenti/impacchetta.gd', '--', file, USCITA], {stdio: ['ignore', 'ignore', 'inherit']});
 }
-const coppie = chiave => pacchi.get(chiave).sort().map(f => ['res://' + f, sorgente(f)]);
+const coppie = chiave => pacchi.get(chiave).sort().map(f => ['res://' + f, sorgente(f, chiave.endsWith('/leggera') ? ridotte.get(f) : null)]);
 const altri = {};
-for (const chiave of [...pacchi.keys()].sort()) if (chiave !== 'base/comune') altri[chiave.replace('/', '-') + '.pck'] = coppie(chiave);
+for (const chiave of [...pacchi.keys()].sort()) if (chiave !== 'base/comune' && pacchi.get(chiave).length) altri[chiave.replace('/', '-') + '.pck'] = coppie(chiave);
 scrivi(altri);
 
 const impronta = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 10);
