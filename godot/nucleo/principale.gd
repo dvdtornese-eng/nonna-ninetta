@@ -23,6 +23,7 @@ const PARTI := [
 func _ready() -> void:
 	_misura_schermo()
 	Preferenze.cambiate.connect(_misura_schermo)
+	add_child((load("res://nucleo/qualita_auto.gd") as GDScript).new())
 	Gioco.fuori = %Fuori
 	Gioco.dentro = %Dentro
 	%Dentro.position.y = Quote.INTERNI_Y
