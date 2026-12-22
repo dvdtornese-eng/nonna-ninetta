@@ -19,6 +19,7 @@ const vec2 OCCHIO = vec2(0.0155, 0.0068);  // mezza larghezza e mezza altezza
 const vec2 LABBRA = vec2(-0.0005, 1.4990);
 const float MEZZA_BOCCA = 0.0200;
 
+// I colori scritti qui sono come li vede l'occhio (sRGB): col renderer Compatibility ALBEDO li vuole così.
 void fragment() {
 	vec3 albedo = texture(colore, UV).rgb;
 	vec3 m = texture(mappa, UV).rgb;
@@ -37,14 +38,14 @@ void fragment() {
 			float alto = smoothstep(sopra - 0.1, sopra + 0.1, d.y);
 			float basso = 1.0 - smoothstep(sotto - 0.1, sotto + 0.1, d.y);
 			float coperto = max(alto, basso) * ovale;
-			vec3 pelle = mix(vec3(0.455, 0.255, 0.172), vec3(0.310, 0.170, 0.120), smoothstep(0.1, 1.1, d.y));
-			pelle = mix(pelle, vec3(0.40, 0.222, 0.152), 1.0 - smoothstep(-1.0, -0.2, d.y));
+			vec3 pelle = mix(vec3(0.68, 0.52, 0.43), vec3(0.57, 0.43, 0.36), smoothstep(0.1, 1.1, d.y));
+			pelle = mix(pelle, vec3(0.64, 0.49, 0.41), 1.0 - smoothstep(-1.0, -0.2, d.y));
 			pelle *= 0.92 + 0.16 * dot(albedo, vec3(0.33));  // resta la grana della pelle
 			albedo = mix(albedo, pelle, coperto);
 			liscia = coperto * 0.9;
 			// le ciglia sul bordo della palpebra
 			float ciglia = (1.0 - smoothstep(0.06, 0.22, abs(d.y - sopra))) * smoothstep(1.05, 0.75, abs(d.x)) * smoothstep(0.05, 0.35, palpebre);
-			albedo = mix(albedo, vec3(0.055, 0.028, 0.018), ciglia * 0.85);
+			albedo = mix(albedo, vec3(0.24, 0.16, 0.12), ciglia * 0.85);
 		}
 		if (bocca > 0.01) {
 			vec2 d = (p - LABBRA) / vec2(MEZZA_BOCCA, 0.0058);
@@ -53,13 +54,13 @@ void fragment() {
 			float su = 0.22 * apre;
 			float giu = -1.0 * apre;
 			float buco = smoothstep(giu - 0.13, giu + 0.13, d.y) * (1.0 - smoothstep(su - 0.1, su + 0.1, d.y)) * smoothstep(0.02, 0.2, apre);
-			vec3 cavo = mix(vec3(0.028, 0.006, 0.005), vec3(0.10, 0.025, 0.02), smoothstep(0.0, -1.0, d.y));
+			vec3 cavo = mix(vec3(0.17, 0.07, 0.06), vec3(0.34, 0.16, 0.14), smoothstep(0.0, -1.0, d.y));
 			// i denti di sopra, appena accennati
-			cavo = mix(cavo, vec3(0.30, 0.23, 0.17), smoothstep(su - 0.42, su - 0.2, d.y) * smoothstep(0.35, 0.7, apre) * smoothstep(0.8, 0.45, abs(d.x)));
+			cavo = mix(cavo, vec3(0.62, 0.55, 0.47), smoothstep(su - 0.42, su - 0.2, d.y) * smoothstep(0.35, 0.7, apre) * smoothstep(0.8, 0.45, abs(d.x)));
 			albedo = mix(albedo, cavo, buco);
 			// il labbro di sotto scende: resta rosso appena sotto l'apertura
 			float labbro = (1.0 - smoothstep(0.1, 0.75, abs(d.y - (giu - 0.42)))) * smoothstep(0.0, 0.4, apre);
-			albedo = mix(albedo, vec3(0.30, 0.115, 0.10), labbro * (1.0 - buco) * 0.6);
+			albedo = mix(albedo, vec3(0.60, 0.38, 0.36), labbro * (1.0 - buco) * 0.6);
 			liscia = max(liscia, buco);
 		}
 	}

@@ -291,7 +291,8 @@ func _mira() -> Vector3:
 	if m != null:
 		var s := get_viewport().get_visible_rect().size
 		var largo := mezza * (_libero.size.x if _libero.has_area() else s.x) / maxf(1.0, s.y)
-		var lato := Vector2(m.x - testa.x, m.z - testa.z).limit_length(largo * 0.45)
+		# su uno schermo largo lei resta quasi al centro della parte libera: il punto del gesto la sposta poco
+		var lato := Vector2(m.x - testa.x, m.z - testa.z).limit_length(largo * (0.45 if s.x < s.y else 0.16))
 		mira += Vector3(lato.x, 0, lato.y)
 	var dove := lerpf(TESTA_IN_FOGLIO, TESTA_IN_SCENA, clampf((quota - 0.4) / 0.45, 0.0, 1.0))
 	# mai oltre il bordo alto: la testa resta intera con un po' d'aria
