@@ -137,7 +137,7 @@ p.x{margin:0;font-size:14px;line-height:1.45}
 .badge.tradizionale{background:var(--olive);color:var(--paper)}
 .badge.variante{background:var(--sea);color:var(--paper)}
 .badge.moderna{background:var(--fico);color:var(--paper)}
-.badge.verifica{background:#fff6d6;border:1.5px dashed var(--stone-deep)}
+.badge.verifica{background:#fff6d6;border:1.5px dashed var(--stone-deep);font:600 13px/1.45 var(--body);padding:8px 11px;border-radius:12px;white-space:normal;overflow-wrap:anywhere} /* è una nota intera: va a capo, non si taglia */
 /* carta di una ricetta (blocco 6): foto in alto, nome e una riga di dati; niente bordo, la separa lo spazio */
 .card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;min-width:0;background:var(--paper);border-radius:14px;overflow:hidden;cursor:pointer;box-shadow:0 1px 3px rgba(42,32,22,.14);transition:transform .12s}
 .card:active{transform:scale(.98)}
