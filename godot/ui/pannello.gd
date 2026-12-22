@@ -46,8 +46,21 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_larghezza_scelta = Memoria.leggi(CHIAVE_LARGHEZZA) != null
 	larghezza = float(Memoria.leggi(CHIAVE_LARGHEZZA, 400))
-	var ricordato := StringName(str(Memoria.leggi(CHIAVE_STATO, "ridotto")))
+	var ricordato := StringName(_stato_ricordato())
 	stato = ricordato if ricordato in [&"linea", &"ridotto"] else &"ridotto"
+
+
+## Il gioco di prima scriveva lo stato come testo semplice, questo come JSON (fra virgolette): si leggono tutti e due
+static func _stato_ricordato() -> String:
+	if not OS.has_feature("web"):
+		return str(Memoria.leggi(CHIAVE_STATO, "ridotto"))
+	var deposito := JavaScriptBridge.get_interface("localStorage")
+	var v: Variant = deposito.getItem(CHIAVE_STATO) if deposito else null
+	return stato_da_testo(v if v is String else "")
+
+
+static func stato_da_testo(testo: String) -> String:
+	return testo.trim_prefix("\"").trim_suffix("\"")
 
 
 func _ready() -> void:
@@ -64,6 +77,7 @@ func _ready() -> void:
 	maniglia.tocco.connect(_alterna)
 	maniglia.su.connect(func() -> void: _sali(1))
 	maniglia.giu.connect(func() -> void: _sali(-1))
+	maniglia.estremo.connect(func(alto: bool) -> void: metti_stato(&"pieno" if alto else &"linea"))
 	_crea_schede()
 	posto_fumetto = VBoxContainer.new()
 	_colonna.add_child(posto_fumetto)
@@ -290,7 +304,7 @@ func _fine_misura() -> void:
 ## Nel pannello stretto «Impostazioni» non ci sta: diventa «Opzioni»
 func _nomi_schede() -> void:
 	var largo_pannello := (clampf(larghezza, 320.0, _schermo.x * 0.65) if largo() else _schermo.x) - 40.0
-	var per_scheda := largo_pannello / 4.0
+	var per_scheda := largo_pannello / 4.0 / Grandezza.fattore()
 	(_schede[&"impostazioni"] as Button).text = "Impostazioni" if per_scheda >= 84.0 else "Opzioni"
 
 

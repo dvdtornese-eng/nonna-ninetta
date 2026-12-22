@@ -15,7 +15,7 @@ func _init() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_HSIZE
-	accessibility_name = "Larghezza del pannello: trascina o usa le frecce"
+	accessibility_name = "Larghezza del pannello: trascina, o usa le frecce, Home e Fine"
 	mouse_entered.connect(func() -> void:
 		_sopra = true
 		queue_redraw())
@@ -39,6 +39,12 @@ func _gui_input(evento: InputEvent) -> void:
 		accept_event()
 	elif evento.is_action_pressed(&"ui_right", true):
 		spinto.emit(-24.0)
+		accept_event()
+	elif evento.is_action_pressed(&"ui_home"):
+		spinto.emit(-10000.0)  # la più stretta
+		accept_event()
+	elif evento.is_action_pressed(&"ui_end"):
+		spinto.emit(10000.0)  # la più larga
 		accept_event()
 
 
