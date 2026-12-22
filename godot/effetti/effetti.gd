@@ -1,3 +1,4 @@
+class_name Effetti
 extends Node3D
 ## Gli effetti della masseria. Due famiglie:
 ## — a colpi (farina, taglio, acqua, scintille, terra, semi, passi…): ascoltano `Eventi.gesto` e `Eventi.passo_nonna`
@@ -16,6 +17,9 @@ const AIA := AABB(Vector3(-4.0, 0.2, -8.0), Vector3(18.0, 2.8, 13.0))
 const PENTOLA := Vector3(0.1, 0.8, -2.25)
 const BRACE := Vector3(0.09, 0.53, -2.25)
 const FORNO := Vector3(-2.27, 1.02, -1.19)
+
+## l'unico in scena: chi vuole un effetto preciso (la cucina) passa da qui e controlla che non sia null
+static var attivo: Effetti
 
 var particelle := Particelle.new()
 var _fuori := Node3D.new()
@@ -48,6 +52,16 @@ class Getto:
 	var verso := Vector3.ZERO
 	var sparso := 0.0
 	var terra := 0.0
+
+
+func _enter_tree() -> void:
+	attivo = self
+	add_to_group(&"effetti")
+
+
+func _exit_tree() -> void:
+	if attivo == self:
+		attivo = null
 
 
 func _ready() -> void:
@@ -230,6 +244,50 @@ func gesto(nome: StringName, p: Vector3) -> void:
 			if p.y > -100.0:
 				var giu := Vector3(p.x, Quote.altezza(p.x, p.z) + 0.05, p.z)
 				_scoppio(&"polvere", giu, 6, Vector3(0, 0.25, 0), Vector3(0.6, 0.1, 0.6), -1.0e9, 0.25)
+
+
+# ---------------------------------------------------------------- per chi cucina
+# Posizioni globali, `forza` 1 = un gesto normale (0,3 un pizzico, 2 una manata). Niente allocazioni: si possono
+# chiamare anche a ogni fotogramma mentre il dito trascina (con forza piccola). `terra` = quota del piano su cui si
+# posano le cose; se non si dà, il piano di lavoro in casa o il terreno fuori.
+
+func farina(pos: Vector3, forza: float = 1.0, terra: float = NAN) -> void:
+	if _calmo or forza <= 0.0:
+		return
+	var suolo := _suolo(pos) if is_nan(terra) else terra
+	var s := sqrt(forza)
+	_scoppio(&"farina", pos, ceili(16.0 * forza), Vector3(0, -0.05, 0), Vector3(0.3, 0.3, 0.3) * s, suolo, 0.03 * s)
+	_scoppio(&"nube_farina", pos, ceili(3.0 * forza), Vector3(0, 0.08, 0), Vector3(0.14, 0.07, 0.14), -1.0e9, 0.04, 0.6 + 0.4 * s)
+
+
+func vapore(pos: Vector3, forza: float = 1.0) -> void:
+	if _calmo or forza <= 0.0:
+		return
+	_scoppio(&"vapore", pos, ceili(5.0 * forza), Vector3(0, 0.4, 0), Vector3(0.12, 0.15, 0.12), -1.0e9, 0.06, 0.7 + 0.4 * sqrt(forza))
+
+
+## Gocce colorate che saltano e ricadono (olio, sugo, acqua, vino)
+func schizzo(pos: Vector3, colore: Color, forza: float = 1.0, terra: float = NAN) -> void:
+	if _calmo or forza <= 0.0:
+		return
+	var suolo := _suolo(pos) if is_nan(terra) else terra
+	var s := sqrt(forza)
+	var r := Famiglie.di(&"goccia")
+	for i in maxi(1, roundi(14.0 * forza * _q)):
+		var a := randf() * TAU
+		var lancio := randf_range(0.15, 0.75) * s
+		particelle.nasci(r, pos, Vector3(cos(a) * lancio, randf_range(0.6, 1.5) * s, sin(a) * lancio), suolo, 0.55 + 0.25 * s, colore)
+
+
+## Pezzetti che cadono e restano sul piano (pane, verdure, formaggio)
+func briciole(pos: Vector3, colore: Color, quante: int = 8, terra: float = NAN) -> void:
+	if _calmo or quante <= 0:
+		return
+	var suolo := _suolo(pos) if is_nan(terra) else terra
+	var r := Famiglie.di(&"verdura")
+	for i in maxi(1, roundi(quante * _q)):
+		var v := Vector3(randf_range(-0.45, 0.45), randf_range(0.35, 1.0), randf_range(-0.45, 0.45))
+		particelle.nasci(r, pos + Vector3(randf_range(-0.02, 0.02), 0.0, randf_range(-0.02, 0.02)), v, suolo, 0.7, colore)
 
 
 func _passo(p: Vector3, dentro: bool) -> void:
