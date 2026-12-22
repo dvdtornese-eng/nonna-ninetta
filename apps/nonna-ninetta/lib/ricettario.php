@@ -1286,8 +1286,9 @@ const NN_PUBBLICAZIONE_LOTTI = '2026-12-22a';
 function nn_pubblica_lotti(): void
 {
     if (nn_marca('pubblicazione_lotti') === NN_PUBBLICAZIONE_LOTTI) return;
-    // le correzioni dei testi agiscono solo su ricette in revisione: se una non è riuscita, si riprova prima quella
-    if (nn_marca('correzione_artusi') !== NN_CORREZIONE_ARTUSI || nn_marca('correzione_salento_2') !== NN_CORREZIONE_SALENTO_2) return;
+    // prima le correzioni dei testi (agiscono solo su ricette in revisione) e gli avvisi sulle uova: se una non è riuscita, si riprova quella
+    if (nn_marca('correzione_artusi') !== NN_CORREZIONE_ARTUSI || nn_marca('correzione_salento_2') !== NN_CORREZIONE_SALENTO_2
+        || nn_marca('uova_crude') !== NN_UOVA_CRUDE) return;
     try {
         nn_scrittura_esclusiva(function () {
             if (nn_marca('pubblicazione_lotti') === NN_PUBBLICAZIONE_LOTTI) return;   // riletta dentro il blocco
@@ -1316,12 +1317,12 @@ function nn_pubblica_lotti(): void
  * Avvisi di sicurezza che il libro e le schede non danno. Le uova crude si dicono nella nota di verifica, con una frase
  * sola («I tuorli … sono crudi.»): la versione Godot la cerca lì. Gli altri vanno in testa ai consigli, subito dopo il
  * procedimento. Se il campo parla già della cosa (la parola della seconda colonna) non si tocca.
- * Fonti: baccalà, D.M. Salute 17/7/2013 (96 ore a −18 °C); mandorle amare, reg. UE 2023/915; pomodoro, linee guida
- * dell'Istituto Superiore di Sanità sulle conserve fatte in casa.
+ * Fonti: baccalà, D.M. Salute 17/7/2013 (96 ore a −18 °C); mandorle amare, parere EFSA sui glicosidi cianogenici (2019);
+ * pomodoro, linee guida dell'Istituto Superiore di Sanità sulle conserve fatte in casa.
  */
 function nn_avvisi_lotti(): void
 {
-    $mandorle = 'Le mandorle amare contengono sostanze che liberano cianuro: si usano solo cotte, senza superare la dose, non si assaggiano crude e si tengono lontane dai bambini.';
+    $mandorle = 'Usa solo mandorle dolci, con un po\' di aroma di mandorla se vuoi. Le mandorle amare liberano cianuro, soprattutto crude, e nessuno ha verificato che la dose di questa ricetta sia sicura, meno che mai per i bambini.';
     $voci = [   // slug, parola che dice che c'è già, campo, avviso
         ['salsa-maionese', 'crud', 'verifica', 'I due tuorli della salsa sono crudi.'],
         ['insalata-russa', 'crud', 'verifica', 'I tuorli della maionese sono crudi.'],
@@ -1331,7 +1332,8 @@ function nn_avvisi_lotti(): void
         ['amaretti', 'cianuro', 'consigli', $mandorle],
         ['ricciarelli-di-siena', 'cianuro', 'consigli', $mandorle],
         ['torta-di-ricotta', 'cianuro', 'consigli', $mandorle],
-        ['conserva-di-pomodoro-senza-sale', 'Istituto Superiore', 'consigli', 'Questo è il metodo del libro, di più di cent\'anni fa. Oggi l\'Istituto Superiore di Sanità dice di bollire i vasetti già chiusi, coperti d\'acqua, di tenerli in frigorifero dopo averli aperti e di finirli in circa una settimana. Un vasetto gonfio non si assaggia. Da qui parla il libro.'],
+        ['latte-di-mandorle', 'cianuro', 'consigli', $mandorle],   // del primo lotto: era già pubblicata, senza avviso
+        ['conserva-di-pomodoro-senza-sale', 'Istituto Superiore', 'consigli', 'Non rifare questo metodo in casa: è quello del libro, di più di cent\'anni fa, con la caldaia di rame e i tappi di sughero. Per la tua conserva segui le linee guida dell\'Istituto Superiore di Sanità: vasetti con il tappo nuovo, chiusi e poi bolliti coperti d\'acqua per i minuti che indicano; una volta aperti, in frigorifero per circa una settimana. Un vasetto gonfio non si assaggia. Da qui parla il libro.'],
     ];
     foreach ($voci as [$slug, $parola, $campo, $avviso]) {
         $r = db_uno('SELECT id, verifica, consigli FROM nn_ricette WHERE slug = ?', [$slug]);
@@ -1339,10 +1341,13 @@ function nn_avvisi_lotti(): void
         $testo = trim($campo === 'verifica' ? "{$r[$campo]} $avviso" : "$avviso {$r[$campo]}");
         db_esegui("UPDATE nn_ricette SET $campo = ?, aggiornato = datetime('now') WHERE id = ?", [$testo, $r['id']]);
     }
-    // la nota della conserva parlava di un controllo «prima di pubblicare»: adesso dice come stanno le cose
-    db_esegui("UPDATE nn_ricette SET verifica = replace(verifica, ?, ?) WHERE slug = 'conserva-di-pomodoro-senza-sale'",
-        ['la sicurezza di questo metodo di conservazione casalinga va controllata prima di pubblicare la scheda [DA VERIFICARE]',
-         'la sicurezza di questo metodo di conservazione casalinga non è verificata [DA VERIFICARE]']);
+    // frasi del seme che contraddicono gli avvisi: si cambiano solo se sono ancora quelle
+    $frasi = [   // slug, campo, da, a
+        ['latte-di-mandorle', 'consigli', ' Le mandorle amare vanno usate in poche unità, come dice la ricetta.', ''],
+        ['conserva-di-pomodoro-senza-sale', 'consigli', 'da consumare presto: aperte durano anche 12 o 13 giorni.', 'da consumare presto.'],
+        ['conserva-di-pomodoro-senza-sale', 'verifica', 'casalinga va controllata prima di pubblicare la scheda [DA VERIFICARE]', 'casalinga non è verificata [DA VERIFICARE]'],
+    ];
+    foreach ($frasi as [$slug, $campo, $da, $a]) db_esegui("UPDATE nn_ricette SET $campo = replace($campo, ?, ?) WHERE slug = ?", [$da, $a, $slug]);
 }
 
 /** Le voci per ricetta: 'da' è il testo del seme, 'a' quello corretto. Passi: 'passo' => true cerca il testo tra i passi. */
