@@ -14,6 +14,8 @@ var _tasto_timer: Button
 var _azzera: Button
 var _dito := Vector2.INF
 var _piede: Control  ## Indietro e Avanti, fermi sotto il contenuto che scorre
+var _mani_tasto: Button  ## «Lo faccio io»
+var _mani: Node  ## la CucinaMani in corso, o null
 
 
 func _ready() -> void:
@@ -22,6 +24,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_lascia_mani()
+	Sveglia.togli()
 	Gioco.in_cucina = false
 	Ricettario.passo_corrente = -1
 	Ponte.sveglio(false)
@@ -64,6 +68,8 @@ func _senza_ricetta() -> void:
 
 
 func _disegna() -> void:
+	_lascia_mani()
+	Sveglia.togli()
 	_togli_piede()
 	svuota()
 	var passi: Array = _ricetta.passi
@@ -75,8 +81,11 @@ func _disegna() -> void:
 	Gioco.in_cucina = true
 	_testa(p, passi.size())
 	add_child(Pezzi.testo(str(p.testo), &"Sottotitolo"))
+	if _passo == ParteRicetta.passo_con_uova(_ricetta):
+		add_child(ParteRicetta.riquadro_avviso(ParteRicetta.avviso_uova(_ricetta)))
 	if str(p.get("nota", "")) != "":
 		add_child(Pezzi.testo(str(p.nota), &"Mano"))
+	_aiuti(p)
 	_ingredienti(str(p.testo))
 	_timer = null
 	if p.get("timer") != null and int(p.timer) > 0:
@@ -92,26 +101,79 @@ func _disegna() -> void:
 	Ponte.annuncia("Passo %d di %d. %s" % [_passo + 1, passi.size(), p.testo])
 
 
+## Il nome della ricetta sta già nella testata del pannello: qui solo il passo, l'uscita e la barra
 func _testa(p: Dictionary, quanti: int) -> void:
 	var sopra := "Passo %d di %d" % [_passo + 1, quanti]
 	if Formati.DOVE.has(p.get("luogo", "")):
 		sopra += " · " + str(Formati.DOVE[p.luogo])
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override(&"separation", 4)
-	c.add_child(Pezzi.testo(sopra, &"Muto"))
-	c.add_child(Pezzi.titolo(str(_ricetta.titolo)))
+	var riga := HBoxContainer.new()
+	var dove := Pezzi.testo(sopra, &"Muto")
+	dove.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	riga.add_child(dove)
+	riga.add_child(Pezzi.bottone("Esci", _esci, &"Link"))
+	c.add_child(riga)
+	c.add_child(BarraPassi.new(_passo, quanti))
 	add_child(c)
-	var vedi := Pezzi.bottone("Fammi vedere", _fammi_vedere)
+
+
+## Leggimi il passo, fammi vedere e, se la cucina delle mani c'è e il passo lo permette, «Lo faccio io»
+func _aiuti(p: Dictionary) -> void:
+	var leggi := Pezzi.bottone("Leggimi il passo", _leggi, &"Velato", &"suono")
+	var vedi := Pezzi.bottone("Fammi vedere", _fammi_vedere, &"Velato", &"occhio")
 	vedi.accessibility_name = "Fammi vedere: la nonna rifà il gesto di questo passo"
-	var esci := Pezzi.bottone("Esci", _esci)
-	add_child(Pezzi.riga([vedi, esci]))
-	var barra := ProgressBar.new()
-	barra.max_value = quanti
-	barra.value = _passo + 1
-	barra.show_percentage = false
-	barra.custom_minimum_size.y = 8
-	barra.accessibility_name = sopra
-	add_child(barra)
+	var tasti: Array[Control] = [leggi, vedi]
+	_mani_tasto = null
+	var mani := _trova_mani()
+	if mani and bool(mani.call(&"si_puo", p)):
+		_mani_tasto = Pezzi.bottone("Lo faccio io", _tocco_mani, &"Pieno")
+		tasti.push_front(_mani_tasto)
+	add_child(Pezzi.riga(tasti))
+
+
+## La classe la scrive il reparto cucina: si cerca il nodo (gruppo «cucina_mani» o nome CucinaMani), senza nominarla
+func _trova_mani() -> Node:
+	if not is_inside_tree():
+		return null
+	var n := get_tree().get_first_node_in_group(&"cucina_mani")
+	if not n:
+		n = get_tree().root.find_child("CucinaMani", true, false)
+	return n if n and n.has_method(&"si_puo") and n.has_method(&"comincia") and n.has_method(&"lascia") else null
+
+
+func _tocco_mani() -> void:
+	if _mani:
+		_lascia_mani()
+		return
+	_mani = _trova_mani()
+	if not _mani:
+		return
+	if _mani_tasto:
+		_mani_tasto.text = "Fai tu, nonna"
+	_mani.call(&"comincia", _ricetta.passi[_passo], _mani_finito)
+
+
+## Gesto compiuto o lasciato: si torna al passo com'era
+func _mani_finito() -> void:
+	_mani = null
+	if is_instance_valid(_mani_tasto):
+		_mani_tasto.text = "Lo faccio io"
+
+
+func _lascia_mani() -> void:
+	var m := _mani
+	_mani = null
+	if is_instance_valid(m):
+		m.call(&"lascia")
+
+
+func _leggi() -> void:
+	var voce: Variant = Suoni.canali.get("voce", {})
+	if voce is Dictionary and not voce.get("on", true):
+		Eventi.avviso.emit("La voce è spenta: si accende in Impostazioni.")
+		return
+	Suoni.parla(str(_ricetta.passi[_passo].testo))
 
 
 ## Gli ingredienti che il testo del passo nomina, con la dose per le porzioni scelte
@@ -149,9 +211,14 @@ func _riquadro_timer(secondi: int) -> void:
 	col.add_child(_tempo)
 	_tasto_timer = Pezzi.bottone("Avvia", func() -> void:
 		_timer.tocco()
-		_mostra_timer(), &"Velato", &"timer")
+		if _timer.stato == &"corre":
+			Sveglia.metti(_timer.resta(), "Tempo! " + str(_ricetta.titolo))
+		else:
+			Sveglia.togli()
+		_mostra_timer(), &"Velato", &"orologio")
 	_azzera = Pezzi.bottone("Azzera", func() -> void:
 		_timer.azzera()
+		Sveglia.togli()
 		_mostra_timer())
 	col.add_child(Pezzi.riga([_tasto_timer, _azzera]))
 	add_child(box)
@@ -201,31 +268,14 @@ func _naviga(ultimo: bool) -> void:
 	_fissa(riga)
 
 
-## Indietro e Avanti restano sempre in vista, anche col pannello ridotto: stanno accanto al contenuto che scorre
-## e non dentro (se il pannello non è fatto così, in fondo alla vista)
+## Indietro e Avanti restano sempre in vista, anche col pannello ridotto
 func _fissa(riga: Control) -> void:
 	_piede = riga
-	var s := ViaRicette.scorrimento(self)
-	if s and s.get_parent() is VBoxContainer:
-		s.add_sibling(riga)
-		riga.visible = s.visible
-		if not s.visibility_changed.is_connected(_segui_scorrimento):
-			s.visibility_changed.connect(_segui_scorrimento)
-	else:
-		add_child(riga)
-
-
-## Col pannello chiuso il contenuto sparisce, e Indietro e Avanti con lui
-func _segui_scorrimento() -> void:
-	var s := ViaRicette.scorrimento(self)
-	if s and is_instance_valid(_piede):
-		_piede.visible = s.visible
+	ViaRicette.fissa(self, riga)
 
 
 func _togli_piede() -> void:
-	if is_instance_valid(_piede):
-		_piede.get_parent().remove_child(_piede)
-		_piede.queue_free()
+	ViaRicette.togli(_piede)
 	_piede = null
 
 

@@ -21,7 +21,30 @@
 
   function ancoraOra() { try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return location.hash.slice(1); } }
 
+  /* Il timer di cucina a scheda nascosta: il gioco è fermo, ma la pagina può ancora far lampeggiare il titolo e, se il
+     permesso c'è già, mandare una notifica (il permesso non si chiede). Il suono lo fa il gioco appena si torna. */
+  let sveglino = 0, lampeggio = 0, titoloVero = "", avviso = null;
+  function smettiDiChiamare() {
+    if (lampeggio) { clearInterval(lampeggio); lampeggio = 0; document.title = titoloVero; }
+    if (avviso) { avviso.close(); avviso = null; }
+  }
+  function suonaSveglia(testo) {
+    sveglino = 0;
+    if (!document.hidden) return; // in vista ci pensa il gioco
+    smettiDiChiamare();
+    titoloVero = document.title;
+    let acceso = false;
+    const lampo = () => { acceso = !acceso; document.title = acceso ? "⏰ " + testo : titoloVero; };
+    lampo();
+    lampeggio = setInterval(lampo, 1000);
+    // su Android il costruttore non è permesso senza service worker: resta il titolo
+    try { if (window.Notification && Notification.permission === "granted") avviso = new Notification("Nonna Ninetta", { body: testo, tag: "nn-timer" }); } catch (e) { avviso = null; }
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) smettiDiChiamare(); });
+
   window.NinettaPonte = {
+    sveglia(ms, testo) { this.togliSveglia(); sveglino = setTimeout(() => suonaSveglia(testo), Math.max(0, ms)); },
+    togliSveglia() { clearTimeout(sveglino); sveglino = 0; smettiDiChiamare(); },
     annuncia(testo, subito) {
       const e = $(subito ? "annunci-subito" : "annunci");
       if (!e) return;
