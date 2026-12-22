@@ -221,6 +221,7 @@ function nn_tabelle(): void
     nn_semina_artusi();
     nn_correggi_artusi();
     nn_correggi_salento_2();
+    nn_avvisi_uova_crude();
     nn_semina_foto_piatti();
 }
 
@@ -375,9 +376,10 @@ function nn_semina_lotto(string $file, string $chiave, string $marca): void
 /**
  * Foto dei piatti (B6.6, D-96): una foto per ricetta, solo per il piatto esatto (lib/foto-piatti.php). Ogni foto va
  * nella cartella dei media con la sua riga in nn_media (licenza e attribuzione sempre presenti) e diventa la foto
- * principale se la ricetta non ne ha una. Il marcatore (nn_meta, chiave foto_piatti) la fa girare una volta per versione.
+ * principale se la ricetta non ne ha una. Il marcatore (nn_meta, chiave foto_piatti) la fa girare una volta per versione:
+ * ogni volta aggiunge solo le foto dei giri nuovi (campo «giro», 1 se manca), così quelle tolte dalla redazione non tornano.
  */
-const NN_VERSIONE_FOTO_PIATTI = '1';
+const NN_VERSIONE_FOTO_PIATTI = '2';
 
 function nn_semina_foto_piatti(): void
 {
@@ -386,7 +388,9 @@ function nn_semina_foto_piatti(): void
         nn_scrittura_esclusiva(function () {
             if (nn_marca('foto_piatti') === NN_VERSIONE_FOTO_PIATTI) return;   // riletta dentro il blocco
             $pdo = db();
+            $fatto = (int) nn_marca('foto_piatti');
             foreach (require __DIR__ . '/foto-piatti.php' as $f) {
+                if (($f['giro'] ?? 1) <= $fatto) continue;
                 $ricetta = db_uno('SELECT id, immagine_id FROM nn_ricette WHERE slug = ?', [$f['ricetta']]);
                 if (!$ricetta) { error_log('Foto dei piatti: ricetta assente, ' . $f['ricetta']); continue; }
                 $nome = 'piatto-' . $f['file'];
@@ -1219,15 +1223,53 @@ const NN_CORREZIONE_SALENTO_2 = '2026-12-16c';
 function nn_correggi_salento_2(): void
 {
     if (nn_marca('correzione_salento_2') === NN_CORREZIONE_SALENTO_2) return;
-    nn_scrittura_esclusiva(function () {
-        if (nn_marca('correzione_salento_2') === NN_CORREZIONE_SALENTO_2) return;   // riletta dentro il blocco
-        $esito = ['composta-di-castagne' => nn_corr_composta_marroni()];
-        foreach (nn_corr_salento_2_voci() as $slug => $voci) {
-            $esito[$slug] = nn_corr_salento_2_ricetta($slug, $voci);
-        }
-        db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_salento_2_esito', nn_json($esito)]);
-        db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_salento_2', NN_CORREZIONE_SALENTO_2]);
-    });
+    try {
+        nn_scrittura_esclusiva(function () {
+            if (nn_marca('correzione_salento_2') === NN_CORREZIONE_SALENTO_2) return;   // riletta dentro il blocco
+            $esito = ['composta-di-castagne' => nn_corr_composta_marroni()];
+            foreach (nn_corr_salento_2_voci() as $slug => $voci) {
+                $esito[$slug] = nn_corr_salento_2_ricetta($slug, $voci);
+            }
+            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_salento_2_esito', nn_json($esito)]);
+            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_salento_2', NN_CORREZIONE_SALENTO_2]);
+        });
+    } catch (Throwable $e) {
+        // una correzione di testi non deve fermare il ricettario: la transazione è annullata, si riprova alla richiesta successiva
+        error_log('Correzione del lotto 1 non applicata: ' . $e->getMessage());
+    }
+}
+
+/** Marca degli avvisi sulle uova crude (21/12). */
+const NN_UOVA_CRUDE = '2026-12-21a';
+
+/**
+ * Tre dolci usano uova che non si cuociono e la nota deve dirlo a chi mangia. Al salame di Nutella l'avviso l'aveva tolto
+ * per sbaglio la correzione del 16/12 (la scheda non lo dice, ma l'impasto resta crudo); agli altri due mancava. Si aggiunge
+ * una volta sola, in qualunque stato sia la ricetta, dopo la frase del seme: se la redazione ha riscritto la nota, o già
+ * parla di crudo, non si tocca.
+ */
+function nn_avvisi_uova_crude(): void
+{
+    if (nn_marca('uova_crude') === NN_UOVA_CRUDE) return;
+    $avvisi = [   // slug => [frase del seme, avviso]
+        'salame-di-nutella' => ['Non dice quanto cioccolato si scioglie e quanto si taglia a pezzi.', 'Le uova nell\'impasto sono crude.'],
+        'salame-cioccolato-freddo' => ['Il burro è nell\'elenco della scheda ma non compare nel procedimento.', 'I tuorli nell\'impasto sono crudi.'],
+        'ciambella-ripiena' => ['il tempo di preparazione non è dato.', 'I tuorli nella crema di ricotta sono crudi.'],
+    ];
+    try {
+        nn_scrittura_esclusiva(function () use ($avvisi) {
+            if (nn_marca('uova_crude') === NN_UOVA_CRUDE) return;   // riletta dentro il blocco
+            foreach ($avvisi as $slug => [$frase, $avviso]) {
+                $r = db_uno('SELECT id, verifica FROM nn_ricette WHERE slug = ?', [$slug]);
+                if (!$r || str_contains($r['verifica'], 'crud') || !str_contains($r['verifica'], $frase)) continue;
+                db_esegui("UPDATE nn_ricette SET verifica = ?, aggiornato = datetime('now') WHERE id = ?",
+                    [str_replace($frase, "$frase $avviso", $r['verifica']), $r['id']]);
+            }
+            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['uova_crude', NN_UOVA_CRUDE]);
+        });
+    } catch (Throwable $e) {
+        error_log('Avvisi sulle uova crude non salvati: ' . $e->getMessage());
+    }
 }
 
 /** Le voci per ricetta: 'da' è il testo del seme, 'a' quello corretto. Passi: 'passo' => true cerca il testo tra i passi. */
@@ -1262,7 +1304,6 @@ function nn_corr_salento_2_voci(): array
              'a' => 'Lascia rapprendere a temperatura ambiente, sforma e conserva in una scatola in un luogo fresco.'],
         ],
         'salame-di-nutella' => [
-            ['campo' => 'verifica', 'da' => ' Le uova nell\'impasto sono crude.', 'a' => ''],
             ['campo' => 'utensili', 'da' => ['carta forno', 'bagnomaria', 'ciotola'], 'a' => ['carta forno']],
             ['campo' => 'consigli', 'da' => 'La scheda suggerisce di servirlo con crema fredda.', 'a' => 'La scheda suggerisce di servirlo con crema pasticcera fredda.'],
             ['campo' => 'frase_fine', 'da' => 'Con una crema fredda accanto.', 'a' => 'Con una crema pasticcera fredda accanto.'],
@@ -1286,14 +1327,10 @@ function nn_corr_salento_2_voci(): array
 }
 
 /** Cambia un valore solo se è ancora quello del seme. Ritorna 'ok', 'gia' (già nuovo) o 'saltato'. */
-function nn_corr_valore(mixed &$valore, mixed $da, mixed $a, bool $frase = false): string
+function nn_corr_valore(mixed &$valore, mixed $da, mixed $a): string
 {
     if ($valore === $da) { $valore = $a; return 'ok'; }
     if ($valore === $a) return 'gia';
-    if ($frase && is_string($valore) && is_string($da) && $da !== '' && str_contains($valore, $da)) {
-        $valore = str_replace($da, (string) $a, $valore);
-        return 'ok';
-    }
     return 'saltato';
 }
 
@@ -1321,7 +1358,7 @@ function nn_corr_salento_2_ricetta(string $slug, array $voci): array|string
             }
             continue;
         }
-        $esito[$n] = nn_corr_valore($c[$v['campo']], $v['da'], $v['a'], $v['campo'] === 'verifica');
+        $esito[$n] = nn_corr_valore($c[$v['campo']], $v['da'], $v['a']);
     }
     if (in_array('ok', $esito, true)) {
         db_esegui(
@@ -1338,6 +1375,8 @@ function nn_corr_composta_marroni(): string
 {
     $vecchio = db_uno('SELECT id, nome FROM nn_ingredienti WHERE slug = ?', ['composta-di-castagne']);
     if (!$vecchio) return 'assente';
+    if ($vecchio['nome'] !== 'Composta di castagne') return 'saltato';   // nome cambiato dalla redazione
+    if (!nn_corr_ricetta('buche-de-noel')) return 'saltato';             // ricetta non più in revisione: il testo resta com'è
     if (db_uno('SELECT 1 FROM nn_ingredienti WHERE slug = ?', ['composta-di-marroni'])) return 'saltato';
     db_esegui('UPDATE nn_ingredienti SET slug = ?, nome = ? WHERE id = ?', ['composta-di-marroni', 'Composta di marroni', $vecchio['id']]);
     return 'ok';
