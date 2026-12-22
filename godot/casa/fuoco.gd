@@ -64,6 +64,22 @@ func _alone(dove: Vector3, lato: float, colore: Color, quale: StringName, forza:
 	_aloni.append({"mat": m, "quale": quale, "forza": forza, "nodo": n})
 
 
+## un puntino tondo e sfumato (senza, da vicino le faville sono quadratini)
+func _punto_di_luce() -> GradientTexture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	g.add_point(0.35, Color(1, 0.9, 0.7, 0.75))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = 16
+	t.height = 16
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	return t
+
+
 func _fai_faville(dove: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var q := QuadMesh.new()
@@ -74,6 +90,8 @@ func _fai_faville(dove: Vector3) -> CPUParticles3D:
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_color = Color(1.0, 0.55, 0.15)
+	m.vertex_color_use_as_albedo = true  # senza, non si spengono salendo
+	m.albedo_texture = _punto_di_luce()
 	q.material = m
 	p.mesh = q
 	p.amount = 14

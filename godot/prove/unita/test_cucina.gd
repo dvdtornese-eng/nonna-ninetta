@@ -90,3 +90,16 @@ func test_ortaggio_dalle_parole_del_passo() -> void:
 	assert_eq(taglia.scegli("Affetta la cipolla sottile"), &"cipolla")
 	assert_eq(taglia.scegli("Taglia le zucchine a rondelle"), &"zucchina")
 	assert_eq(taglia.scegli("Taglia tutto a pezzi"), &"ortaggio")
+
+
+## In cucina il lavoro è girato verso la camera: il dito deve cadere dove si tocca, non altrove
+func test_il_dito_cade_dove_si_tocca_anche_col_lavoro_girato() -> void:
+	_comincia("knead")
+	var g := _mani.gesto
+	g.rotation.y = 2.1
+	var cam := Camera3D.new()
+	add_child_autofree(cam)
+	cam.look_at_from_position(g.global_position + Vector3(0.5, 0.7, 0.4), g.global_position)
+	cam.make_current()
+	var punto := Vector3(0.05, g.piano, -0.03)
+	assert_almost_eq(_mani._sul_piano(cam.unproject_position(g.to_global(punto))), punto, Vector3.ONE * 0.002)

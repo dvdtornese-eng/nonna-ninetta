@@ -83,9 +83,9 @@ func _disegna() -> void:
 	add_child(Pezzi.testo(str(p.testo), &"Sottotitolo"))
 	if _passo == ParteRicetta.passo_con_uova(_ricetta):
 		add_child(ParteRicetta.riquadro_avviso(ParteRicetta.avviso_uova(_ricetta)))
+	_aiuti(p)  # prima della nota: sul telefono col foglio a metà i tasti devono vedersi senza scorrere
 	if str(p.get("nota", "")) != "":
 		add_child(Pezzi.testo(str(p.nota), &"Mano"))
-	_aiuti(p)
 	_ingredienti(str(p.testo))
 	_timer = null
 	if p.get("timer") != null and int(p.timer) > 0:
