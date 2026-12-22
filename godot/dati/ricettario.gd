@@ -32,6 +32,7 @@ var storia_chat: Array = []  ## [{role, content}], solo le risposte dell'IA (con
 
 var http: RicettarioRete
 var _csrf := ""
+var _mondo_visto := false  ## la schermata d'attesa è andata via: da qui gli avvisi si possono mostrare
 var _per_slug := {}
 
 
@@ -42,6 +43,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	stagione = Ambiente.stagione
+	Eventi.mondo_pronto.connect(func() -> void: _mondo_visto = true)  # collegato per primo: l'avviso in attesa lo trova già vero
 	# nelle prove senza schermo (GUT) non si va in rete da soli
 	if DisplayServer.get_name() != "headless":
 		carica.call_deferred()
@@ -175,7 +177,10 @@ func _sessione() -> void:
 
 
 func _carica_ricette() -> void:
-	var r := await http.richiesta(Rete.gioco("ricettario.php?azione=tutte"))
+	var indirizzo := Rete.gioco("ricettario.php?azione=tutte")
+	var r := await http.richiesta(indirizzo)
+	if not _va_bene(r):
+		r = await http.richiesta(indirizzo)  # un secondo tentativo in silenzio: l'avviso solo dopo due no veri
 	var dati := {}
 	if _va_bene(r):
 		dati = r.dati
@@ -188,13 +193,23 @@ func _carica_ricette() -> void:
 			dati = c.d
 			rete = &"cache"
 			quando_cache = float(c.get("quando", 0))
-			Eventi.avviso.emit("Senza rete: uso il ricettario salvato su questo dispositivo.")
+			_avvisa_senza_rete()
 		elif not ricette.is_empty():
 			rete = &"cache"  # un tentativo fallito non butta via quello che c'era
 			return
 		else:
 			rete = &"errore"
 	usa(dati)
+
+
+## Mai durante il caricamento: se la masseria non si vede ancora, l'avviso aspetta lei (e vale solo se serve ancora)
+func _avvisa_senza_rete() -> void:
+	if not _mondo_visto:
+		if not Eventi.mondo_pronto.is_connected(_avvisa_senza_rete):
+			Eventi.mondo_pronto.connect(_avvisa_senza_rete, CONNECT_ONE_SHOT)
+		return
+	if rete == &"cache":
+		Eventi.avviso.emit("Senza rete: uso il ricettario salvato su questo dispositivo.")
 
 
 ## Mette in memoria una risposta di «tutte» (usata anche dalle prove)

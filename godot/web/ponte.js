@@ -42,7 +42,28 @@
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) smettiDiChiamare(); });
 
+  /* «Una tua canzone»: un file audio scelto dal dispositivo, che resta in memoria e non parte per nessun posto */
+  let campo = null, canzone = "", dopoScelta = null;
+  function scegliCanzone(dopo) {
+    dopoScelta = dopo;
+    if (!campo) {
+      campo = document.createElement("input");
+      campo.type = "file"; campo.accept = "audio/*"; campo.hidden = true;
+      campo.addEventListener("change", () => {
+        const f = campo.files && campo.files[0];
+        if (!f) return;
+        if (canzone) URL.revokeObjectURL(canzone);
+        canzone = URL.createObjectURL(f);
+        campo.value = ""; // lo stesso file si può scegliere di nuovo
+        dopoScelta(canzone + "\n" + f.name);
+      });
+      document.body.appendChild(campo);
+    }
+    campo.click();
+  }
+
   window.NinettaPonte = {
+    scegliCanzone,
     sveglia(ms, testo) { this.togliSveglia(); sveglino = setTimeout(() => suonaSveglia(testo), Math.max(0, ms)); },
     togliSveglia() { clearTimeout(sveglino); sveglino = 0; smettiDiChiamare(); },
     annuncia(testo, subito) {

@@ -127,7 +127,7 @@ static func riquadro_avviso(testo: String) -> Control:
 
 static func _immagine(url: String, r: Dictionary, alt: String) -> FotoRete:
 	var f := FotoRete.new()
-	f.imposta(url, r.get("colori", []))
+	f.imposta(url, r)
 	f.accessibility_name = alt
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.raggio_basso = 16.0

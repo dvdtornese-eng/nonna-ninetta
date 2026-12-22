@@ -11,11 +11,12 @@ const VOLUME_DB := 2.0  ## ± variazione
 const GESTI: Array[StringName] = [&"farina", &"taglio", &"secchio_giu", &"secchio_su", &"versa_acqua", &"legna", &"mescola",
 	&"vapore", &"zappa", &"semina", &"soffia", &"passo_ghiaia", &"barattolo", &"olive", &"posa", &"impasto",
 	&"coltello", &"spolvera", &"mattarello", &"orecchietta", &"piatto", &"bicchiere", &"cesto", &"tonfo", &"versa_fine",
-	&"forno_apre", &"forno_chiude"]
+	&"forno_apre", &"forno_chiude", &"pala"]
 const ANIMALI: Array[StringName] = [&"asino", &"cane", &"gatto", &"gallina", &"gallo", &"pulcino"]
-const ALTRI_NOMI := {&"secchio_acqua": &"secchio_su", &"versa": &"versa_acqua", &"impasta": &"impasto"}
-const INTERFACCIA: Array[StringName] = [&"tocco", &"pagina", &"timer", &"festa", &"sfrigolio", &"bravo"]
-const CONTINUI: Array[StringName] = [&"mestolo", &"versa"]  ## vedi continuo()
+const ALTRI_NOMI := {&"secchio_acqua": &"secchio_su", &"versa": &"versa_acqua", &"impasta": &"impasto", &"forno_pala": &"pala"}
+const INTERFACCIA: Array[StringName] = [&"tocco", &"pagina", &"timer", &"festa", &"sfrigolio", &"bravo",
+	&"foglio", &"voltapagina"]
+const CONTINUI: Array[StringName] = [&"mestolo", &"versa", &"friggere"]  ## vedi continuo()
 const SUOLI: Array[StringName] = [&"ghiaia", &"terra", &"erba", &"foglie", &"bagnato", &"pietra", &"cotto"]
 const RIBATTUTA_MS := 90  ## lo stesso suono non riparte prima
 const UNA_SOLA_MS := 700  ## timer e festa: li annunciano in due, si sentono una volta

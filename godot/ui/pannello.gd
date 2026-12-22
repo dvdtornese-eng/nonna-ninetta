@@ -17,6 +17,7 @@ const CIMA := 62.0  ## sotto la barra in alto, nella colonna
 
 var stato: StringName = &"ridotto"
 var larghezza := 400.0
+var _larghezza_scelta := false  ## chi gioca l'ha trascinata: da allora comanda la sua
 var testata: PanelHeader
 var scorri: Scorri
 var contenuto: VBoxContainer
@@ -43,6 +44,7 @@ var _dito := {"giu": false, "preso": false, "y": 0.0, "h": 0.0, "passi": []}
 func _init() -> void:
 	theme_type_variation = &"Foglio"
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_larghezza_scelta = Memoria.leggi(CHIAVE_LARGHEZZA) != null
 	larghezza = float(Memoria.leggi(CHIAVE_LARGHEZZA, 400))
 	var ricordato := StringName(str(Memoria.leggi(CHIAVE_STATO, "ridotto")))
 	stato = ricordato if ricordato in [&"linea", &"ridotto"] else &"ridotto"
@@ -180,13 +182,22 @@ func disponi(schermo: Vector2, sicuri: Vector4) -> void:
 	_sicuri = sicuri
 	if era_largo != largo():
 		_chiede = false
+	if not _larghezza_scelta:
+		larghezza = larghezza_di_partenza(schermo.x)
 	_applica(false)
+
+
+## Sul computer la colonna parte larga quanto basta a non sembrare un telefono allungato
+static func larghezza_di_partenza(schermo_x: float) -> float:
+	return clampf(roundf(schermo_x * 0.42), 400.0, 680.0)
 
 
 ## Cambia stato: linea, ridotto, pieno
 func metti_stato(nuovo: StringName, subito: bool = false) -> void:
 	if not nuovo in STATI:
 		return
+	if nuovo != stato and is_inside_tree():
+		Suoni.effetto(&"foglio")
 	stato = nuovo
 	Memoria.scrivi(CHIAVE_STATO, String(nuovo))
 	_applica(not subito)
@@ -197,6 +208,7 @@ func imposta_larghezza(px: float, salva: bool = false) -> void:
 	var massimo := maxf(320.0, minf(960.0, _schermo.x * 0.65))
 	larghezza = roundf(clampf(px, 320.0, massimo))
 	if salva:
+		_larghezza_scelta = true
 		Memoria.scrivi(CHIAVE_LARGHEZZA, larghezza)
 	_applica(false)
 

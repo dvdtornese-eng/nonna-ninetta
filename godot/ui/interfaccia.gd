@@ -20,6 +20,9 @@ var _scorrimenti: Dictionary = {}
 var _libero := Rect2()
 var _attesa_tolta := false
 var _da_tastiera := false
+var _mondo_visto := false
+var _invito: InvitoVoce
+var _da_invitare := false
 
 
 func _enter_tree() -> void:
@@ -69,6 +72,7 @@ func _ready() -> void:
 	if Ingresso.serve(Preferenze.calmo(), _vista, Avvio.parametro("prova"), Avvio.parametro("intro")):
 		_velo.call_deferred()
 	get_tree().create_timer(ATTESA_MASSIMA).timeout.connect(_togli_attesa)
+	_da_invitare = InvitoVoce.serve(Avvio.parametro("prova"), Avvio.parametro("invito"))
 
 
 ## L'ingresso col titolo (bordo e maniglia del pannello nascono un attimo dopo di lui)
@@ -78,12 +82,34 @@ func _velo() -> void:
 
 
 func _mondo_pronto() -> void:
+	_mondo_visto = true
 	_togli_attesa()
 	barra.aggiorna()
 	_libero = Rect2()
 	_pannello_cambiato()
 	if Gioco.nonna and _vista != &"ricetta":
 		Gioco.nonna.saluto_arrivo({"stagione": Ambiente.stagione, "tempo": Ambiente.tempo, "festa": Calendario.festa(Ambiente.data, Ricettario.ricette)})
+
+
+## Al primo tocco (a masseria visibile e senza il titolo d'ingresso davanti) la nonna chiede se la si vuole sentire
+func _invita() -> void:
+	if not _da_invitare or not _mondo_visto or get_tree().has_group(&"sopra_tutto"):
+		return
+	_da_invitare = false
+	_invito = InvitoVoce.new()
+	_scena.add_child(_invito)
+	fumetto.nascondi()
+	_posa_invito()
+	_posa_invito.call_deferred()
+	Ponte.annuncia(_invito.accessibility_name)
+
+
+func _posa_invito() -> void:
+	if is_instance_valid(_invito):
+		var cima := barra.fondo() + 6.0
+		var r := libero()
+		_invito.visible = r.size.y - cima > 150.0  # a foglio pieno non si mette sopra le ricette
+		_invito.posa(Rect2(r.position.x, cima, r.size.x, r.size.y - cima - (8.0 if pannello.largo() else 24.0)))
 
 
 func _togli_attesa() -> void:
@@ -124,6 +150,7 @@ func _pannello_cambiato() -> void:
 	# coperta tutta la scena dal foglio, il 3D non serve disegnarlo
 	get_viewport().disable_3d = pieno and pannello.size.y >= pannello.altezza_di(&"pieno") - 1.0
 	barra.disponi(size, Misure.sicuri(), pannello.stato == &"linea")
+	_posa_invito()
 	if r == _libero:
 		return
 	_libero = r
@@ -201,7 +228,7 @@ func apri(nuova: StringName, nuovo_slug: String = "", da: StringName = &"tocco")
 	if not prima_volta:
 		scopri_pannello_se(da)
 		Ponte.annuncia(_nodo.titolo)
-		Suoni.effetto(&"pagina")
+		Suoni.effetto(&"voltapagina")
 		if Gioco.nonna:
 			Gioco.nonna.attivita()
 	_riprendi_scorrimento(_vista + "/" + _slug)
@@ -305,6 +332,7 @@ func _input(evento: InputEvent) -> void:
 	elif evento is InputEventMouseButton and evento.pressed:
 		_da_tastiera = false
 		Suoni.effetto(&"sblocca")
+		_invita.call_deferred()
 
 
 func _unhandled_input(evento: InputEvent) -> void:

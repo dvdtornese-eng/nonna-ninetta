@@ -10,6 +10,8 @@ Tutto parte da `interfaccia.tscn` (la carica `nucleo/principale.gd`). Il tema è
 | `fumetto.gd` | fumetto a pagine (36 lettere al secondo, sparisce dopo 7 s di silenzio) |
 | `pannello.gd`, `maniglia.gd`, `bordo.gd`, `testata.gd`, `scorri.gd` | foglio a tre altezze / colonna; lista con inerzia |
 | `ingresso.gd`, `sfumatura.gd` | titolo d'ingresso sopra la masseria; il foglio che svanisce in fondo alla lista |
+| `invito_voce.gd` | «Vuoi sentire la voce?» al primo tocco, una volta (`nn-invito`); `?invito=1` lo forza nelle prove |
+| `pezzi/disegno_piatto.gd` | il piatto disegnato per categoria e ingredienti, una maglia sola, con la scritta «DISEGNO» |
 | `avvisi.gd`, `misure.gd` | scritte brevi; soglie (colonna da 600, girato sotto 500 di altezza) e tacca |
 | `pezzi/` | i mattoni per chi scrive viste (`pezzi.gd`) |
 | `viste/casa, mappa, impostazioni` | le viste di questo reparto |
@@ -20,7 +22,7 @@ Tutto parte da `interfaccia.tscn` (la carica `nucleo/principale.gd`). Il tema è
 Il titolo della vista (`titolo`) lo mostra il pannello, con il tasto Indietro: non ripeterlo dentro.
 
 ## Numeri
-Foglio: chiuso = solo le schede, metà = 55% (almeno 340), pieno = tutto. Colonna 320 … 65% dello schermo (max 960), ricordata in
+La colonna parte larga il 42% dello schermo (400…680) finché non la si trascina. Foglio: chiuso = solo le schede, metà = 55% (almeno 340), pieno = tutto. Colonna 320 … 65% dello schermo (max 960), ricordata in
 `nn-larghezza`; stato in `nn-pannello`. A foglio pieno il disegno 3D si ferma (`disable_3d`).
 La chat, se esiste `ui/chat/chat.tscn`, sta in fondo al pannello (telefono: solo a foglio pieno; girato: dietro il tasto);
 se ha `apri_campo()` il tasto «Chiedi alla nonna» la chiama.
@@ -39,4 +41,4 @@ Icone dei luoghi: `icone/luogo-<nome>.svg` (tratto bianco, 24×24, spessore 2). 
 
 ## Manca
 Nel browser provato in Chromium con grafica software (tocchi finti), non su telefono vero né col lettore di schermo.
-«Una tua canzone» del gioco di prima non c'è: serve un selettore di file nel ponte web e il canale in `Suoni`.
+«Una tua canzone»: provata in Chromium (selettore e scelta), non ascoltata; su Safari/iOS il selettore si apre dopo il tocco e non nel tocco: da verificare.

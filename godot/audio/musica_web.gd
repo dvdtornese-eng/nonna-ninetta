@@ -61,6 +61,9 @@ func suona(indirizzo: String, ripeti: bool, dissolvi: float, volume_ora: float) 
 	_volume = volume_ora
 	_suonava = true
 	var giro := _giro
+	if indirizzo.begins_with("blob:"):  # la canzone di chi gioca è già in memoria (e la CSP non fa fetch di blob:)
+		_attacca(indirizzo, ripeti, dissolvi)
+		return
 	if _indirizzi.has(indirizzo):
 		_attacca(_indirizzi[indirizzo], ripeti, dissolvi)
 		return
@@ -85,6 +88,10 @@ func _attacca(blob: String, ripeti: bool, dissolvi: float) -> void:
 	el.src = blob
 	el.play()
 	_sfuma(_attivo, _volume, dissolvi)
+
+
+func ripeti(si: bool) -> void:
+	_lettori[_attivo].loop = si
 
 
 func ferma(dissolvi: float) -> void:

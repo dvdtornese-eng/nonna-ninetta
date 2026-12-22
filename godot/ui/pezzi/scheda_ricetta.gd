@@ -22,7 +22,7 @@ func riempi(r: Dictionary, apri: Callable) -> void:
 	add_child(_corpo)
 	_foto = FotoRete.new()
 	var m := foto_di(r)
-	_foto.imposta(Rete.gioco("ricettario.php?azione=media&id=%d&m=1" % int(m.id)) if not m.is_empty() else "", r.get("colori", []))
+	_foto.imposta(Rete.gioco("ricettario.php?azione=media&id=%d&m=1" % int(m.id)) if not m.is_empty() else "", r)
 	_nome = Pezzi.testo(str(r.get("titolo", "")), &"Forte")
 	_nome.max_lines_visible = 3
 	_nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

@@ -3,6 +3,7 @@ extends Vista
 ## Ingredienti, Procedimento, Storia, Fonti. Porzioni, spunte, preferita e salvata cambiano sul posto.
 
 const PORZIONI_MASSIME := 40
+const DUE_COLONNE := 580.0  ## da questa larghezza ingredienti e procedimento stanno affiancati
 
 var _slug := ""
 var _ricetta: Dictionary = {}
@@ -51,8 +52,7 @@ func _disegna() -> void:
 	_testa()
 	_indice_dentro = _indice()
 	add_child(_indice_dentro)
-	_sezione_ingredienti()
-	_sezione("procedimento", "Procedimento", ParteRicetta.procedimento(_ricetta))
+	_affiancate()
 	var storia := ParteRicetta.storia(_ricetta)
 	if storia:
 		_sezione("storia", "Storia", storia)
@@ -151,7 +151,7 @@ func _segui_indice(_v: float = 0.0) -> void:
 	var s := ViaRicette.scorrimento(self)
 	if not s or not is_instance_valid(_indice_fisso) or not is_instance_valid(_indice_dentro):
 		return
-	var alta := _indice_fisso.get_combined_minimum_size().y + (s.get_parent() as VBoxContainer).get_theme_constant(&"separation")
+	var alta := _indice_fisso.get_combined_minimum_size().y + (ViaRicette.in_colonna(s).get_parent() as VBoxContainer).get_theme_constant(&"separation")
 	# calcolato dal valore di scorrimento: nel momento del segnale le posizioni sullo schermo sono ancora quelle di prima
 	var passato := _indice_dentro.global_position.y - global_position.y + _indice_dentro.size.y - s.scroll_vertical
 	var serve := s.visible and (passato < (-alta if _indice_fisso.visible == false else 0.0))
@@ -202,14 +202,39 @@ func vai_a_sezione(nome: String) -> void:
 		create_tween().tween_property(s, ^"scroll_vertical", y, 0.22).set_trans(Tween.TRANS_SINE)
 
 
-func _sezione(chiave: String, nome: String, corpo: Control) -> void:
+func _sezione(chiave: String, nome: String, corpo: Control, dove: Control = null) -> void:
 	var t := Pezzi.sezione(nome)
 	_sezioni[chiave] = t
-	add_child(t)
-	add_child(corpo)
+	var qui: Control = dove if dove else self
+	qui.add_child(t)
+	qui.add_child(corpo)
 
 
-func _sezione_ingredienti() -> void:
+## Ingredienti a sinistra e procedimento a destra quando c'è posto, sennò uno sotto l'altro
+func _affiancate() -> void:
+	var due := BoxContainer.new()
+	due.add_theme_constant_override(&"separation", 18)
+	for i in 2:
+		var c := VBoxContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_constant_override(&"separation", get_theme_constant(&"separation"))
+		due.add_child(c)
+	_sezione_ingredienti(due.get_child(0))
+	_sezione("procedimento", "Procedimento", ParteRicetta.procedimento(_ricetta), due.get_child(1))
+	due.vertical = size.x < DUE_COLONNE
+	if not resized.is_connected(_gira):
+		resized.connect(_gira)
+	due.name = "Affiancate"
+	add_child(due)
+
+
+func _gira() -> void:
+	var due := get_node_or_null(^"Affiancate") as BoxContainer
+	if due:
+		due.vertical = size.x < DUE_COLONNE
+
+
+func _sezione_ingredienti(dove: Control) -> void:
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override(&"separation", 8)
 	var box := Pezzi.riquadro()
@@ -238,7 +263,7 @@ func _sezione_ingredienti() -> void:
 	if not serve.is_empty():
 		c.add_child(Pezzi.testo("Serve anche", &"Forte"))
 		c.add_child(Pezzi.testo(", ".join(PackedStringArray(serve))))
-	_sezione("ingredienti", "Ingredienti", c)
+	_sezione("ingredienti", "Ingredienti", c, dove)
 
 
 func _riga_ingrediente(k: int, i: Dictionary) -> Control:
