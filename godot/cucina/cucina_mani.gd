@@ -170,7 +170,7 @@ func prova_dito(cartella: String, azioni: Array, modo: String = "trascina") -> v
 
 ## Per le prove: la finestra cambia misura a metà gesto, come il telefono girato
 func prova_gira(largo: int, alta: int) -> void:
-	DisplayServer.window_set_size(Vector2i(largo, alta))
+	get_window().size = Vector2i(largo, alta)
 
 
 ## Torna alla ricetta, a gesto compiuto o no
