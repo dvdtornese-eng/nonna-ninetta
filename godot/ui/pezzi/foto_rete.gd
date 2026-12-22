@@ -13,6 +13,9 @@ var raggio_alto := 16.0
 var raggio_basso := 0.0
 var _foto: Texture2D
 var _chiesta := false
+var _punti := PackedVector2Array()  ## la maglia del piatto disegnato
+var _tinte := PackedColorArray()
+var _facce := PackedInt32Array()
 
 
 func _init() -> void:
@@ -131,7 +134,7 @@ func _piatto(bordo: PackedVector2Array) -> void:
 	_ovale(c, r, schiaccia, Color("f7f1e2"))
 	for i in 18:
 		var t := TAU * i / 18.0
-		draw_circle(c + Vector2(cos(t), sin(t)) * r * 0.87 * schiaccia, r * 0.028, Color("2f6f96"), true, -1.0, true)
+		_ovale(c + Vector2(cos(t), sin(t)) * r * 0.87 * schiaccia, r * 0.028, Vector2.ONE, Color("2f6f96"), 10)
 	_ovale(c, r * 0.74, schiaccia, Color("e9e0ca"))
 	_ovale(c, r * 0.68, schiaccia, _colore(0, "#d9a05b"))
 	for i in 14:
@@ -139,15 +142,28 @@ func _piatto(bordo: PackedVector2Array) -> void:
 		var d := r * (0.1 + (i % 4) * 0.14)
 		var p := c + Vector2(cos(g) * d, sin(g) * d) * schiaccia
 		var colore := _colore(1 + i % 2, "#c8402f" if i % 2 == 0 else "#4f7a3a")
-		draw_circle(p + Vector2(0, 1.5), r * (0.055 + (i % 3) * 0.02), Color(0, 0, 0, 0.18), true, -1.0, true)
-		draw_circle(p, r * (0.055 + (i % 3) * 0.02), colore, true, -1.0, true)
+		_ovale(p + Vector2(0, 1.5), r * (0.055 + (i % 3) * 0.02), Vector2.ONE, Color(0, 0, 0, 0.18), 14)
+		_ovale(p, r * (0.055 + (i % 3) * 0.02), Vector2.ONE, colore, 14)
+	# tutto il piatto in un disegno solo: erano 50 a scheda, e in un archivio pieno pesavano più della masseria
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _facce, _punti, _tinte)
+	_punti.clear()
+	_tinte.clear()
+	_facce.clear()
 
 
-func _ovale(centro: Vector2, raggio: float, schiaccia: Vector2, colore: Color) -> void:
-	var p := PackedVector2Array()
-	for i in 40:
-		var t := TAU * i / 40.0
-		p.append(centro + Vector2(cos(t), sin(t)) * raggio * schiaccia)
-	draw_colored_polygon(p, colore)
-	p.append(p[0])
-	draw_polyline(p, colore, 1.0, true)
+## Un ovale pieno col bordo sfumato di un punto, aggiunto alla maglia del piatto
+func _ovale(centro: Vector2, raggio: float, schiaccia: Vector2, colore: Color, lati: int = 40) -> void:
+	var primo := _punti.size()
+	var fuori := Color(colore, 0.0)
+	_punti.append(centro)
+	_tinte.append(colore)
+	for i in lati:
+		var t := TAU * i / lati
+		var verso := Vector2(cos(t), sin(t))
+		_punti.append(centro + verso * raggio * schiaccia)
+		_punti.append(centro + verso * raggio * schiaccia + verso)
+		_tinte.append(colore)
+		_tinte.append(fuori)
+		var a := primo + 1 + i * 2
+		var b := primo + 1 + ((i + 1) % lati) * 2
+		_facce.append_array([primo, a, b, a, a + 1, b, b, a + 1, b + 1])
