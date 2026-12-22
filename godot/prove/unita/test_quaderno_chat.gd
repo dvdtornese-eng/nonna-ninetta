@@ -75,7 +75,7 @@ func test_non_inventa_mai() -> void:
 	_dice("posso congelarla?", ["non dice niente"], "frisa")
 	_dice("posso usare il lievito secco al posto di quello fresco?", ["non dice niente"], "pittule")
 	_dice("posso sostituire il burro?", ["strutto"], "pasticciotto")
-	_dice("posso fare senza olive?", ["facoltativo"], "frisa")
+	_dice("posso fare senza olive?", ["facoltativi"], "frisa")
 	_dice("quando è nata la marmellata di fichi", ["non voglio inventare"])
 	_dice("è di stagione il coniglio?", ["non lega"], "coniglio-alla-genovese")
 

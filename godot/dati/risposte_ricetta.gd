@@ -150,7 +150,7 @@ static func _sostituire(q: String, r: Dictionary, detti: Array) -> String:
 		var i: Dictionary = ingr[k]
 		cercate.append(_radice(Ricerca.parole(str(i.nome))[0]))
 		if i.get("facoltativo", false):
-			pezzi.append("%s è facoltativo: puoi farne a meno." % i.nome)
+			pezzi.append("%s: è fra gli ingredienti facoltativi, puoi farne a meno." % i.nome)
 		elif _testo(i, "nota").to_lower().contains("strutto") or _testo(i, "nota").to_lower().contains("al posto"):
 			pezzi.append("%s: %s." % [i.nome, _testo(i, "nota")])
 	if cercate.is_empty():
@@ -245,7 +245,8 @@ static func _dosi(q: String, r: Dictionary, quali: Array, tutti: bool = false) -
 		if i.get("facoltativo", false):
 			coda += " (facoltativo)"
 		voci.append("%s %s%s" % [str(i.nome).to_lower(), v, coda])
-	return "%sPer %s%s per %d %s: %s." % [premessa, r.titolo, " servono," if tutti else ",", per, unita, ", ".join(voci).trim_suffix(".")]
+	var testa := "Per %s servono (dosi per %d %s)" if tutti else "%s, per %d %s"
+	return "%s%s: %s." % [premessa, testa % [r.titolo, per, unita], ", ".join(voci).trim_suffix(".")]
 
 
 ## «Ci va l'aglio?»: sì con la dose, oppure no (solo per quello che la scheda elenca)
