@@ -4,8 +4,9 @@
    (prove/regista.gd, ?prova=1) e raccoglie foto, tempi, byte scaricati, memoria ed errori in console.
 
    Uso: node strumenti/prova-web.mjs [--dir esporta] [--foto CARTELLA] [--vista telefono|computer|tutte] [--passi file.json]
-                                     [--breve] [--tastiera] [--qualita piena|leggera]
+                                     [--breve] [--tastiera] [--qualita piena|leggera] [--densita 2] [--webkit]
    Dietro il cancello vero: --url https://…/apps/nonna-ninetta/godot/ --utente NOME (la password da NINETTA_PASSWORD)
+   Link pubblico: --url http://…/p/<token>/godot/ (senza accesso; si controlla che il gioco legga soltanto)
    Playwright: quello installato, o PLAYWRIGHT=/cartella/di/node_modules/playwright. */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -62,24 +63,26 @@ function cancello() {
 
 /* ---- le viste ---- */
 const VISTE = {
-  telefono: {qualita: 'leggera', viewport: {width: 390, height: 844}, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
+  telefono: {qualita: 'leggera', viewport: {width: 390, height: 844}, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36'},
   computer: {qualita: 'piena', viewport: {width: 1280, height: 800}, deviceScaleFactor: 1},
 };
 const passiDi = vista => {
   if (arg('passi')) return JSON.parse(fs.readFileSync(arg('passi'), 'utf8'));
-  const p = [{attendi: 'mondo_pronto'}, {aspetta: 2}, {misure: vista + '-arrivo'}, {foto: vista + '-arrivo'}];
-  if (!c_e('breve')) p.push({ora: 0.73}, {salta: 'pozzo'}, {aspetta: 1.5}, {foto: vista + '-tramonto'}, {vista: ['archivio']}, {aspetta: 1},
-    {foto: vista + '-ricette'}, {trascina: [[120, 300], [260, 330], 0.4]}, {aspetta: 1}, {misure: vista + '-dopo'},
+  // qualche fotogramma e non secondi: senza scheda grafica un secondo di gioco vale pochi disegni, e aspettare è tempo perso
+  const p = [{attendi: 'mondo_pronto'}, {fotogrammi: 3}, {misure: vista + '-arrivo'}, {foto: vista + '-arrivo'}];
+  if (!c_e('breve')) p.push({ora: 0.73}, {salta: 'pozzo'}, {fotogrammi: 6}, {foto: vista + '-tramonto'}, {vista: ['archivio']}, {fotogrammi: 6},
+    {foto: vista + '-ricette'}, {trascina: [[120, 300], [260, 330], 0.4]}, {fotogrammi: 3}, {misure: vista + '-dopo'},
     // ogni pacco si apre davvero e i suoi modelli, con le immagini, si vedono: vale anche con le scene ancora provvisorie
     {ora: 0.45}, {apri: 'vita'}, {apri: 'casa'}, {mostra: 'res://modelli/masseria-edifici%q.glb'}, {mostra: 'res://modelli/muri%q.glb'},
-    {mostra: 'res://modelli/pozzo.glb'}, {mostra: 'res://modelli/vegetazione.glb'}, {camera: [[14, 7, 20], [0, 1, 0], 50]}, {aspetta: 3},
+    {mostra: 'res://modelli/pozzo.glb'}, {mostra: 'res://modelli/vegetazione.glb'}, {camera: [[14, 7, 20], [0, 1, 0], 50]}, {fotogrammi: 4},
     {misure: vista + '-modelli'}, {foto: vista + '-modelli'});
   return p;
 };
 
 async function prova(browser, nome, indirizzo) {
   const {qualita, ...finestra} = VISTE[nome];
+  if (arg('densita')) finestra.deviceScaleFactor = Number(arg('densita'));
   const contesto = await browser.newContext({...finestra, locale: 'it-IT'});
   const pagina = await contesto.newPage();
   const errori = [], avvisi = [], misure = [], campi = [];
@@ -97,6 +100,14 @@ async function prova(browser, nome, indirizzo) {
     if (esito.stato !== 200) throw new Error('accesso non riuscito: HTTP ' + esito.stato);
   }
 
+  // dal link pubblico si gioca in sola lettura: niente account, niente IA, niente scritture, e il ricettario si legge
+  const pubblico = new URL(indirizzo).pathname.startsWith('/p/');
+  let ricettario = 0;
+  if (pubblico) {
+    pagina.on('request', r => { if (r.method() !== 'GET' || /\/api\/|chiedi\.php/.test(r.url())) errori.push(`link pubblico: richiesta non di sola lettura ${r.method()} ${new URL(r.url()).pathname}`); });
+    pagina.on('response', r => { if (r.url().includes('ricettario.php') && r.status() === 200) ricettario++; });
+  }
+
   let arrivati = 0;
   pagina.on('response', r => { r.request().sizes().then(s => { arrivati += s.responseBodySize; }).catch(() => {}); });
   pagina.on('pageerror', e => errori.push('pagina: ' + e.message));
@@ -107,7 +118,7 @@ async function prova(browser, nome, indirizzo) {
     if (t.startsWith('PROVA ')) {
       if (t.startsWith('PROVA foto ')) {
         const f = t.slice(11).trim();
-        await pagina.screenshot({path: path.join(FOTO, path.basename(f, '.png') + '.png')});
+        await pagina.screenshot({path: path.join(FOTO, path.basename(f, '.png') + '.png'), timeout: 0});
         await pagina.evaluate(x => { window.provaFotoFatta = x; }, f);
       } else if (t === 'PROVA mondo') { tMondo = secondi(); byteAlMondo = arrivati; }
       else if (t.startsWith('PROVA misure ')) misure.push(t.slice(13));
@@ -145,15 +156,19 @@ async function prova(browser, nome, indirizzo) {
   while (!finito && Date.now() < fine) await pagina.waitForTimeout(200);
   if (!finito) { errori.push('la prova non è arrivata in fondo entro ' + ATTESA / 1000 + ' s'); await pagina.screenshot({path: path.join(FOTO, nome + '-bloccato.png')}); }
 
-  const cdp = await contesto.newCDPSession(pagina);
-  await cdp.send('Performance.enable');
-  const heap = (await cdp.send('Performance.getMetrics')).metrics.find(x => x.name === 'JSHeapUsedSize')?.value || 0;
+  let heap = 0;
+  if (!c_e('webkit')) {
+    const cdp = await contesto.newCDPSession(pagina);
+    await cdp.send('Performance.enable');
+    heap = (await cdp.send('Performance.getMetrics')).metrics.find(x => x.name === 'JSHeapUsedSize')?.value || 0;
+  }
   const velo = await pagina.evaluate(() => ({attesa: !!document.getElementById('attesa'), guasto: document.getElementById('guasto')?.hidden === false,
     scorre: document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth,
     tela: [document.getElementById('canvas').width, document.getElementById('canvas').height]}));
   if (finito && !c_e('tastiera') && velo.attesa) errori.push('la schermata d’attesa è ancora lì a mondo pronto');
   if (velo.guasto) errori.push('è comparso l’avviso di guasto');
   if (velo.scorre) errori.push('la pagina scorre');
+  if (pubblico && !ricettario) errori.push('link pubblico: il ricettario non è arrivato');
   if (c_e('tastiera')) {
     if (campoHTML?.tag !== 'INPUT') errori.push('toccando il campo non si apre il campo HTML (fuoco su ' + campoHTML?.tag + ')');
     if (campi[0] !== 'fave e cicorie, così') errori.push('il testo scritto non arriva nel LineEdit: ' + JSON.stringify(campi[0]));
@@ -212,12 +227,17 @@ fs.mkdirSync(FOTO, {recursive: true});
 const server = arg('url') ? null : await cancello();
 const indirizzo = arg('url') || `http://127.0.0.1:${server.address().port}${BASE}`;
 if (server && !fs.existsSync(path.join(DIR, 'index.html'))) { console.error('✗ in ' + DIR + ' non c’è l’esportazione: prima strumenti/pubblica.sh'); process.exit(1); }
-const {chromium} = caricaPlaywright();
-const browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required']});
+const {chromium, webkit} = caricaPlaywright();
+let browser;
+if (c_e('webkit')) {
+  // il motore di Safari, solo se è già installato: la prova non scarica niente
+  if (!fs.existsSync(webkit.executablePath())) { console.log('– WebKit di Playwright non è installato: prova saltata'); server?.close(); process.exit(0); }
+  browser = await webkit.launch();
+} else browser = await chromium.launch({args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required']});
 let bene = true;
 const vista = arg('vista', 'tutte');
-for (const n of vista === 'tutte' ? ['telefono', 'computer'] : [vista]) bene = (await prova(browser, n, indirizzo)) && bene;
-if (vista === 'tutte' && !c_e('breve') && !c_e('tastiera') && server) {
+for (const n of vista === 'tutte' ? (c_e('webkit') ? ['telefono'] : ['telefono', 'computer']) : [vista]) bene = (await prova(browser, n, indirizzo)) && bene;
+if (vista === 'tutte' && !c_e('breve') && !c_e('tastiera') && !c_e('webkit') && server) {
   bene = (await pagine(browser, indirizzo, () => chromium.launch({args: ['--disable-webgl', '--disable-webgl2', '--disable-3d-apis']}))) && bene;
 }
 await browser.close();
