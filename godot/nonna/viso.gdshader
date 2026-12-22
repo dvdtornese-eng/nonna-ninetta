@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 // Il materiale della nonna, come quello importato, più il viso vivo (nonna/viso.gd): occhi disegnati netti che guardano,
-// palpebre, labbra con forme diverse, sorriso e sopracciglia. La luce resta quella di tutti: una luce «morbida» su misura
-// (provata) illuminava anche le parti girate via dal sole, e lì affioravano le ombre a scalini.
+// palpebre, labbra con forme diverse, sorriso e sopracciglia. La luce è quella di tutti tranne che a filo di sole (vedi
+// `light()`): una luce «avvolgente» (provata) illuminava anche le parti girate via, e lì affioravano le ombre a scalini.
 // Il modello non ha forme né ossa del viso: «mappa» dice dove sta sulla testa ogni punto dell'immagine, «fronte» è il
 // viso visto di fronte, da cui si ripesca la pelle quando si sposta (le immagini le cuoce mappa_viso.gd).
 
@@ -119,7 +119,7 @@ void fragment() {
 			albedo = mix(albedo, cavo, buco);
 			// l'orlo delle labbra intorno all'apertura
 			float orlo = max(1.0 - smoothstep(0.0, 0.0022, abs(dy - giu + 0.0011)), (1.0 - smoothstep(0.0, 0.0014, abs(dy - su - 0.0007))) * 0.7);
-			albedo = mix(albedo, vec3(0.56, 0.33, 0.32), orlo * (1.0 - buco) * smoothstep(0.001, 0.004, apre) * 0.55);
+			albedo = mix(albedo, vec3(0.53, 0.32, 0.29), orlo * (1.0 - buco) * smoothstep(0.001, 0.004, apre) * 0.55);
 			liscia = max(liscia, buco);
 		}
 		// la piega fra gli occhi quando si concentra
@@ -140,7 +140,7 @@ void fragment() {
 		float contorno = length(vec2(dx / 1.2, y / (OCCHIO.y * 1.95)));
 		if (contorno < 1.0) {
 			float arco = max(1.0 - dx * dx, 0.0);
-			float alto_aperto = hh * pow(arco, 0.62) * (0.76 + 0.3 * stupore);
+			float alto_aperto = hh * pow(arco, 0.66) * (0.66 + 0.38 * stupore);  // a 75 anni la palpebra cala
 			float basso_aperto = -OCCHIO.y * pow(arco, 0.75) * (0.86 + 0.12 * stupore) + sorriso * 0.0021 * arco;
 			float chiusa = -OCCHIO.y * 0.45 * arco;  // dove si incontrano le palpebre
 			float alto = mix(alto_aperto, chiusa, palpebre);
@@ -156,7 +156,10 @@ void fragment() {
 			liscia = max(liscia, zona * 0.75);
 			// la piega della palpebra e il tondo dell'occhio sotto la pelle chiusa
 			float piega = (1.0 - smoothstep(0.0002, 0.0013, abs(y - alto_aperto - 0.0024 - 0.0006 * arco))) * smoothstep(1.2, 0.7, abs(dx));
-			albedo *= 1.0 - 0.17 * piega;
+			albedo *= 1.0 - 0.24 * piega;
+			// la borsa sotto l'occhio
+			float borsa = (1.0 - smoothstep(0.0002, 0.0012, abs(y - basso_aperto + 0.0026 + 0.0008 * arco))) * smoothstep(1.2, 0.6, abs(dx));
+			albedo *= 1.0 - 0.14 * borsa;
 			float coperta = smoothstep(alto - sfuma, alto + sfuma, y) * (1.0 - smoothstep(alto_aperto, alto_aperto + 0.0016, y)) * arco;
 			albedo *= 1.0 + 0.09 * coperta * palpebre * (1.0 - smoothstep(0.0, 0.004, abs(y - alto - 0.0028)));
 
@@ -166,7 +169,7 @@ void fragment() {
 			if (dentro > 0.0) {
 				vec2 iride_in = vec2(x - occhi.x, y - occhi.y + 0.0003);
 				float d = length(iride_in);
-				vec3 bulbo = mix(vec3(0.71, 0.65, 0.61), vec3(0.50, 0.38, 0.34), smoothstep(0.4, 1.0, abs(dx)));
+				vec3 bulbo = mix(vec3(0.69, 0.63, 0.58), vec3(0.50, 0.37, 0.32), smoothstep(0.4, 1.0, abs(dx)));
 				vec3 iride = mix(vec3(0.29, 0.17, 0.09), vec3(0.20, 0.12, 0.07), smoothstep(0.0022, 0.0038, d));
 				iride = mix(iride, vec3(0.39, 0.25, 0.13), (1.0 - smoothstep(0.0, 0.0022, abs(d - 0.0029))) * smoothstep(0.001, -0.002, iride_in.y) * 0.7);
 				iride = mix(iride, vec3(0.10, 0.06, 0.045), smoothstep(0.0036, 0.0046, d));
@@ -186,9 +189,9 @@ void fragment() {
 			}
 			// l'orlo delle palpebre: ciglia sopra (più folte verso fuori), un filo sotto
 			float fuori = destro ? dx : -dx;
-			float spesso = 0.00045 + 0.0005 * smoothstep(-0.6, 0.9, fuori) + 0.00015 * palpebre;
+			float spesso = 0.00035 + 0.00035 * smoothstep(-0.6, 0.9, fuori) + 0.00015 * palpebre;
 			float ciglia = (1.0 - smoothstep(spesso, spesso + sfuma * 1.6, abs(y - alto - 0.0002))) * smoothstep(1.13, 0.82, abs(dx));
-			albedo = mix(albedo, vec3(0.15, 0.10, 0.08), ciglia * 0.88);
+			albedo = mix(albedo, vec3(0.22, 0.16, 0.13), ciglia * 0.80);
 			float sotto_ciglia = (1.0 - smoothstep(0.0002, 0.0006 + sfuma, abs(y - basso + 0.0002))) * smoothstep(1.02, 0.7, abs(dx));
 			albedo = mix(albedo, vec3(0.36, 0.24, 0.20), sotto_ciglia * 0.45 * (1.0 - palpebre));
 			liscia = max(liscia, ciglia);
@@ -201,4 +204,28 @@ void fragment() {
 	METALLIC = r.b;
 	SPECULAR = 0.5;
 	EMISSION = brillio;
+}
+
+// Con le ombre accese il renderer Compatibility somma la luce del sole già in sRGB: il passaggio dalla luce all'ombra
+// diventava un taglio netto a schegge intorno a naso, occhi e guance. Qui è la stessa luce di serie (Burley e GGX), che
+// però si spegne piano quando il sole arriva di striscio.
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float cnl = clamp(nl, 0.0, 1.0);
+	float nv = max(dot(NORMAL, VIEW), 0.0001);
+	vec3 h = normalize(VIEW + LIGHT);
+	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
+	float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
+	float piano = smoothstep(0.0, 0.6, cnl);
+	float fd = 2.0 * lh * lh * ROUGHNESS - 0.5;
+	float burley = (1.0 + fd * pow(1.0 - nv, 5.0)) * (1.0 + fd * pow(1.0 - cnl, 5.0)) * cnl / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * burley * piano * ATTENUATION;
+	float a = ROUGHNESS * ROUGHNESS;
+	float k = a / max(1.0 - nh * nh + nh * nh * a * a, 0.000001);
+	float d = k * k / PI;
+	float g = 0.5 / max(mix(2.0 * cnl * nv, cnl + nv, a), 0.0001);
+	vec3 f0 = mix(vec3(0.16 * 0.25), ALBEDO, METALLIC);
+	float f90 = clamp(dot(f0, vec3(50.0 * 0.33)), METALLIC, 1.0);
+	vec3 f = f0 + (f90 - f0) * pow(1.0 - lh, 5.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * cnl * d * g * f * piano * ATTENUATION * SPECULAR_AMOUNT;
 }

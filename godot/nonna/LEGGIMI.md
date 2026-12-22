@@ -74,8 +74,23 @@ Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo
 - Se la gamba non ci arriva il bacino scende (6 cm al massimo); il resto del giro all'arrivo si fa piano, senza scatto.
 - Il respiro muove `Spine1`, `Neck` e le spalle (il braccio resta orientato): le mani sugli oggetti si spostano meno di 1 cm.
 
+## L'età (`invecchia.py`)
+
+La nonna di Meshy sembrava avere quarant'anni. `invecchia.py` rifà le sue immagini partendo dagli originali del gioco
+three.js (che non tocca): capelli grigi, rughe, sopracciglia brizzolate, vestito calmo, grembiule con il ricamo nitido.
+Tutto è disegnato nello spazio (non sull'immagine), così non ci sono cuciture fra le toppe; liscia anche le normali
+della testa dentro `modelli/nonna-ninetta.glb` e aggiorna i due elenchi `.json`.
+
+    GLTF_LIB=/cartella/con/node_modules python3 nonna/invecchia.py [--anteprima cartella]   # serve il pacchetto npm basisu
+    rm .godot/imported/nonna-ninetta*
+    godot --headless --path . --import && godot --headless --path . -s res://nonna/mappa_viso.gd && godot --headless --path . --import
+
+`invecchia_pelle.py` (rughe, capelli, sopracciglia), `invecchia_stoffa.py` (vestito e grembiule), `invecchia_forma.py`
+(lettura del modello, disegno sulle UV). La prova è `prove/unita/test_nonna_aspetto.gd`.
+
 ## Da sapere
-- Dopo `strumenti/converti.mjs` va rilanciato `python3 nonna/sana_modello.py` (scale a zero che rompono l'importazione).
+- Dopo `strumenti/converti.mjs` vanno rilanciati, in quest'ordine, `python3 nonna/sana_modello.py` (scale a zero che rompono
+  l'importazione) e `nonna/invecchia.py` (vedi «L'età»): sennò torna la quarantenne.
 - Il modello non ha forme del viso né ossa per le stoffe: il viso lo disegna lo shader, niente SpringBone.
   `viso_uv.png` dice dove sta sulla testa ogni punto dell'immagine, `viso_fronte.png` è il viso di fronte da cui si
   ripesca la pelle quando si sposta. Se cambia il modello: `godot --headless --path godot -s res://nonna/mappa_viso.gd`
@@ -84,7 +99,9 @@ Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo
   quando `Suoni` parla. Espressioni: `viso.umore(&"…")` di fondo, `viso.espressione(&"…", secondi)` per un momento
   (`sorriso` `cordiale` `concentrata` `sorpresa`). Col movimento ridotto bocca e occhi stanno fermi.
   Prove: `Gioco.nonna.viso.forza(palpebre, bocca, forma, sorriso, sopracciglia, stupore)`, `forza(-1)` per liberarlo.
-- La pelle usa la luce standard: una luce «morbida» (avvolgente) faceva affiorare le ombre a scalini sul viso.
+- La luce è la `light()` di `viso.gdshader`: la stessa della luce standard (Burley e GGX) con il confine dell'ombra
+  sfumato. Nel rendering Compatibility la luce che porta le ombre si somma in sRGB e il confine netto ritagliava sul viso
+  macchie a poligoni (le «cuciture»): non erano la mappa delle normali né le ombre proiettate.
 - Sguardo curioso: ferma e con la camera entro 3,6 m, ogni 10 s alza la testa per 4 s (massimo 35°).
 - Il portello del forno (`og_chiusino`) sta a terra; va sulla bocca solo durante la clip `Forno` (`oggetti.riponi`).
 - `rifai()` («Fammi vedere») ricomincia il gesto del passo, anche senza un gesto proprio del luogo.
