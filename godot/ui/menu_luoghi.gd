@@ -5,6 +5,7 @@ extends Control
 var _carta: PanelContainer
 var _da: Control
 var _con_tastiera := false  ## l'anello del fuoco si mostra solo a chi usa la tastiera
+var _messi_da_parte: Array[InvitoVoce] = []
 
 
 func apri(da: Control) -> void:
@@ -41,6 +42,14 @@ func apri(da: Control) -> void:
 	add_child(_carta)
 
 
+## L'invito alla voce (spesso nasce proprio dal tocco che apre il menu) finirebbe sotto: aspetta che il menu si chiuda
+func _scosta_invito() -> void:
+	for n in get_tree().get_nodes_in_group(&"invito_voce"):
+		if n is InvitoVoce and n.visible:
+			_messi_da_parte.append(n)
+			n.hide()
+
+
 ## Tab e frecce restano fra le voci: sotto il menu non si va
 func _chiudi_il_giro(g: GridContainer) -> void:
 	var voci := g.get_children()
@@ -62,6 +71,7 @@ func _ready() -> void:
 	_carta.minimum_size_changed.connect(_posa)
 	_posa()
 	_posa.call_deferred()  # le scritte sanno la loro altezza solo dopo il primo giro
+	_scosta_invito()
 	if not Preferenze.calmo():
 		_carta.modulate.a = 0.0
 		create_tween().tween_property(_carta, ^"modulate:a", 1.0, 0.14)
@@ -91,6 +101,10 @@ func _input(evento: InputEvent) -> void:
 
 func chiudi() -> void:
 	remove_from_group(&"sopra_tutto")
+	for n in _messi_da_parte:
+		if is_instance_valid(n):
+			n.show()
+	_messi_da_parte.clear()
 	if is_instance_valid(_da) and _da.is_visible_in_tree():
 		_da.grab_focus(not _con_tastiera)
 	queue_free()

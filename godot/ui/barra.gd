@@ -8,6 +8,8 @@ signal solo_nonna_chiesto()
 signal audio_chiesto()
 signal aiuto_chiesto()
 
+const LARGO_VENTO := 600.0  ## da qui il vento è scritto accanto all'ora, come nel gioco di prima
+const BRANO_MINIMO := 110.0  ## con meno posto il titolo sarebbe illeggibile: lo dice una scritta breve
 const ICONE_FASE := {&"alba": &"alba", &"giorno": &"sole", &"tramonto": &"tramonto", &"notte": &"luna"}
 const ICONE_TEMPO := {&"sereno": &"sole", &"nuvoloso": &"nuvola", &"pioggia": &"pioggia"}
 
@@ -25,6 +27,7 @@ var _schermo := Vector2(390, 844)
 var _sicuri := Vector4.ZERO
 var _chiuso := false
 var _orologio := 0.0
+var _brano := ""  ## l'ultimo brano visto: si annuncia solo quando cambia
 
 
 func _ready() -> void:
@@ -108,7 +111,8 @@ func aggiorna() -> void:
 	var ora_testo := Ambiente.ora_scritta()
 	var fase: String = Ambiente.NOMI_FASE[Ambiente.fase]
 	ora.icon = Pezzi.icona(ICONE_FASE[Ambiente.fase])
-	ora.text = "%s · %s · %s" % [fase, ora_testo, Ambiente.vento_nome] if _schermo.x >= 1100.0 else ("%s · %s" % [fase, ora_testo] if _schermo.x >= (440.0 if casa.visible else 390.0) else ora_testo)
+	var fase_e_ora := "%s · %s" % [fase, ora_testo]
+	ora.text = "%s · %s" % [fase_e_ora, Ambiente.vento_nome] if _schermo.x >= LARGO_VENTO else (fase_e_ora if _schermo.x >= (440.0 if casa.visible else 390.0) else ora_testo)
 	var descrizione := "%s, %s. Fai passare il tempo. %s, %s." % [fase, ora_testo, Calendario.NOMI_STAGIONE[String(Ambiente.stagione)], Ambiente.tempo]
 	ora.accessibility_name = descrizione
 	ora.tooltip_text = descrizione
@@ -135,11 +139,57 @@ func aggiorna() -> void:
 		b.custom_minimum_size.x = 44.0
 		# l'icona sta al centro solo quando è da sola, sennò copre la scritta
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if b.text == "" else HORIZONTAL_ALIGNMENT_LEFT
+	var posto := _schermo.x - 16.0 - _sicuri.x - _sicuri.z
+	# con la tacca di lato o una riga piena il vento lascia il posto: l'ultimo tasto non deve uscire
+	if _schermo.x >= LARGO_VENTO and _occupato() > posto:
+		ora.text = fase_e_ora
+	_scrivi_brano(posto)
 	_riga.position = Vector2(8.0 + _sicuri.x, 8.0 + _sicuri.y)
-	_riga.size = Vector2(_schermo.x - 16.0 - _sicuri.x - _sicuri.z, 44.0)
+	_riga.size = Vector2(posto, 44.0)
 	if aiuto.get_parent() == self:
 		aiuto.position = Vector2(8.0 + _sicuri.x, fondo() + 8.0)
 		aiuto.size = Vector2(44, 44)
+
+
+## Quanto è larga la riga con ciò che ha dentro adesso
+func _occupato() -> float:
+	var somma := 0.0
+	var quanti := 0
+	for c: Control in _riga.get_children():
+		if c.visible:
+			somma += c.get_combined_minimum_size().x
+			quanti += 1
+	return somma + maxi(0, quanti - 1) * _riga.get_theme_constant(&"separation")
+
+
+## Il tasto dei suoni dice il brano che suona (tagliato se serve); dove non ci sta lo dice una scritta breve
+func _scrivi_brano(posto: float) -> void:
+	var t := Suoni.traccia() if Suoni.canali.musica.on else {}
+	var nome := str(t.get("nome", ""))
+	var detto := "Suoni e voce" if nome == "" else "Suoni e voce. Ora suona %s, di %s" % [nome, t.autore]
+	audio.accessibility_name = detto
+	audio.tooltip_text = detto
+	audio.clip_text = false
+	audio.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	var nuovo := nome != _brano
+	_brano = nome
+	if nome == "":
+		return
+	var prima := audio.text
+	var libero := posto - _occupato() + audio.get_combined_minimum_size().x
+	audio.text = nome
+	audio.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if audio.get_combined_minimum_size().x <= libero:
+		return
+	if libero >= BRANO_MINIMO:
+		audio.clip_text = true
+		audio.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		audio.custom_minimum_size.x = libero
+		return
+	audio.text = prima
+	audio.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if prima == "" else HORIZONTAL_ALIGNMENT_LEFT
+	if nuovo:
+		Eventi.avviso.emit("Ora suona «%s» di %s." % [nome, t.autore])
 
 
 ## Nella riga quando c'è posto, sotto quando no
