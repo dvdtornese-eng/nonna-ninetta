@@ -103,6 +103,9 @@ func test_il_dito_cade_dove_si_tocca_anche_col_lavoro_girato() -> void:
 	cam.make_current()
 	var punto := Vector3(0.05, g.piano, -0.03)
 	assert_almost_eq(_mani._sul_piano(cam.unproject_position(g.to_global(punto))), punto, Vector3.ONE * 0.002)
+	# la camera del gioco sposta la lente per stare nella parte libera dello schermo: il dito deve cadere giusto lo stesso
+	cam.set_frustum(2.0 * 0.05 * tan(deg_to_rad(30.0)), Vector2(0.004, -0.006), 0.05, 20.0)
+	assert_almost_eq(_mani._sul_piano(cam.unproject_position(g.to_global(punto))), punto, Vector3.ONE * 0.002)
 
 
 ## Quanto dito serve col movimento normale (circa 0,2 m al secondo): né un lampo né una noia

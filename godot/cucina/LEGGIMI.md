@@ -10,22 +10,29 @@
   (7 pezzi, girati due volte), `pick` monda (baccelli o foglie nella ciotola), `taste` assaggia (pesca, soffia, porgi).
   `wait` non ha gesto. Il dito arriva come punti sul piano: la tastiera usa `guida(t)`.
 - Ortaggio, liquido, polvere e cibo si scelgono dalle parole del testo del passo; se non ce n'è una nota, forma generica.
-- La prima volta di ogni gesto un'ombra di dito fa il movimento per 1,5 s (`accenno(t)`, che non deve cambiare niente);
-  si ricorda in `Memoria`, chiave `ninetta-gesti-visti`.
+- Traccia del dito (`ombra_dito.gd`): fa vedere il movimento e lo ripete finché non si tocca; torna dopo 6 s fermi.
+  Nei versamenti (`tieni_fermo`) è un cerchio che dice «tieni premuto». `accenno(t)` non deve cambiare niente.
+- Senza trascinare: dito o mouse fermo (entro 18 punti, anche se trema) per 0,6 s = come tenere spazio; un tocco = 0,7 s
+  di movimento. Se il dito poi si muove, torna a chi gioca.
+- Riuscita: la nonna dice una riga fissa, suono `bravo`, faville dorate, spunta nel cerchio. Niente punti.
+- La nonna si toglie i suoi oggetti (`nascondi_oggetti`) e la casa i suoi: niente doppioni.
 - Quantità: ogni gesto chiede circa 2–3 m di dito (i versamenti 9 s di tasto): 10–15 secondi di movimento normale.
 - Il forno si fa sulla soglia della bocca vera (`TOCCO_forno_bocca`); la nonna si fa da parte.
 - Se la casa c'è: la nonna va al posto (`ManiCasa.POSTI`), guarda le mani, camera `mani()`. Se non c'è: banco di ripiego a y = −400.
 - Il pannello va a `linea` durante il gesto e torna com'era.
 
 ## Suoni usati (`Suoni.effetto` / `continuo`)
-`impasto coltello mattarello orecchietta spolvera piatto bravo sfrigolio soffia posa tonfo bicchiere forno_apre forno_chiude`,
-continui `mestolo versa`; via `Eventi.gesto`: `farina mescola`. Mancano (reparto suono): frittura continua, pala che
-striscia sulla pietra, baccello che si apre.
+`impasto coltello mattarello orecchietta spolvera piatto bravo soffia posa tonfo bicchiere pala forno_apre forno_chiude`,
+continui `mestolo versa friggere`; via `Eventi.gesto`: `farina mescola posa`. Il baccello che si apre è qui:
+`suoni/baccello_*.ogg` (sintesi nostra, CC0, `python3 cucina/suoni/genera.py`).
 
 ## Come si prova
 - `strumenti/unita.sh test_cucina` (finiscono, si lasciano, da tastiera).
 - `cucina/foto.sh 390x844 '[{"chiama":["ProvaCucina","tasto",[true]]},{"aspetta":2},{"foto":"/tmp/a.png"}]' --azione=stir --testo=fave`
 - Nel gioco intero: `{"chiama":["Principale/Mondo/CucinaMani","prova_gesto",["knead"]]}`.
+- Giocati con un dito vero e fotografati (`prova_dito.gd`):
+  `{"chiama":["Principale/Mondo/CucinaMani","prova_dito",["/tmp/g",["cut","roll:gira","stir:fermo","knead:tocchi"]]]}` e poi
+  `{"aspetta":900}` (il 3D si disegna solo per le foto, sennò qui non finisce più).
 
 ## Numeri
 Per differenza nel gioco vero (con e senza il gesto): 700 – 19 000 triangoli, 1 – 11 chiamate (massimo: `cut` 19 000, `fry` 11).

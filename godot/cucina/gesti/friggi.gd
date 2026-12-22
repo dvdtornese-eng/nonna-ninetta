@@ -81,7 +81,6 @@ func _cala(p: Vector3) -> void:
 	_mm.set_instance_color(i, COLORI[0])
 	_metti(i)
 	_punti_bolle()
-	suono(&"sfrigolio", 500)
 	vibra(15)
 	fatto = 0.3 * _posti.size() / PEZZI
 	if _posti.size() == PEZZI:
@@ -125,7 +124,7 @@ func muovi(p: Vector3) -> void:
 		_giri[sotto] += 1
 		_salto[sotto] = 0.35
 		_mm.set_instance_color(sotto, COLORI[_giri[sotto]])
-		suono(&"sfrigolio", 700)
+		momento(&"posa", p, 200)
 		vibra(12)
 		var tutti := 0
 		for g in _giri:
@@ -149,9 +148,15 @@ func accenno(t: float) -> Vector3:
 
 
 func _process(delta: float) -> void:
+	# l'olio frigge di continuo, più forte con più pezzi dentro
+	continuo(&"friggere", 0.0 if _posti.is_empty() else 0.4 + 0.6 * _posti.size() / PEZZI)
 	for i in _posti.size():
 		if _salto[i] > 0.0:
 			_salto[i] = maxf(0.0, _salto[i] - delta)
 			_metti(i)
 	var meta := Vector3(dito.x, 0.062, dito.z) if premuto else Vector3(-0.1, 0.11, 0.12)
 	_schiumarola.position = _schiumarola.position.lerp(meta, 1.0 - exp(-delta * 16.0))
+
+
+func _exit_tree() -> void:
+	continuo(&"friggere", 0.0)

@@ -15,6 +15,7 @@ var _dove := Vector3.ZERO
 
 
 func prepara() -> void:
+	tieni_fermo = true
 	modo = StringName(str(passo.get("azione", "pour")))
 	raggio = 0.22
 	alto = 0.2

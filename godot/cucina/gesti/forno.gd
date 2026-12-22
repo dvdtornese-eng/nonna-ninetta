@@ -35,8 +35,15 @@ func prepara() -> void:
 	_pala.position = Vector3(0, 0.0, FUORI)
 	_teglia.position = _pala.position
 	add_child(_chiusino)
-	var ferro := Forme.materiale(Color("2b2724"), 0.5, 0.7)
+	# ferro battuto poco lucido (senza riflessi il metallo pieno viene nero), con la cornice e quattro chiodi
+	var ferro := Forme.materiale(Color("5a4c40"), 0.6, 0.3)
 	Forme.pezzo(_chiusino, Forme.lastra(0.44, 0.38, 0.022, 0.1), ferro).rotation.x = deg_to_rad(90.0)
+	var chiaro := Forme.materiale(Color("7d6b58"), 0.5, 0.3)
+	Forme.pezzo(_chiusino, Forme.lastra(0.36, 0.3, 0.008, 0.08), chiaro, Vector3(0, 0, 0.013)).rotation.x = deg_to_rad(90.0)
+	Forme.pezzo(_chiusino, Forme.lastra(0.33, 0.27, 0.008, 0.07), ferro, Vector3(0, 0, 0.016)).rotation.x = deg_to_rad(90.0)
+	for x: float in [-0.13, 0.13]:
+		for y: float in [-0.1, 0.1]:
+			Forme.pezzo(_chiusino, Forme.tornio(Forme.sagoma_palla(0.012, 0.008, 6), 12), chiaro, Vector3(x, y, 0.022)).rotation.x = deg_to_rad(90.0)
 	Forme.pezzo(_chiusino, Forme.lastra(0.13, 0.03, 0.035, 0.012), Forme.legno(false), Vector3(0, 0.02, 0.03))
 	_chiusino.position = Vector3(PARTENZA_CHIUSINO, 0.17, 0.045)
 	_chiusino.visible = false
@@ -74,6 +81,8 @@ func muovi(p: Vector3) -> void:
 	super(p)
 	if not premuto:
 		return
+	if _fase < 2 and absf(d.z) > 0.004:
+		suono(&"pala", 900)  # il legno che striscia sulla pietra
 	match _fase:
 		0:
 			_pala.position.z = clampf(_pala.position.z + minf(d.z, 0.0) * 0.6, DENTRO, FUORI)
@@ -118,4 +127,5 @@ func _process(_delta: float) -> void:
 
 
 func accenno(t: float) -> Vector3:
-	return Vector3(0, piano, 0.28 - fmod(t, 0.75) * 0.4)
+	var u := fmod(t, 0.75) / 0.75
+	return [Vector3(0, piano, 0.28 - u * 0.3), Vector3(0, piano, u * 0.3), Vector3(0.18 - u * 0.3, piano + 0.12, 0.05)][_fase]
