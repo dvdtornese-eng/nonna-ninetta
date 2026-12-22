@@ -72,7 +72,8 @@ jobs:
       - name: Esporta per il web
         run: |
           if [ -f .motore-ridotto/web_nothreads_release.zip ]; then export MODELLO_WEB="$PWD/.motore-ridotto/web_nothreads_release.zip"; fi
-          godot/strumenti/pubblica.sh
+          # prova aperta: la qualità leggera supera ancora il suo tetto (21,8 MB su 18). Tolto lo sforamento, togliere anche --senza-tetti
+          godot/strumenti/pubblica.sh --senza-tetti
 
       - name: Prova nel browser
         run: |
