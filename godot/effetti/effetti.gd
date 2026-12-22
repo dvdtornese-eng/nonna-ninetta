@@ -16,7 +16,8 @@ const AIA := AABB(Vector3(-4.0, 0.2, -8.0), Vector3(18.0, 2.8, 13.0))
 ## punti di casa, in coordinate della stanza: valgono finché non c'è la casa; poi si leggono dal suo modello (`_allinea_casa`)
 const PENTOLA := Vector3(0.1, 0.8, -2.25)
 const BRACE := Vector3(0.09, 0.53, -2.25)
-const FORNO := Vector3(-2.27, 1.02, -1.19)
+const BOCCA := Vector3(-2.29, 0.95, -1.2)
+const GestiCasa := preload("res://effetti/gesti_casa.gd")
 
 ## l'unico in scena: chi vuole un effetto preciso (la cucina) passa da qui e controlla che non sia null
 static var attivo: Effetti
@@ -29,6 +30,7 @@ var _calmo := false
 var _in_casa := false
 var _getti: Array[Getto] = []
 var _brace := BRACE
+var _bocca := BOCCA
 var _allineata := false
 var _acc_brace := 0.0
 var _acc_scintille := 0.0
@@ -41,7 +43,6 @@ var _gocce: MultiMeshInstance3D
 var _polvere: MultiMeshInstance3D
 var _foglie: MultiMeshInstance3D
 var _vapore: MultiMeshInstance3D
-var _forno: MultiMeshInstance3D
 var _lanterne := preload("res://effetti/lanterne.gd").new()
 
 
@@ -116,7 +117,6 @@ func _aggiorna() -> void:
 	_foglie.visible = Ambiente.stagione == &"autunno" and not _calmo
 	_camini.visible = not _calmo
 	_vapore.visible = not _calmo
-	_forno.visible = not _calmo
 	_luci()
 
 
@@ -132,7 +132,7 @@ func _allinea_casa() -> void:
 		_brace = brace
 		_vapore.position = brace + Vector3(0.0, 0.27, 0.0) - PENTOLA
 	if bocca.length() > 0.1:
-		_forno.position = bocca + Vector3(0.0, 0.07, 0.0) - FORNO
+		_bocca = bocca
 	_allineata = true
 
 
@@ -202,6 +202,16 @@ func _getto(tipo: StringName, da: Vector3, verso: Vector3, sparso: float, ritmo:
 	scelto.terra = terra
 
 
+## Ferma i getti di un tipo; vero se ce n'era uno acceso
+func _ferma(tipo: StringName) -> bool:
+	var acceso := false
+	for g in _getti:
+		if g.tipo == tipo and g.resta > 0.0:
+			g.resta = 0.0
+			acceso = true
+	return acceso
+
+
 ## n particelle da un punto, con velocità «base» sparpagliata di «sparso»
 func _scoppio(tipo: StringName, p: Vector3, n: int, base: Vector3, sparso: Vector3, terra: float = -1.0e9, attorno: float = 0.02, scala: float = 1.0) -> void:
 	var r := Famiglie.di(tipo)
@@ -229,15 +239,6 @@ func gesto(nome: StringName, p: Vector3) -> void:
 		&"taglio":
 			_scoppio(&"verdura", p, 5, Vector3(0, 0.9, 0.1), Vector3(0.55, 0.3, 0.5), terra)
 			_scoppio(&"pomodoro", p, 2, Vector3(0, 0.7, 0.1), Vector3(0.45, 0.3, 0.4), terra)
-		&"secchio_giu":
-			_scoppio(&"goccia", p, 26, Vector3(0, 1.7, 0), Vector3(0.9, 0.8, 0.9), p.y - 0.05, 0.1)
-			_scoppio(&"cerchio", p + Vector3(0, 0.02, 0), 2, Vector3.ZERO, Vector3.ZERO, -1.0e9, 0.03)
-		&"secchio_su":
-			_getto(&"goccia", p + Vector3(0, -0.05, 0), Vector3(0, -0.2, 0), 0.12, 16.0, 2.2, p.y - 0.75)
-		&"versa_acqua":
-			var fondo := p.y - (0.35 if p.y < -100.0 else 0.5)
-			_getto(&"filo_acqua", p, Vector3(0, -0.45, 0), 0.02, 55.0, 1.4, fondo)
-			_getto(&"goccia", Vector3(p.x, fondo + 0.02, p.z), Vector3(0, 0.75, 0), 0.45, 18.0, 1.5, fondo)
 		&"legna":
 			_scoppio(&"scintilla", p, 26, Vector3(0, 1.0, 0.1), Vector3(0.55, 0.6, 0.35), -1.0e9, 0.08)
 			_scoppio(&"truciolo", p, 7, Vector3(0, 0.9, 0.2), Vector3(0.7, 0.4, 0.5), terra, 0.08)
@@ -267,6 +268,8 @@ func gesto(nome: StringName, p: Vector3) -> void:
 			if p.y > -100.0:
 				var giu := Vector3(p.x, Quote.altezza(p.x, p.z) + 0.05, p.z)
 				_scoppio(&"polvere", giu, 6, Vector3(0, 0.25, 0), Vector3(0.6, 0.1, 0.6), -1.0e9, 0.25)
+		_:
+			GestiCasa.fai(self, nome, p, terra)
 
 
 # ---------------------------------------------------------------- per chi cucina
@@ -368,19 +371,15 @@ func _crea_continui() -> void:
 		var n := int(26 * float(c[1]) * _q)
 		for i in n:
 			bocche.append([c[0], Color((i + r.randf() * 0.5) / n, r.randf(), c[1])])
-	_camini = _nuvola(_fuori, "fumo", bocche.size(), {"vita": 9.0, "salita": 4.2, "deriva": 5.5, "misura": Vector2(0.45, 3.1),
-		"colore": Color(0.74, 0.71, 0.69), "colore_fine": Color(0.92, 0.91, 0.9), "alfa": 0.26, "agita": 0.75},
+	_camini = _nuvola(_fuori, "fumo", bocche.size(), {"vita": 9.0, "salita": 4.2, "deriva": 5.5, "misura": Vector2(0.55, 3.1),
+		"colore": Color(0.52, 0.48, 0.45), "colore_fine": Color(0.9, 0.89, 0.88), "alfa": 0.34, "agita": 0.75, "entra": 0.015, "slancio": 1.2},
 		func(i: int) -> Array: return [bocche[i][0], bocche[i][1]])
 	_camini.custom_aabb = AABB(Vector3(2, 8, -46), Vector3(28, 12, 18))
 
-	var nv := int(14 * _q)
-	_vapore = _nuvola(_dentro, "fumo", nv, {"vita": 2.2, "salita": 0.7, "deriva": 0.05, "misura": Vector2(0.09, 0.42),
-		"colore": Color(0.92, 0.93, 0.95), "colore_fine": Color(0.85, 0.86, 0.9), "alfa": 0.3, "agita": 0.12, "luce": Color(1.0, 0.9, 0.78)},
-		func(i: int) -> Array: return [PENTOLA + Vector3(r.randf_range(-0.07, 0.07), 0.0, r.randf_range(-0.06, 0.06)), Color(float(i) / nv, r.randf(), 1.0)])
-	var nf := int(10 * _q)
-	_forno = _nuvola(_dentro, "fumo", nf, {"vita": 3.5, "salita": 1.1, "deriva": 0.0, "misura": Vector2(0.1, 0.55),
-		"colore": Color(0.5, 0.42, 0.36), "colore_fine": Color(0.62, 0.6, 0.58), "alfa": 0.2, "agita": 0.14, "luce": Color(1.0, 0.85, 0.7)},
-		func(i: int) -> Array: return [FORNO + Vector3(r.randf_range(-0.05, 0.05), 0.0, r.randf_range(-0.08, 0.08)), Color(float(i) / nf, r.randf(), 1.0)])
+	var nv := int(22 * _q)
+	_vapore = _nuvola(_dentro, "fumo", nv, {"vita": 2.2, "salita": 0.6, "deriva": 0.05, "misura": Vector2(0.06, 0.34),
+		"colore": Color(0.92, 0.93, 0.95), "colore_fine": Color(0.85, 0.86, 0.9), "alfa": 0.3, "agita": 0.12, "forma": Vector2(0.72, 1.35), "luce": Color(1.0, 0.9, 0.78)},
+		func(i: int) -> Array: return [PENTOLA + Vector3(r.randf_range(-0.05, 0.05), 0.0, r.randf_range(-0.05, 0.05)), Color(float(i) / nv, r.randf(), 1.0)])
 
 	_pioggia = _nuvola(_fuori, "pioggia", int(1100 * _q), {}, func(_i: int) -> Array: return [Vector3.ZERO, a_caso.call()])
 	_pioggia.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
