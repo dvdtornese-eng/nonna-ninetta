@@ -33,7 +33,7 @@ const VICINO := {&"focolare": 0.44, &"tavola": 0.16, &"sala": 0.84, &"forno": 0.
 const LATO := {&"tagliere": -0.52}
 ## dove il gesto si vede male dalla camera di Blender, la camera del luogo è questa (relativa alla nonna)
 const CAMERA_GESTO := {
-	&"tavola": Vector3(-1.35, 1.6, -1.85), &"sala": Vector3(1.75, 1.8, -0.95), &"forno": Vector3(1.65, 1.6, -0.65), &"focolare": Vector3(2.5, 1.75, 0.5), &"dispensa": Vector3(-0.45, 1.75, 1.2),
+	&"tavola": Vector3(-1.35, 1.6, -1.85), &"sala": Vector3(2.3, 1.9, -1.25), &"forno": Vector3(1.65, 1.6, -0.65), &"focolare": Vector3(2.5, 1.75, 0.5), &"dispensa": Vector3(-0.45, 1.75, 1.2),
 	&"tagliere": Vector3(0.5, 1.5, -1.65), &"cantina": Vector3(2.5, 1.55, 0.9),
 }
 const SNODI_DENTRO := {
