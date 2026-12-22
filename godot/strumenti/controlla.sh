@@ -3,6 +3,7 @@
 # È il primo passo prima di ogni commit. Per gli shader serve uno schermo: senza DISPLAY si usa xvfb-run.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+node strumenti/proprieta.mjs || exit 1
 G="${GODOT:-godot}"
 L="$(mktemp /tmp/controlla-XXXXXX)"; trap 'rm -f "$L"*' EXIT
 timeout 280 "$G" --headless --path . --import > "$L" 2>&1

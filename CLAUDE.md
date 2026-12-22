@@ -19,6 +19,8 @@ password, chiavi, dati personali o file del resto di tornil.
 con `godot/strumenti/passaggio.sh [--annulla]`. Si legge prima `godot/ARCHITETTURA.md`: comandi, contratti fra le parti, standard, tetti, reparti e cartelle.
 - **RUN**: `cd godot && strumenti/prova.sh 390x844 '[…]'` (nativo, con foto), `strumenti/pubblica.sh` (web, in `godot/esporta/`).
   Serve Godot 4.8 (`strumenti/ci-godot.sh CARTELLA` lo scarica con i modelli di esportazione). Si pubblica da solo con un push su `main`.
+- **Reparti**: un thread per area, un solo integratore scrive su `main`. Proprietà in `godot/PROPRIETA.json`, difetti in `godot/DIFETTI.md`,
+  metodo nella skill `.claude/skills/ninetta-reparto`, guide Godot in `.claude/skills/godot-riferimenti`.
 - **FIX**: prima si riproduce con `prova.sh` o una prova GUT. Dopo un cambio in `materiali/` o `modelli/` si cancella
   `.godot/imported/<modello>.glb-*` e si reimporta, sennò restano i materiali vecchi.
 - **VERIFY**: `strumenti/controlla.sh`, `strumenti/unita.sh`, `node strumenti/prova-web.mjs`, foto guardate su telefono e computer.
