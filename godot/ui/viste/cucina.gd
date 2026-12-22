@@ -84,6 +84,8 @@ func _disegna() -> void:
 	add_child(Pezzi.testo(str(p.testo), &"Sottotitolo"))
 	if _passo == ParteRicetta.passo_con_uova(_ricetta):
 		add_child(ParteRicetta.riquadro_avviso(ParteRicetta.avviso_uova(_ricetta)))
+	if _passo == 0 and ParteRicetta.avviso_sicurezza(_ricetta) != "":
+		add_child(ParteRicetta.riquadro_avviso(ParteRicetta.avviso_sicurezza(_ricetta), "Attenzione"))
 	_aiuti(p)  # prima della nota: sul telefono col foglio a metà i tasti devono vedersi senza scorrere
 	if str(p.get("nota", "")) != "":
 		add_child(Pezzi.testo(str(p.nota), &"Mano"))
@@ -95,7 +97,7 @@ func _disegna() -> void:
 	var dato := p.duplicate()
 	dato["stazione"] = str(p.get("luogo", ""))
 	Eventi.passo_ricetta.emit(_slug, _passo, dato)
-	Suoni.continuo(&"friggere", 0.35 if str(p.get("azione", "")) == "fry" else 0.0)
+	_frigge(p)
 	if _passo > 0 and str(p.get("nota", "")) != "":
 		ViaRicette.nonna_dice(str(p.nota), {"stato": &"Spiegazione", "perche": "passo %d" % (_passo + 1)})
 	Ponte.annuncia("Passo %d di %d. %s" % [_passo + 1, passi.size(), p.testo])
@@ -153,9 +155,16 @@ func _tocco_mani() -> void:
 	_mani.call(&"comincia", _ricetta.passi[_passo], _mani_finito)
 
 
+## L'olio si sente per tutto il passo della frittura, anche dopo il gesto con le mani (che finendo lo spegne)
+func _frigge(p: Dictionary) -> void:
+	Suoni.continuo(&"friggere", 0.35 if str(p.get("azione", "")) == "fry" else 0.0)
+
+
 ## Gesto compiuto o lasciato: si torna al passo com'era
 func _mani_finito() -> void:
 	_mani = null
+	if is_inside_tree() and _passo < (_ricetta.get("passi", []) as Array).size():
+		_frigge.call_deferred(_ricetta.passi[_passo])
 	if is_instance_valid(_mani_tasto):
 		_mani_tasto.text = "Lo faccio io"
 

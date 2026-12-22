@@ -15,7 +15,7 @@
 | `apps/nonna-ninetta/index.html` | pagina piccola che porta a `godot/` (con due collegamenti se lo script non parte) |
 | `apps/nonna-ninetta/vai.js` (nuovo) | `location.replace("godot/" + search + hash)`: segnalibri `#ricetta/<slug>`, `#quaderno`… e `?qualita=` arrivano al gioco |
 | `apps/nonna-ninetta/prima.html` (nuovo) | il vecchio `index.html`, identico: il gioco three.js resta apribile da lì |
-| `godot/web/index.html` | sparisce «Gioco di prima» dalla schermata d'attesa |
+| `godot/web/index.html`, `godot/ui/viste/impostazioni.gd` | «Gioco di prima» (attesa, avviso di guasto, impostazioni) porta a `../prima.html` |
 
 Il gioco Godot **resta nella cartella `godot/`**: così `Rete.gioco()` (un livello sopra la pagina), `leggi.html`
 (`../ricettario.php`), i percorsi da `/p/<token>/`, il manifest e il passo FTP di `pubblica.yml` non cambiano.
@@ -31,7 +31,7 @@ anche a Godot. Da rivedere a mano solo il nodo della mappa (dispositivi e comand
 ## Passi
 
 1. `godot/strumenti/passaggio.sh`
-2. `git diff --stat` (tre file in `apps/nonna-ninetta/`, uno in `godot/web/`), commit, pull request, unione.
+2. `git diff --stat` (tre file in `apps/nonna-ninetta/`, due in `godot/`), commit, pull request, unione.
 3. Dopo la pubblicazione: aprire il gioco dal Portale, un segnalibro `#ricetta/frisa`, il link pubblico.
 
 ## Tornare indietro

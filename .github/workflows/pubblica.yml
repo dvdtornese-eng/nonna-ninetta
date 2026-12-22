@@ -97,9 +97,9 @@ jobs:
 
   pubblica:
     needs: [verifica, godot]
-    # va avanti anche se la compilazione Godot è fallita
+    # serve anche la versione Godot compilata: è il gioco che si apre, e il vecchio index.html porta lì
     # solo da main: «Run workflow» da un altro ramo controlla e basta
-    if: ${{ !cancelled() && needs.verifica.result == 'success' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.verifica.result == 'success' && needs.godot.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     # la prima volta carica tutto il gioco (circa 50 MB), poi solo i file cambiati
     timeout-minutes: 45

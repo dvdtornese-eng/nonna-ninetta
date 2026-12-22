@@ -206,14 +206,16 @@ static func larghezza_di_partenza(schermo_x: float) -> float:
 	return clampf(roundf(schermo_x * 0.42), 400.0, 680.0)
 
 
-## Cambia stato: linea, ridotto, pieno
-func metti_stato(nuovo: StringName, subito: bool = false) -> void:
+## Cambia stato: linea, ridotto, pieno. «ricorda» a falso per gli stati di passaggio (il gesto con le mani): al riavvio
+## si ritrova quello scelto da chi gioca
+func metti_stato(nuovo: StringName, subito: bool = false, ricorda: bool = true) -> void:
 	if not nuovo in STATI:
 		return
 	if nuovo != stato and is_inside_tree():
 		Suoni.effetto(&"foglio")
 	stato = nuovo
-	Memoria.scrivi(CHIAVE_STATO, String(nuovo))
+	if ricorda:
+		Memoria.scrivi(CHIAVE_STATO, String(nuovo))
 	_applica(not subito)
 	maniglia.accessibility_name = {&"pieno": "Pannello a tutto schermo: tocca per ridurlo a metà", &"ridotto": "Pannello a metà: tocca per aprirlo tutto", &"linea": "Pannello chiuso: tocca per aprirlo"}[nuovo]
 

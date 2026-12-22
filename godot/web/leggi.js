@@ -76,14 +76,21 @@
     const f = String(r.verifica || "").split(". ").find(x => /(uov|tuorl|album)/i.test(x) && /crud/i.test(x));
     return f ? f.replace(/\.$/, "") + "." : "";
   };
-  const riquadroUova = t => el("div", { class: "riquadro avviso", role: "note" }, el("strong", null, "Attenzione: uova crude"), el("p", null, t));
+  const riquadroUova = (t, titolo) => el("div", { class: "riquadro avviso", role: "note" }, el("strong", null, titolo || "Attenzione: uova crude"), el("p", null, t));
+  /* mandorle amare, pesce crudo, conserve: l'avviso sta in testa ai consigli, qui va in cima alla ricetta */
+  function avvisoSicurezza(r) {
+    const frasi = String(r.consigli || "").split(". ").filter(Boolean);
+    let fino = 0;
+    frasi.forEach((f, i) => { if (/(cianuro|parassiti|rest(a|ano) crud|non rifare questo metodo|istituto superiore)/i.test(f)) fino = i + 1; });
+    return fino ? frasi.slice(0, fino).join(". ").replace(/\.$/, "") + "." : "";
+  }
   function passoUova(r, avviso) {
     if (!avviso) return -1;
-    const parole = piano(avviso).split(/[^a-z]+/).filter(p => p.length > 4 && p.indexOf("crud") !== 0);
+    const parole = piano(avviso).split(/[^a-z]+/).filter(p => p.length > 4 && p.indexOf("crud") !== 0 && !/^[dn]ell[aeo]$/.test(p));
     let meglio = -1, punti = 0;
     (r.passi || []).forEach((p, i) => {
-      if (!/\b(uova|uovo|tuorl|album)/i.test(p.testo)) return;
-      const n = 1 + parole.filter(x => piano(p.testo).includes(x)).length;
+      const t = String(p.testo).replace(/\b(uov[ao]|tuorl[oi]|ross[oi]) sod[aeio]/gi, "");
+      const n = (/\b(uova|uovo|tuorl|album|rossi)/i.test(t) ? 1 : 0) + parole.filter(x => piano(t).includes(x)).length;
       if (n > punti) { punti = n; meglio = i; }
     });
     return meglio;
@@ -149,13 +156,14 @@
         try {
           const risposta = await fetch(API + "?azione=preparata", { method: "POST", credentials: "same-origin",
             headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ slug: r.slug, porzioni: n }) });
-          const d = await risposta.json();
-          if (!risposta.ok || !d.ok) throw new Error(d.errore);
-          esito.textContent = "Segnata nel tuo quaderno.";
+          // con l'accesso scaduto il sito risponde con la pagina d'ingresso, non con i dati
+          const d = await risposta.json().catch(() => ({ errore: "L'accesso è scaduto: rientra nel sito e riprova." }));
+          if (risposta.ok && d.ok) { esito.textContent = "Segnata nel tuo quaderno."; return; }
+          esito.textContent = d.errore || "Non sono riuscita a salvare: riprova.";
         } catch (e) {
-          preparata.disabled = false;
-          esito.textContent = (e && e.message) || "Non sono riuscita a salvare: riprova.";
+          esito.textContent = "Senza rete non posso salvare: riprova più tardi.";
         }
+        preparata.disabled = false;
       });
     }
     const storia = [r.consigli ? el("div", { class: "riquadro" }, el("strong", null, "Consiglio della nonna"), el("p", { class: "mano" }, segnato(r.consigli))) : null,
@@ -173,6 +181,7 @@
         (r.stagioni || []).map(s => STAGIONI[s] || s).join(", "), ...(r.temperature || [])].filter(Boolean).join(" · ")),
       el("figure", null, immagine(r, false), foto ? credito(foto) : el("figcaption", null, "Disegno: di questa ricetta non c'è una foto.")),
       uova ? riquadroUova(uova) : null,
+      avvisoSicurezza(r) ? riquadroUova(avvisoSicurezza(r), "Attenzione") : null,
       el("p", null, segnato(r.descrizione)),
       el("div", { class: "azioni" }, preparata, stampa, esito),
       el("h2", null, "Ingredienti"),
@@ -197,13 +206,14 @@
 
   /* ---- indirizzo: leggi.html#slug (vale anche il vecchio #ricetta/slug del gioco) ---- */
   function mostra(sposta) {
+    if (!ricette.length) return; // ancora in arrivo, o non arrivate: resta l'avviso con «Riprova»
     let slug = location.hash.slice(1);
-    if (slug === "contenuto") return;
+    if (slug === "contenuto") { if (sposta) return; slug = ""; } // «Vai al contenuto» non cambia pagina, ma ricaricando ci si ritrova qui
     try { slug = decodeURIComponent(slug); } catch (e) { /* si tiene com'è */ }
     slug = slug.replace(/^ricetta\//, "");
     const r = ricette.find(x => x.slug === slug);
     $("elenco").hidden = !!r; $("scheda").hidden = !r;
-    $("stato").textContent = slug && !r && ricette.length ? "Questa ricetta nel ricettario non c'è: ecco le altre." : "";
+    $("stato").textContent = slug && !r ? "Questa ricetta nel ricettario non c'è: ecco le altre." : "";
     if (r) scheda(r);
     document.title = (r ? r.titolo + " · " : "") + "Le ricette di Nonna Ninetta";
     if (sposta) { scrollTo(0, 0); $(r ? "titolo-ricetta" : "titolo-elenco").focus({ preventScroll: true }); }
@@ -237,6 +247,7 @@
     }
     preparaElenco();
     mostra(false);
+    if (!ricette.length) $("stato").textContent = "Il ricettario è ancora vuoto.";
     if (avviso) $("stato").textContent = avviso;
   }
   $("casa").hidden = PUBBLICO;

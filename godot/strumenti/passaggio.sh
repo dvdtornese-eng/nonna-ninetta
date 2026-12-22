@@ -6,13 +6,15 @@ ANNULLA=0; [ "${1:-}" = "--annulla" ] && { ANNULLA=1; shift; }
 RADICE="$(cd "${1:-$(dirname "$0")/../..}" && pwd)"
 G="$RADICE/apps/nonna-ninetta"
 WEB="$RADICE/godot/web/index.html"
+IMPOSTAZIONI="$RADICE/godot/ui/viste/impostazioni.gd"
 [ -f "$G/index.html" ] && [ -f "$WEB" ] || { echo "✗ $RADICE non è il repository del gioco"; exit 1; }
 
 if [ "$ANNULLA" = 1 ]; then
   [ -f "$G/prima.html" ] || { echo "✗ non c'è $G/prima.html: il passaggio non è stato fatto"; exit 1; }
   mv "$G/prima.html" "$G/index.html"
   rm -f "$G/vai.js"
-  grep -q 'id="prima"' "$WEB" || sed -i 's|^\(\t*\)<a href="leggi.html">Versione da leggere</a>$|&\n\1<a id="prima" href="../">Gioco di prima</a>|' "$WEB"
+  sed -i 's|href="\.\./prima\.html"|href="../"|' "$WEB"
+  sed -i 's|Rete\.gioco("prima\.html")|Rete.gioco("")|' "$IMPOSTAZIONI"
   echo "✓ annullato: torna il gioco di prima"
   exit 0
 fi
@@ -41,5 +43,7 @@ HTML
 cat > "$G/vai.js" <<'JS'
 location.replace("godot/" + location.search + location.hash);
 JS
-sed -i '/<a id="prima" href="..\/">Gioco di prima<\/a>/d' "$WEB"
+# i collegamenti «Gioco di prima» (attesa, avviso di guasto, impostazioni) vanno al suo indirizzo nuovo
+sed -i 's|href="\.\./">Gioco di prima|href="../prima.html">Gioco di prima|' "$WEB"
+sed -i 's|Rete\.gioco("")|Rete.gioco("prima.html")|' "$IMPOSTAZIONI"
 echo "✓ fatto in $RADICE: controllare con git diff, poi unire e pubblicare"

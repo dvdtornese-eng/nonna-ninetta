@@ -216,7 +216,9 @@ func _vai_in_cucina(azione: StringName) -> StringName:
 		return &""
 	var nome: StringName = PUNTI[azione]
 	if nome == &"FORNO":
-		# davanti alla bocca coprirebbe tutto: si fa da parte finché la teglia è dentro
+		# lei ci va lo stesso (sennò, se era fuori, la casa resterebbe spenta), ma davanti alla bocca coprirebbe tutto:
+		# si fa da parte finché la teglia è dentro
+		Gioco.nonna.salta(&"forno")
 		if Gioco.nonna.visible:
 			Gioco.nonna.visible = false
 			_spenti.append(Gioco.nonna)
@@ -288,7 +290,7 @@ func _sguardo() -> Transform3D:
 func _abbassa_pannello() -> void:
 	if is_instance_valid(Gioco.interfaccia) and Gioco.interfaccia.get(&"pannello"):
 		_stato_pannello = Gioco.interfaccia.pannello.stato
-		Gioco.interfaccia.pannello.metti_stato(&"linea")
+		Gioco.interfaccia.pannello.metti_stato(&"linea", false, false)
 
 
 func _fai_strato() -> void:
