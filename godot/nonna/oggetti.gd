@@ -1,0 +1,201 @@
+extends RefCounted
+## Gli oggetti dei luoghi (i gruppi «og_<luogo>» del modello): stanno fermi nel mondo alla loro postazione e le clip li
+## muovono insieme alle mani. Qui anche la corda del pozzo (un tubo ritesa fra secchio, carrucola, mani e gancio) e i
+## momenti delle clip da annunciare (`Eventi.gesto`).
+
+const Luoghi := preload("res://nonna/luoghi.gd")
+
+const CORDA_PUNTI := 25
+const CORDA_LATI := 5
+## clip → [istante s, nome del gesto, oggetto che dà la posizione («mano_d» = mano destra)]
+const MOMENTI := {
+	&"Pozzo": [[2.8, &"secchio_giu", "og_secchio"], [5.6, &"tonfo", "og_secchio"], [6.6, &"secchio_su", "og_secchio"],
+		[13.0, &"versa_acqua", "og_getto"], [15.4, &"versa_fine", "og_getto"]],
+	&"Orto": [[2.3, &"zappa", "og_cicoria_terra"], [6.3, &"cesto", "og_cicoria"]],
+	&"Focolare": [[2.6, &"mescola", "og_mestolo"], [3.9, &"mescola", "og_mestolo"], [5.2, &"mescola", "og_mestolo"],
+		[6.5, &"mescola", "og_mestolo"], [7.5, &"vapore", "og_brodo"], [9.2, &"soffia", "og_mestolo"]],
+	&"Tavola": [[2.1, &"impasta", "og_pasta"], [4.6, &"impasta", "og_pasta"], [7.1, &"impasta", "og_pasta"],
+		[10.25, &"farina", "mano_d"], [10.5, &"farina", "mano_d"], [10.75, &"farina", "mano_d"]],
+	&"Sala": [[2.3, &"bicchiere", "og_bicchiere"], [9.2, &"piatto", "og_piatto"]],
+	&"Forno": [[2.45, &"forno_apre", "og_chiusino"], [3.4, &"vapore", "og_pagnotta"], [9.25, &"forno_chiude", "og_chiusino"]],
+	&"Taglia": [[2.8, &"taglio", "og_coltello_cucina"], [3.8, &"taglio", "og_coltello_cucina"],
+		[4.8, &"taglio", "og_coltello_cucina"], [5.8, &"taglio", "og_coltello_cucina"]],
+	&"Cantina": [[3.75, &"versa_vino", "og_getto_vino"], [7.0, &"versa_fine", "og_getto_vino"]],
+}
+
+var gruppi: Dictionary = {}  ## luogo → Node3D
+var _nodi: Dictionary = {}  ## nome → Node3D
+var _corda: MeshInstance3D
+var _dati_corda: Dictionary = {}
+var _firma := Vector3.INF
+var _voce: Dictionary = {}
+var _prima := 0.0
+
+
+func prepara(modello: Node3D, scala: float) -> void:
+	for figlio in modello.get_children():
+		if not figlio.name.begins_with("og_"):
+			continue
+		var luogo := StringName(String(figlio.name).substr(3))
+		var g := figlio as Node3D
+		if not Luoghi.stazioni().has(luogo):
+			continue
+		g.top_level = true
+		var st: Dictionary = Luoghi.stazioni()[luogo]
+		var n: Dictionary = Luoghi.nodi()[luogo]
+		g.global_transform = Transform3D(Basis(Vector3.UP, st.faccia).scaled(Vector3.ONE * scala), n.p)
+		gruppi[luogo] = g
+	for n in modello.find_children("og_*", "Node3D", true, false):
+		_nodi[String(n.name)] = n
+	for n: Node3D in _nodi.values():
+		if n is MeshInstance3D:
+			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Preferenze.leggera() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_monta_corda()
+
+
+## dati scritti dalle scene di Blender per il luogo (libera, testa, mira…)
+func dato(luogo: StringName, nome: String, altrimenti: Variant) -> Variant:
+	var g: Node3D = gruppi.get(luogo)
+	return g.get_meta(nome) if g and g.has_meta(nome) else altrimenti
+
+
+## un punto del gruppo di un luogo, nel mondo
+func nel_mondo(luogo: StringName, punto: Vector3) -> Vector3:
+	var g: Node3D = gruppi.get(luogo)
+	return g.global_transform * punto if g else punto
+
+
+func nodo(nome: String) -> Node3D:
+	return _nodi.get(nome)
+
+
+## si vedono solo dalla parte della porta dove si sta
+func mostra(dentro: bool) -> void:
+	for k: StringName in gruppi:
+		(gruppi[k] as Node3D).visible = Luoghi.stazioni()[k].dentro == dentro
+
+
+func _monta_corda() -> void:
+	var g: Node3D = gruppi.get(&"pozzo")
+	if not g or not g.has_meta("corda"):
+		return
+	for n: String in ["og_corda_s", "og_corda_a", "og_corda_b", "og_corda_v"]:
+		if not _nodi.has(n):
+			return
+	_dati_corda = g.get_meta("corda")
+	_corda = MeshInstance3D.new()
+	_corda.mesh = ArrayMesh.new()
+	var matassa: MeshInstance3D = _nodi.get("og_matassa")
+	var m: Material = matassa.mesh.surface_get_material(0) if matassa else null
+	if m is BaseMaterial3D:
+		m = m.duplicate()
+		(m as BaseMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
+	_corda.material_override = m
+	g.add_child(_corda)
+
+
+func _v(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
+
+
+func ritendi_corda() -> void:
+	if not _corda or not _corda.is_visible_in_tree():
+		return
+	var g: Node3D = gruppi[&"pozzo"]
+	var inv := g.global_transform.affine_inverse()
+	var S: Vector3 = inv * (_nodi["og_corda_s"] as Node3D).global_position
+	var A: Vector3 = inv * (_nodi["og_corda_a"] as Node3D).global_position
+	var B: Vector3 = inv * (_nodi["og_corda_b"] as Node3D).global_position
+	var Vv: Vector3 = inv * (_nodi["og_corda_v"] as Node3D).global_position
+	var firma := S + A * 3.0 + B * 7.0 + Vv * 11.0
+	if firma.distance_to(_firma) < 0.0005:
+		return  # ferma: non si rifà
+	_firma = firma
+	var c := _v(_dati_corda.ruota)
+	var r: float = _dati_corda.raggio
+	# dove la corda tocca la ruota (piano x-y): dal secchio a sinistra, dalle mani a destra, e l'arco sopra
+	var tocca := func(p: Vector3, segno: float) -> float:
+		return atan2(p.y - c.y, p.x - c.x) + segno * acos(minf(1.0, r / Vector2(p.x - c.x, p.y - c.y).length()))
+	var f1: float = tocca.call(S, -1.0)
+	var f2: float = tocca.call(A, 1.0)
+	while f1 < f2:
+		f1 += TAU
+	while f1 - f2 > TAU:
+		f1 -= TAU
+	var P := PackedVector3Array()
+	P.append(S)
+	for i in 9:
+		var f := f1 + (f2 - f1) * i / 8.0
+		P.append(Vector3(c.x + r * cos(f), c.y + r * sin(f), c.z))
+	P.append(A)
+	P.append(B)
+	var curva := func(a: Vector3, m: Vector3, b: Vector3, n: int) -> void:
+		for i in range(1, n + 1):
+			var u := float(i) / n
+			P.append(a * (1.0 - u) * (1.0 - u) + m * 2.0 * u * (1.0 - u) + b * u * u)
+	curva.call(B, Vv, _v(_dati_corda.gancio), 6)
+	var coda: Array = _dati_corda.coda
+	P.append(_v(coda[0]))
+	curva.call(P[P.size() - 1], _v(coda[1]), _v(coda[2]), 6)
+	_tubo(P, _dati_corda.spessore)
+
+
+func _tubo(P: PackedVector3Array, raggio: float) -> void:
+	var N := mini(P.size(), CORDA_PUNTI)
+	var vert := PackedVector3Array()
+	var norm := PackedVector3Array()
+	var idx := PackedInt32Array()
+	vert.resize(N * CORDA_LATI)
+	norm.resize(N * CORDA_LATI)
+	var n := Vector3.BACK
+	var t := Vector3.UP
+	for i in N:
+		var d := P[mini(i + 1, N - 1)] - P[maxi(i - 1, 0)]
+		if d.length_squared() > 1e-10:
+			t = d.normalized()
+		n -= t * n.dot(t)
+		if n.length_squared() < 1e-6:
+			n = Vector3(t.y, -t.x, 0)
+		n = n.normalized()
+		var b := t.cross(n)
+		for j in CORDA_LATI:
+			var f := TAU * j / CORDA_LATI
+			var dir := n * cos(f) + b * sin(f)
+			norm[i * CORDA_LATI + j] = dir
+			vert[i * CORDA_LATI + j] = P[i] + dir * raggio
+	for i in N - 1:
+		for k in CORDA_LATI:
+			var a := i * CORDA_LATI + k
+			var b := i * CORDA_LATI + (k + 1) % CORDA_LATI
+			idx.append_array([a, b, b + CORDA_LATI, a, b + CORDA_LATI, a + CORDA_LATI])
+	var dati := []
+	dati.resize(Mesh.ARRAY_MAX)
+	dati[Mesh.ARRAY_VERTEX] = vert
+	dati[Mesh.ARRAY_NORMAL] = norm
+	dati[Mesh.ARRAY_INDEX] = idx
+	var am := _corda.mesh as ArrayMesh
+	am.clear_surfaces()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dati)
+
+
+## Annuncia i momenti attraversati dalla clip in primo piano; mano = la mano destra nel mondo
+func annuncia(voce: Dictionary, mano: Vector3) -> void:
+	if voce.is_empty():
+		return
+	if not is_same(voce, _voce):
+		_voce = voce
+		_prima = -0.001
+	var t: float = voce.t
+	var da := _prima
+	_prima = t
+	if not MOMENTI.has(voce.nome) or voce.quota < 0.5:
+		return
+	for m: Array in MOMENTI[voce.nome]:
+		var quando: float = m[0]
+		var passato := (quando > da and quando <= t) if t >= da else (quando > da or quando <= t)
+		if passato:
+			var dove := mano
+			var n: Node3D = _nodi.get(m[2])
+			if n:
+				dove = n.global_position
+			Eventi.gesto.emit(m[1], dove)
