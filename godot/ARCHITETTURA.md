@@ -19,25 +19,22 @@ Godot **4.8**, GDScript tipizzato, renderer **Compatibility** (WebGL2), web **se
 Correggere: riprodurre con `prova.sh` o una prova GUT, correggere la causa, rilanciare la prova che la copre. Niente prove spente.
 Verificare: `controlla.sh` + `unita.sh` + foto guardate davvero (telefono 390×844, computer 1280×800) + `misure` nei tetti (§4).
 
-## 2. Cartelle e proprietari
+## 2. Aree, cartelle e proprietari
 
-Ognuno scrive **solo** nelle sue cartelle. Ciò che serve in una cartella altrui o in `nucleo/` si chiede nel resoconto finale («Serve da…»);
-le firme pubbliche elencate in §3 non si cambiano, si possono solo aggiungere funzioni.
+Un thread per area; **un solo integratore** (thread «Porta il gioco su Godot») unisce, pubblica e cambia struttura e contratti.
+Chi scrive dove è in [`PROPRIETA.json`](PROPRIETA.json) (controllo: `node godot/strumenti/proprieta.mjs`, già dentro `controlla.sh`).
+Ciò che serve in un file altrui si chiede all'integratore; le firme pubbliche di §3 non si cambiano, si possono solo aggiungere funzioni.
 
-| Reparto | Cartelle | Scena |
+| Area | Cartelle | Reparti di §5 |
 |---|---|---|
-| **direzione** (sessione principale) | `nucleo/ gioco.tscn project.godot ARCHITETTURA.md` | `gioco.tscn` |
-| **cielo** | `mondo/cielo/ mondo/mare/` | `cielo.tscn`, `mare.tscn` |
-| **terra** | `mondo/terra/ materiali/{masseria-edifici,muri,pozzo,terreno}*/` | `terra.tscn` |
-| **verde** | `mondo/verde/ materiali/vegetazione*/` | `verde.tscn` |
-| **casa** | `casa/ materiali/interni*/` | `casa.tscn` |
-| **nonna** | `nonna/ camera/ materiali/nonna-ninetta/` | `nonna.tscn`, `camera.tscn` |
-| **vita** | `animali/ effetti/ materiali/{animali}/` | `animali.tscn`, `effetti.tscn` |
-| **interfaccia** | `ui/` (tranne le viste del ricettario) | `interfaccia.tscn`, `ui/viste/{casa,mappa,impostazioni}.tscn` |
-| **ricettario** | `dati/ ui/viste/{archivio,ricetta,cucina,fine,quaderno,proponi}*  ui/chat/` | le viste |
-| **suono** | `audio/ voci/` | autoload `Suoni` |
-| **web** | `web/ strumenti/ prove/ export_presets.cfg ../.github/workflows/` | — |
-| **cucina** (secondo turno) | `cucina/` + clip nuove | `cucina.tscn` |
+| **integratore** | `nucleo/ gioco.tscn project.godot pacchi.cfg web/ addons/ strumenti/{motore,pubblica.sh,pacchi.mjs…} ../.github ../.claude ../apps` | web |
+| **mondo e casa** | `mondo/ casa/` e i loro `materiali/`, `modelli/` | cielo, terra, verde, casa |
+| **personaggi e animali** | `nonna/ animali/` e i loro `materiali/`, `modelli/` | nonna, vita (animali) |
+| **cucina e interfaccia** | `cucina/ ui/ camera/ dati/ web/leggi*` | interfaccia, ricettario, cucina |
+| **effetti, audio e voci** | `effetti/ audio/ voci/` | vita (effetti), suono |
+| **prove sui dispositivi** | `strumenti/` (il resto) `prove/` | web (prove) |
+
+`prove/unita/`, `docs/` e i file dei crediti sono di tutti. Difetti assegnati: [`DIFETTI.md`](DIFETTI.md).
 
 I materiali: `strumenti/importa_modello.gd` li crea da `modelli/<nome>.json`; se esiste `materiali/<modello>/<materiale>.tres`
 (`ShaderMaterial` o altro) usa quello. Dopo aver aggiunto un `.tres` il modello va reimportato (cancellare la sua voce in `.godot/imported/`
@@ -68,7 +65,7 @@ o toccare il `.glb`). `materiali/comuni/` vale per tutti i modelli.
 ## 4. Standard di qualità (vale per tutti)
 
 **Riferimento artistico**: Salento, calce bianca che scalda al tramonto, ombre azzurre, terra rossa, ulivi d'argento, mare turchese; casa di tufo e
-volte a stella, fuoco vero. Realismo caldo, mai cartone, mai plastica. Le foto del gioco three.js sono in `/home/claude/rif/foto-vecchie/`: il risultato
+volte a stella, fuoco vero. Realismo caldo, mai cartone, mai plastica. Le foto del gioco three.js sono in `/mnt/project-files/riferimenti-threejs/`: il risultato
 qui dev'essere **almeno** pari e poi migliore. Un difetto visibile a occhio si corregge prima di consegnare.
 
 - **Immagine**: tonemap e correzione colore stabili in tutte le ore; niente bianchi bruciati sulla calce, niente neri chiusi; ombre morbide e stabili (niente
@@ -91,8 +88,8 @@ qui dev'essere **almeno** pari e poi migliore. Un difetto visibile a occhio si c
 
 ## 5. Reparti: che cosa consegna ognuno
 
-Riferimenti da leggere: sezioni di `../apps/nonna-ninetta/mondo.js` indicate (righe), le guide in `/home/claude/rif/godotprompter/skills/<nome>/SKILL.md`,
-`/home/claude/ECC/skills/godot-patterns/SKILL.md` e `godot-testing/SKILL.md`; la documentazione è in `/home/claude/rif/godot-docs/`.
+Riferimenti: sezioni di `../apps/nonna-ninetta/mondo.js` indicate (righe) e le guide della skill `.claude/skills/godot-riferimenti`
+(si legge solo il file che serve).
 
 1. **cielo** — cielo a shader con sole, luna, stelle, Via Lattea, nuvole che si muovono e si colorano; sole/luna direzionali con ombre stabili; `WorldEnvironment`
    (tonemap, nebbia, glow leggero, correzione colore per ora); pioggia vista nel cielo e umidità; stagioni; lucine di festa; lanterna. Mare con onde, profondità,
@@ -118,7 +115,8 @@ Riferimenti da leggere: sezioni di `../apps/nonna-ninetta/mondo.js` indicate (ri
 
 ## 6. Metodo
 
-- Un reparto = un ramo `reparto/<nome>` e una cartella di lavoro `/home/claude/reparti/<nome>` (git worktree). Commit piccoli, in locale; **mai** `git push`.
-- Ogni reparto tiene un `LEGGIMI.md` corto nella sua cartella principale: come è fatto, numeri scelti, come si prova, che cosa manca. Le correzioni future tornano a quel reparto.
-- La direzione unisce, prova tutto insieme, assegna le correzioni al reparto giusto; poi una revisione indipendente e il confronto col gioco three.js.
-- Macchina: 4 processori senza scheda grafica, condivisi. `prova.sh` fa la fila da sé (tre finestre insieme); una foto alla volta, finestre piccole, `--senza=` per ciò che non serve.
+- Ogni area parte da `origin/main` aggiornato, lavora sul proprio ramo e spinge solo quello. Su `main` scrive solo l'integratore.
+- Consegna piccola e frequente: ramo, commit, cosa è verificato, cosa no, cosa serve da altri (skill `.claude/skills/ninetta-reparto`).
+- L'integratore controlla l'area (`proprieta.mjs --ramo … --area …`), il profilo del motore, `controlla.sh`, `unita.sh`, il giro sul web,
+  poi unisce e pubblica. Revisione da un agente diverso da chi ha scritto (`.claude/agents/ninetta-revisore.md`).
+- Ogni cartella principale ha un `LEGGIMI.md` corto: come è fatta, numeri scelti, come si prova, che cosa manca.
