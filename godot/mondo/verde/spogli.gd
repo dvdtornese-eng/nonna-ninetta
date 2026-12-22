@@ -1,5 +1,5 @@
 extends RefCounted
-## Il verde d'inverno, senza immagini in più: le viti ad alberello pugliese (ceppo corto, quattro braccia potate)
+## Il verde d'inverno, senza immagini in più: le viti ad alberello pugliese (ceppo corto, tre braccia potate)
 ## e la chioma di rametti nudi di fico, mandorlo e melograno (le stesse carte delle foglie, con un altro disegno).
 
 const G := preload("res://mondo/verde/geometrie.gd")
@@ -21,15 +21,15 @@ static func _alberello(seme: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var collo := Vector3(r.randf_range(-0.03, 0.03), 0.22, r.randf_range(-0.03, 0.03))
-	_tratto(st, Vector3(0, -0.06, 0), collo, 0.065, 0.048, 5)
-	for k in 4:
-		var a := k * TAU / 4.0 + r.randf_range(-0.4, 0.4)
+	_tratto(st, Vector3(0, -0.06, 0), collo, 0.065, 0.048, 4)
+	for k in 3:
+		var a := k * TAU / 3.0 + r.randf_range(-0.4, 0.4)
 		var fuori := Vector3(cos(a), 0, sin(a))
 		var gomito := collo + fuori * r.randf_range(0.09, 0.15) + Vector3(0, r.randf_range(0.06, 0.12), 0)
 		var testa := gomito + fuori * r.randf_range(0.02, 0.07) + Vector3(0, r.randf_range(0.1, 0.17), 0)
 		_tratto(st, collo, gomito, 0.036, 0.028, 3)
 		_tratto(st, gomito, testa, 0.028, 0.022, 3)
-		for j in 2: # gli speroni lasciati dalla potatura
+		for j in 1: # lo sperone lasciato dalla potatura
 			var verso := Vector3(r.randf_range(-0.07, 0.07), r.randf_range(0.07, 0.15), r.randf_range(-0.07, 0.07))
 			_tratto(st, testa, testa + verso, 0.015, 0.006, 3)
 	st.index()
