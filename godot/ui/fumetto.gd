@@ -143,6 +143,7 @@ func metti_dentro(si: bool, posto: Control, scena: Control) -> void:
 	_dentro = si
 	reparent(posto if si else scena, false)
 	_coda.visible = not si
+	_nome.visible = not si  # nel foglio lo spazio è prezioso: parla già da sola
 	if not si:
 		size_flags_horizontal = Control.SIZE_FILL
 	if visible:

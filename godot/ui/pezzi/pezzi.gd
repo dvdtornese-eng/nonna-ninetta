@@ -27,6 +27,8 @@ static func bottone(contenuto: String, azione: Callable, variante: StringName = 
 	b.custom_minimum_size = Vector2(BERSAGLIO, BERSAGLIO)
 	b.focus_mode = Control.FOCUS_ALL
 	b.mouse_filter = Control.MOUSE_FILTER_PASS  # il dito che parte da un tasto può ancora far scorrere la lista
+	if variante == &"Link":
+		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN  # un collegamento è largo quanto le sue parole
 	if icona != &"":
 		b.icon = Pezzi.icona(icona)
 		b.expand_icon = false

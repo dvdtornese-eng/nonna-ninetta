@@ -357,3 +357,12 @@ func test_esc_chiude_il_pannello() -> void:
 	assert_eq(_ui.pannello.stato, &"linea")
 	assert_false(_ui.pannello.visible)
 	assert_eq(_ui.libero().size, Vector2(1280, 800))
+
+
+## Col tasto «Chiedi alla nonna» in vista (quando c'è la chat) le schede a 320 punti restano intere
+func test_a_320_le_schede_restano_intere_anche_col_tasto_della_chat() -> void:
+	await _apri_a(Vector2i(320, 640))
+	_ui.pannello._chiedi.visible = true
+	_ui.pannello.testata.visible = true
+	await wait_process_frames(4)
+	_controlla("con la chat")

@@ -67,6 +67,12 @@ func _ready() -> void:
 	testata = PanelHeader.new()
 	testata.indietro.connect(func() -> void: indietro_chiesto.emit())
 	_colonna.add_child(testata)
+	# «Chiedi alla nonna» sta nella riga del titolo: fra le schede, a 320 punti, non ci starebbe
+	_chiedi = Pezzi.bottone_icona(&"chat", "Chiedi alla nonna", _apri_chat, &"Velato")
+	_chiedi.custom_minimum_size = Vector2(44, 44)
+	_chiedi.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_chiedi.visible = false
+	testata.add_child(_chiedi)
 	scorri = Scorri.new()
 	scorri.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_colonna.add_child(scorri)
@@ -116,10 +122,6 @@ func _crea_schede() -> void:
 		b.clip_text = true
 		dentro.add_child(b)
 		_schede[v] = b
-	_chiedi = Pezzi.bottone_icona(&"chat", "Chiedi alla nonna", _apri_chat, &"Velato")
-	_chiedi.custom_minimum_size = Vector2(48, 48)
-	_chiedi.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	riga.add_child(_chiedi)
 
 
 ## Accende la scheda della vista aperta (ricetta, cucina e fine stanno sotto Ricette; proponi e mappa sotto Casa)
@@ -138,7 +140,11 @@ func scheda(vista: StringName) -> Button:
 func metti_titolo(testo: String, con_indietro: bool) -> void:
 	testata.metti(testo, con_indietro)
 	if stato != &"linea" or largo():
-		testata.visible = con_indietro or not Misure.corto(_schermo)
+		testata.visible = _serve_testata()
+
+
+func _serve_testata() -> bool:
+	return testata.tasto.visible or _chiedi.visible or not Misure.corto(_schermo)
 
 
 func largo() -> bool:
@@ -200,7 +206,6 @@ func _applica(anima: bool) -> void:
 	maniglia.visible = not colonna
 	_cima.visible = not colonna
 	var corpo := colonna or not chiuso
-	testata.visible = corpo and (testata.tasto.visible or not Misure.corto(_schermo))
 	scorri.visible = corpo
 	if chat:
 		# nel telefono si scrive solo a foglio pieno; girato, dietro il tasto «Chiedi»
@@ -212,6 +217,7 @@ func _applica(anima: bool) -> void:
 	_margini.add_theme_constant_override(&"margin_right", int(lati + (0.0 if colonna else _sicuri.z)))
 	_margini.add_theme_constant_override(&"margin_top", 10 if colonna else 2)
 	_margini.add_theme_constant_override(&"margin_bottom", int(10.0 if colonna else 8.0 + _sicuri.w))
+	testata.visible = corpo and _serve_testata()
 	_nomi_schede()
 	if _tween:
 		_tween.kill()
@@ -253,7 +259,7 @@ func _fine_misura() -> void:
 ## Nel pannello stretto «Impostazioni» non ci sta: diventa «Opzioni»
 func _nomi_schede() -> void:
 	var largo_pannello := (clampf(larghezza, 320.0, _schermo.x * 0.65) if largo() else _schermo.x) - 40.0
-	var per_scheda := (largo_pannello - (54.0 if _chiedi.visible else 0.0)) / 4.0
+	var per_scheda := largo_pannello / 4.0
 	(_schede[&"impostazioni"] as Button).text = "Impostazioni" if per_scheda >= 84.0 else "Opzioni"
 
 
