@@ -7,6 +7,9 @@
 - Continui, un disegno ciascuno: fumo dei camini col vento, vapore della pentola e del forno, pioggia, schizzi a terra,
   gocce dai cornicioni, polvere al sole, foglie d'autunno.
 - `leggera`: quantità ridotte. `calmo`: tutto fermo e spento.
+- `lanterne.gd`: lanterna a olio al pozzo (con l'unica luce vera, senza ombre, raggio 6 m) e accanto alla porta
+  (solo vetro e fiamma: la luce lì è quella di `mondo/cielo/luci_festa.gd`). Si accendono con `Ambiente.lampade_k`;
+  tremolio lieve, fermo con `calmo`. Tre disegni in tutto (ferro, vetro, fiamma).
 - `tessiture/atlante.png` si rifà con `strumenti/tessiture.py`.
 - Brace, pentola e forno si leggono dalla casa (`Casa.attiva.punto`). Scritti a mano in `effetti.gd`: comignoli, bordi
   dei cornicioni, chiome: se le case o gli alberi cambiano vanno aggiornati.
