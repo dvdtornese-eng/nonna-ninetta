@@ -10,6 +10,9 @@ void vertex() {
 		vec3 dx = INV_VIEW_MATRIX[0].xyz, dy = INV_VIEW_MATRIX[1].xyz;
 		float s = length(MODEL_MATRIX[0].xyz);
 		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(centro + (dx * VERTEX.x + dy * VERTEX.y) * s, 1.0);
+	} else {
+		// scrivendo POSITION in un ramo, Godot non fa più da sé la proiezione: va scritta anche qui
+		POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	}
 }
 void fragment() {
