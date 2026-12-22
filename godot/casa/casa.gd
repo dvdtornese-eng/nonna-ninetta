@@ -27,6 +27,7 @@ var _fuoco: FuocoCasa
 var _aria: AriaCasa
 var _lampade: LampadeCasa
 var _lucine: LucineCasa
+var _dettagli: DettagliCasa
 var _punti: Dictionary = {}  ## nome -> Transform3D locale
 var _visibili: Array[StringName] = [StanzeCasa.CUCINA]
 var _taglio_k := 0.0
@@ -57,6 +58,11 @@ func _ready() -> void:
 	_leggi_punti()
 	_sistema_arredi()
 	_modello.unisci_arredi()
+	_dettagli = DettagliCasa.new()
+	_dettagli.costruisci(_modello.radice)
+	_modello.arredi.append_array(_dettagli.pezzi)
+	_modello.materiali.append_array([_dettagli.opaco, _dettagli.lucido])
+	add_child(_dettagli)
 	_luci = LuciCasa.new(ambiente)
 	add_child(_luci)
 	var brace := _punto_locale("brace_cima", Vector3(0.09, 0.5, -2.25))
@@ -290,6 +296,8 @@ func _process(delta: float) -> void:
 	_luci.viso_su(n if _dentro and n != null and is_instance_valid(n) else null)
 	_aria.aggiorna(_luci.giorno_col, _luci.giorno_forza, _visibili)
 	_lampade.aggiorna(t, _fuoco.tremolio)
+	if _dettagli.visible:
+		_dettagli.aggiorna(t, calmo)
 	_aggiorna_materiali(cam, bersaglio, delta, k_fuoco)
 
 
@@ -319,6 +327,7 @@ func _aggiorna_stanze(cam: Camera3D, bersaglio: Vector3) -> void:
 	for stanza: StringName in _lampade.per_stanza:
 		(_lampade.per_stanza[stanza] as Node3D).visible = viste.has(stanza)
 	_fuoco.visible = viste.has(StanzeCasa.CUCINA)
+	_dettagli.visible = viste.has(StanzeCasa.SALA)  # solo orologio e lampada: le maglie ferme stanno fra gli arredi
 	_lucine.visible = viste.has(StanzeCasa.SALA) and LucineCasa.di_festa(Ambiente.festa)
 
 

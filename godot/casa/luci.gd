@@ -52,11 +52,16 @@ func viso_su(nonna: Node3D) -> void:
 	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.55
 
 
+## Quanta luce del cielo passa: tutta col sereno, meno con le nuvole, ancora meno con la pioggia
+static func limpido(tempo: StringName) -> float:
+	return 0.45 if tempo == &"pioggia" else (0.7 if tempo == &"nuvoloso" else 1.0)
+
+
 ## `tremolio` è la fiamma (circa 0,8…1,15), `intensita` quanto è acceso il focolare (0…1)
 func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) -> void:
 	var g := Ambiente.giorno_k
 	var cr := Ambiente.crepuscolo_k
-	var coperto := 0.45 if Ambiente.tempo == &"pioggia" else (0.7 if Ambiente.tempo == &"nuvole" else 1.0)
+	var coperto := limpido(Ambiente.tempo)
 	var lk := Ambiente.lampade_k
 	# fuori: azzurro profondo di notte, oro al tramonto, bianco caldo di giorno
 	# di giorno dalle aperture entra il cielo, azzurro: fa contrasto col fuoco e la lampada
@@ -73,7 +78,7 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 		var l: OmniLight3D = lampade[stanza]
 		l.visible = visibili.has(stanza)
 		var base := 0.3 - 0.15 * g + lk * 1.0 + (1.0 - coperto) * 0.3
-		l.light_energy = base * (0.96 + 0.04 * tremolio) * (1.15 if stanza == StanzeCasa.CANTINA else 1.0)
+		l.light_energy = base * (0.96 + 0.04 * tremolio) * (1.5 if stanza == StanzeCasa.CANTINA else 1.0)
 	for stanza: StringName in finestre:
 		var l: OmniLight3D = finestre[stanza]
 		l.visible = visibili.has(stanza)
