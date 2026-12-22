@@ -50,12 +50,17 @@ func entra() -> void:
 	v.collo_gira = 0.0
 	v.testa_gira = 0.0
 	v.coda_alza = 0.0
+	v.beccheggio = 0.0
+	v.allunga = 0.0
 	match stato:
 		&"bruca":
-			v.collo = 1.75
-			v.testa = -0.72
+			# il muso deve arrivare all'erba (misurato: a 3-4 cm da terra): gambe davanti appena piegate, spalle giù, collo disteso
+			v.collo = 2.7
+			v.testa = -1.3
 			v.bruca = 1.0
-			v.abbassa = 0.035
+			v.abbassa = 0.07
+			v.beccheggio = -0.22
+			v.allunga = 0.68
 		&"cammina":
 			vai(recinto.a_caso(piano(), 3.5, 0.8), 0.45)
 		&"guarda":
