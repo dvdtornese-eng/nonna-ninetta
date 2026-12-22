@@ -107,14 +107,17 @@ static func _tempo_e_stagione(d: Dictionary) -> void:
 		d.nube_luce = (d.nube_luce as Color).darkened(0.1 * di_giorno)
 		d.nube_ombra = (d.nube_ombra as Color).darkened(0.24 * di_giorno)
 	# d'inverno il maltempo lascia passare qualche squarcio: più luce e un orizzonte chiaro e caldo, non una coperta grigia
-	d.energia *= 1.0 - (0.58 if inverno else 0.68) * velo
+	var smorza := 0.68
+	if inverno:
+		smorza = 0.58 if tempo == &"pioggia" else 0.5
+	d.energia *= 1.0 - smorza * velo
 	if inverno:
 		var lama := velo * sole_alto
 		d.orizzonte_sole = (d.orizzonte_sole as Color).lerp(Color("f2dcb8"), 0.4 * lama)
 		d.luce = (d.luce as Color).lerp(Color("ffe6c0"), 0.6 * lama)
-	d.ambiente *= 1.0 + 0.35 * velo
+	d.ambiente *= 1.0 + 0.4 * velo
 	# piove, ma è giorno: si apre un poco il diaframma, sennò l'arrivo sembra sera
-	d.esposizione *= 1.0 + 0.12 * velo * sole_alto
+	d.esposizione *= 1.0 + 0.16 * velo * sole_alto
 
 
 ## Quanta nebbiolina c'è la mattina presto (0…1): d'inverno e d'autunno, col cielo non coperto
@@ -154,6 +157,8 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	d.amb_cielo = lerpf(0.55 - 0.25 * dorata, 0.3, buio)
 	# di giorno meno riempimento, così la calce tiene la grana; di notte di più, o fuori non si vede la nonna
 	d.amb_energia = float(d.ambiente) * lerpf(lerpf(0.6, 0.8, crepuscolo), 1.0 + 1.3 * velo, buio)
+	# nell'ora dorata il cielo è carico e rimanda meno: un poco in più, sennò la terra si spegne col sole basso
+	d.amb_energia *= 1.0 + 0.3 * crepuscolo * (1.0 - buio)
 
 	var foschia := foschia_mattina() * (1.0 - velo)
 	d.foschia = foschia

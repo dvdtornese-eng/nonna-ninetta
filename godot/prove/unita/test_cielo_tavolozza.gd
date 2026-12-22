@@ -75,15 +75,15 @@ func test_cielo_mai_nero_e_notte_piu_scura_del_giorno() -> void:
 			assert_lt(_lineare(notte.luce, notte.luce_energia), _lineare(giorno.luce, giorno.luce_energia), "%s %s: la luna è meno del sole" % [s, t])
 
 
-## Passi di un secondo di gioco (un giorno dura 480 s): colori ed energie non saltano, e la direzione della luce
+## Passi di mezzo secondo di gioco (un giorno dura 480 s): colori ed energie non saltano, e la direzione della luce
 ## cambia di colpo solo quando la luce è spenta (il passaggio fra sole e luna)
 func test_nessuno_scatto_durante_il_giorno() -> void:
 	for s: StringName in [&"inverno", &"estate"]:
 		for t in TEMPI:
 			var prima := _in(s, t, 0.0).duplicate()
 			var peggio := {"colore": 0.0, "energia": 0.0, "esposizione": 0.0}
-			for i in range(1, 481):
-				var d := _in(s, t, fposmod(i / 480.0, 1.0))
+			for i in range(1, 961):
+				var d := _in(s, t, fposmod(i / 960.0, 1.0))
 				for nome: String in ["zenit", "orizzonte", "orizzonte_sole", "nube_luce", "amb_colore"]:
 					var a: Color = prima[nome]
 					var b: Color = d[nome]
@@ -91,11 +91,11 @@ func test_nessuno_scatto_durante_il_giorno() -> void:
 				peggio.energia = maxf(peggio.energia, maxf(absf(prima.amb_energia - d.amb_energia), absf(prima.luce_energia - d.luce_energia)))
 				peggio.esposizione = maxf(peggio.esposizione, absf(prima.esposizione - d.esposizione))
 				if (prima.luce_dir as Vector3).angle_to(d.luce_dir) > 0.3:
-					assert_lt(minf(prima.luce_energia, d.luce_energia), 0.08, "%s %s ora %.3f: la luce si sposta da accesa" % [s, t, i / 480.0])
+					assert_lt(minf(prima.luce_energia, d.luce_energia), 0.08, "%s %s ora %.3f: la luce si sposta da accesa" % [s, t, i / 960.0])
 				prima = d.duplicate()
-			assert_lt(peggio.colore, 0.09, "%s %s: colore a scatti" % [s, t])
-			assert_lt(peggio.energia, 0.2, "%s %s: energia a scatti" % [s, t])
-			assert_lt(peggio.esposizione, 0.03, "%s %s: esposizione a scatti" % [s, t])
+			assert_lt(peggio.colore, 0.06, "%s %s: colore a scatti" % [s, t])
+			assert_lt(peggio.energia, 0.14, "%s %s: energia a scatti" % [s, t])
+			assert_lt(peggio.esposizione, 0.02, "%s %s: esposizione a scatti" % [s, t])
 
 
 func test_stagioni_e_tempo_si_vedono() -> void:

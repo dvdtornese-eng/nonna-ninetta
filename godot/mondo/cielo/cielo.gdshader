@@ -99,8 +99,8 @@ void sky() {
 			nc += sole_colore * (pow(verso_astro, 14.0) * 0.8 + pow(verso_astro, 3.0) * 0.1) * sole_vis * (0.35 + 0.65 * orlo) * (1.0 - velatura);
 			float m = max(dot(d, luna_dir), 0.0);
 			nc += vec3(0.25, 0.3, 0.42) * pow(m, 20.0) * notte * (1.0 - velatura) * (0.4 + orlo);
-			// col brutto tempo le nuvole basse sono più scure della coltre
-			nc *= 1.0 - pioggia * 0.28;
+			// col brutto tempo le nuvole basse sono più scure della coltre, ma sfumate in essa (nette parrebbero fumo)
+			nc = mix(nc * (1.0 - pioggia * 0.28), nubi.rgb, pioggia * 0.22);
 			// lontano le nuvole si sciolgono nel colore dell'orizzonte
 			nc = mix(c, nc, smoothstep(0.0, 0.16, d.y) * 0.8 + 0.2);
 			float a = cop * mix(0.94, 1.0, velatura);
