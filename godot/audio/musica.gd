@@ -14,6 +14,7 @@ const BRANI := {
 	"zampogna": {"nome": "Tarantella con zampogna (1917)", "autore": "Michele Lentine e Antonio Papariello", "file": "tarantella-zampogna-1917.mp3", "fasi": [&"giorno", &"tramonto"], "stagioni": ["inverno", "autunno"]},
 }
 const DISSOLVI_S := 2.0
+const RIPROVA_S := 20.0  ## se un brano non arriva
 const DISSOLVI_FASE_S := 6.0  ## fra il giorno e la notte il cambio è lento
 const RIDUZIONE := 0.8  ## la musica sta un passo indietro anche al volume pieno (come nel gioco di prima)
 
@@ -30,6 +31,8 @@ func _ready() -> void:
 	var motore: GDScript = load("res://audio/musica_web.gd" if OS.has_feature("web") else "res://audio/musica_nativa.gd")
 	_motore = motore.new()
 	_motore.finito.connect(_finito)
+	if _motore.has_signal(&"mancato"):
+		_motore.connect(&"mancato", _mancato)
 	add_child(_motore)
 	Eventi.fase_cambiata.connect(func(_a: Variant = null) -> void: fase_nuova())
 
@@ -132,6 +135,12 @@ func _suona(k: String, dissolvi: float = DISSOLVI_S) -> void:
 	else:
 		_motore.suona(Rete.gioco("musica/" + BRANI[k].file), BRANI.has(Suoni.canali.musica.modo), dissolvi, _volume)
 	Suoni.cambiati.emit()
+
+
+## Il brano non è arrivato: si riprova più tardi, magari con la rete tornata
+func _mancato() -> void:
+	corrente = ""
+	get_tree().create_timer(RIPROVA_S).timeout.connect(aggiorna.bind(false))
 
 
 func _finito() -> void:

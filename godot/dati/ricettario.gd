@@ -6,6 +6,8 @@ extends Node
 signal caricato()  ## ricette pronte o aggiornate (anche dopo un tentativo fallito: guardare `rete`)
 signal mio_cambiato()  ## preferite, salvate, preparate, scoperte
 
+const CODA := "ninetta-coda"  ## [{chi, azione, corpo}]: scritture personali che aspettano la rete o l'accesso
+const MAX_CODA := 60
 const CACHE := "ninetta-cache"  ## {quando: ms, d: risposta di «tutte»}
 const ATTESA_IA := 45.0  ## secondi: il server aspetta al massimo due modelli da 20
 
@@ -32,6 +34,8 @@ var storia_chat: Array = []  ## [{role, content}], solo le risposte dell'IA (con
 
 var http: RicettarioRete
 var _csrf := ""
+var _chi := ""  ## impronta dell'account (mai il nome) per la coda delle scritture
+var _svuotando := false
 var _mondo_visto := false  ## la schermata d'attesa è andata via: da qui gli avvisi si possono mostrare
 var _per_slug := {}
 
@@ -64,6 +68,10 @@ func carica() -> void:
 	await _carica_ricette()
 	caricando = false
 	_applica_mondo()
+	# il quaderno di questo dispositivo PRIMA di annunciare le ricette: le viste ci scrivono subito (le scoperte), e
+	# scrivendo su un quaderno ancora vuoto cancellerebbero preferite e preparate
+	if not account:
+		_mio_locale()
 	caricato.emit()
 	await _carica_mio()
 	await _inizia_ia()
@@ -173,7 +181,9 @@ func _sessione() -> void:
 		return
 	var r := await http.richiesta(Rete.sito("/api/sessione.php"))
 	if r.dati is Dictionary:
-		_csrf = str(r.dati.get("csrf", ""))
+		_csrf = str(r.dati.get("csrf", "")) if r.dati.get("utente") != null else ""
+		if _csrf != "":
+			_chi = str(r.dati.utente).sha256_text().left(16)
 
 
 func _carica_ricette() -> void:
@@ -234,23 +244,31 @@ func _applica_mondo() -> void:
 	Ambiente.imposta(stagione, Ambiente.tempo, Calendario.festa_mondo(Calendario.oggi(), festa))
 
 
-func _carica_mio() -> void:
+func _mio_locale() -> void:
 	mio = StatoPersonale.vuoto()
-	if account:
-		var r := await http.richiesta(Rete.gioco("ricettario.php?azione=mio"))
-		if _va_bene(r):
-			StatoPersonale.unisci(mio, r.dati)
-			await _migra_vecchio()
-			mio_cambiato.emit()
-			return
 	StatoPersonale.unisci(mio, StatoPersonale.locale())
+
+
+func _carica_mio() -> void:
+	if not account:
+		mio_cambiato.emit()
+		return
+	await _svuota_coda()
+	var r := await http.richiesta(Rete.gioco("ricettario.php?azione=mio"))
+	if _va_bene(r):
+		mio = StatoPersonale.vuoto()
+		StatoPersonale.unisci(mio, r.dati)
+		await _migra_vecchio()
+	else:
+		_mio_locale()
+	StatoPersonale.con_coda(mio, _coda())
 	mio_cambiato.emit()
 
 
 ## Le ricette finite nella versione 1 passano nel quaderno dell'account, una volta sola
 func _migra_vecchio() -> void:
 	var fatte := StatoPersonale.da_migrare()
-	if fatte.is_empty() or await _scrivi("importa_locale", {"fatte": fatte}) != "":
+	if fatte.is_empty() or not _va_bene(await _manda("importa_locale", {"fatte": fatte})):
 		return
 	StatoPersonale.segna_migrata()
 	var r := await http.richiesta(Rete.gioco("ricettario.php?azione=mio"))
@@ -258,15 +276,66 @@ func _migra_vecchio() -> void:
 		StatoPersonale.unisci(mio, r.dati)
 
 
-## Scrittura personale sul server; torna "" se è andata, altrimenti il messaggio da mostrare
+## Scrittura personale sul server; torna "" se è andata, altrimenti il messaggio da mostrare. Se manca la rete o
+## l'accesso è scaduto mentre si cucinava, la scrittura non si perde: resta in coda qui e parte appena si può
 func _scrivi(azione: String, corpo: Dictionary) -> String:
-	if not account or _csrf == "":
+	if not account:
 		return ""
-	var r := await http.richiesta(Rete.gioco("ricettario.php?azione=" + azione), corpo, ["X-CSRF-Token: " + _csrf])
+	var r := await _manda(azione, corpo)
 	if _va_bene(r):
+		_svuota_coda()
 		return ""
-	var e := str(r.dati.get("errore", "")) if r.dati is Dictionary else ""
-	return e if e != "" else "Non sono riuscita a salvare."
+	if _rifiutata(r):
+		var e := str(r.dati.get("errore", ""))
+		return e if e != "" else "Non sono riuscita a salvare."
+	if corpo.get("stato", "") == "vista":
+		return ""  # «vista» non merita né coda né avviso
+	var coda := _coda()
+	coda.append({"chi": _chi, "azione": azione, "corpo": corpo})
+	Memoria.scrivi(CODA, coda.slice(-MAX_CODA))
+	return "" if azione == "scoperta" else "L'ho segnato qui: lo metto nel tuo quaderno appena torna il collegamento."
+
+
+## Una scrittura, con il gettone rinnovato una volta se è scaduto
+func _manda(azione: String, corpo: Dictionary) -> Dictionary:
+	var r := {"rete": false, "codice": 0, "dati": null}
+	for giro in 2:
+		if _csrf == "" or giro > 0:
+			await _sessione()
+		if _csrf == "":
+			return r
+		r = await http.richiesta(Rete.gioco("ricettario.php?azione=" + azione), corpo, ["X-CSRF-Token: " + _csrf])
+		var scaduto: bool = r.rete and (int(r.codice) in [401, 403] or not r.dati is Dictionary)
+		if not scaduto:
+			return r
+	return r
+
+
+## Il server ha capito e ha detto di no: riprovare non serve
+static func _rifiutata(r: Dictionary) -> bool:
+	return r.rete and r.dati is Dictionary and int(r.codice) >= 400 and int(r.codice) < 500 and not int(r.codice) in [401, 403, 408, 429]
+
+
+## Le scritture in attesa di questo account (un altro account sullo stesso dispositivo non le vede)
+func _coda() -> Array:
+	var v: Variant = Memoria.leggi(CODA, [])
+	return (v as Array).filter(func(x: Variant) -> bool: return x is Dictionary and x.get("corpo") is Dictionary) if v is Array else []
+
+
+func _svuota_coda() -> void:
+	if _svuotando or _chi == "":
+		return
+	_svuotando = true
+	for voce: Dictionary in _coda():
+		if str(voce.get("chi", "")) != _chi:
+			continue
+		var r := await _manda(str(voce.azione), voce.corpo)
+		if not _va_bene(r) and not _rifiutata(r):
+			break
+		var resto := _coda()
+		resto.erase(voce)
+		Memoria.scrivi(CODA, resto)
+	_svuotando = false
 
 
 func _inizia_ia() -> void:

@@ -369,3 +369,52 @@ func test_nascondi_oggetti_del_luogo_e_opzione_ia() -> void:
 	assert_true(nonna.risposta_ia)
 	nonna.di("Prova.")
 	assert_false(nonna.risposta_ia)
+
+
+## «Lo faccio io» e subito «Avanti»: era ancora di lato e tirava dritto verso la nuova meta, attraverso tavolo e muri
+func test_dopo_le_mani_riparte_dai_sentieri() -> void:
+	var c: RefCounted = nonna._cammino
+	for meta: StringName in [&"orto", &"sala", &"forno"]:
+		nonna.salta(&"tavola", &"knead")
+		nonna.guarda_mani(nonna.position + Vector3(0, 0.95, -0.45))
+		for i in 300:
+			nonna.passo_mondo(DT)
+		assert_false(is_nan(c.faccia_fine), "si è fatta da parte")
+		nonna.lascia_mani()
+		nonna.vai_a(meta, &"")
+		var passati: Array[StringName] = []
+		for i in 60 * 40:
+			nonna.passo_mondo(DT)
+			if passati.is_empty() or passati.back() != c.nodo:
+				passati.append(c.nodo)
+			if c.luogo == meta and not c.occupata() and is_nan(c.faccia_fine):
+				break
+		var attesi: Array = load("res://nonna/luoghi.gd").percorso(&"tavola", meta)
+		assert_eq(passati.filter(func(n: StringName) -> bool: return n != &"tavola"), attesi, "%s: passa da tutti i nodi della strada" % meta)
+		assert_eq(c.dentro, meta != &"orto", "%s: dentro o fuori al posto giusto" % meta)
+		assert_gt(nonna.position.y if meta == &"orto" else 0.0, -50.0, "non resta nel vuoto")
+
+
+## La casa non è ancora arrivata: aspetta alla luce davanti alla porta, può cambiare idea, e un salto rimanda
+func test_casa_non_ancora_arrivata() -> void:
+	var c: RefCounted = load("res://nonna/cammino.gd").new()
+	var pronta := [false]
+	c.casa_pronta = func() -> bool: return pronta[0]
+	c.salta(&"tavola", &"knead")
+	assert_eq(c.luogo, &"pozzo", "non salta nel vuoto")
+	pronta[0] = true
+	c.avanza(DT)
+	assert_eq(c.luogo, &"tavola", "ci va appena arriva")
+	c.salta(&"pozzo", &"water")
+	pronta[0] = false
+	c.vai(&"focolare", &"stir")
+	for i in 60 * 20:
+		c.avanza(DT)
+	assert_false(c.porta_attiva, "il velo resta aperto finché non può entrare")
+	assert_false(c.dentro)
+	c.vai(&"orto", &"pick")
+	for i in 60 * 60:
+		c.avanza(DT)
+	assert_eq(c.luogo, &"orto")
+	assert_false(c.in_moto)
+	assert_false(c.dentro)

@@ -87,6 +87,7 @@ func _ready() -> void:
 	_cammino.velo = _velo
 	_cammino.mani_libere = gesti.mani_libere
 	_cammino.casa_pronta = func() -> bool: return Pacchi.pronto(&"casa")
+	_cammino.riprova_salto = salta
 	gesti.prepara(_cammino, _anim, _saluto, _oggetti)
 	_giro.prepara(self)
 	for g: StringName in Gesti.GIRI:

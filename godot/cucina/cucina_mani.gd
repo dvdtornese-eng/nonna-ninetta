@@ -71,6 +71,7 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	set_process(false)
 	set_process_input(false)
+	get_viewport().size_changed.connect(func() -> void: _girato.call_deferred())
 	Eventi.vista_cambiata.connect(func(v: StringName, _s: String) -> void:
 		if gesto and v != &"cucina":
 			_stato_pannello = &""  # la vista nuova si tiene il pannello com'è
@@ -239,6 +240,16 @@ func _fai_banco() -> void:
 	cielo.light_energy = 0.22
 	cielo.light_color = Color(0.72, 0.82, 1.0)
 	_banco.add_child(cielo)
+
+
+## Telefono girato o finestra cambiata a metà gesto: si rifà l'inquadratura, sennò il lavoro esce dallo schermo
+func _girato() -> void:
+	if not gesto:
+		return
+	if gesto.in_casa and Gioco.camera:
+		Gioco.camera.mani(_sguardo(), _campo, 0.0)
+	elif is_instance_valid(_camera):
+		_camera.global_transform = _sguardo()
 
 
 func _inquadra(in_casa: bool) -> void:

@@ -4,6 +4,7 @@ extends Node
 ## senza quelle non suona un MP3 da un indirizzo normale (la CSP ammette media-src blob:). Niente codice scritto al volo.
 
 signal finito()
+signal mancato()  ## il brano non è arrivato (senza rete, accesso scaduto)
 
 var _contesto: JavaScriptObject
 var _lettori: Array[JavaScriptObject] = []
@@ -72,10 +73,17 @@ func suona(indirizzo: String, ripeti: bool, dissolvi: float, volume_ora: float) 
 		if giro == _giro:
 			_attacca(_indirizzi[indirizzo], ripeti, dissolvi))
 	var con_risposta := JavaScriptBridge.create_callback(func(a: Array) -> void:
-		if bool(a[0].ok):
-			a[0].blob().then(con_blob))
-	_richiami = {"blob": con_blob, "risposta": con_risposta}
-	JavaScriptBridge.get_interface("window").fetch(indirizzo).then(con_risposta)
+		# con l'accesso scaduto arriva la pagina d'ingresso, con «ok» vero: conta il tipo del contenuto
+		var tipo: Variant = a[0].headers.call(&"get", "content-type")
+		if bool(a[0].ok) and str(tipo).begins_with("audio"):
+			a[0].blob().then(con_blob, _richiami.errore)
+		elif giro == _giro:
+			mancato.emit())
+	var con_errore := JavaScriptBridge.create_callback(func(_a: Array) -> void:
+		if giro == _giro:
+			mancato.emit())
+	_richiami = {"blob": con_blob, "risposta": con_risposta, "errore": con_errore}
+	JavaScriptBridge.get_interface("window").fetch(indirizzo).then(con_risposta, con_errore)
 
 
 func _attacca(blob: String, ripeti: bool, dissolvi: float) -> void:
