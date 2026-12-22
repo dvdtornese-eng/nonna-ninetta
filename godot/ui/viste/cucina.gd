@@ -382,7 +382,16 @@ func _fammi_vedere() -> void:
 			Gioco.nonna.rifai()  # è già lì: ripete il gesto da capo
 		else:
 			Gioco.nonna.vai_a(luogo, StringName(str(p.get("azione", ""))))
+		_con_lena()
 	ViaRicette.nonna_dice(ViaRicette.frase("aiuto"), {"stato": &"Spiegazione"})
+
+
+## Come nel gioco di prima: rifà il gesto a mani più leste, con uno sbuffo di farina dalle dita
+func _con_lena() -> void:
+	if Gioco.nonna.has_method(&"sprona"):
+		Gioco.nonna.call(&"sprona")
+	if Gioco.nonna.visible:
+		Eventi.gesto.emit(&"farina", Gioco.nonna.mano_destra())
 
 
 func _esci() -> void:

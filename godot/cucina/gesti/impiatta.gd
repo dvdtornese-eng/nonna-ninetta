@@ -2,30 +2,7 @@ extends GestoMani
 ## Impiattare: si porta il mestolo sopra il piatto e nasce il piatto di quella ricetta; poi, se ci va,
 ## il filo d'olio (o la grattata, il prezzemolo, lo zucchero) disegnato in tondo.
 
-## Il piatto di ogni ricetta, dalla parola che lo riconosce (vale la prima che combacia):
-## [parola, colore del fondo («» = niente), [[cibo, quanti, grandezza], …], che cosa ci va sopra]
-const PIATTI := [
-	["pasticciott", "", [[&"pasticciotto", 3, 1.35]], ""],
-	["pittul", "", [[&"pittula", 9, 0.9]], ""],
-	["fris", "", [[&"frisa", 1, 1.0], [&"pomodoro", 8, 0.9]], "olio"],
-	["(ciceri|tria\\b)", "cda45a", [[&"tria", 18, 0.85], [&"ceci", 22, 1.0], [&"tria_fritta", 7, 0.9]], "olio"],
-	["fav.*pane", "d8c46c", [[&"pane", 1, 1.0], [&"cicoria", 6, 0.62]], "olio"],
-	["fav", "d8c46c", [[&"cicoria", 8, 0.62]], "olio"],
-	["sagn", "a8341a", [[&"sagne", 14, 0.75]], "formaggio"],
-	["gnocch", "a8341a", [[&"gnocchi", 20, 0.95]], "formaggio"],
-	["orecchiett", "a8341a", [[&"orecchietta", 26, 0.95]], "formaggio"],
-	["grano", "", [[&"grano", 170, 1.0], [&"ceci", 16, 1.0], [&"peperone", 10, 0.8]], "prezzemolo"],
-	["zuppa", "b7843a", [[&"ceci", 46, 1.0], [&"pomodoro", 3, 0.7], [&"sedano", 3, 0.5]], "olio"],
-	["carciof", "", [[&"carciofo", 14, 1.0]], "zucchero"],
-	["(agnello|coniglio)", "", [[&"carne", 4, 1.0], [&"patata", 11, 0.95]], ""],
-]
-## sopra → [istruzione, colore dei granelli, misura]
-const SOPRA := {
-	"olio": ["Ora un filo d'olio: disegna in tondo", Color(0.86, 0.7, 0.1), Vector3(0.0075, 0.003, 0.0075)],
-	"formaggio": ["Ora una bella grattata: disegna in tondo", Color("fbf3d8"), Vector3(0.009, 0.0025, 0.0028)],
-	"prezzemolo": ["Ora il prezzemolo: disegna in tondo", Color("3f7a1e"), Vector3(0.008, 0.002, 0.007)],
-	"zucchero": ["Ora una punta di zucchero: disegna in tondo", Color("ffffff"), Vector3(0.0035, 0.003, 0.0035)],
-}
+const Portata := preload("res://cucina/portata.gd")
 
 var sopra_cosa := "olio"
 var _mestolo := Node3D.new()
@@ -39,61 +16,28 @@ var _fase := 0  ## 0 mestolata, 1 sopra
 var _sopra := 0.0
 var _gocce := 0
 var _ultimo := Vector3.INF
-
-
-## La riga di PIATTI per questo passo: conta il nome della ricetta, se no le parole del passo
-func _piatto() -> Array:
-	for testo: String in [ricetta_nome, testo_passo()]:
-		for r: Array in PIATTI:
-			if Cibo.dice(testo, r[0]):
-				return r
-	# un piatto che non si conosce: un mucchio del colore di quello che il passo nomina
-	var q := cibo([&"fave", &"ceci", &"cicoria", &"carne", &"patata"])
-	var colore: String = {&"fave": "cfae52", &"ceci": "cda45a", &"cicoria": "667026", &"carne": "8a4a2c", &"patata": "dfb95e"}.get(q, "b9522a")
-	if ha_parola(["dolc", "crema", "zucchero"]):
-		colore = "e2b25c"
-	return ["", colore, [], "olio"]
-
-
-## Quota della superficie del mucchio a distanza `r` dal centro
-func _su(r: float) -> float:
-	if _fondo == null:
-		return 0.008
-	return maxf(0.008, 0.048 - r * r * 4.6)
+var _riga: Array = []  ## la riga del piatto (vedi portata.gd)
 
 
 func prepara() -> void:
 	istruzione = "Porta il mestolo sopra il piatto e tieni premuto"
+	sola_andata = true
 	raggio = 0.22
 	alto = 0.17
 	piano = 0.04
 	elevazione = 55.0
-	var p := _piatto()
+	var p := Portata.riga_di(ricetta_nome, testo_passo(), ingredienti)
+	_riga = p
 	sopra_cosa = p[3]
 	if sopra_cosa == "" and ha_parola(["olio"]) and not (p[0] in ["pittul", "pasticciott"]):
 		sopra_cosa = "olio"
 	Forme.ombra(self, 0.42, 0.42, Vector3(0, -0.008, 0), 0.55)
-	var piatto := [Vector2(0.001, -0.006), Vector2(0.09, -0.006), Vector2(0.15, 0.018), Vector2(0.168, 0.024), Vector2(0.166, 0.029), Vector2(0.14, 0.026), Vector2(0.1, 0.007), Vector2(0.001, 0.006)]
-	Forme.pezzo(self, Forme.tornio(piatto, 56), Forme.smalto())
-	var riga := TorusMesh.new()
-	riga.inner_radius = 0.146
-	riga.outer_radius = 0.156
-	riga.rings = 56
-	riga.ring_segments = 4
-	var r := Forme.pezzo(self, riga, Forme.materiale(Color("2f5d8c"), 0.25), Vector3(0, 0.025, 0))
-	r.scale.y = 0.4
+	Portata.stoviglia(self, p[4])
 	add_child(_porzione)
-	var m: StandardMaterial3D = null
-	if str(p[1]) != "":
-		var colore := Color(str(p[1]))
-		m = Forme.materiale(Color.WHITE, 0.35)
-		m.albedo_texture = Forme.tessitura("cibo" + str(p[1]), colore.darkened(0.2), colore.lightened(0.2), Vector2.ONE, 0.13)
-		m.uv1_triplanar = true
-		m.uv1_scale = Vector3.ONE * 6.0
-		var mucchio: Array = [Vector2(0.104, 0.006), Vector2(0.095, 0.015), Vector2(0.082, 0.022), Vector2(0.064, 0.031), Vector2(0.046, 0.039), Vector2(0.03, 0.044), Vector2(0.015, 0.047), Vector2(0.001, 0.048)]
-		_fondo = Forme.pezzo(_porzione, Forme.grumi(Forme.tornio(mucchio, 40), 0.006), m)
-	for c: Array in p[2]:
-		_metti_cibo(c[0], c[1], c[2])
+	var fatta := Portata.porzione(_porzione, p)
+	_fondo = fatta.fondo
+	_pezzi = fatta.pezzi
+	var m: StandardMaterial3D = fatta.materiale
 	_porzione.visible = false
 	add_child(_mestolo)
 	var coppa := [Vector2(0.001, -0.028), Vector2(0.026, -0.022), Vector2(0.042, 0.004), Vector2(0.038, 0.006), Vector2(0.024, -0.015), Vector2(0.001, -0.02)]
@@ -112,51 +56,8 @@ func prepara() -> void:
 		_prepara_sopra()
 
 
-## I pezzi del piatto, ognuno dove starebbe: la frisa sotto, la verdura di lato, il resto a mucchio
-func _metti_cibo(nome: StringName, quanti: int, grandezza: float) -> void:
-	var n := Cibo.mucchio(_porzione, nome, quanti)
-	var mm := n.multimesh
-	_pezzi.append(n)
-	for i in quanti:
-		var k := sqrt((i + 0.5) / quanti)
-		var a := i * 2.39996
-		var largo := 0.082
-		var dove := Vector3(cos(a) * largo * k, 0, sin(a) * largo * k)
-		var base := Basis(Vector3.UP, i * 4.1) * Basis(Vector3.RIGHT, sin(i * 5.3) * 0.28)
-		dove.y = _su(largo * k) + 0.004 + 0.0018 * (i % 3)
-		match nome:
-			&"frisa":
-				dove = Vector3(0, 0.022, 0)
-				base = Basis.IDENTITY
-			&"pane":
-				dove = Vector3(0, 0.014, 0)
-				base = Basis(Vector3.UP, 0.4)
-				_fondo.scale = Vector3(0.56, 0.85, 0.56)
-				_fondo.position.y = 0.012
-			&"pasticciotto":
-				dove = Vector3(cos(i * TAU / 3.0 - 1.2) * 0.058, 0.02, sin(i * TAU / 3.0 - 1.2) * 0.058)
-				base = Basis(Vector3.UP, i * 1.9 + 0.5)
-			&"pittula":
-				# il mucchio delle pittule: sei sotto, tre sopra
-				var giu := i < 6
-				var ang := i * TAU / (6.0 if giu else 3.0)
-				dove = Vector3(cos(ang), 0, sin(ang)) * (0.056 if giu else 0.026) + Vector3(0, 0.026 if giu else 0.058, 0)
-			&"pomodoro":
-				if _pezzi.size() > 1:
-					dove = Vector3(cos(a) * 0.052 * k, 0.047, sin(a) * 0.052 * k)
-			&"cicoria":
-				# le foglie di lato, come si servono
-				dove = Vector3(0.048 + 0.012 * sin(i * 2.0), _su(0.05) + 0.004 + 0.0035 * i, -0.05 + i * 0.013)
-				base = Basis(Vector3.UP, 1.1 + 0.4 * sin(i * 3.0))
-			&"carne":
-				dove = Vector3(cos(i * TAU / 4.0 + 0.6) * 0.044, 0.028, sin(i * TAU / 4.0 + 0.6) * 0.044)
-			&"patata":
-				dove = Vector3(cos(a) * (0.03 + 0.062 * k), 0.018 + 0.002 * (i % 3), sin(a) * (0.03 + 0.062 * k))
-		mm.set_instance_transform(i, Transform3D(base.scaled(Vector3.ONE * grandezza), dove))
-
-
 func _prepara_sopra() -> void:
-	var d: Array = SOPRA[sopra_cosa]
+	var d: Array = Portata.SOPRA[sopra_cosa]
 	var mat := Forme.materiale(d[1], 0.06 if sopra_cosa == "olio" else 0.6, 0.25 if sopra_cosa == "olio" else 0.0)
 	var goccia := SphereMesh.new()
 	goccia.radius = 0.5
@@ -220,11 +121,11 @@ func muovi(p: Vector3) -> void:
 	var lontano := Vector2(p.x, p.z).length()
 	if _fase != 1 or not premuto or lontano > 0.12:
 		return
-	var q := Vector3(p.x, _su(lontano) + (0.006 if _pezzi.is_empty() else 0.022), p.z)
+	var q := Vector3(p.x, Portata.su(_riga, lontano) + (0.006 if _pezzi.is_empty() else 0.022), p.z)
 	if _ultimo == Vector3.INF:
 		_ultimo = q
 	var mm := _olio.multimesh
-	var misura: Vector3 = SOPRA[sopra_cosa][2]
+	var misura: Vector3 = Portata.SOPRA[sopra_cosa][2]
 	var fitto := 0.0058 if sopra_cosa == "olio" else 0.009
 	while _ultimo.distance_to(q) > fitto and _gocce < mm.instance_count:
 		_ultimo = _ultimo.move_toward(q, fitto)
@@ -239,6 +140,13 @@ func muovi(p: Vector3) -> void:
 func rilascia() -> void:
 	super()
 	_ultimo = Vector3.INF
+
+
+## La prima volta: dal mestolo al centro del piatto
+func accenno(t: float) -> Vector3:
+	if _fase == 0:
+		return Vector3(-0.11, piano, 0.14).lerp(Vector3(0, piano, 0), minf(1.0, t / 0.9))
+	return guida(t)
 
 
 func guida(t: float) -> Vector3:
@@ -277,8 +185,9 @@ func _process(delta: float) -> void:
 				suono(&"piatto", 2000)
 				if k >= 1.0:
 					_fase = 1
+					sola_andata = false
 					if sopra_cosa != "":
-						istruzione = SOPRA[sopra_cosa][0]
+						istruzione = Portata.SOPRA[sopra_cosa][0]
 					vibra(20)
 	else:
 		_mestolo.rotation.z = lerpf(_mestolo.rotation.z, 0.0, 1.0 - exp(-delta * 6.0))

@@ -73,11 +73,29 @@ static func contesto(passo: Dictionary, ricette: Array) -> Array[String]:
 # ---------------------------------------------------------------- le forme
 
 
-## La maglia di un cibo (grandezza vera, appoggiata con il centro all'origine)
-static func maglia(nome: StringName) -> ArrayMesh:
-	if not _maglie.has(nome):
-		_maglie[nome] = _fai(nome)
-	return _maglie[nome]
+## La maglia di un cibo (grandezza vera, appoggiata con il centro all'origine). `variante` 1, 2… dà un altro
+## esemplare dello stesso cibo (foglie diverse fra loro, non lo stesso stampo ripetuto)
+static func maglia(nome: StringName, variante: int = 0) -> ArrayMesh:
+	var chiave := StringName("%s#%d" % [nome, variante])
+	if not _maglie.has(chiave):
+		_maglie[chiave] = _fai(nome, variante)
+	return _maglie[chiave]
+
+
+## Un numero fra -1 e 1 sempre uguale per lo stesso pezzo (le prove e le foto non cambiano da una volta all'altra)
+static func caso(i: int, sale: int = 0) -> float:
+	return fposmod(sin(i * 12.9898 + sale * 78.233) * 43758.5453, 1.0) * 2.0 - 1.0
+
+
+## La misura di un pezzo: un poco più lungo, più largo o più basso del vicino
+static func misura(i: int, quanto: float = 1.0) -> Vector3:
+	return Vector3(1.0 + 0.2 * quanto * caso(i, 1), 1.0 + 0.14 * quanto * caso(i, 2), 1.0 + 0.2 * quanto * caso(i, 3))
+
+
+## La cottura o la maturazione di un pezzo: scurisce e scalda un poco il colore dei vertici
+static func tinta(i: int, quanto: float = 1.0) -> Color:
+	var k := (0.5 + 0.5 * caso(i, 4)) * quanto
+	return Color(1.0 - 0.14 * k, 1.0 - 0.19 * k, 1.0 - 0.26 * k)
 
 
 ## Il materiale dei cibi: il colore sta nei vertici. `lucido` per olio, sughi, ortaggi crudi
@@ -106,7 +124,7 @@ static func mucchio(padre: Node3D, nome: StringName, quanti: int) -> MultiMeshIn
 	mm.mesh = maglia(nome)
 	mm.instance_count = quanti
 	for i in quanti:
-		mm.set_instance_color(i, Color.WHITE)
+		mm.set_instance_color(i, tinta(i))
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = materiale(ruvido(nome))
@@ -124,8 +142,8 @@ static func spargi(n: MultiMeshInstance3D, raggio: float, y: float, colmo: float
 		var k := sqrt((i + 0.5) / mm.instance_count)
 		var a := i * 2.39996 + 0.3 * sin(i * 7.1)
 		var su := y + colmo * (1.0 - k) + 0.0022 * (i % 3)
-		var base := Basis(Vector3.UP, i * 4.1) * Basis(Vector3.RIGHT, sin(i * 5.3) * 0.3)
-		mm.set_instance_transform(i, Transform3D(base.scaled(Vector3.ONE * grandezza * (0.9 + 0.2 * absf(sin(i * 3.3)))), centro + Vector3(cos(a) * raggio * k, su, sin(a) * raggio * k)))
+		var base := Basis(Vector3.UP, i * 4.1 + caso(i)) * Basis(Vector3.RIGHT, sin(i * 5.3) * 0.3)
+		mm.set_instance_transform(i, Transform3D(base.scaled_local(misura(i) * grandezza), centro + Vector3(cos(a) * raggio * k, su, sin(a) * raggio * k)))
 
 
 ## Solido di rotazione con forma e colore punto per punto: `punto(i, a)` e `tinta(p)`
@@ -188,30 +206,67 @@ static func nastro(passi: int, asse: Callable, traverso: Callable, costa: Color,
 	return st.commit()
 
 
-static func foglia(lungo: float, largo: float, verde: Color, costa: Color, denti: float) -> ArrayMesh:
-	var asse := func(t: float) -> Vector3: return Vector3(0, sin(t * PI) * lungo * 0.06, (t - 0.5) * lungo)
-	var traverso := func(t: float) -> Vector3:
-		return Vector3(largo / 2.0 * sin(PI * pow(t, 0.8)) * (1.0 + denti * sin(t * 31.0)) + 0.0012, 0, 0)
-	return nastro(14, asse, traverso, costa, verde, 0.45)
+## Una foglia: picciolo, costa chiara in rilievo, nervature oblique, bordo ondulato (o dentellato) e curva sua.
+## `seme` cambia piega, dentelli e macchie: due foglie vicine non sono mai la stessa
+static func foglia(lungo: float, largo: float, verde: Color, costa: Color, denti: float, seme: int = 0) -> ArrayMesh:
+	var r := _rumore(53 + seme * 7, 55.0)
+	var piega := lungo * (0.06 + 0.04 * caso(seme, 5))
+	var storta := lungo * 0.07 * caso(seme, 6)
+	var lati := [-1.0, -0.82, -0.6, -0.36, -0.13, 0.0, 0.13, 0.36, 0.6, 0.82, 1.0]
+	var passi := 22
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in passi + 1:
+		var t := float(i) / passi
+		var lama := maxf(0.0, (t - 0.14) / 0.86)
+		var mezzo := largo / 2.0 * pow(maxf(0.0, sin(PI * pow(lama, 0.72 + 0.12 * caso(seme, 7)))), 0.85)
+		for k: float in lati:
+			# lobi tondi, più fondi vicino al gambo e quasi lisci in punta, diversi fra un lato e l'altro
+			var dente := denti * sin(t * TAU * (3.0 + (seme % 3) * 0.8) + (2.1 if k < 0.0 else 0.0) + seme) * (1.15 - t)
+			var x := k * (mezzo * (1.0 + dente * absf(k) * 1.6) + 0.0016 * (1.0 - t))  # il picciolo resta sottile
+			var y := sin(PI * t) * piega + absf(k) * mezzo * 0.34 + sin(t * 24.0 + k * 3.0 + seme) * 0.0022 * absf(k)
+			var p := Vector3(x + sin(t * 2.6) * storta, y + (0.0018 if k == 0.0 else 0.0), (t - 0.5) * lungo)
+			var c := verde.darkened(clampf(r.get_noise_3dv(p) * 0.45, -0.16, 0.22)).darkened(0.07 * absf(k))
+			# le nervature partono dalla costa e salgono verso la punta
+			if lama > 0.0 and fposmod(t * 7.0 - absf(k) * 1.5, 1.0) < 0.2:
+				c = c.lerp(costa, 0.5 * (1.0 - absf(k)))
+			if absf(k) < 0.14:
+				c = costa.lerp(verde, clampf(t * 0.75, 0.0, 1.0))
+			st.set_color(c)
+			st.add_vertex(p)
+	var n := lati.size()
+	for i in passi:
+		for j in n - 1:
+			var a := i * n + j
+			for v: int in [a, a + 1, a + n, a + 1, a + n + 1, a + n]:
+				st.add_index(v)
+	st.generate_normals()
+	return st.commit()
 
 
-## La sagna 'ncannulata: un nastro che si attorciglia su se stesso (`giri` 0 = ancora disteso)
-static func sagna(giri: float) -> ArrayMesh:
-	var pasta := Color("e8cf8e")
+## La sagna 'ncannulata: un nastro che si attorciglia su se stesso (`giri` 0 = ancora disteso). `seme`: tagliata a
+## mano, coi bordi che vanno e vengono e la sua sfumatura di semola
+static func sagna(giri: float, seme: int = 0) -> ArrayMesh:
+	var pasta := Color("e8cf8e").darkened(0.1 * absf(caso(seme, 27)))
 	var ricciolo := 0.0045 * minf(1.0, giri)
 	var asse := func(t: float) -> Vector3:
 		var a := t * giri * TAU
 		return Vector3((t - 0.5) * 0.11 * (1.0 - giri * 0.035), 0.002 + 0.009 * minf(1.0, giri) + cos(a) * ricciolo, -sin(a) * ricciolo)
-	var traverso := func(t: float) -> Vector3: return Vector3(0, sin(t * giri * TAU), cos(t * giri * TAU)) * 0.0135
+	var traverso := func(t: float) -> Vector3:
+		var largo := 0.0135 * (1.0 + 0.16 * sin(t * 13.0 + seme * 2.1) + 0.09 * sin(t * 31.0 + seme))
+		return Vector3(0, sin(t * giri * TAU), cos(t * giri * TAU)) * largo
 	return nastro(44, asse, traverso, pasta.lightened(0.14), pasta.darkened(0.16))
 
 
-## Lo gnocco: un cilindretto; `k` 0 liscio, 1 rigato sulla forchetta e incavato sotto
-static func gnocco(k: float) -> ArrayMesh:
+## Lo gnocco: un cilindretto; `k` 0 liscio, 1 rigato sulla forchetta e incavato sotto. `seme` lo fa più o meno
+## tozzo, bitorzoluto e infarinato
+static func gnocco(k: float, seme: int = 0) -> ArrayMesh:
+	var bozzi := _rumore(61 + seme, 70.0)
 	var punto := func(i: int, a: float) -> Vector3:
 		var t := i / 16.0 * 2.0 - 1.0
 		var r := 0.0125 * sqrt(maxf(0.002, 1.0 - pow(absf(t), 4.0)))
-		var p := Vector3(t * 0.019, sin(a) * r, cos(a) * r)
+		var p := Vector3(t * 0.019 * (1.0 + 0.16 * caso(seme, 13)), sin(a) * r, cos(a) * r)
+		p *= 1.0 + bozzi.get_noise_3dv(p) * 0.22
 		if p.y > 0.0:
 			p.y *= 1.0 + 0.1 * k + k * 0.24 * sin(t * 19.0)
 		else:
@@ -219,11 +274,12 @@ static func gnocco(k: float) -> ArrayMesh:
 		return p
 	var tinta := func(p: Vector3) -> Color:
 		var solco := maxf(0.0, -sin(p.x / 0.019 * 19.0)) * k * (0.3 if p.y > 0.0 else 0.0)
-		return Color("ecd99c").darkened(clampf(0.12 - p.y * 16.0, 0.0, 0.25) + solco)
+		var c := Color("ecd99c").darkened(clampf(0.12 - p.y * 16.0, 0.0, 0.25) + solco + 0.08 * absf(caso(seme, 14)))
+		return c.lerp(Color("fbf5e2"), clampf(bozzi.get_noise_3dv(p * 2.6) * 2.4, 0.0, 0.7))  # la farina rimasta addosso
 	return _solido(17, 16, punto, tinta)
 
 
-static func _fai(nome: StringName) -> ArrayMesh:
+static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 	match nome:
 		&"fave":
 			return _palla(Vector3(0.015, 0.0065, 0.011), Color("cdbb6e"), Color("e9dd9e"), 0.12, 2, 12)
@@ -292,11 +348,11 @@ static func _fai(nome: StringName) -> ArrayMesh:
 			var traverso := func(t: float) -> Vector3: return Vector3(0.008 * (1.0 - t * 0.45), 0, 0)
 			return nastro(12, asse, traverso, Color("d6e3a0"), Color("8fb14c"), 0.9)
 		&"alloro":
-			return foglia(0.07, 0.03, Color("2f4a1e"), Color("71893f"), 0.02)
+			return foglia(0.07, 0.03, Color("2f4a1e"), Color("71893f"), 0.02, variante)
 		&"basilico":
-			return foglia(0.062, 0.042, Color("3f7a1e"), Color("8dbb4a"), 0.05)
+			return foglia(0.062, 0.042, Color("3f7a1e"), Color("8dbb4a"), 0.05, variante)
 		&"cicoria":
-			return foglia(0.12, 0.046, Color("3c6322"), Color("c9d99a"), 0.3)
+			return foglia(0.12, 0.05, Color("5c8c2c"), Color("dce8b0"), 0.26, variante)
 		&"tria", &"tria_fritta":
 			var c := Color("c4852a") if nome == &"tria_fritta" else Color("ecd595")
 			var asse := func(t: float) -> Vector3: return Vector3((t - 0.5) * 0.058, 0.002 + sin(t * 9.0) * 0.0025, sin(t * 4.0) * 0.007)
@@ -349,8 +405,21 @@ static func _fai(nome: StringName) -> ArrayMesh:
 				return c.darkened(clampf(-r.get_noise_3dv(p * 11.0) * 1.6, 0.0, 0.45))  # i buchi della mollica
 			return _solido(15, 36, punto, tinta)
 		&"pane":
-			# una fetta di pane senza crosta intorno ai bordi alti
-			return _palla(Vector3(0.082, 0.011, 0.062), Color("d9b777"), Color("f3e2b8"), 0.16, 31, 22)
+			# una fetta di pane di casa: la crosta scura tutto intorno, la mollica coi buchi, un poco abbrustolita
+			var r := _rumore(31, 26.0)
+			# gli anelli dal sotto al centro di sopra: [quanto in fuori, quota]
+			var anelli := [Vector2(0.001, -0.009), Vector2(0.6, -0.009), Vector2(0.93, -0.008), Vector2(1.0, -0.003), Vector2(1.0, 0.005),
+				Vector2(0.94, 0.009), Vector2(0.84, 0.01), Vector2(0.7, 0.0105), Vector2(0.55, 0.011), Vector2(0.4, 0.011), Vector2(0.26, 0.011), Vector2(0.13, 0.011), Vector2(0.001, 0.011)]
+			var punto := func(i: int, a: float) -> Vector3:
+				var q: Vector2 = anelli[i]
+				var p := Vector3(cos(a) * 0.082 * q.x, q.y, sin(a) * 0.058 * q.x * (1.0 + 0.12 * sin(a)))
+				return p * (1.0 + r.get_noise_3dv(p * 2.0) * 0.07)
+			var tinta := func(p: Vector3) -> Color:
+				if Vector2(p.x / 0.082, p.z / 0.062).length() > 0.82:
+					return Color("8a4f1c").lerp(Color("b97b34"), clampf(0.5 + r.get_noise_3dv(p * 2.0), 0.0, 1.0))
+				# mollica chiara, abbrustolita a chiazze larghe
+				return Color("f0dba8").lerp(Color("cf9a4c"), clampf(r.get_noise_3dv(p) * 1.6 + 0.2, 0.0, 0.85))
+			return _solido(13, 48, punto, tinta)
 		&"lievito":
 			return _palla(Vector3(0.012, 0.007, 0.01), Color("c9ab78"), Color("e8d5a8"), 0.55, 37, 9)
 	return _palla(Vector3(0.014, 0.012, 0.014), Color("b98a43"), Color("dcb66e"), 0.2, 41, 10)

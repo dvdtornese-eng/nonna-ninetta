@@ -14,7 +14,8 @@ vec3 forma(vec3 p, float k, vec2 verso, float s) {
 	// all'inizio un cuscinetto tondo
 	p.y *= 1.0 - 0.45 * r * r * r * (1.0 - k);
 	float bordo = smoothstep(0.45, 1.0, r);
-	p.xz *= 1.0 + k * 0.16 + sin(a * 3.0 + s) * 0.05;
+	p.xz *= 1.0 + k * 0.16 + sin(a * 3.0 + s) * 0.05 + sin(a * 2.0 + s * 1.7) * 0.11 * (1.0 - k);
+	p.y *= 1.0 + sin(a * 2.0 + s * 2.3) * 0.16 * (1.0 - k);  // il cuscinetto è storto: tagliato col coltello
 	p.y *= mix(1.0, mix(0.32, 0.7, bordo), k);
 	p.y += k * 0.008 * bordo * bordo;
 	p.xz += verso * 0.35 * (1.0 - r) * step(0.004, p.y);
@@ -52,6 +53,10 @@ void fragment() {
 	// ombra dentro la conca, luce sul bordo: si legge la forma anche dall'alto
 	c *= 1.0 - centro * 0.2;
 	c *= 1.0 + exp(-pow((r - 0.95) * 5.0, 2.0)) * incavo * 0.22;
+	// ogni pezzo ha il suo colore di semola, e resta infarinato a chiazze
+	c *= 1.0 + 0.11 * sin(seme * 1.9) * vec3(0.7, 0.85, 1.0);
+	float farina = smoothstep(0.62, 0.95, hash(floor(posto.xz * 170.0 + seme * 3.0)));
+	c = mix(c, vec3(0.93, 0.89, 0.8), farina * 0.55 * (1.0 - centro));
 	ALBEDO = c;
 	ROUGHNESS = 0.82;
 	SPECULAR = 0.2;

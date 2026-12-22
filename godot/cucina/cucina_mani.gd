@@ -21,6 +21,7 @@ const DA_TOGLIERE := {&"SPIANATOIA": [&"SPIANATOIA"], &"TAGLIERE": [&"TAGLIERE",
 const CICLO_TRACCIA_S := 2.2
 const MOSSA_S := 1.5
 const FERMO_S := 6.0
+const PASSI_STRADA := 40  ## punti in cui si campiona la strada che la mano fa vedere
 ## dito fermo (entro TREMITO_PT punti, anche se trema) per TIENI_S: il movimento lo fa il gioco; un tocco ne fa COLPO_S
 const TREMITO_PT := 18.0
 const TIENI_S := 0.6
@@ -169,10 +170,16 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	_inquadra(gesto.in_casa)
 	if gesto.in_casa:
 		_nascondi_casa(true)
-		if Gioco.nonna and _posto != &"FORNO":
+		if Gioco.nonna:
 			# il suo mattarello, il suo coltello, la sua ciotola starebbero dentro il gesto
 			Gioco.nonna.nascondi_oggetti(true)
-			Gioco.nonna.guarda_mani(gesto.global_position)
+			if _posto != &"FORNO":
+				Gioco.nonna.guarda_mani(gesto.global_position)
+			# così da vicino di lei resterebbero un corpo tagliato e un braccio dentro il tavolo: per il tempo del
+			# gesto le mani sono quelle di chi gioca, e lei torna appena finito
+			if Gioco.nonna.visible:
+				Gioco.nonna.visible = false
+				_spenti.append(Gioco.nonna)
 	_t_accenno = -0.6  # il primo istante serve alla camera per arrivare
 	_toccato = false
 	_fermo = 0.0
@@ -254,12 +261,8 @@ func _vai_in_cucina(azione: StringName) -> StringName:
 		return &""
 	var nome: StringName = PUNTI[azione]
 	if nome == &"FORNO":
-		# lei ci va lo stesso (sennò, se era fuori, la casa resterebbe spenta), ma davanti alla bocca coprirebbe tutto:
-		# si fa da parte finché la teglia è dentro
+		# lei ci va lo stesso, sennò se era fuori la casa resterebbe spenta
 		Gioco.nonna.salta(&"forno")
-		if Gioco.nonna.visible:
-			Gioco.nonna.visible = false
-			_spenti.append(Gioco.nonna)
 		return nome
 	Gioco.nonna.salta(StringName(ManiCasa.POSTI[nome].luogo))
 	return nome
@@ -356,7 +359,7 @@ func _fai_strato() -> void:
 	_area.add_child(_scritta)
 	_anello = (load("res://cucina/anello.gd") as GDScript).new()
 	_anello.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_anello.size = Vector2(48, 48)
+	_anello.size = Vector2(200, 28)
 	_area.add_child(_anello)
 	_ombra_dito = (load("res://cucina/ombra_dito.gd") as GDScript).new()
 	_ombra_dito.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -390,12 +393,14 @@ func _disponi() -> void:
 		var colonna := minf(230.0, r.size.x * 0.27)
 		_scritta.position = Vector2(14, 64)
 		_scritta.size = Vector2(colonna - 14, 0)
-		_anello.position = Vector2(colonna / 2.0 - 24, 8)
+		_anello.size = Vector2(colonna - 28.0, 28)
+		_anello.position = Vector2(14, 18)
 		_esci.position = Vector2(r.size.x - 192, r.size.y - 60)
 		return
 	_scritta.position = Vector2(16, 64)
 	_scritta.size = Vector2(r.size.x - 32, 0)
-	_anello.position = Vector2(r.size.x / 2.0 - 24, 8)
+	_anello.size = Vector2(clampf(r.size.x - 120.0, 120.0, 220.0), 28)
+	_anello.position = Vector2((r.size.x - _anello.size.x) / 2.0, 24)
 	_esci.position = Vector2((r.size.x - 180) / 2.0, r.size.y - 64)
 
 
@@ -522,14 +527,18 @@ func _passo_accenno(delta: float) -> void:
 		return
 	_t_accenno += minf(delta, 0.15)
 	var u := fmod(maxf(0.0, _t_accenno), CICLO_TRACCIA_S)
+	var sullo_schermo := func(t: float) -> Vector2: return cam.unproject_position(gesto.to_global(gesto.accenno(t))) - _area.position
+	var strada := PackedVector2Array()
+	for k in PASSI_STRADA + 1:
+		strada.append(sullo_schermo.call(MOSSA_S * k / PASSI_STRADA))
+	# nella pausa la mano resta in fondo alla strada: non sparisce mai, così non si perde l'occhio
 	var punti := PackedVector2Array()
-	if _t_accenno >= 0.0 and u < MOSSA_S:
-		for k in range(7, -1, -1):
-			var q := u - k * 0.05
-			if q >= 0.0:
-				var mondo := gesto.to_global(gesto.accenno(0.0 if gesto.tieni_fermo else q))
-				punti.append(cam.unproject_position(mondo) - _area.position)
-	_ombra_dito.mostra(punti, fmod(u / 0.7, 1.0) if gesto.tieni_fermo else -1.0)
+	for k in range(5, -1, -1):
+		var q := minf(u, MOSSA_S) - k * 0.05
+		if q >= 0.0:
+			punti.append(sullo_schermo.call(q))
+	_ombra_dito.mostra(punti, fmod(u / 0.9, 1.0) if gesto.tieni_fermo else -1.0, strada, gesto.sola_andata,
+		gesto.tieni_fermo and str(gesto.passo.get("azione", "")) == "sprinkle")
 
 
 func _compiuto() -> void:

@@ -15,8 +15,9 @@ const CIOTOLA := Vector3(0.105, 0.0, -0.035)
 
 var PEZZI := 12
 var cosa: StringName = &"foglia"
-var _mm: MultiMesh
-var _altre: MultiMesh  ## la seconda cosa da raccogliere insieme (l'alloro col sedano)
+## Uno strato per ogni forma diversa (tre foglie fatte diverse, sedano e alloro…): il pezzo `i` sta nello strato
+## `i % strati`, negli altri è grande quanto niente
+var _strati: Array[MultiMesh] = []
 var _chicchi: MultiMesh
 var _baccelli := false
 var _stato := PackedInt32Array()  ## 0 sul tavolo, 1 fatto
@@ -30,6 +31,7 @@ func prepara() -> void:
 	_baccelli = cosa == &"baccello"
 	PEZZI = COSE[cosa][0]
 	istruzione = COSE[cosa][2]
+	sola_andata = true
 	raggio = 0.245
 	alto = 0.17
 	piano = 0.03
@@ -45,31 +47,26 @@ func prepara() -> void:
 	Forme.pezzo(self, orlo, Forme.materiale(Color("2f5d8c"), 0.25), CIOTOLA + Vector3(0, 0.055, 0))
 	_stato.resize(PEZZI)
 	var mat := Cibo.materiale(0.7 if cosa in [&"baccello", &"foglia", &"odori"] else 0.34)
+	var maglie: Array[Mesh] = []
 	match cosa:
 		&"baccello":
-			_mm = _fai_strato(_baccello(), PEZZI, mat)
+			maglie = [_baccello(0), _baccello(1), _baccello(2)]
 		&"foglia":
 			var quale: StringName = &"basilico" if ha_parola(["basilico"]) else &"cicoria"
-			_mm = _fai_strato(Cibo.maglia(quale), PEZZI, mat)
-		&"pomodoro":
-			_mm = _fai_strato(Cibo.maglia(&"pomodoro"), PEZZI, mat)
-		&"carciofo":
-			_mm = _fai_strato(Cibo.carciofo_intero(), PEZZI, mat)
-		&"peperone":
-			_mm = _fai_strato(Cibo.peperone_intero(), PEZZI, mat)
+			maglie = [Cibo.maglia(quale), Cibo.maglia(quale, 1), Cibo.maglia(quale, 2)]
+		&"pomodoro", &"carciofo", &"peperone":
+			maglie = [Cibo.maglia(cosa) if cosa == &"pomodoro" else (Cibo.carciofo_intero() if cosa == &"carciofo" else Cibo.peperone_intero())]
 		&"odori":
-			_mm = _fai_strato(Cibo.maglia(&"sedano"), PEZZI, mat)
-			_altre = _fai_strato(Cibo.maglia(&"alloro"), PEZZI, mat)
+			maglie = [Cibo.maglia(&"sedano"), Cibo.maglia(&"alloro", 1)]
+	for m in maglie:
+		_strati.append(_fai_strato(m, PEZZI, mat))
 	for i in PEZZI:
 		var t := _sul_tavolo(i)
 		_posti.append(t.origin)
-		_mm.set_instance_transform(i, t)
-		# sedano e alloro si alternano: di ognuno si vede solo la sua metà
-		if _altre:
-			var alloro := i % 2 == 1
-			_altre.set_instance_transform(i, t if alloro else Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001), t.origin))
-			if alloro:
-				_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001), t.origin))
+		_muovi_pezzo(i, t)
+		for k in _strati.size():
+			if k != i % _strati.size():
+				_strati[k].set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.0001), t.origin))
 	_chicchi = MultiMesh.new()
 	_chicchi.transform_format = MultiMesh.TRANSFORM_3D
 	_chicchi.mesh = Forme.tornio(Forme.sagoma_palla(0.012, 0.008, 6), 12)
@@ -94,21 +91,17 @@ func _fai_strato(maglia: Mesh, quanti: int, mat: Material) -> MultiMesh:
 	mm.mesh = maglia
 	mm.instance_count = quanti
 	for i in quanti:
-		mm.set_instance_color(i, Color.WHITE)
+		mm.set_instance_color(i, Cibo.tinta(i, 1.2))
 	_strato(mm, mat)
 	return mm
 
 
-## Sposta il pezzo (e la sua seconda cosa, se è di quella metà)
 func _muovi_pezzo(i: int, t: Transform3D) -> void:
-	if _altre and i % 2 == 1:
-		_altre.set_instance_transform(i, t)
-	else:
-		_mm.set_instance_transform(i, t)
+	_strati[i % _strati.size()].set_instance_transform(i, t)
 
 
 func _trasforma(i: int) -> Transform3D:
-	return _altre.get_instance_transform(i) if _altre and i % 2 == 1 else _mm.get_instance_transform(i)
+	return _strati[i % _strati.size()].get_instance_transform(i)
 
 
 func _strato(mm: MultiMesh, mat: Material) -> void:
@@ -120,31 +113,45 @@ func _strato(mm: MultiMesh, mat: Material) -> void:
 	add_child(n)
 
 
-## Due file sulla sinistra, un po' di sbieco come vengono dal cesto
+## Sulla sinistra come vengono dal cesto: ognuno girato a modo suo, con la sua misura, un poco accavallati
 func _sul_tavolo(i: int) -> Transform3D:
-	var giro := sin(i * 12.7) * 0.5
+	var giro := Cibo.caso(i, 8)
+	var forma := Cibo.misura(i)
 	if PEZZI <= 6:
 		# carciofi e peperoni sono grossi: due colonne, coricati
-		var qui := Vector3(-0.19 + (i % 2) * 0.09, 0.024, -0.11 + (i / 2) * 0.105)
-		return Transform3D(Basis(Vector3.UP, giro * 2.0) * Basis(Vector3.RIGHT, -1.0), qui)
+		var qui := Vector3(-0.19 + (i % 2) * 0.092 + 0.008 * Cibo.caso(i, 9), 0.024, -0.11 + (i / 2) * 0.105 + 0.012 * Cibo.caso(i, 10))
+		return Transform3D((Basis(Vector3.UP, giro * 1.5) * Basis(Vector3.RIGHT, -1.0 + 0.2 * Cibo.caso(i, 11))).scaled_local(forma), qui)
 	if cosa == &"pomodoro":
-		return Transform3D(Basis(Vector3.UP, giro * 5.0), Vector3(-0.19 + (i % 4) * 0.052, 0.0155, -0.075 + (i / 4) * 0.06 + 0.008 * sin(i * 3.0)))
-	var dove := Vector3(-0.19 + (i % 4) * 0.055, 0.006 + 0.001 * i, -0.09 + (i / 4) * 0.09)
-	return Transform3D(Basis(Vector3.UP, giro), dove)
+		var p := Vector3(-0.19 + (i % 4) * 0.052 + 0.011 * Cibo.caso(i, 9), 0.0155, -0.075 + (i / 4) * 0.06 + 0.012 * Cibo.caso(i, 10))
+		return Transform3D((Basis(Vector3.UP, giro * 3.0) * Basis(Vector3.RIGHT, 0.35 * Cibo.caso(i, 11))).scaled(Vector3.ONE * (0.9 + 0.18 * Cibo.caso(i, 12))), p)
+	var dove := Vector3(-0.19 + (i % 4) * 0.055 + 0.018 * Cibo.caso(i, 9), 0.006 + 0.0012 * ((i * 5) % PEZZI), -0.09 + (i / 4) * 0.09 + 0.022 * Cibo.caso(i, 10))
+	var base := Basis(Vector3.UP, giro * 1.3) * Basis(Vector3.BACK, 0.12 * Cibo.caso(i, 11))
+	return Transform3D(base.scaled_local(forma), dove)
 
 
-## Il baccello di fava: verde, tre rigonfi
-func _baccello() -> ArrayMesh:
+## Il baccello di fava: verde, rigonfi (uno per chicco: due, tre o quattro), un poco curvo
+func _baccello(variante: int) -> ArrayMesh:
 	var sagoma: Array = []
-	for i in 21:
-		var t := i / 20.0
-		# tre rigonfi, uno per chicco
-		var r := 0.013 * sqrt(maxf(0.0, sin(PI * t))) * (1.0 + 0.22 * absf(sin(t * PI * 3.0)))
-		sagoma.append(Vector2(maxf(0.0005, r), (t - 0.5) * 0.11))
+	var rigonfi := 2.0 + variante
+	for i in 25:
+		var t := i / 24.0
+		var r := 0.013 * sqrt(maxf(0.0, sin(PI * t))) * (1.0 + 0.24 * absf(sin(t * PI * rigonfi)))
+		sagoma.append(Vector2(maxf(0.0005, r), (t - 0.5) * (0.092 + 0.012 * variante)))
 	var tinta := func(i: int, a: float) -> Color:
-		return Color("5f8a26").lerp(Color("93b843"), clampf(0.5 - sin(a) * 0.5 + 0.15 * sin(i * 2.0), 0.0, 1.0))
+		var c := Color("5f8a26").lerp(Color("93b843"), clampf(0.5 - sin(a) * 0.5 + 0.15 * sin(i * 2.0), 0.0, 1.0))
+		# qualche macchia scura di terra e sole
+		return c.darkened(clampf(sin(i * 1.7 + a * 3.0 + variante) * sin(i * 0.9 - a * 2.0) - 0.6, 0.0, 0.4))
+	var liscio := Forme.tornio(sagoma, 14, tinta)
+	var dati := MeshDataTool.new()
+	dati.create_from_surface(liscio, 0)
+	for v in dati.get_vertex_count():
+		var p := dati.get_vertex(v)
+		p.x += 0.013 * (variante - 1) * pow(p.y / 0.055, 2.0)
+		dati.set_vertex(v, p)
+	var curvo := ArrayMesh.new()
+	dati.commit_to_surface(curvo)
 	var st := SurfaceTool.new()
-	st.append_from(Forme.tornio(sagoma, 12, tinta), 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO))
+	st.append_from(curvo, 0, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3.ZERO))
 	return st.commit()
 
 
@@ -193,12 +200,12 @@ func _metti(i: int) -> void:
 		_schiocco()
 		# la buccia vuota va nel mucchio degli scarti
 		var scarto := Vector3(0.1 + (_fatti % 3) * 0.035, 0.008 + 0.002 * _fatti, 0.12)
-		_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, 1.2 + sin(a) * 0.5).scaled(Vector3(0.6, 0.45, 0.8)), scarto))
-		_mm.set_instance_color(i, Color(0.85, 0.8, 0.6))
+		_muovi_pezzo(i, Transform3D(Basis(Vector3.UP, 1.2 + sin(a) * 0.5).scaled(Vector3(0.6, 0.45, 0.8)), scarto))
+		_strati[i % _strati.size()].set_instance_color(i, Color(0.85, 0.8, 0.6))
 	else:
 		var scala := 0.62 if cosa in [&"foglia", &"odori"] else 0.92
 		var giro := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.35 * sin(a * 3.0))
-		_muovi_pezzo(i, Transform3D(giro.scaled(Vector3.ONE * scala), dentro))
+		_muovi_pezzo(i, Transform3D((giro * scala).scaled_local(Cibo.misura(i, 0.7)), dentro))
 	_fatti += 1
 	fatto = float(_fatti) / PEZZI
 	suono(&"posa", 150)
@@ -229,7 +236,7 @@ func guida(t: float) -> Vector3:
 		if _stato[i] == 0:
 			if _in_mano != i:
 				_in_mano = i
-			return CIOTOLA + Vector3(0, piano, 0) if fmod(t, 0.5) > 0.25 else _sul_tavolo(i).origin
+			return CIOTOLA + Vector3(0, piano, 0) if fmod(t, 0.5) > 0.25 else _posti[i]
 	return CIOTOLA
 
 
@@ -242,4 +249,4 @@ func _process(_delta: float) -> void:
 
 
 func accenno(t: float) -> Vector3:
-	return _sul_tavolo(maxi(0, _stato.find(0))).origin.lerp(CIOTOLA, fmod(t, 0.75) / 0.75)
+	return _posti[maxi(0, _stato.find(0))].lerp(CIOTOLA, minf(1.0, t / 1.3))
