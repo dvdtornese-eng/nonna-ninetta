@@ -219,7 +219,7 @@ f = [(r * m + i, r * m + i + 1, (r + 1) * m + i + 1, (r + 1) * m + i) for r in r
 
 def col_gola(p):
     y = (RB.inverted() @ (p - FC)).y
-    return (0.10, 0.06, 0.035) if y > 0.8 else (0.035, 0.018, 0.01) if y > 0.6 else (0.09, 0.03, 0.01)
+    return (0.10, 0.06, 0.035) if y > 0.8 else (0.035, 0.018, 0.01) if y > 0.6 else (0.045, 0.014, 0.006)
 
 
 aggiungi("forno_camera", v, f, col_gola)
@@ -306,10 +306,10 @@ def tubo(nome, punti, r, colore, lati=8, chiuso=True):
     aggiungi(nome, verts, f, colore)
 
 
-# lo sportello di ferro, appoggiato di taglio al muretto, dal lato dove la nonna non sta (locale -x = verso la stanza est)
+# lo sportello di ferro, appoggiato di taglio al muretto, dall'altra parte rispetto alla nonna e alla sua camera (locale +x = ovest)
 def nel_lato(x, z, spess):
     """coordinate dello sportello: in piedi sulla lastra, inclinato contro il muretto"""
-    base = Vector((-0.55, 0.86, 0.902))
+    base = Vector((0.54, 0.66, 0.902))
     incl = Matrix.Rotation(math.radians(13), 3, "X")
     q = base + incl @ Vector((x, spess, z))
     return loc(q.x, q.y, q.z)
@@ -328,8 +328,8 @@ for x in (-0.12, 0.12):
     for z in (0.04, 0.24):
         tubo("forno_ferro", [nel_lato(x, z, 0.008), nel_lato(x, z, 0.02)], 0.012, (0.02, 0.018, 0.016), 6)
 
-# la pala di legno: appoggiata al basamento, la paletta in alto contro la cupola (lato verso la stanza)
-a = Vector((-1.74, 2.02, 0.012)); b = Vector((-1.93, 2.20, 1.33))
+# la pala e la scopa: appoggiate al basamento nell'angolo ovest, fuori dalla vista di chi guarda la bocca
+a = Vector((-3.50, 0.92, 0.012)); b = Vector((-3.52, 1.08, 1.33))
 asse = (b - a).normalized()
 tubo("forno_legno", [a, a.lerp(b, 0.5), b], 0.017, tinta(LEGNO), 8)
 lato_p = asse.cross(Vector((0.35, -1, 0))).normalized()
@@ -341,7 +341,7 @@ f = [tuple(range(k))[::-1], tuple(range(k, 2 * k))] + [(i, (i + 1) % k, k + (i +
 aggiungi("forno_legno", v, f, lambda p: tinta((0.40, 0.23, 0.095), 0.05) if (p - b).dot(asse) < 0.34 else (0.12, 0.065, 0.03))
 
 # la scopa di saggina
-a = Vector((-1.74, 1.50, 0.30)); b = Vector((-1.88, 1.62, 1.18))
+a = Vector((-3.30, 0.93, 0.30)); b = Vector((-3.32, 1.07, 1.18))
 tubo("forno_legno", [a, b], 0.014, tinta(LEGNO), 8)
 piede = a + (a - b).normalized() * 0.28
 tubo("forno_legno", [a + (b - a) * 0.04, a.lerp(piede, 0.35)], [0.022, 0.045], (0.33, 0.21, 0.06), 9)
