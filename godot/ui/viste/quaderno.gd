@@ -25,8 +25,8 @@ func _disegna() -> void:
 	_lista("Preferite", mio.preferite, "Tocca «Preferita» in una ricetta per ritrovarla qui.")
 	_lista("Salvate per dopo", mio.salvate, "Nessuna ricetta salvata.")
 	_cronologia(mio.cronologia)
-	_collezione("Luoghi che hai conosciuto", "territorio", "Aprendo le ricette conosci i posti da cui vengono.")
-	_collezione("Feste che hai incontrato", "festa", "Alcune ricette sono legate a una festa: le trovi qui.")
+	_collezione("Luoghi conosciuti", "territorio", "Aprendo le ricette conosci i posti da cui vengono.")
+	_collezione("Feste incontrate", "festa", "Alcune ricette sono legate a una festa: le trovi qui.")
 
 
 func _lista(nome: String, slug: Array, vuoto: String) -> void:

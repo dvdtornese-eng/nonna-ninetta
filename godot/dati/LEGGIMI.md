@@ -3,7 +3,9 @@
 ## Come è fatto
 - `ricettario.gd` (autoload `Ricettario`): stato e regole. `rete_ricettario.gd` HTTP; `stato_personale.gd` preferite, quaderno,
   migrazione; `ricerca.gd` ricerca, filtri, ingredienti di un passo; `risposte.gd` la nonna senza IA; `formati.gd`;
-  `cucina_salvata.gd` (chiave `nn-cucina-<slug>`, 2 giorni); `timer_cucina.gd` (conta con l'orologio).
+  `cucina_salvata.gd` (chiave `nn-cucina-<slug>`, 2 giorni); `timer_cucina.gd` (conta con l'orologio);
+  `sveglia.gd` (a scheda nascosta avvisa `web/ponte.js`: `sveglia(ms, testo)` e `togliSveglia()`: titolo che lampeggia,
+  notifica solo se il permesso c'è già; il suono lo fa il gioco al ritorno).
 - Memoria: `ninetta-cache`, `ninetta-locale`, `ninetta` e `nn-cucina-*` hanno lo stesso formato del gioco three.js.
 - Viste: `ui/viste/{archivio,ricetta,cucina,fine,quaderno,proponi}`; chat autonoma `ui/chat/chat.tscn` (`apri_campo()`).
 - Liste: `ElencoRicette` tiene solo le carte delle righe in vista; la carta è `Pezzi.scheda_ricetta`.
@@ -19,7 +21,14 @@ riprendi la cucina: `CucinaSalvata.in_sospeso(Ricettario.ricette)` e poi `apri("
 - `dati/banco.sh 390x844 '<passi>'`: le viste da sole, con le foto. Nel gioco intero: `strumenti/prova.sh` con
   `--cookie="$(dati/cookie_prova.sh)" --server=http://127.0.0.1:8000/apps/nonna-ninetta/godot/` (senza foto: `FotoRete` non manda il cookie).
 
+## Scheda e cucina
+- Foto grande: sempre con `ParteRicetta.credito(m)` (autore, opera, licenza per intero, collegamenti che si aprono). Nelle carte solo la foto.
+- Uova crude: la frase sta in `verifica`; `ParteRicetta.avviso_uova(r)` e `passo_con_uova(r)` la mettono nella scheda e nel passo.
+- `ViaRicette.fissa(vista, pezzo, in_cima)` tiene fermo un pezzo sopra o sotto lo scorrimento (indice, «Cuciniamola», Indietro/Avanti).
+- **Per il reparto CUCINA**: «Lo faccio io» cerca il nodo nel gruppo `&"cucina_mani"` (in mancanza, un nodo di nome `CucinaMani`)
+  e usa `si_puo(passo)`, `comincia(passo, finito)`, `lascia()`. Mettete `add_to_group(&"cucina_mani")` in `_enter_tree` e la
+  scena `cucina/cucina.tscn` nel gioco (`CucinaMani` deve essere un nodo vivo).
+
 ## Che cosa manca
-- Mai provato nel browser (cookie, `localStorage`, vibrazione, condivisione, schermo acceso).
-- Il timer non suona mentre la scheda è nascosta: se ne accorge al ritorno.
-- L'indice della scheda non resta in cima mentre si scorre.
+- Nel browser provato solo in Chromium senza schermo: su un telefono vero no (tastiera, vibrazione, voce, schermo acceso, notifica).
+- Android non permette la notifica senza service worker: lì resta il titolo che lampeggia.
