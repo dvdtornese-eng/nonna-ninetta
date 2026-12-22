@@ -84,8 +84,9 @@ func svuota() -> void:
 	multimesh.visible_instance_count = 0
 
 
-## Una particella nuova. `terra` = quota sotto la quale si ferma o muore; `scala` sulla misura
-func nasci(r: Ricetta, p: Vector3, v: Vector3, terra: float = -1.0e9, scala: float = 1.0) -> void:
+## Una particella nuova. `terra` = quota sotto la quale si ferma o muore; `scala` sulla misura;
+## `tinta` (alfa > 0) sostituisce il colore della famiglia, con un poco di grana
+func nasci(r: Ricetta, p: Vector3, v: Vector3, terra: float = -1.0e9, scala: float = 1.0, tinta: Color = Color(0, 0, 0, 0)) -> void:
 	var i := vive
 	if vive < massimo:
 		vive += 1
@@ -102,7 +103,7 @@ func nasci(r: Ricetta, p: Vector3, v: Vector3, terra: float = -1.0e9, scala: flo
 	_ang[i] = randf() * TAU
 	_giro[i] = randf_range(-r.giro, r.giro)
 	_terra[i] = terra
-	_col[i] = r.colore.lerp(r.colore2, randf())
+	_col[i] = r.colore.lerp(r.colore2, randf()) if tinta.a <= 0.0 else tinta.darkened(randf() * 0.18)
 	_tipo[i] = r
 
 

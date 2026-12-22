@@ -24,21 +24,21 @@ void vertex() {
 	if (t < cade) {
 		p.y -= 4.9 * t * t;
 		float v = 9.8 * t;
-		q = VERTEX.xy * vec2(0.018, 0.035 + v * 0.02);
+		q = VERTEX.xy * vec2(0.032, 0.05 + v * 0.028);
 		n = 8.0;
-		a_ = 0.8;
+		a_ = 1.0;
 		vista = VIEW_MATRIX * vec4(p, 1.0);
 		POSITION = PROJECTION_MATRIX * vec4(vista.xyz + vec3(q, 0.0), 1.0);
 	} else if (t < cade + 0.18) {
 		float s = (t - cade) / 0.18;
-		float m = 0.05 + s * 0.2;
+		float m = 0.08 + s * 0.28;
 		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p.x + VERTEX.x * m, d.z + 0.012, p.z - VERTEX.y * m, 1.0);
 		n = 14.0;
-		a_ = (1.0 - s) * 0.6;
+		a_ = (1.0 - s) * 0.85;
 	} else {
 		float s = smoothstep(giro - 0.6, giro, t);
 		vista = VIEW_MATRIX * vec4(p, 1.0);
-		POSITION = PROJECTION_MATRIX * vec4(vista.xyz + vec3(VERTEX.xy * 0.026 * s, 0.0), 1.0);
+		POSITION = PROJECTION_MATRIX * vec4(vista.xyz + vec3(VERTEX.xy * 0.045 * s, 0.0), 1.0);
 		n = 8.0;
 		a_ = s * 0.8;
 	}

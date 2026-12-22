@@ -18,22 +18,111 @@ static func illustrazione(m: Dictionary) -> bool:
 	return str(m.get("licenza", "")).to_lower().begins_with("illustrazione")
 
 
-## La foto grande con la sua didascalia e l'attribuzione; null se la ricetta non ha immagini
+## La foto grande con la didascalia e l'attribuzione per intero; null se la ricetta non ha immagini
 static func foto_grande(r: Dictionary) -> Control:
 	var m := foto_di(r)
 	if m.is_empty():
 		return null
 	var c := VBoxContainer.new()
+	c.add_theme_constant_override(&"separation", 4)
 	c.add_child(_immagine(url_foto(m, false), r, str(m.get("alt", m.get("titolo", "")))))
-	var parti: Array = []
-	if illustrazione(m):
-		parti = ["Illustrazione", RegEx.create_from_string("(?i)^illustrazione\\s*[·:,-]?\\s*").sub(str(m.licenza), "")]
-	else:
-		parti = [_testo(m, "didascalia"), _testo(m, "attribuzione")]
-	var dida := " · ".join(parti.filter(func(x: String) -> bool: return x != ""))
-	if dida != "":
-		c.add_child(Pezzi.testo(dida, &"Piccolo"))
+	c.add_child(credito(m))
 	return c
+
+
+## Didascalia, autore, titolo dell'opera, licenza e i collegamenti che si aprono: la licenza li chiede tutti
+static func credito(m: Dictionary) -> Control:
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override(&"separation", 2)
+	var d := dati_credito(m)
+	for riga: String in [d.didascalia, d.testo]:
+		if riga != "":
+			c.add_child(Pezzi.testo(riga, &"Piccolo"))
+	var collegamenti: Array[Control] = []
+	for coppia: Array in d.collegamenti:
+		var url: String = coppia[1]
+		var b := Pezzi.bottone(coppia[0], func() -> void: Ponte.apri(url), &"Link")
+		b.tooltip_text = url
+		b.accessibility_name = "%s. Si apre in un'altra scheda" % coppia[0]
+		collegamenti.append(b)
+	if not collegamenti.is_empty():
+		c.add_child(Pezzi.riga(collegamenti))
+	return c
+
+
+## {didascalia, testo, collegamenti: [[nome, indirizzo]]}: gli indirizzi escono dal testo e diventano tasti
+static func dati_credito(m: Dictionary) -> Dictionary:
+	var licenza := _testo(m, "licenza")
+	var testo := _testo(m, "attribuzione")
+	var indirizzi: Array[String] = []
+	for trovato in RegEx.create_from_string("https?://[^\\s]+").search_all(testo):
+		var u := trovato.get_string().rstrip(".,;")
+		# la parentesi che chiude la frase non è dell'indirizzo (quelle del nome del file sì)
+		while u.ends_with(")") and u.count(")") > u.count("("):
+			u = u.left(-1)
+		indirizzi.append(u)
+	for u in indirizzi:
+		testo = testo.replace(" (%s)" % u, "").replace("Licenza: %s" % u, "").replace(u, "")
+	testo = testo.strip_edges()
+	if illustrazione(m):
+		testo = ("Illustrazione · " + testo) if not testo.to_lower().begins_with("illustrazione") else testo
+	if licenza == "":
+		licenza = "non indicata"
+	if not testo.to_lower().contains(licenza.to_lower()):
+		testo += ("" if testo == "" else " · ") + "Licenza: " + licenza
+	var collegamenti: Array = []
+	var con_licenza := false
+	for u in indirizzi:
+		if u.contains("creativecommons.org"):
+			collegamenti.append(["Licenza " + licenza, u])
+			con_licenza = true
+		elif u.contains("commons.wikimedia.org"):
+			collegamenti.append(["La foto su Commons", u])
+		else:
+			collegamenti.append(["Pagina della foto", u])
+	if not con_licenza and licenza.begins_with("CC0"):
+		collegamenti.append(["Licenza " + licenza, "https://creativecommons.org/publicdomain/zero/1.0/deed.it"])
+	return {"didascalia": _testo(m, "didascalia"), "testo": testo, "collegamenti": collegamenti}
+
+
+## La frase di «stato di verifica» che parla di uova crude («I tuorli … sono crudi.»), o ""
+static func avviso_uova(r: Dictionary) -> String:
+	var uova := RegEx.create_from_string("(?i)(uov|tuorl|album)")
+	for frase: String in _testo(r, "verifica").split(". ", false):
+		if uova.search(frase) and frase.to_lower().contains("crud"):
+			return frase.trim_suffix(".") + "."
+	return ""
+
+
+## Il passo in cui mettere l'avviso: quello che nomina le uova e più parole della frase; −1 se non c'è avviso
+static func passo_con_uova(r: Dictionary) -> int:
+	var avviso := avviso_uova(r)
+	if avviso == "":
+		return -1
+	var uova := RegEx.create_from_string("(?i)\\b(uova|uovo|tuorl|album)")
+	var parole: Array = Array(Ricerca.piano(avviso).replace(".", " ").replace("'", " ").split(" ", false)).filter(
+		func(p: String) -> bool: return p.length() > 4 and not p.begins_with("crud"))
+	var meglio := -1
+	var punti := 0
+	var passi: Array = r.get("passi", [])
+	for i in passi.size():
+		var t := str(passi[i].testo)
+		if not uova.search(t):
+			continue
+		var n := 1 + parole.filter(func(p: String) -> bool: return Ricerca.piano(t).contains(p)).size()
+		if n > punti:
+			punti = n
+			meglio = i
+	return meglio
+
+
+static func riquadro_avviso(testo: String) -> Control:
+	var box := Pezzi.riquadro(&"Avviso")
+	var col := Pezzi.colonna(box)
+	col.add_theme_constant_override(&"separation", 2)
+	col.add_child(Pezzi.testo("Attenzione: uova crude", &"Forte"))
+	col.add_child(Pezzi.testo(testo))
+	return box
 
 
 static func _immagine(url: String, r: Dictionary, alt: String) -> FotoRete:
@@ -57,6 +146,7 @@ static func procedimento(r: Dictionary) -> Control:
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override(&"separation", 10)
 	var passi: Array = r.get("passi", [])
+	var crudo := passo_con_uova(r)
 	if passi.is_empty():
 		c.add_child(Pezzi.testo("Il procedimento non è ancora scritto.", &"Muto"))
 	for i in passi.size():
@@ -65,6 +155,8 @@ static func procedimento(r: Dictionary) -> Control:
 		var col := Pezzi.colonna(box)
 		col.add_child(Pezzi.testo("Passo %d" % (i + 1), &"Muto"))
 		col.add_child(Pezzi.testo(str(p.testo)))
+		if i == crudo:
+			col.add_child(riquadro_avviso(avviso_uova(r)))
 		if _testo(p, "nota") != "":
 			col.add_child(Pezzi.testo(str(p.nota), &"Mano"))
 		var sotto: Array[String] = []
@@ -168,8 +260,10 @@ static func _data(iso: String) -> String:
 	return "%s/%s/%s" % [p[2], p[1], p[0]] if p.size() == 3 else iso
 
 
+## Le altre immagini (quella grande sta già in testa, col suo credito)
 static func immagini(r: Dictionary) -> Control:
-	var media: Array = r.get("media", [])
+	var grande := foto_di(r)
+	var media: Array = (r.get("media", []) as Array).filter(func(m: Dictionary) -> bool: return grande.is_empty() or int(m.id) != int(grande.id))
 	if media.is_empty():
 		return null
 	var c := VBoxContainer.new()
@@ -177,6 +271,5 @@ static func immagini(r: Dictionary) -> Control:
 	c.add_child(Pezzi.testo("Immagini", &"Forte"))
 	for m: Dictionary in media:
 		c.add_child(_immagine(url_foto(m, true), r, _testo(m, "alt") if _testo(m, "alt") != "" else _testo(m, "titolo")))
-		var parti := ["Illustrazione" if illustrazione(m) else "", _testo(m, "didascalia"), _testo(m, "licenza"), _testo(m, "attribuzione")]
-		c.add_child(Pezzi.testo(" · ".join(parti.filter(func(x: String) -> bool: return x != "")), &"Piccolo"))
+		c.add_child(credito(m))
 	return c

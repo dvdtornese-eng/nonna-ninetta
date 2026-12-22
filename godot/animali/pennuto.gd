@@ -14,6 +14,7 @@ var _anim: AnimationPlayer
 var _modello: Node3D
 var _clip := ""
 var _salto := 0.0
+var _torna := Vector2.INF  ## dove stava prima di scappare da un tocco
 var _giu := 0.0
 
 
@@ -57,6 +58,11 @@ func scegli() -> void:
 	if chioccia:
 		cambia(&"segue", randf_range(1.0, 3.0))
 		return
+	if _torna != Vector2.INF and Ambiente.notte_k <= 0.5 and not calmo:
+		cambia(&"cammina", 0.5)
+		vai(_torna, 0.45 * scala)
+		_torna = Vector2.INF
+		return
 	if Ambiente.notte_k > 0.5:
 		if piano().distance_to(riparo) > 0.5 and not calmo:
 			cambia(&"cammina", 0.5)
@@ -83,7 +89,10 @@ func entra() -> void:
 func reagisci() -> void:
 	super()
 	_salto = 0.55
-	if chioccia == null and not calmo:
+	if specie == &"gallo" and not calmo:
+		cambia(&"canta", 2.2)  # lui non scappa: si impettisce e canta
+	elif chioccia == null and not calmo:
+		_torna = piano()
 		cambia(&"scappa", 1.2)
 		var via := piano() + Vector2.from_angle(randf() * TAU) * 1.5
 		vai(recinto.a_caso(via, 1.0, 0.0), 1.1)

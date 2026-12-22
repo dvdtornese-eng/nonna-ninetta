@@ -36,6 +36,7 @@ var _schede: Dictionary = {}
 var _chiedi: Button
 var _chiede := false
 var _cima: Control
+var _sfuma: Sfumatura
 var _dito := {"giu": false, "preso": false, "y": 0.0, "h": 0.0, "passi": []}
 
 
@@ -51,10 +52,10 @@ func _ready() -> void:
 	_margini = MarginContainer.new()
 	add_child(_margini)
 	_colonna = VBoxContainer.new()
-	_colonna.add_theme_constant_override(&"separation", 6)
+	_colonna.add_theme_constant_override(&"separation", 4)
 	_margini.add_child(_colonna)
 	_cima = Control.new()  # il posto della lineetta, che sta a cavallo del bordo per avere 44 punti da toccare
-	_cima.custom_minimum_size.y = 18
+	_cima.custom_minimum_size.y = 14
 	_cima.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_colonna.add_child(_cima)
 	maniglia = Maniglia.new()
@@ -73,9 +74,19 @@ func _ready() -> void:
 	_chiedi.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_chiedi.visible = false
 	testata.add_child(_chiedi)
+	var zona := MarginContainer.new()  # la lista e, sopra, la sfumatura che dice «c'è altro sotto»
+	zona.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	zona.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_colonna.add_child(zona)
 	scorri = Scorri.new()
-	scorri.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_colonna.add_child(scorri)
+	zona.add_child(scorri)
+	_sfuma = Sfumatura.new()
+	_sfuma.size_flags_vertical = Control.SIZE_SHRINK_END
+	zona.add_child(_sfuma)
+	scorri.visibility_changed.connect(func() -> void: zona.visible = scorri.visible)
+	var barretta := scorri.get_v_scroll_bar()
+	barretta.changed.connect(_aggiorna_sfumatura)
+	barretta.value_changed.connect(func(_v: float) -> void: _aggiorna_sfumatura())
 	var aria := MarginContainer.new()  # spazio perché l'alone del fuoco non venga tagliato
 	aria.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	aria.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -98,6 +109,12 @@ func _ready() -> void:
 	add_sibling.call_deferred(maniglia)
 
 
+## La sfumatura in fondo alla lista si vede solo quando sotto c'è ancora qualcosa
+func _aggiorna_sfumatura() -> void:
+	var b := scorri.get_v_scroll_bar()
+	_sfuma.visible = b.value + b.page < b.max_value - 4.0
+
+
 func _crea_schede() -> void:
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override(&"separation", 6)
@@ -117,7 +134,7 @@ func _crea_schede() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.custom_minimum_size = Vector2(44, 46)
+		b.custom_minimum_size = Vector2(44, 44)
 		b.add_theme_constant_override(&"icon_max_width", 18)
 		b.clip_text = true
 		dentro.add_child(b)
@@ -191,7 +208,7 @@ func altezza_di(quale: StringName) -> float:
 			# mai meno di quello che le schede chiedono (sennò il foglio sborda sotto)
 			return ceilf(_cima.custom_minimum_size.y + _segmenti.get_combined_minimum_size().y + 6.0 + 2.0 + 10.0 + _sicuri.w + 2.0)
 		&"ridotto":
-			return maxf(300.0, roundf(_schermo.y * 0.52))
+			return maxf(340.0, roundf(_schermo.y * 0.55))
 	return _schermo.y - _sicuri.y
 
 
@@ -205,6 +222,8 @@ func _applica(anima: bool) -> void:
 	bordo.visible = colonna and visible
 	maniglia.visible = not colonna
 	_cima.visible = not colonna
+	# a tutto schermo la lineetta non ha scena sopra: si prende il suo posto, sennò copre le schede
+	_cima.custom_minimum_size.y = 34 if pieno else 14
 	var corpo := colonna or not chiuso
 	scorri.visible = corpo
 	if chat:
@@ -216,7 +235,7 @@ func _applica(anima: bool) -> void:
 	_margini.add_theme_constant_override(&"margin_left", int(sinistra + (0.0 if colonna else _sicuri.x)))
 	_margini.add_theme_constant_override(&"margin_right", int(lati + (0.0 if colonna else _sicuri.z)))
 	_margini.add_theme_constant_override(&"margin_top", 10 if colonna else 2)
-	_margini.add_theme_constant_override(&"margin_bottom", int(10.0 if colonna else 8.0 + _sicuri.w))
+	_margini.add_theme_constant_override(&"margin_bottom", int(10.0 if colonna else 6.0 + _sicuri.w))
 	testata.visible = corpo and _serve_testata()
 	_nomi_schede()
 	if _tween:

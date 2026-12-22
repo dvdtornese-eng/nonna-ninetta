@@ -6,10 +6,10 @@ extends RefCounted
 
 ## Colonne: altezza, zenit, orizzonte, orizzonte dalla parte del sole, cintura opposta, luce (sole o luna), energia della luce,
 ## energia dell'ambiente, esposizione, nube in luce, nube in ombra
-const NOTTE := [-1.0, "0a1433", "1c2b50", "1c2b50", "1c2b50", "8fa8e8", 0.34, 1.3, 1.1, "3a4a70", "111a35"]
+const NOTTE := [-1.0, "081234", "1a2c5c", "1a2c5c", "1a2c5c", "6c8ce8", 0.3, 1.15, 1.0, "3a4a70", "111a35"]
 const MATTINO := [
 	NOTTE,
-	[-0.3, "0d1a3e", "22335c", "2b3862", "22335c", "8fa8e8", 0.34, 1.25, 1.12, "3f4f76", "141e3b"],
+	[-0.3, "0d1a3e", "22335c", "2b3862", "22335c", "7590e8", 0.3, 1.2, 1.05, "3f4f76", "141e3b"],
 	[-0.12, "22386e", "5a6491", "a8708a", "4f5a8c", "9fb6ea", 0.14, 1.6, 1.2, "8a6f95", "2b325a"],
 	[-0.02, "4a6aa8", "b9a2bc", "ffa08c", "9a8cb8", "ff9a80", 0, 2.09, 1.2, "ffb0a0", "6a648c"],
 	[0.1, "5a8ac8", "d8c6cc", "ffc0a0", "b4b0d0", "ffbc92", 0.87, 1.7, 1.1, "ffd4c0", "8a88aa"],
@@ -19,7 +19,7 @@ const MATTINO := [
 ]
 const SERA := [
 	NOTTE,
-	[-0.3, "0d1a3e", "22335c", "2b3862", "22335c", "8fa8e8", 0.34, 1.25, 1.12, "3f4f76", "141e3b"],
+	[-0.3, "0d1a3e", "22335c", "2b3862", "22335c", "7590e8", 0.3, 1.2, 1.05, "3f4f76", "141e3b"],
 	[-0.12, "1d2a62", "4a4478", "a0486a", "3f3e74", "9fb6ea", 0.14, 1.6, 1.2, "7a5088", "231f4a"],
 	[-0.02, "33427e", "8a6496", "ff6a30", "6c5890", "ff7a40", 0, 2.09, 1.2, "ff7e5a", "553a70"],
 	[0.1, "4670b0", "c8a0a4", "ff9a48", "9c8cb8", "ffa052", 1.15, 1.61, 1.1, "ffb470", "765c88"],
@@ -64,9 +64,12 @@ static func _tempo_e_stagione(d: Dictionary) -> void:
 	d.velatura = velo
 	d.copertura = COPERTURA.get(Ambiente.tempo, 0.3)
 	# inverno più limpido e freddo, estate un filo di foschia calda all'orizzonte
-	var tinta: Color = {&"inverno": Color(0.94, 0.97, 1.04), &"estate": Color(1.03, 1.0, 0.95), &"autunno": Color(1.03, 0.99, 0.94)}.get(Ambiente.stagione, Color.WHITE)
+	var tinta: Color = {&"inverno": Color(0.88, 0.95, 1.08), &"estate": Color(1.08, 1.01, 0.88), &"autunno": Color(1.1, 0.97, 0.84), &"primavera": Color(0.97, 1.02, 1.0)}.get(Ambiente.stagione, Color.WHITE)
 	d.orizzonte = d.orizzonte * tinta
 	d.luce = d.luce * tinta
+	# il cielo alto: slavato d'estate, cobalto d'inverno e in primavera
+	var cielo: Color = {&"inverno": Color(0.85, 0.92, 1.04), &"estate": Color(1.12, 1.05, 0.98), &"autunno": Color(1.05, 0.98, 0.95), &"primavera": Color(0.92, 1.0, 1.05)}.get(Ambiente.stagione, Color.WHITE)
+	d.zenit = d.zenit * cielo
 	if velo <= 0.0:
 		return
 	var sole_alto := smoothstep(-0.05, 0.35, Ambiente.alto)

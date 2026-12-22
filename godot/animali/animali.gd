@@ -51,6 +51,8 @@ func _popola() -> void:
 	nero.rotation.y = PI * 0.5
 	nero._yaw = PI * 0.5
 	nero.prepara(Color(0.2, 0.18, 0.17), Color(0.09, 0.08, 0.075), Color(0.36, 0.33, 0.3))
+	# passeggia sulla cima del muretto (misurata: 1,47-1,55 m fra x -6 e -3,8)
+	nero.posti = PackedVector3Array([Vector3(-3.9, 1.45, 4.8), Vector3(-6.0, 1.47, 4.8)])
 	var rosso := Gatto.new()
 	rosso.nel_mondo = false
 	_aggiungi(rosso, _dentro)
@@ -58,6 +60,8 @@ func _popola() -> void:
 	rosso.rotation.y = -0.9
 	rosso._yaw = -0.9
 	rosso.prepara(Color(0.82, 0.52, 0.2), Color(0.52, 0.24, 0.06), Color(0.93, 0.85, 0.72))
+	# dal suo posto al caldo, davanti al focolare, e ritorno
+	rosso.posti = PackedVector3Array([Vector3(1.2, 0.0, -1.75), Vector3(0.75, 0.0, -1.35)])
 
 	var recinto := Recinto.new(GALLINE, 0.2)
 	var piccoli := Recinto.new(GALLINE, 0.08)
@@ -203,6 +207,10 @@ func passo(dt: float) -> void:
 			b.aggiorna(dt)
 	if _macchie and _macchie.is_visible_in_tree():
 		_posa_macchie()
+
+
+func _enter_tree() -> void:
+	add_to_group(&"animali")
 
 
 ## Il tocco di chi gioca, in punti dell'interfaccia: true se c'era un animale

@@ -2,7 +2,7 @@
 
 [resource]
 background_mode = 1
-background_color = Color(0.02, 0.016, 0.014, 1)
+background_color = Color(0.075, 0.055, 0.04, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.55, 0.46, 0.36, 1)
 ambient_light_energy = 0.75

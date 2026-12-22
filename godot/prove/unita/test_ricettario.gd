@@ -303,3 +303,124 @@ func test_proposta_senza_rete() -> void:
 	p = await Ricettario.proponi("xyz")
 	assert_false(p.trovate)
 	assert_eq(p.ricette.size(), 3)
+
+
+func test_credito_delle_foto_per_intero() -> void:
+	var by := {"didascalia": "Marmellata.", "licenza": "CC BY 4.0", "attribuzione": "«Fichi (España).jpg» di Juan, CC BY 4.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Fichi_(Espa%C3%B1a).jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/4.0/"}
+	var d := ParteRicetta.dati_credito(by)
+	assert_eq(d.testo, "«Fichi (España).jpg» di Juan, CC BY 4.0, da Wikimedia Commons. Ridotta e convertita in WebP.")
+	assert_eq(d.collegamenti, [["La foto su Commons", "https://commons.wikimedia.org/wiki/File:Fichi_(Espa%C3%B1a).jpg"], ["Licenza CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"]])
+	var zero := ParteRicetta.dati_credito({"licenza": "CC0 1.0", "attribuzione": "«A.jpg» di B, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:A.jpg)"})
+	assert_eq(zero.collegamenti.size(), 2, "anche CC0 ha il collegamento alla licenza")
+	var pd := ParteRicetta.dati_credito({"licenza": "Pubblico dominio", "attribuzione": "«T.jpg» di C, pubblico dominio, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:T.jpg)"})
+	assert_string_contains(pd.testo, "pubblico dominio")
+	assert_string_contains(ParteRicetta.dati_credito({"licenza": "CC BY 2.0", "attribuzione": "di D"}).testo, "Licenza: CC BY 2.0", "la licenza si scrive sempre")
+
+
+func test_avviso_uova_crude_nella_scheda_e_nel_passo() -> void:
+	var r := {"verifica": "Una sola fonte. La dose è scritta. I tuorli nella crema di ricotta sono crudi.", "passi": [
+		{"testo": "Mescola farina e zucchero, poi aggiungi le uova."}, {"testo": "Cuoci in forno."},
+		{"testo": "Passa la ricotta e mescolala con lo zucchero e i tuorli."}]}
+	assert_eq(ParteRicetta.avviso_uova(r), "I tuorli nella crema di ricotta sono crudi.")
+	assert_eq(ParteRicetta.passo_con_uova(r), 2)
+	assert_eq(ParteRicetta.avviso_uova({"verifica": "Olio crudo in tavola."}), "")
+	assert_eq(ParteRicetta.passo_con_uova({"verifica": "", "passi": []}), -1)
+
+
+## Una cucina delle mani finta: si trova dal gruppo, senza nominare la classe del reparto cucina
+class ManiFinte:
+	extends Node
+	var fatto := Callable()
+	var lasciate := 0
+
+	func si_puo(passo: Dictionary) -> bool:
+		return str(passo.get("azione", "")) != ""
+
+	func comincia(_passo: Dictionary, finito: Callable) -> void:
+		fatto = finito
+
+	func lascia() -> void:
+		lasciate += 1
+		var f := fatto
+		fatto = Callable()
+		if f.is_valid():
+			f.call()
+
+
+func test_lo_faccio_io_e_sveglia_del_timer() -> void:
+	_con_ricette()
+	Ricettario.rete = &"ok"
+	var mani := ManiFinte.new()
+	mani.add_to_group(&"cucina_mani")
+	add_child_autofree(mani)
+	var v: Vista = (load("res://ui/viste/cucina.tscn") as PackedScene).instantiate()
+	add_child_autofree(v)
+	var slug := ""
+	for r: Dictionary in Ricettario.ricette:
+		if not (r.passi as Array).is_empty() and str(r.passi[0].get("azione", "")) != "" and r.passi[0].get("timer") != null:
+			slug = r.slug
+			break
+	if slug == "":
+		slug = "ciceri-e-tria"
+	v.mostra(slug)
+	var tasto: Button = v.get("_mani_tasto")
+	assert_not_null(tasto, "il tasto c'è quando il passo lo permette")
+	tasto.pressed.emit()
+	assert_eq(tasto.text, "Fai tu, nonna")
+	tasto.pressed.emit()
+	assert_eq(mani.lasciate, 1)
+	assert_eq(tasto.text, "Lo faccio io")
+	tasto.pressed.emit()
+	v.call("avanti")
+	assert_eq(mani.lasciate, 2, "cambiando passo si lascia")
+	Sveglia.metti(90.0, "Tempo!")
+	assert_eq(Sveglia.chiesta.ms, 90000)
+	v.call("indietro")
+	assert_eq(Sveglia.chiesta, {}, "cambiando passo la sveglia si toglie")
+
+
+func test_archivio_con_150_ricette() -> void:
+	var tante := dati.duplicate(true)
+	var elenco: Array = []
+	for i in 150:
+		var r: Dictionary = (dati.ricette[i % dati.ricette.size()] as Dictionary).duplicate(true)
+		r.slug = "%s-%d" % [r.slug, i]
+		r.titolo = "%s %d" % [r.titolo, i]
+		elenco.append(r)
+	tante.ricette = elenco
+	Ricettario.usa(tante)
+	Ricettario.rete = &"ok"
+	var scorre := ScrollContainer.new()
+	scorre.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scorre.theme = load("res://ui/tema.tres")
+	scorre.size = Vector2(390, 700)
+	add_child_autofree(scorre)
+	# la migliore di tre aperture: su una macchina piena di altre prove un solo colpo di orologio non dice niente
+	var apri := INF
+	var v: Vista
+	for volta in 3:
+		if v:
+			scorre.remove_child(v)
+			v.queue_free()
+		v = (load("res://ui/viste/archivio.tscn") as PackedScene).instantiate()
+		await get_tree().process_frame
+		var prima := Time.get_ticks_usec()
+		scorre.add_child(v)
+		v.mostra("")
+		for i in 3:
+			await get_tree().process_frame
+		apri = minf(apri, (Time.get_ticks_usec() - prima) / 1000.0)
+	var t := 0
+	var liste := v.find_children("*", "Control", true, false).filter(func(n: Node) -> bool: return n is ElencoRicette)
+	var lista: ElencoRicette = liste[0]
+	var peggio := 0.0
+	var vive := 0
+	for i in 60:
+		t = Time.get_ticks_usec()
+		scorre.scroll_vertical += 180
+		await get_tree().process_frame
+		peggio = maxf(peggio, (Time.get_ticks_usec() - t) / 1000.0)
+		vive = maxi(vive, lista.carte_vive())
+	gut.p("150 ricette: apertura %.0f ms, fotogramma peggiore scorrendo %.0f ms, carte vive al massimo %d" % [apri, peggio, vive])
+	assert_lt(apri, 150.0, "l'archivio si apre in meno di 150 ms")
+	assert_lt(vive, 30, "esistono solo le carte in vista")

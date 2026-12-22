@@ -14,8 +14,8 @@ uniform vec2 scorri = vec2(0.0);
 uniform vec3 luna_dir = vec3(0.0, -1.0, 0.0);
 uniform float notte = 0.0;
 uniform vec3 luce_acqua : source_color = vec3(1.0);
-uniform vec3 basso_fondale : source_color = vec3(0.13, 0.63, 0.62);
-uniform vec3 largo : source_color = vec3(0.02, 0.27, 0.43);
+uniform vec3 basso_fondale : source_color = vec3(0.2, 0.74, 0.7);
+uniform vec3 largo : source_color = vec3(0.07, 0.45, 0.64);
 
 global uniform vec3 vento;
 global uniform float tempo_mondo;

@@ -44,7 +44,7 @@ GODOT="$G" node "$QUI/strumenti/pacchi.mjs" "$LAVORO/web/index.pck" "$LAVORO/dip
 passo "motore e pagina"
 cp "$LAVORO/web/index.js" "$LAVORO/web"/index.audio*.js "$USCITA/"
 gzip -9 -n -c "$LAVORO/web/index.wasm" > "$USCITA/index.wasm.gz"
-cp "$QUI/web/avvio.js" "$QUI/web/ponte.js" "$QUI/web/stile.css" "$USCITA/"
+cp "$QUI/web/avvio.js" "$QUI/web/ponte.js" "$QUI/web/stile.css" "$QUI/web/nonna.webmanifest" "$QUI"/web/icona-*.png "$USCITA/"
 mkdir -p "$USCITA/terzi" "$USCITA/font"
 cp "$QUI"/web/terzi/* "$USCITA/terzi/"
 cp "$QUI"/ui/font/gloock-latin-400-normal.woff2 "$QUI"/ui/font/figtree-latin-600-normal.woff2 "$QUI"/ui/font/LICENZA-*.txt "$USCITA/font/"

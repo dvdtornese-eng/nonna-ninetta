@@ -13,6 +13,17 @@ password, chiavi, dati personali o file del resto di tornil.
   (ricettario). Se cambia un'interfaccia di questi file, la modifica va fatta anche in tornil.
 - tornil **non** pubblica più questa cartella (è esclusa dal suo caricamento FTP): la pubblica solo questo repository.
 
+## La versione Godot (`godot/`)
+
+È il gioco nuovo (D-111). Si legge prima `godot/ARCHITETTURA.md`: comandi, contratti fra le parti, standard, tetti, reparti e cartelle.
+- **RUN**: `cd godot && strumenti/prova.sh 390x844 '[…]'` (nativo, con foto), `strumenti/pubblica.sh` (web, in `godot/esporta/`).
+  Serve Godot 4.8 (`strumenti/ci-godot.sh CARTELLA` lo scarica con i modelli di esportazione). Si pubblica da solo con un push su `main`.
+- **FIX**: prima si riproduce con `prova.sh` o una prova GUT. Dopo un cambio in `materiali/` o `modelli/` si cancella
+  `.godot/imported/<modello>.glb-*` e si reimporta, sennò restano i materiali vecchi.
+- **VERIFY**: `strumenti/controlla.sh`, `strumenti/unita.sh`, `node strumenti/prova-web.mjs`, foto guardate su telefono e computer.
+
+Il resto di questo file riguarda il gioco three.js.
+
 ## Regole di avvio (RUN)
 
 - Pubblicare: push su `main` → `Verifica` → `Pubblica su Aruba` (FTP verso `FTP_CARTELLA` + `_privato/apps/nonna-ninetta/`).

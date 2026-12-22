@@ -23,5 +23,3 @@ func _init() -> void:
 func metti(testo: String, con_indietro: bool) -> void:
 	titolo.text = testo
 	tasto.visible = con_indietro
-	# il titolo senza tasto parte allineato al contenuto
-	titolo.position.x = 0.0

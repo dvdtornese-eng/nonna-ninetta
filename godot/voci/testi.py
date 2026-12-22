@@ -124,13 +124,31 @@ def fonemi(tokenizzatore, testo: str) -> str:
     return f
 
 
+# frasi che la voce diceva male: (grafia che la fa capire meglio, passo di Kokoro). Scelte trascrivendo le varianti.
+SPECIALI = {
+    "Ciao, beddhu meu!": ("Ciao, bèddu, mèu.", 0.86),
+    "Qui stendo la pasta da quando ero bambina.": ("Qui stendo la pasta da quando ero bambina.", 0.86),
+    "Oh, eccoti qua!": ("Oooh, èccoti qua!", 0.93),
+}
+
+
+def passo(testo: str, di_solito: float) -> float:
+    return SPECIALI.get(normalizza(testo), ("", di_solito))[1]
+
+
 def pronuncia(testo: str) -> str:
     t = normalizza(testo)
+    if t in SPECIALI:
+        return SPECIALI[t][0]
     t = re.sub(r"(\d)\s*°\s*C\b", r"\1 gradi", t)
     t = re.sub(r"(\d)\s*°", r"\1 gradi", t)
     t = re.sub(r"(\d+)\s*[-–]\s*(\d+)", r"\1 o \2", t)          # «25-30 minuti»
     t = re.sub(r"\b1/2\b|½", "mezzo", t)
     t = re.sub(r"(\d)\s*(kg|ml|cl|cm|mm|min|g|l|h)\b\.?(?!')", lambda m: f"{m[1]} {UNITA[m[2]]}", t)
+    t = re.sub(r"(?<![\d,.])1 (minuti|grammi|chili|litri|millilitri|centimetri)\b", lambda m: "1 " + m[1][:-1] + "o", t)
+    t = re.sub(r"(?<![\d,.])1 ore\b", "1 ora", t)
+    t = re.sub(r"\bn\.\s*(?=\d)", "numero ", t)              # «ricetta n. 126»
+    t = t.replace("[DA VERIFICARE]", "Da verificare:")
     for schema, detto in PAROLE:
         t = re.sub(schema, detto, t)
     return t

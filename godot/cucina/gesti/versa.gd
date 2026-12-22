@@ -1,0 +1,182 @@
+extends GestoMani
+## Versare l'olio o il vino, versare l'acqua, spolverare sale e farina: tenendo premuto la brocca (o la ciotolina)
+## si inclina; il filo o la pioggia vanno dove sta il dito e la terrina si riempie.
+
+const R := 0.12
+
+var modo: StringName = &"pour"  ## pour, water, sprinkle
+var _brocca := Node3D.new()
+var _filo: MeshInstance3D
+var _fondo: MeshInstance3D
+var _pioggia: CPUParticles3D
+var _granelli: MultiMeshInstance3D
+var _china := 0.0
+var _dove := Vector3.ZERO
+
+
+func prepara() -> void:
+	modo = StringName(str(passo.get("azione", "pour")))
+	raggio = 0.22
+	alto = 0.2
+	piano = 0.05
+	elevazione = 46.0
+	centro = Vector3(0, 0.09, 0)
+	istruzione = "Tieni premuto e muovi: la pioggia segue il dito" if modo == &"sprinkle" else "Tieni premuto per versare"
+	var colore := Color("d6a520")
+	if modo == &"water" or ha_parola(["acqua"]):
+		colore = Color(0.62, 0.8, 0.86)
+	elif ha_parola(["latte"]):
+		colore = Color("f4efe2")
+	elif ha_parola(["vino", "mosto", "vincotto"]):
+		colore = Color("741c22")
+	elif ha_parola(["salsa", "passata", "pomodor", "sugo"]):
+		colore = Color("b23a1c")
+	var polvere := Color("fbf7ec")
+	if ha_parola(["zucchero", "sale"]):
+		polvere = Color.WHITE
+	elif ha_parola(["cannella", "cacao", "pepe"]):
+		polvere = Color("7a4526")
+	elif ha_parola(["origano", "prezzemolo", "menta", "basilico"]):
+		polvere = Color("5c7a2c")
+	elif ha_parola(["formaggio", "pecorino", "mandorl"]):
+		polvere = Color("eed9a0")
+	elif ha_parola(["pangrattato", "mollica"]):
+		polvere = Color("c89650")
+	Forme.ombra(self, 0.36, 0.36, Vector3(0, -0.008, 0), 0.6)
+	var sagoma := [Vector2(0.001, -0.006), Vector2(R * 0.55, -0.005), Vector2(R * 0.9, 0.025), Vector2(R * 1.08, 0.07), Vector2(R * 1.1, 0.078),
+		Vector2(R * 1.02, 0.076), Vector2(R * 0.84, 0.032), Vector2(R * 0.5, 0.01), Vector2(0.001, 0.009)]
+	Forme.pezzo(self, Forme.tornio(sagoma, 44), Forme.smalto())
+	var riga := TorusMesh.new()
+	riga.inner_radius = R * 1.065
+	riga.outer_radius = R * 1.115
+	riga.rings = 48
+	riga.ring_segments = 6
+	Forme.pezzo(self, riga, Forme.materiale(Color("2f5d8c"), 0.25), Vector3(0, 0.075, 0))
+	add_child(_brocca)
+	if modo == &"sprinkle":
+		var ciotola := [Vector2(0.001, -0.02), Vector2(0.03, -0.018), Vector2(0.046, 0.012), Vector2(0.049, 0.018), Vector2(0.043, 0.017), Vector2(0.028, -0.008), Vector2(0.001, -0.01)]
+		Forme.pezzo(_brocca, Forme.tornio(ciotola, 28), Forme.coccio())
+		Forme.pezzo(_brocca, Forme.tornio(Forme.sagoma_palla(0.032, 0.012, 8), 20), Forme.materiale(polvere, 0.95), Vector3(0, -0.004, 0))
+		_pioggia = Forme.nuvola(self, 60, 0.42, 0.006, polvere, Vector3(0, -1.2, 0), 0.05, 180.0)
+		_pioggia.emission_sphere_radius = 0.022
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		var grano := SphereMesh.new()
+		grano.radius = 0.0028
+		grano.height = 0.004
+		grano.radial_segments = 6
+		grano.rings = 3
+		mm.mesh = grano
+		mm.instance_count = 520
+		mm.visible_instance_count = 0
+		var r := RandomNumberGenerator.new()
+		r.seed = 7
+		for i in 520:
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * r.randf_range(0.7, 1.5)), Vector3.ZERO))
+		_granelli = MultiMeshInstance3D.new()
+		_granelli.multimesh = mm
+		_granelli.material_override = Forme.materiale(polvere, 0.9)
+		_granelli.custom_aabb = AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.1, 0.4))
+		add_child(_granelli)
+		# il fondo di terrina più scuro fa vedere i granelli chiari
+		Forme.pezzo(self, Forme.tornio([Vector2(R * 0.55, 0.0112), Vector2(0.001, 0.0115)], 36), Forme.materiale(Color("8f4526"), 0.5))
+	else:
+		var brocca := [Vector2(0.001, -0.06), Vector2(0.038, -0.058), Vector2(0.056, -0.02), Vector2(0.046, 0.025), Vector2(0.028, 0.045), Vector2(0.036, 0.068), Vector2(0.031, 0.067), Vector2(0.022, 0.045), Vector2(0.001, 0.03)]
+		Forme.pezzo(_brocca, Forme.tornio(brocca, 32), Forme.coccio())
+		var ansa := TorusMesh.new()
+		ansa.inner_radius = 0.028
+		ansa.outer_radius = 0.041
+		ansa.rings = 20
+		ansa.ring_segments = 8
+		var a := Forme.pezzo(_brocca, ansa, Forme.coccio(), Vector3(0.056, 0.01, 0))
+		a.rotation.x = deg_to_rad(90.0)
+		var liquido := Forme.materiale(colore, 0.08)
+		liquido.metallic_specular = 0.8
+		if modo == &"water":
+			liquido.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			liquido.albedo_color.a = 0.72
+		var c := CylinderMesh.new()
+		c.top_radius = 0.0075
+		c.bottom_radius = 0.0045
+		c.height = 1.0
+		c.radial_segments = 10
+		c.cap_top = false
+		c.cap_bottom = false
+		_filo = Forme.pezzo(self, c, liquido)
+		_filo.visible = false
+		_fondo = Forme.pezzo(self, Forme.tornio([Vector2(1.0, 0.0), Vector2(0.7, 0.001), Vector2(0.001, 0.002)], 40), liquido, Vector3(0, 0.012, 0))
+		_fondo.visible = false
+		_pioggia = Forme.nuvola(self, 14, 0.3, 0.008, colore.lightened(0.2), Vector3(0, -1.6, 0), 0.22, 60.0)
+	_pioggia.emitting = false
+	_brocca.position = Vector3(0.1, 0.2, -0.01)
+
+
+func guida(t: float) -> Vector3:
+	return Vector3(cos(t * 1.8) * 0.045, piano, sin(t * 2.6) * 0.04)
+
+
+func _process(delta: float) -> void:
+	_dove = _dove.lerp(Vector3(dito.x, 0, dito.z).limit_length(R * 0.6), 1.0 - exp(-delta * 9.0))
+	_china = move_toward(_china, 1.0 if premuto else 0.0, delta * 3.5)
+	var spruzzo := modo != &"sprinkle"
+	# il beccuccio (a sinistra della brocca) sta sopra il punto scelto
+	var meta := _dove + Vector3(0.075 if spruzzo else 0.035, 0.19 if spruzzo else 0.16, 0)
+	_brocca.position = _brocca.position.lerp(meta, 1.0 - exp(-delta * 10.0))
+	_brocca.rotation.z = _china * deg_to_rad(68.0 if spruzzo else 62.0)
+	if not spruzzo and premuto and not calmo:
+		_brocca.rotation.z += sin(Time.get_ticks_msec() * 0.03) * 0.1
+	var cola := _china > 0.75
+	var bocca := _brocca.transform * (Vector3(-0.028, 0.062, 0) if spruzzo else Vector3(-0.045, 0.016, 0))
+	var livello := 0.012 + fatto * 0.042
+	_pioggia.emitting = cola and not calmo
+	_pioggia.position = bocca if not spruzzo else Vector3(bocca.x, livello + 0.004, bocca.z)
+	if _filo:
+		_filo.visible = cola
+		var lungo := maxf(0.01, bocca.y - livello)
+		_filo.position = Vector3(bocca.x, livello + lungo / 2.0, bocca.z)
+		_filo.scale = Vector3(1.0 + sin(Time.get_ticks_msec() * 0.04) * 0.12, lungo, 1.0)
+		_fondo.visible = fatto > 0.01
+		_fondo.position.y = livello
+		# il raggio segue la parete della terrina
+		var k := clampf(fatto * 1.4, 0.0, 1.0)
+		var largo := R * (lerpf(0.53, 0.93, k)) * clampf(fatto * 8.0, 0.2, 1.0)
+		_fondo.scale = Vector3(largo, 1.0, largo)
+	continuo(&"versa", 0.8 if cola and spruzzo else 0.0)
+	if not cola:
+		return
+	avanza(delta / 3.4)
+	vibra_piano()
+	if spruzzo:
+		_spruzza(Vector3(bocca.x, livello + 0.004, bocca.z))
+	else:
+		suono(&"spolvera", 450)
+		var mm := _granelli.multimesh
+		var voluti := int(fatto * mm.instance_count)
+		for i in range(maxi(0, mm.visible_instance_count), voluti):
+			var a := randf() * TAU
+			var d := sqrt(randf()) * 0.038
+			var p := Vector3(bocca.x + cos(a) * d, 0.014 + randf() * 0.004, bocca.z + sin(a) * d)
+			var t := mm.get_instance_transform(i)
+			t.origin = p.limit_length(R * 0.62)
+			mm.set_instance_transform(i, t)
+		mm.visible_instance_count = maxi(0, voluti)
+
+
+var _ronzio := 0
+var _schizzo := 0
+
+
+func _spruzza(p: Vector3) -> void:
+	if Effetti.attivo and Time.get_ticks_msec() - _schizzo > 350:
+		_schizzo = Time.get_ticks_msec()
+		Effetti.attivo.schizzo(to_global(p), (_filo.material_override as StandardMaterial3D).albedo_color, 0.25, to_global(p).y - 0.004)
+
+
+func _exit_tree() -> void:
+	continuo(&"versa", 0.0)
+
+
+func vibra_piano() -> void:
+	if Time.get_ticks_msec() - _ronzio > 500:
+		_ronzio = Time.get_ticks_msec()
+		vibra(6)

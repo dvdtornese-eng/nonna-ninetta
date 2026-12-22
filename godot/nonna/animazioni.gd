@@ -8,7 +8,7 @@ const T_POS := 0
 const T_ROT := 1
 const T_SCALA := 2
 ## clip che si ripetono; le altre si fermano sull'ultimo istante
-const UNA_VOLTA := [&"GiraS45", &"GiraS90", &"GiraS135", &"GiraD45", &"GiraD90", &"GiraD135", &"Gira180", &"SalutoD", &"SalutoS", &"SalutoT", &"Cenno"]
+const UNA_VOLTA := [&"GiraS45", &"GiraS90", &"GiraS135", &"GiraD45", &"GiraD90", &"GiraD135", &"Gira180", &"SalutoD", &"SalutoS", &"SalutoT", &"Cenno", &"Serve"]
 
 var scheletro: Skeleton3D
 var clip: Dictionary = {}  ## StringName → Animation
@@ -104,7 +104,7 @@ func avanza(dt: float) -> void:
 		v.t += dt * float(v.vel)
 		if v.nome in UNA_VOLTA:
 			v.t = minf(v.t, d)
-		elif v.t >= d:
+		elif v.t >= d or v.t < 0.0:  # sotto zero: il gesto torna indietro
 			v.t = fposmod(v.t, d)
 			v.cicli += 1
 		if v.quota < 1.0:

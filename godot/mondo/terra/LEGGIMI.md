@@ -19,6 +19,10 @@ terreno, edifici, muri, pozzo, alberi o percorsi). R = piede scuro, G = foglie s
 - Ape a `(19,9 · −6,35)`, giro 0, lunga 2,6 m: contro il muro del cortile, a est del portale, alle spalle di chi guarda il pozzo.
   Bici a `(−8,4 · −9,3)`, contro l'ala ovest. Solo in qualità piena, come prima.
 - Pietre di copertura: un pezzo ogni 16 m, visibile entro 34 m, senza ombra. Muretti tagliati a riquadri di 34 m.
+- Muretti di campagna: entro 90 m (62 in leggera) li fa in pietra `mondo/verde/`, e la riga dipinta sparisce; oltre resta,
+  diritta sulla stessa linea. Se cambiano le distanze in `campagna.gd`, cambiarle in `suolo.gdshaderinc`.
+- Stagioni nel suolo (da `terra.gd`): `polvere` estate, `terra_umida` inverno e autunno, `fiori` primavera, foglie, erba.
+- `materiali/terreno/colore.png` è `modelli/tex/suolo-colore.webp` ridotta a 215×288; `mappa.png` è importata a 404 px.
 - La formula del tipo di campo (arato < 0,38, prato < 0,72, uliveto) è quella di `mondo.js`: chi pianta la campagna usi la stessa.
 
 ## Prova
@@ -29,4 +33,4 @@ Una foto costa 20-45 s senza scheda grafica.
 Piena 1024×640: 46-131 mila triangoli, 15-37 chiamate. Leggera 390×844: 43-64 mila, 10-21.
 
 ## Manca
-Muretti veri nella campagna lontana (ora sono dipinti); prova nel browser (WebGL2) e su telefono vero.
+Prova nel browser (WebGL2) e su telefono vero.

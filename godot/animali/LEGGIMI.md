@@ -7,7 +7,12 @@ gallo, pulcini; in aria rondini, gabbiani, farfalle e lucciole (`volanti.gd`, un
   camminata procedurale con i piedi piantati · `pennuto.gd` usa le clip dei modelli · `modello.gd` ripara e alleggerisce le maglie.
 - `modelli/asino.glb`, `gatto.glb` sono nostri (quelli di prima: ossa rotte l'uno, informe l'altro). Si rifanno con
   `python3 -I godot/animali/strumenti/modella.py godot/animali/modelli`.
-- `griglia.gd` è generata dagli ostacoli (muri, case, pozzo, Ape, bici, mare): se si spostano,
+- La nonna non si attraversa: `bestia.gd` scosta chi le sta addosso (`_fai_largo`).
+- I gatti passeggiano fra `Gatto.posti` (cima del muretto, pavimento fino al focolare): punti scritti in `animali.gd`.
+- Tocchi: il cane una volta viene verso la camera e si siede, una volta abbaia; il gatto si stiracchia; l'asino alza la
+  testa e raglia; le galline scappano e tornano; il gallo canta; i pulcini saltellano.
+- L'asino che bruca arriva a terra con la voce `allunga` del quadrupede (collo disteso), gambe davanti piegate.
+- `griglia.gd` è generata dagli ostacoli (muri, case, pozzo, piante grosse, Ape, bici, mare): se si spostano,
   `godot --headless --path . -s res://animali/strumenti/ostacoli.gd`.
 - `tocca(pos_schermo) -> bool`: l'animale sotto il dito reagisce ed emette `Eventi.gesto(specie, posizione)`.
 - Ombre vere solo ad asino, cane e gallo (in `leggera` nessuna): gli altri hanno una macchia ai piedi.

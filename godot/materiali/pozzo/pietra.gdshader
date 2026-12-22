@@ -25,9 +25,9 @@ void fragment() {
 	float nord = smoothstep(-0.1, 0.8, -normalize(v_nor).z);
 	c = mix(c, vec3(0.05, 0.075, 0.012), nord * (0.35 + 0.65 * piede) * smoothstep(0.55, 0.75, r.r) * 0.6);
 	c *= 1.0 - 0.3 * bagnato;
-	ALBEDO = c;
+	ALBEDO = notturno(c);
 	ROUGHNESS = mix(0.88, 0.4, bagnato * 0.8);
 	SPECULAR = 0.25;
-	EMISSION = c * vec3(0.004, 0.008, 0.018) * ora_notte;
+	EMISSION = notturno(c) * vec3(0.004, 0.008, 0.018) * ora_notte;
 	NORMAL_MAP = texture(pietra_n, UV).rgb;
 }

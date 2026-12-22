@@ -81,7 +81,7 @@ func aggiorna() -> void:
 	var ora_testo := Ambiente.ora_scritta()
 	var fase: String = Ambiente.NOMI_FASE[Ambiente.fase]
 	ora.icon = Pezzi.icona(ICONE_FASE[Ambiente.fase])
-	ora.text = "%s · %s · %s" % [fase, ora_testo, Ambiente.vento_nome] if _schermo.x >= 1100.0 else ("%s · %s" % [fase, ora_testo] if _schermo.x >= 390.0 else ora_testo)
+	ora.text = "%s · %s · %s" % [fase, ora_testo, Ambiente.vento_nome] if _schermo.x >= 1100.0 else ("%s · %s" % [fase, ora_testo] if _schermo.x >= (440.0 if casa.visible else 390.0) else ora_testo)
 	var descrizione := "%s, %s. Fai passare il tempo. %s, %s." % [fase, ora_testo, Calendario.NOMI_STAGIONE[String(Ambiente.stagione)], Ambiente.tempo]
 	ora.accessibility_name = descrizione
 	ora.tooltip_text = descrizione

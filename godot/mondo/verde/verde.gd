@@ -7,9 +7,10 @@ const G := preload("res://mondo/verde/geometrie.gd")
 const Campagna := preload("res://mondo/verde/campagna.gd")
 const Pezzi := preload("res://mondo/verde/pezzi_campagna.gd")
 const Alberi := preload("res://mondo/verde/alberi.gd")
+const Basse := preload("res://mondo/verde/piante_basse.gd")
+const Erba := preload("res://mondo/verde/erba.gd")
 const MATERIALI := "res://materiali/vegetazione/"
 const STAGIONI := { # quando si vede; chi non c'è si vede sempre
-	"erba_secca": ["estate", "autunno"],
 	"vite0_foglie": ["primavera", "estate", "autunno"], "vite1_foglie": ["primavera", "estate", "autunno"], "vite2_foglie": ["primavera", "estate", "autunno"],
 	"vite0_uva": ["estate", "autunno"], "vite1_uva": ["estate", "autunno"], "vite2_uva": ["estate", "autunno"],
 	"mandorlo_fiori": ["primavera"], "mandorlo_foglie": ["primavera", "estate", "autunno"], "fico_foglie": ["primavera", "estate", "autunno"],
@@ -29,11 +30,13 @@ var _erbe: Array[ShaderMaterial] = []
 func _ready() -> void:
 	_leggera = Preferenze.leggera()
 	_leggi_modello()
+	Basse.aggiungi(_maglie, _materiale("foglie").get_shader_parameter(&"atlante"), _leggera)
 	_monta_alberi()
 	_monta_fissi()
 	_monta_erba()
 	_monta_lontano()
 	Eventi.ambiente_cambiato.connect(_stagione)
+	Preferenze.cambiate.connect(_stagione)
 	_stagione()
 
 
@@ -101,16 +104,21 @@ func _ombra(x: Transform3D, raggio: float) -> Transform3D:
 
 ## Le piante che non cambiano livello, unite per materiale
 func _monta_fissi() -> void:
-	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.16}
-	var basso := {"chioma": 0.014, "ramo": 0.006, "foglia": 0.007, "h0": 0.06, "h1": 0.55, "unite": true, "argento": 0.0, "cielo": 0.08, "tinta": Color(0.56, 0.6, 0.45)}
-	_unita(["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0"], _materiale("foglie", albero), true)
+	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.1, "tinta": Color(0.96, 0.95, 0.9)}
+	var basso := {"chioma": 0.014, "ramo": 0.006, "foglia": 0.007, "h0": 0.06, "h1": 0.55, "unite": true, "argento": 0.0, "cielo": 0.07}
+	var orto := basso.duplicate()
+	orto.merge({"orto": true, "atlante": load(MATERIALI + "basse.webp"), "h1": 1.2}, true)
+	_unita(["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0"], _materiale("foglie", albero), true, true)
 	_unita(["orto_cicoria", "orto_fave", "geranio_pianta"], _materiale("foglie", basso), false)
+	var verdure := _materiale("foglie", orto).duplicate() as ShaderMaterial # un materiale suo, non quello dei gerani
+	_materiali.append(verdure)
+	_unita(["orto_verdure"], verdure, false)
 	_unita(["vite0_foglie", "vite1_foglie", "vite2_foglie", "vite0_uva", "vite1_uva", "vite2_uva"], _materiale("foglie_vite", {"unite": true}), false)
 	_unita(["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"], _materiale("corteccia_fico"), false)
 	_unita(["vite0_tronco", "vite1_tronco", "vite2_tronco"], _materiale("corteccia"), false)
-	_unita(["melograno_frutti_0", "ficoindia0_frutti", "ficoindia1_frutti"], _materiale("frutti"), false)
+	_unita(["melograno_frutti_0", "ficoindia0_frutti", "ficoindia1_frutti", "orto_pomodori"], _materiale("frutti"), false)
 	for nome: String in ["agave", "geranio_vaso"]:
-		var mesh := (G.semplifica(_maglie[nome][0], 0.045) if nome == "agave" else (_maglie[nome][0] as Mesh).duplicate()) as Mesh
+		var mesh := (G.semplifica(_maglie[nome][0], 0.055) if nome == "agave" else (_maglie[nome][0] as Mesh).duplicate()) as Mesh
 		mesh.surface_set_material(0, _materiale("agave" if nome == "agave" else "vaso"))
 		var n := MultiMeshInstance3D.new()
 		n.name = nome
@@ -119,19 +127,21 @@ func _monta_fissi() -> void:
 		add_child(n)
 
 
-func _unita(nomi: Array, materiale: ShaderMaterial, ombra: bool) -> void:
+func _unita(nomi: Array, materiale: ShaderMaterial, ombra: bool, morbide := false) -> void:
 	var n := MeshInstance3D.new()
 	n.name = "unite_" + str(nomi[0])
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if ombra and not _leggera else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
-	_unite.append({"nodo": n, "nomi": nomi, "materiale": materiale, "stagione": &""})
+	_unite.append({"nodo": n, "nomi": nomi, "materiale": materiale, "morbide": morbide, "stagione": &""})
 
 
-## Il mandorlo del modello ha carte poche e rade (le allargo perché la chioma non sembri fatta di pezzi staccati);
+## Via le carte isolate dagli alberi da frutto (il mandorlo, rado, va anche stretto e allargato);
 ## i ceppi di vite hanno il doppio dei triangoli che servono per un fusto grosso tre dita
 func _ritocca(nome: String) -> Mesh:
 	if nome == "mandorlo_foglie":
-		return G.sfoltisci(_maglie[nome][0], 1, 1.4, 0.82)
+		return G.sfoltisci(G.raduna(_maglie[nome][0], 0.55, 2), 1, 1.45, 0.82)
+	if nome in ["fico_foglie", "melograno_foglie_0", "mandorlo_fiori"]:
+		return G.raduna(_maglie[nome][0], 0.5, 2)
 	if nome.begins_with("vite") and nome.ends_with("_tronco"):
 		return G.semplifica(_maglie[nome][0], 0.05)
 	return _maglie[nome][0]
@@ -156,71 +166,19 @@ func _rifai_unite(stagione: String) -> void:
 		if chiave == u.stagione:
 			continue
 		u.stagione = chiave
-		# il mandorlo del modello ha poche carte e rade: le allargo perché la chioma non sembri fatta di pezzi staccati
 		var pezzi: Array = scelti.map(func(n: String) -> Array: return [_ritocca(n), _posti(n)])
-		(u.nodo as MeshInstance3D).mesh = G.unisci(pezzi, u.materiale)
+		(u.nodo as MeshInstance3D).mesh = G.unisci(pezzi, u.materiale, u.morbide)
 		(u.nodo as MeshInstance3D).visible = not pezzi.is_empty()
 
 
 func _monta_erba() -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = load(MATERIALI + "erba.gdshader")
-	mat.set_shader_parameter(&"atlante", load("res://materiali/vegetazione/foglie.tres").get_shader_parameter(&"atlante"))
-	mat.set_shader_parameter(&"distanze", Vector2(26, 62) if _leggera else Vector2(48, 115))
-	_materiali.append(mat)
-	_erbe.append(mat)
-	var cartello := G.cartello(mat)
-	var caso := RandomNumberGenerator.new()
-	caso.seed = 3
-	# il plastico: i ciuffi del modello, tolti quelli che ora finirebbero in mare (la riva ha cale e promontori, D-107)
-	for nome: String in ["erba", "erba_secca"]:
-		var dove: Array[Transform3D] = []
-		for x: Transform3D in _maglie[nome][1]:
-			if Quote.altezza(x.origin.x, x.origin.z + 1.8) < Quote.MARE_Y + 1.2 or (_leggera and caso.randf() > 0.55):
-				continue
-			var alto := (0.36 if nome == "erba" else 0.42) * x.basis.get_scale().x
-			dove.append(Transform3D(Basis.from_scale(Vector3.ONE * alto), x.origin))
-		var n := _ciuffi(cartello, dove, 1.0 if nome == "erba_secca" else 0.0, caso)
-		n.name = nome
-		if nome == "erba_secca":
-			_stagionali.append([n, STAGIONI[nome]])
-	# la campagna, in due metà (est e ovest): quella fuori vista non si disegna
-	var quarti: Array = [[], []]
-	for x in Campagna.erba(_leggera):
-		quarti[int(x.origin.x > 4.0 and not _leggera)].append(x)
-	for q: Array in quarti:
-		if q.is_empty():
-			continue
-		var dove: Array[Transform3D] = []
-		dove.assign(q)
-		_ciuffi(cartello, dove, 0.0, caso).name = "erba_campagna"
-	# papaveri di primavera, a macchie tra l'erba dei prati e nel plastico
-	var rossi := mat.duplicate() as ShaderMaterial
-	rossi.set_shader_parameter(&"papavero", true)
-	rossi.set_shader_parameter(&"larghezza", 0.6)
-	rossi.set_shader_parameter(&"piega", 0.09)
-	_materiali.append(rossi)
-	var fiori: Array[Transform3D] = []
-	var base: Array = _maglie["erba"][1] + Campagna.erba(_leggera)
-	for i in base.size():
-		var x: Transform3D = base[i]
-		var macchia := sin(x.origin.x * 0.21) * sin(x.origin.z * 0.17 + 1.3)
-		if macchia > 0.12 and i % (4 if _leggera else 1) == 0 and Quote.altezza(x.origin.x, x.origin.z + 1.8) > Quote.MARE_Y + 1.2:
-			var alto := caso.randf_range(0.32, 0.5)
-			fiori.append(Transform3D(Basis.from_scale(Vector3.ONE * alto), x.origin + Vector3(caso.randf_range(-0.3, 0.3), 0, caso.randf_range(-0.3, 0.3))))
-	_stagionali.append([_ciuffi(G.cartello(rossi), fiori, 0.0, caso), ["primavera"]])
-
-
-func _ciuffi(mesh: Mesh, dove: Array[Transform3D], cella: float, caso: RandomNumberGenerator) -> MultiMeshInstance3D:
-	var dati := PackedColorArray()
-	for i in dove.size():
-		dati.append(Color(cella, caso.randf(), 0, 0))
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = G.ripeti(mesh, dove, dati)
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.extra_cull_margin = 0.5
-	add_child(n)
-	return n
+	var erba := Erba.new()
+	erba.name = "Erba"
+	add_child(erba)
+	erba.monta(_maglie["erba"][1], _maglie["erba_secca"][1], _leggera)
+	_materiali.append_array(erba.materiali)
+	_erbe.append_array(erba.materiali)
+	_stagionali.append([erba.papaveri, ["primavera"]])
 
 
 func _monta_lontano() -> void:
@@ -267,9 +225,8 @@ func _stagione() -> void:
 		m.set_shader_parameter(&"bagnato", bagnato)
 		m.set_shader_parameter(&"autunno", autunno)
 		m.set_shader_parameter(&"primavera", primavera)
+	var quiete := 0.25 if Preferenze.calmo() else 1.0
+	for m in _materiali + _alberi.materiali():
+		m.set_shader_parameter(&"quiete", quiete)
 	for m in _erbe:
-		m.set_shader_parameter(&"secco", 0.85 if s == "estate" else (0.35 if s == "autunno" else 0.0))
-	# i papaveri copiano il materiale dell'erba: la stagione va anche a loro
-	for m in _materiali:
-		if m.shader == _erbe[0].shader:
-			m.set_shader_parameter(&"secco", 0.85 if s == "estate" else (0.35 if s == "autunno" else 0.0))
+		m.set_shader_parameter(&"secco", 0.75 if s == "estate" else (0.35 if s == "autunno" else 0.0))

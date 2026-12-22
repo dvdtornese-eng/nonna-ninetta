@@ -8,9 +8,21 @@ const X0 := -31.0
 const Z0 := -50.0
 const NX := 280
 const NZ := 332
+const Geometrie := preload("res://mondo/verde/geometrie.gd")
+## le piante con un corpo (le foglie alte non contano: il taglio d'altezza tiene solo ciò che sta all'altezza degli animali)
+const PIANTE := ["ulivo0_tronco", "ulivo1_tronco", "ulivo2_tronco", "fico_tronco", "mandorlo_tronco", "melograno_tronco_0",
+	"ficoindia0_pale", "ficoindia1_pale", "agave", "geranio_vaso", "vite0_tronco", "vite1_tronco", "vite2_tronco"]
 
 
-func _init() -> void:
+## la terra e la campagna usano gli autoload: si caricano dopo il primo fotogramma, quando ci sono
+var _terra: Dictionary
+var _campagna: GDScript
+
+
+func _initialize() -> void:
+	await process_frame
+	_terra = (load("res://mondo/terra/terra.gd") as GDScript).get_script_constant_map()
+	_campagna = load("res://mondo/verde/campagna.gd")
 	var g := PackedByteArray()
 	g.resize(NX * NZ)
 	for nome: String in ["masseria-edifici", "muri", "pozzo"]:
@@ -27,10 +39,12 @@ func _init() -> void:
 			for i in range(0, f.size(), 3):
 				_triangolo(g, t * f[i], t * f[i + 1], t * f[i + 2])
 		s.free()
-	# il gradino del pozzo, l'Ape e la bici in piazza (mondo.js 1751), il mare
+	_piante(g)
+	# l'Ape e la bici dove le mette la terra (le stesse costanti: se si spostano, basta rifare la griglia)
+	_appoggiato(g, "ape-camper-arancione", _terra.APE)
+	_appoggiato(g, "bici-vintage", _terra.BICI)
+	# il gradino del pozzo, il mare
 	_cerchio(g, Vector2.ZERO, 1.4)
-	_cerchio(g, Vector2(-4.5, -6.6), 1.5)
-	_cerchio(g, Vector2(-8.6, -9.35), 1.0)
 	for k in NZ:
 		for i in NX:
 			if Quote.altezza(X0 + (i + 0.5) * PASSO, Z0 + (k + 0.5) * PASSO) < -0.6:
@@ -47,6 +61,53 @@ func _init() -> void:
 	quit()
 
 
+func _piante(g: PackedByteArray) -> void:
+	var scena: Node3D = (load("res://modelli/vegetazione.glb") as PackedScene).instantiate()
+	for n: Node in scena.find_children("*", "GeometryInstance3D", true, false):
+		if not PIANTE.has(str(n.name)):
+			continue
+		var posti: Array[Transform3D] = []
+		var mesh: Mesh
+		if n is MultiMeshInstance3D:
+			mesh = (n as MultiMeshInstance3D).multimesh.mesh
+			for x in Geometrie.trasformazioni((n as MultiMeshInstance3D).multimesh):
+				posti.append((n as Node3D).transform * x)
+		else:
+			mesh = (n as MeshInstance3D).mesh
+			posti.append((n as Node3D).transform)
+		var f := mesh.get_faces()
+		for t in posti:
+			for i in range(0, f.size(), 3):
+				_triangolo(g, t * f[i], t * f[i + 1], t * f[i + 2])
+	scena.free()
+	for t in _campagna.ulivi(false):
+		_cerchio(g, Vector2(t.origin.x, t.origin.z), 0.45)
+
+
+## Come terra.gd posa i modelli: lato lungo dato, poggiato a terra e centrato nel punto
+func _appoggiato(g: PackedByteArray, nome: String, dove: Array) -> void:
+	var s: Node3D = (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate()
+	var facce := PackedVector3Array()
+	for m: MeshInstance3D in s.find_children("*", "MeshInstance3D", true, false):
+		var t := Transform3D.IDENTITY
+		var n: Node = m
+		while n != s:
+			t = (n as Node3D).transform * t
+			n = n.get_parent()
+		for v in m.mesh.get_faces():
+			facce.append(t * v)
+	s.free()
+	var scatola := AABB(facce[0], Vector3.ZERO)
+	for v in facce:
+		scatola = scatola.expand(v)
+	var k: float = dove[3] / maxf(scatola.size.x, scatola.size.z)
+	var centro := scatola.get_center()
+	var perno := Transform3D(Basis(Vector3.UP, dove[2]), Vector3(dove[0], Quote.altezza(dove[0], dove[1]), dove[1]))
+	var posa := perno * Transform3D(Basis.from_scale(Vector3.ONE * k), -Vector3(centro.x, scatola.position.y, centro.z) * k)
+	for i in range(0, facce.size(), 3):
+		_triangolo(g, posa * facce[i], posa * facce[i + 1], posa * facce[i + 2])
+
+
 func _triangolo(g: PackedByteArray, a: Vector3, b: Vector3, c: Vector3) -> void:
 	var n := int(maxf(a.distance_to(b), maxf(a.distance_to(c), b.distance_to(c))) / (PASSO * 0.5)) + 1
 	for u in n + 1:
@@ -59,8 +120,8 @@ func _triangolo(g: PackedByteArray, a: Vector3, b: Vector3, c: Vector3) -> void:
 
 
 func _cerchio(g: PackedByteArray, centro: Vector2, raggio: float) -> void:
-	for k in NZ:
-		for i in NX:
+	for k in range(maxi(0, floori((centro.y - raggio - Z0) / PASSO)), mini(NZ, ceili((centro.y + raggio - Z0) / PASSO) + 1)):
+		for i in range(maxi(0, floori((centro.x - raggio - X0) / PASSO)), mini(NX, ceili((centro.x + raggio - X0) / PASSO) + 1)):
 			if Vector2(X0 + (i + 0.5) * PASSO, Z0 + (k + 0.5) * PASSO).distance_to(centro) < raggio:
 				g[k * NX + i] = 1
 

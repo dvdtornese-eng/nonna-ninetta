@@ -8,6 +8,7 @@ extends Camera3D
 const Luoghi := preload("res://nonna/luoghi.gd")
 const Ostacoli := preload("res://camera/ostacoli.gd")
 
+const TESTA_SOPRA := 0.24  ## dal centro della testa al bordo alto dell'inquadratura, con un po' d'aria (m)
 const CAMPO_ALTO := 56.0  ## gradi, schermo in piedi
 const CAMPO_LARGO := 44.0
 const ZOOM := Vector2(0.55, 2.2)
@@ -40,6 +41,16 @@ var _ultimo_tocco_ms := -1000
 var _pizzico := 0.0
 var _zoom_pizzico := 1.0
 
+## inquadratura ravvicinata sulle mani di chi gioca (cucina)
+var _mani := false
+var _mani_da := Transform3D.IDENTITY
+var _mani_a := Transform3D.IDENTITY
+var _mani_t := 1.0  ## s trascorsi
+var _mani_dur := 1.0
+var _campo_da := 0.0
+var _campo_ora := 0.0  ## campo visivo di adesso; 0 = quello normale
+var _campo_meta := 0.0
+
 
 func _enter_tree() -> void:
 	Gioco.camera = self
@@ -52,7 +63,7 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	near = 0.08
-	far = 1400.0
+	far = 3000.0  # il mare arriva a 2.600 m
 	current = true
 	_pos = position
 	Eventi.mondo_pronto.connect(_entra)
@@ -69,6 +80,7 @@ func _misura() -> void:
 
 ## Il centro della vista nella parte libera dello schermo: la «lente spostata», senza girare la camera
 func _proietta() -> void:
+	var campo := _campo_ora if _campo_ora > 0.0 else _campo
 	var s := get_viewport().get_visible_rect().size
 	var d := Vector2.ZERO
 	if _libero.has_area() and not _fissa:
@@ -77,9 +89,9 @@ func _proietta() -> void:
 		d.y = clampf(d.y, -s.y * 0.3, s.y * 0.3)
 	if d.length() < 1.0:
 		projection = PROJECTION_PERSPECTIVE
-		fov = _campo
+		fov = campo
 		return
-	var alto := 2.0 * near * tan(deg_to_rad(_campo) / 2.0)
+	var alto := 2.0 * near * tan(deg_to_rad(campo) / 2.0)
 	set_frustum(alto, Vector2(-d.x, d.y) * alto / s.y, near, far)
 
 
@@ -93,6 +105,47 @@ func _entra() -> void:
 
 
 # --- ciò che usano gli altri reparti
+
+## Porta la camera su un'inquadratura ravvicinata (le mani di chi cucina) in «durata» secondi e ferma l'orbita col
+## dito. «trasformazione» è nel mondo; «campo» in gradi (0 = quello normale). Si torna con lascia_mani().
+func mani(trasformazione: Transform3D, campo: float, durata: float) -> void:
+	_mani_da = global_transform
+	_mani_a = trasformazione.orthonormalized()
+	_campo_da = _campo_ora if _campo_ora > 0.0 else _campo
+	_campo_meta = campo if campo > 0.0 else _campo
+	_mani_dur = 0.01 if Preferenze.calmo() else maxf(0.01, durata)
+	_mani_t = 0.0
+	_mani = true
+	_entrata = 0.0
+	_tocchi.clear()
+
+
+## Lascia le mani: la camera torna a seguire la nonna, morbida, e la nonna torna al suo posto
+func lascia_mani() -> void:
+	if not _mani:
+		return
+	_mani = false
+	# riparte da dove sta, guardando dove sta guardando: niente scatti
+	_pos = global_position
+	_alza = 0.0
+	var lontano := _pos.distance_to(Gioco.nonna.testa()) if Gioco.nonna else 2.0
+	_sguarda = _pos - global_basis.z * maxf(0.5, lontano)
+	if Gioco.nonna:
+		Gioco.nonna.lascia_mani()
+
+
+func sulle_mani() -> bool:
+	return _mani
+
+
+func _passo_mani(dt: float) -> void:
+	_mani_t = minf(_mani_dur, _mani_t + dt)
+	var u := _mani_t / _mani_dur
+	u = u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
+	global_transform = _mani_da.interpolate_with(_mani_a, u)
+	_campo_ora = lerpf(_campo_da, _campo_meta, u)
+	_proietta()
+
 
 ## Ferma la camera in un punto (prove); fissa(false) la libera
 func fissa(si: bool, da: Vector3 = Vector3.ZERO, verso: Vector3 = Vector3.ZERO, campo: float = 0.0) -> void:
@@ -157,14 +210,24 @@ func _process(delta: float) -> void:
 func passo_camera(dt: float) -> void:
 	if _fissa or not Gioco.nonna:
 		return
+	if _mani:
+		_passo_mani(dt)
+		return
+	if _campo_ora > 0.0:  # tornando dalle mani il campo visivo si riapre piano
+		_campo_ora = lerpf(_campo_ora, _campo, 1.0 - exp(-dt * 4.0))
+		if absf(_campo_ora - _campo) < 0.05:
+			_campo_ora = 0.0
+		_proietta()
 	if _da_saltare:
 		salta_dietro()
-	_entrata = maxf(0.0, _entrata - dt)
+	if _entrata > 0.0:
+		_passo_entrata(dt)
+		return
 	var nonna := Gioco.nonna
 	var calmo := Preferenze.calmo()
 	var mira := nonna.mira_camera() != null
-	var k := 1.0 if calmo else 1.0 - exp(-dt * (0.9 if _entrata > 0.0 else (1.6 if nonna.in_cammino else 2.4)))
-	var ks := 1.0 if calmo else 1.0 - exp(-dt * (2.0 if _entrata > 0.0 else (2.5 if mira else 4.0)))
+	var k := 1.0 if calmo else 1.0 - exp(-dt * (1.6 if nonna.in_cammino else 2.4))
+	var ks := 1.0 if calmo else 1.0 - exp(-dt * (2.5 if mira else 4.0))
 	_verso(_voluta(), k)
 	_sguarda = _sguarda.lerp(_mira(), ks)
 	# si controlla dove la camera è davvero, non dove vorrebbe: mentre insegue resta indietro
@@ -174,8 +237,23 @@ func passo_camera(dt: float) -> void:
 	_applica()
 
 
+## L'entrata: dall'alto e da lontano scende fino all'inquadratura del luogo, e ci arriva proprio allo scadere
+func _passo_entrata(dt: float) -> void:
+	_entrata = maxf(0.0, _entrata - dt)
+	var u := 1.0 - _entrata / ENTRATA_S
+	u = u * u * (3.0 - 2.0 * u)
+	var rimane := _entrata
+	_entrata = 0.0  # la meta è l'inquadratura vera del luogo
+	var meta := _voluta()
+	var mira := _mira()
+	_entrata = rimane
+	_pos = (Gioco.nonna.global_position + ENTRATA_DA).lerp(meta, u)
+	_sguarda = Gioco.nonna.testa().lerp(mira, u)
+	_applica()
+
+
 func _quanto_alzare() -> float:
-	if Gioco.nonna.dentro or _entrata > 0.0:
+	if Gioco.nonna.dentro:
 		return 0.0
 	return _ostacoli.alzata(Gioco.nonna.global_position, _pos)
 
@@ -189,15 +267,27 @@ func _applica() -> void:
 ## dove guarda: la testa della nonna, o il punto scritto dalla scena del gesto (così mani e viso stanno insieme)
 func _mira() -> Vector3:
 	var m: Variant = Gioco.nonna.mira_camera()
-	return m if m != null else Gioco.nonna.testa() - Vector3(0, 0.12, 0)
+	# col pannello che copre mezzo schermo si mira più in basso: in quella striscia deve starci dal ginocchio alla testa
+	var coperto := 1.0 - _quota_libera()
+	var testa := Gioco.nonna.testa()
+	var mira: Vector3 = m - Vector3(0, 0.12 * coperto, 0) if m != null else testa - Vector3(0, 0.12 + 0.55 * coperto, 0)
+	# ma il viso resta sempre intero nella parte libera: si scende al più finché i capelli toccano quasi il bordo
+	var mezza := _quota_libera() * _pos.distance_to(testa) * tan(deg_to_rad(_campo) / 2.0)
+	mira.y = maxf(mira.y, testa.y + TESTA_SOPRA - mezza)
+	return mira
+
+
+## quanta parte dell'altezza dello schermo resta libera dal pannello (1 = tutta)
+func _quota_libera() -> float:
+	if not _libero.has_area():
+		return 1.0
+	return clampf(_libero.size.y / maxf(1.0, get_viewport().get_visible_rect().size.y), 0.3, 1.0)
 
 
 ## la posizione che la camera vorrebbe adesso, con i limiti di stanza, terreno e muri
 func _voluta() -> Vector3:
 	var nonna := Gioco.nonna
 	var p := nonna.global_position
-	if _entrata > 0.0:
-		return p + ENTRATA_DA
 	var st: Dictionary = Luoghi.stazioni().get(nonna.luogo, {})
 	var off: Vector3
 	if nonna.in_cammino or st.is_empty():
@@ -208,6 +298,10 @@ func _voluta() -> Vector3:
 		off = avanti * lontano + Vector3(avanti.z * lato, 1.6 if nonna.dentro else 1.75, -avanti.x * lato)
 	else:
 		off = st.camera
+	if not nonna.dentro:
+		# e si sta un poco più indietro, quanto serve perché ci stiano 1,35 m di altezza (al più un terzo in più)
+		var serve := 1.35 / (_quota_libera() * 2.0 * tan(deg_to_rad(_campo) / 2.0))
+		off *= clampf(serve / maxf(0.1, off.length()), 1.0, 1.33)
 	var out := p + _girata(off, 1.0)
 	if nonna.dentro:
 		out = _in_casa(p, off)
@@ -255,7 +349,7 @@ func _verso(voluta: Vector3, k: float) -> void:
 	var n := Gioco.nonna.global_position
 	var o := Vector2(_pos.x - n.x, _pos.z - n.z)
 	var w := Vector2(voluta.x - n.x, voluta.z - n.z)
-	if _entrata > 0.0 or k >= 1.0 or o.length() < 0.05 or w.length() < 0.05 or o.length() > 40.0:
+	if k >= 1.0 or o.length() < 0.05 or w.length() < 0.05 or o.length() > 40.0:
 		_pos = _pos.lerp(voluta, k)
 		return
 	var a0 := atan2(o.x, o.y)
@@ -269,6 +363,8 @@ func _verso(voluta: Vector3, k: float) -> void:
 # --- dito e mouse
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _mani:
+		return  # sulle mani comanda la cucina
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_giu(event.index, event.position)
@@ -336,6 +432,8 @@ func _su(dito: int, dove: Vector2, annullato: bool) -> void:
 		Gioco.nonna.guarda_chi_gioca(4.0)
 		Eventi.nonna_toccata.emit()
 		Gioco.nonna.tocco()
+	else:
+		get_tree().call_group(&"animali", &"tocca", dove)
 
 
 ## Il punto dello schermo cade sulla nonna? Capsula dai fianchi alla testa, portata sullo schermo (i raggi di Godot

@@ -18,6 +18,12 @@ static func nome(chiave: StringName) -> String:
 	return NOMI.get(chiave, String(chiave).capitalize())
 
 
+## L'icona disegnata del luogo (res://ui/icone/luogo-<nome>.svg), o il segnaposto
+static func icona(chiave: StringName) -> StringName:
+	var sua := "luogo-%s" % chiave
+	return StringName(sua) if ResourceLoader.exists("res://ui/icone/%s.svg" % sua) else &"luoghi"
+
+
 ## Manda la nonna, la inquadra e le fa dire due parole sul posto
 static func vai(chiave: StringName) -> void:
 	if Gioco.nonna == null:

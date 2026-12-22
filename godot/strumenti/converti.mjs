@@ -79,3 +79,5 @@ for(const nome of elenco){
  await io.write(path.join(A,nome+'.glb'),doc);
  fs.writeFileSync(path.join(A,nome+'.json'),JSON.stringify(info));
  console.log(nome.padEnd(28),(fs.statSync(path.join(A,nome+'.glb')).size/1e6).toFixed(2)+' MB',usi.size+' immagini',Object.keys(info.istanze).length+' gruppi ripetuti')}
+// le scale a zero della nonna diventano 0,0001: Godot non sa ricavare una rotazione da una matrice nulla
+execFileSync('python3',[path.join(QUI,'../nonna/sana_modello.py')],{stdio:'inherit'});

@@ -65,7 +65,16 @@ func _ready() -> void:
 	if Ricettario.rete == &"attesa":
 		Ricettario.carica()
 	_da_indirizzo(Ponte.ancora())
+	# subito, dietro la schermata d'attesa: così l'interfaccia non compare per poi sparire
+	if Ingresso.serve(Preferenze.calmo(), _vista, Avvio.parametro("prova"), Avvio.parametro("intro")):
+		_velo.call_deferred()
 	get_tree().create_timer(ATTESA_MASSIMA).timeout.connect(_togli_attesa)
+
+
+## L'ingresso col titolo (bordo e maniglia del pannello nascono un attimo dopo di lui)
+func _velo() -> void:
+	var velati: Array[CanvasItem] = [_scena, barra, pannello, pannello.bordo, pannello.maniglia, avvisi]
+	add_child(Ingresso.new(velati))
 
 
 func _mondo_pronto() -> void:

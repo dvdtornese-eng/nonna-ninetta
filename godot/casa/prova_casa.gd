@@ -55,8 +55,17 @@ func _scatta(s: Dictionary) -> void:
 	var misura := get_viewport().get_visible_rect().size
 	camera.fov = s.get("fov", 56.0 if misura.x < misura.y else 44.0)
 	camera.look_at_from_position(da, verso)
+	for g: String in ["SPIANATOIA", "TAGLIERE", "panini", "ciotola", "tagliere", "pentola"]:
+		casa.nascondi(StringName(g), false)
+	if s.has("nascondi"):
+		casa.nascondi(StringName(s.nascondi), true)
+	if s.has("mani"):
+		camera.global_transform = casa.camera_mani(StringName(s.mani))
+		camera.fov = s.get("fov", 48.0)
 	for i in int(s.get("fotogrammi", 5)):
 		await get_tree().process_frame
+	for c: CanvasLayer in find_children("*", "CanvasLayer", true, false):
+		c.visible = false
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(s.foto)

@@ -10,14 +10,18 @@ const MOSTRATE := 6
 
 func mostra(_argomento: String) -> void:
 	svuota()
-	titolo = "Cosa cuciniamo?"
-	_saluto()
+	titolo = titolo_per(Ambiente.ora)  # il saluto fa da titolo: una riga sola, più spazio al resto
+	_oggi()
 	_festa()
-	_rete()
+	if Ricettario.rete == &"errore":
+		_rete()
 	_riprendi()
 	_strade()
 	_luoghi()
 	_momento()
+	if Ricettario.rete == &"cache":
+		_rete()
+	_entra()
 
 
 static func saluto_per(ora_del_giorno: float) -> String:
@@ -29,18 +33,28 @@ static func saluto_per(ora_del_giorno: float) -> String:
 	return "Buonasera, il fuoco è acceso." if h >= 18 and h < 23 else "È tardi, parliamo piano."
 
 
+static func titolo_per(ora_del_giorno: float) -> String:
+	var h := int(ora_del_giorno * 24.0)
+	if h >= 5 and h < 12:
+		return "Buongiorno!"
+	if h >= 12 and h < 18:
+		return "Buon pomeriggio!"
+	return "Buonasera!" if h >= 18 and h < 23 else "È tardi…"
+
+
 static func data_scritta(d: Dictionary) -> String:
 	var unix := Time.get_unix_time_from_datetime_dict({"year": d.year, "month": d.month, "day": d.day})
 	var giorno: int = Time.get_datetime_dict_from_unix_time(unix).weekday
 	return "%s %d %s" % [GIORNI[giorno], d.day, MESI[d.month - 1]]
 
 
-func _saluto() -> void:
-	var c := VBoxContainer.new()
-	c.add_theme_constant_override(&"separation", 0)
-	c.add_child(Pezzi.testo(saluto_per(Ambiente.ora), &"Mano"))
-	c.add_child(Pezzi.testo("%s · %s, %s" % [data_scritta(Ambiente.data), Calendario.NOMI_STAGIONE[String(Ambiente.stagione)].to_lower(), Ambiente.tempo], &"Piccolo"))
-	add_child(c)
+## Che giorno è alla masseria, con l'icona del tempo
+func _oggi() -> void:
+	var riga := HBoxContainer.new()
+	riga.add_theme_constant_override(&"separation", 6)
+	riga.add_child(Pezzi.figura(Barra.ICONE_TEMPO.get(Ambiente.tempo, &"sole"), 18.0))
+	riga.add_child(Pezzi.testo("%s · %s, %s" % [data_scritta(Ambiente.data), Calendario.NOMI_STAGIONE[String(Ambiente.stagione)].to_lower(), Ambiente.tempo], &"Piccolo"))
+	add_child(riga)
 
 
 func _festa() -> void:
@@ -60,7 +74,7 @@ func _festa() -> void:
 	add_child(q)
 
 
-## Quando il ricettario non è quello fresco del sito
+## Quando il ricettario non è quello fresco del sito: senza rete basta una riga in fondo
 func _rete() -> void:
 	if Ricettario.rete == &"errore":
 		var q := Pezzi.riquadro(&"Avviso")
@@ -69,9 +83,11 @@ func _rete() -> void:
 		c.add_child(Pezzi.testo("Controlla la connessione: le ricette non sono sparite, non riesco solo a leggerle.", &"Muto"))
 		c.add_child(Pezzi.bottone("Riprova", func() -> void: Ricettario.carica(), &"Velato", &"ricarica"))
 		add_child(q)
-	elif Ricettario.rete == &"cache":
-		add_child(Pezzi.testo("Senza rete: uso il ricettario salvato su questo dispositivo.", &"Muto"))
-		add_child(Pezzi.bottone("Aggiorna", func() -> void: Ricettario.carica(), &"Link", &"ricarica"))
+		return
+	var riga := HBoxContainer.new()
+	riga.add_child(Pezzi.testo("Senza rete: uso il ricettario salvato qui.", &"Muto"))
+	riga.add_child(Pezzi.bottone("Aggiorna", func() -> void: Ricettario.carica(), &"Link", &"ricarica"))
+	add_child(riga)
 
 
 ## La cucina iniziata e non finita più recente, se la ricetta c'è ancora: {slug, titolo, passo, passi} oppure {}
@@ -91,17 +107,38 @@ static func in_sospeso(ricette: Array, adesso: float) -> Dictionary:
 	return meglio
 
 
+## La ricetta lasciata a metà, con la sua foto: un tocco e si riprende
 func _riprendi() -> void:
 	var s := in_sospeso(Ricettario.ricette, Time.get_unix_time_from_system())
 	if s.is_empty():
 		return
 	var q := Pezzi.riquadro()
 	var c := Pezzi.colonna(q)
-	c.add_child(Pezzi.testo("Eravamo rimasti qui", &"Sopra"))
-	c.add_child(Pezzi.testo(s.titolo, &"Sottotitolo"))
-	var riga := Pezzi.riga()
-	riga.add_child(Pezzi.bottone("Riprendi dal passo %d di %d" % [s.passo + 1, s.passi], func() -> void:
-		Gioco.interfaccia.apri(&"cucina", s.slug), &"Pieno", &"pentola"))
+	c.add_theme_constant_override(&"separation", 6)
+	var cima := HBoxContainer.new()
+	cima.add_theme_constant_override(&"separation", 10)
+	var r := Ricettario.ricetta(str(s.slug))
+	if not r.is_empty():
+		var foto := FotoRete.new()
+		foto.custom_minimum_size = Vector2(60, 60)
+		foto.raggio_basso = 12.0
+		foto.raggio_alto = 12.0
+		var m: Dictionary = preload("res://ui/pezzi/scheda_ricetta.gd").foto_di(r)
+		foto.imposta(Rete.gioco("ricettario.php?azione=media&id=%d&m=1" % int(m.id)) if not m.is_empty() else "", r.get("colori", []))
+		cima.add_child(foto)
+	var testi := VBoxContainer.new()
+	testi.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	testi.alignment = BoxContainer.ALIGNMENT_CENTER
+	testi.add_theme_constant_override(&"separation", 0)
+	testi.add_child(Pezzi.testo("Eravamo rimasti qui", &"Sopra"))
+	testi.add_child(Pezzi.testo(s.titolo, &"Forte"))
+	testi.add_child(Pezzi.testo("Passo %d di %d" % [s.passo + 1, s.passi], &"Piccolo"))
+	cima.add_child(testi)
+	c.add_child(cima)
+	var riga := HBoxContainer.new()
+	var vai := Pezzi.bottone("Riprendi", func() -> void: Gioco.interfaccia.apri(&"cucina", s.slug), &"Pieno", &"pentola")
+	vai.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	riga.add_child(vai)
 	riga.add_child(Pezzi.bottone("Non serve", func() -> void:
 		Memoria.togli(CUCINA + str(s.slug))
 		mostra(""), &"Link"))
@@ -110,30 +147,47 @@ func _riprendi() -> void:
 
 
 func _strade() -> void:
-	var proponi := Pezzi.largo(Pezzi.bottone("Nonna, cosa preparo?", func() -> void: Gioco.interfaccia.apri(&"proponi"), &"Pieno"))
+	var proponi := Pezzi.largo(Pezzi.bottone("Nonna, cosa preparo?", func() -> void: Gioco.interfaccia.apri(&"proponi"), &"Pieno", &"dado"))
 	proponi.custom_minimum_size.y = 52
+	proponi.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	add_child(proponi)
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override(&"separation", 8)
-	for voce: Array in [["Tutte le ricette", &"archivio", &"libro"], ["I luoghi", &"mappa", &"luoghi"]]:
+	for voce: Array in [["Le ricette", &"archivio", &"libro"], ["I luoghi", &"mappa", &"luoghi"]]:
 		var vista: StringName = voce[1]
-		var b := Pezzi.largo(Pezzi.bottone(voce[0], func() -> void: Gioco.interfaccia.apri(vista), &"Velato", voce[2]))
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		b.custom_minimum_size.y = 62
-		riga.add_child(b)
+		riga.add_child(Pezzi.largo(Pezzi.bottone(voce[0], func() -> void: Gioco.interfaccia.apri(vista), &"Velato", voce[2])))
 	add_child(riga)
 
 
+## «Dove va la nonna»: sul telefono una riga che scorre di lato, nel pannello largo va a capo
 func _luoghi() -> void:
 	var l := Luoghi.disponibili()
 	if l.is_empty():
 		return
 	add_child(Pezzi.sezione("Dove va la nonna"))
-	var riga := Pezzi.riga()
+	var tessere: Array[Control] = []
 	for chiave in l:
-		riga.add_child(Pezzi.bottone(Luoghi.nome(chiave), func() -> void: Luoghi.vai(chiave), &"Chip"))
-	add_child(riga)
+		var b := Pezzi.bottone(Luoghi.nome(chiave), func() -> void: Luoghi.vai(chiave), &"Luogo", Luoghi.icona(chiave))
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.custom_minimum_size = Vector2(76, 62)
+		tessere.append(b)
+	if Misure.largo(get_viewport_rect().size):
+		add_child(Pezzi.riga(tessere))
+		return
+	var scorri := Scorri.new()
+	scorri.orizzontale = true
+	var fila := HBoxContainer.new()
+	fila.add_theme_constant_override(&"separation", 8)
+	var aria := MarginContainer.new()  # il posto per l'ombra e per l'anello del fuoco
+	for lato: String in ["left", "right", "top", "bottom"]:
+		aria.add_theme_constant_override("margin_" + lato, 3)
+	aria.mouse_filter = Control.MOUSE_FILTER_PASS
+	for b in tessere:
+		fila.add_child(b)
+	aria.add_child(fila)
+	scorri.add_child(aria)
+	add_child(scorri)
 
 
 func _momento() -> void:
@@ -157,3 +211,14 @@ func _momento() -> void:
 	if di_stagione.size() > MOSTRATE:
 		add_child(Pezzi.bottone("Vedi tutte le ricette", func() -> void: Gioco.interfaccia.apri(&"archivio"), &"Velato", &"avanti"))
 	add_child(Pezzi.testo("Le ricette sono curate dalla redazione e ognuna ha le sue fonti. Quello che non è verificato è segnato.", &"Muto"))
+
+
+## Le parti della Casa entrano una dopo l'altra, in fretta (mai se calmo)
+func _entra() -> void:
+	if Preferenze.calmo() or not is_inside_tree():
+		return
+	var i := 0
+	for figlio: Control in get_children():
+		figlio.modulate.a = 0.0
+		figlio.create_tween().tween_property(figlio, ^"modulate:a", 1.0, 0.16).set_delay(minf(0.035 * i, 0.3))
+		i += 1

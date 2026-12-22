@@ -18,6 +18,14 @@ var _anim: Animazioni
 var _saluto: Saluto
 var _oggetti: Oggetti
 
+## sta guardando le mani di chi cucina: niente gesto del luogo
+var osserva := false
+## clip che tiene una volta arrivata, al posto del gesto del luogo (servire il piatto); «» = il gesto del luogo
+var al_posto: StringName = &""
+
+const CONGEDO_S := 3.5  ## entro tanto lascia il lavoro quando la si manda altrove
+var _congedo_fino := -1.0  ## tempo entro cui avere le mani libere; −1 = nessuno la aspetta
+
 
 func prepara(cammino: Cammino, anim: Animazioni, saluto: Saluto, oggetti: Oggetti) -> void:
 	_cammino = cammino
@@ -28,6 +36,8 @@ func prepara(cammino: Cammino, anim: Animazioni, saluto: Saluto, oggetti: Oggett
 
 ## il gesto del luogo dove sta, se l'atto di adesso lo prevede («» = nessuno)
 func qui() -> StringName:
+	if osserva or al_posto != &"":
+		return &""
 	var g: Array = Luoghi.GESTO.get(_cammino.luogo, [])
 	return g[0] if not g.is_empty() and g[1].has(_cammino.atto) and _anim.clip.has(g[0]) else &""
 
@@ -68,14 +78,23 @@ func mani_libere() -> bool:
 	return in_intervallo("libera", _anim.voce().t, 0.0, 0.0)
 
 
-func _attesa_libera() -> float:
+## quanta clip manca alle mani libere: andando avanti (positivo) o, se è molto più vicino, tornando indietro e
+## rimettendo a posto ciò che ha appena preso (negativo)
+func _strada_libera() -> float:
 	var t: float = _anim.voce().t
 	var d := _anim.durata(_anim.corrente())
-	var m := INF
+	var avanti := INF
+	var indietro := INF
 	for x: Array in _oggetti.dato(_cammino.luogo, "libera", []):
 		var a: float = x[0]
-		m = minf(m, a - t if a >= t else a + d - t)
-	return m
+		var b: float = x[1]
+		if t >= a and t <= b:
+			return 0.0
+		avanti = minf(avanti, a - t if a >= t else a + d - t)
+		indietro = minf(indietro, t - b if b <= t else t + d - b)
+	if avanti == INF:
+		return 0.0
+	return -indietro - 0.05 if avanti > CONGEDO_S and indietro < avanti else avanti + 0.05
 
 
 func clip_ora(parla: bool, tempo: float) -> StringName:
@@ -84,9 +103,13 @@ func clip_ora(parla: bool, tempo: float) -> StringName:
 		return p.clip if p.clip != &"" else &"Idle"
 	if _cammino.occupata():
 		return &"Walking"
+	if al_posto != &"":
+		return al_posto if al_posto != &"Idle" or not parla else &"Parla"
 	var g := qui()
 	if g != &"":
 		return g
+	if osserva:
+		return &"Parla" if parla else &"Idle"
 	if parla and (_cammino.atto == &"wait" or fmod(tempo, 6.0) / 6.0 < 0.62):
 		return &"Parla"
 	return Luoghi.CLIP_ATTO.get(_cammino.atto, &"Tocca")
@@ -122,4 +145,12 @@ func scegli(parla: bool, tempo: float, passo: float) -> void:
 		v.vel = maxf(0.06, _cammino.v / (PASSO_NATURALE * passo))
 	elif not _saluto.attivo():
 		# aspettando le mani libere, un gesto lungo accelera un poco (mai durante il saluto, che lo ferma)
-		v.vel = 1.35 if v.nome == qui() and not _cammino.voluto.is_empty() and _attesa_libera() > 4.0 else 1.0
+		if v.nome != qui() or _cammino.voluto.is_empty():
+			_congedo_fino = -1.0
+			v.vel = 1.0
+			return
+		if _congedo_fino < 0.0:
+			_congedo_fino = tempo + CONGEDO_S
+		var strada := _strada_libera()
+		var svelta := clampf(absf(strada) / maxf(0.4, _congedo_fino - tempo), 1.0, 3.2)
+		v.vel = -svelta if strada < 0.0 else svelta

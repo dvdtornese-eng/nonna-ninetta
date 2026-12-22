@@ -7,12 +7,22 @@ extends Node
 ##   {"vista":["ricetta","fave-e-cicorie"]} {"tocca":[x,y]} {"trascina":[[x,y],[x,y],durata]} {"scrivi":"testo"} {"tasto":"Escape"}
 ##   {"chiama":["Gioco.nonna","saluta",[]]} {"foto":"/tmp/a.png"} {"misure":"nome"} {"attendi":"mondo_pronto"} {"attendi":"tutto"} {"esci":0}
 ##   {"apri":"casa"} aspetta un pacco, {"mostra":"res://modelli/pozzo.glb"} aggiunge un modello alla scena (controllo dei pacchi)
+##   {"scatto":"nome"} stampa il fotogramma più lungo dall'ultimo scatto (per gli intoppi)
 ##   {"campo":[x,y,l,a]} mette un campo di testo di prova (tastiera del telefono), {"leggi_campo":true} ne stampa il testo
 ## Le coordinate dello schermo sono in punti dell'interfaccia (come i px del CSS).
 
 var _pronto := false
 var _tutto := false
 var _campo: LineEdit
+var _ultimo := 0  ## microsecondi dell'ultimo fotogramma
+var _peggiore := 0  ## il fotogramma più lungo dall'ultimo {"scatto":…}
+
+
+func _process(_delta: float) -> void:
+	var adesso := Time.get_ticks_usec()
+	if _ultimo > 0:
+		_peggiore = maxi(_peggiore, adesso - _ultimo)
+	_ultimo = adesso
 
 
 func _ready() -> void:
@@ -124,6 +134,9 @@ func _fai(p: Dictionary) -> void:
 					get_tree().current_scene.add_child(aria)
 				get_tree().current_scene.add_child(scena.instantiate())
 				print("PROVA mostrato ", percorso)
+		"scatto":
+			print("PROVA misure scatto-", v, " fotogramma più lungo ", _peggiore / 1000, " ms")
+			_peggiore = 0
 		"campo":
 			var strato := CanvasLayer.new()
 			strato.layer = 100

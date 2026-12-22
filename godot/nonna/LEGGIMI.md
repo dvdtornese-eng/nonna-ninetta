@@ -8,21 +8,30 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 | `luoghi.gd` `percorso.gd` `cammino.gd` | grafo dei luoghi, strada a curve, esecuzione (porta col `velo.gd`) |
 | `animazioni.gd` `gesti.gd` `saluto.gd` | miscelatore delle clip, lavoro di ogni luogo, saluti (anche camminando) |
 | `sguardo.gd` `piedi.gd` `oggetti.gd` | collo e testa, piedi a terra, oggetti `og_*` e corda del pozzo |
+| `piatto.gd` | fine ricetta: porta il piatto, lo posa in sala (o lo porge al belvedere) |
 | `parlato.gd` `giro.gd` | stati e fumetto a pagine, giro quotidiano |
 | `../camera/camera.gd` `ostacoli.gd` | inseguimento, dito e mouse, muri e muretti |
 
 ## Eventi.gesto emessi
 `secchio_giu` `tonfo` `secchio_su` `versa_acqua` `versa_fine` (pozzo) · `versa_vino` `versa_fine` (cantina) ·
 `zappa` `cesto` (orto) · `mescola` `soffia` `vapore` (focolare) · `impasta` `farina` (tavola; `farina` anche da `rifai()`) ·
-`bicchiere` `piatto` (sala) · `forno_apre` `vapore` `forno_chiude` (forno) · `taglio` (tagliere) · `passo_ghiaia`.
-Non emessi: `legna`, `semina` (nelle clip non c'è quel momento).
+`bicchiere` `piatto` (sala) · `forno_apre` `vapore` `forno_chiude` (forno) · `taglio` (tagliere) · `barattolo` `posa` (dispensa) · `olive` (uliveto) · `posa` (servire il piatto) · `passo_ghiaia`.
+Non emessi: `legna`, `semina` (nessuna clip ha quel momento).
 
 ## Per chi si collega
+- Cucina: `Gioco.nonna.vai_a/salta(luogo)`, poi `Gioco.nonna.guarda_mani(punto)` (si fa di lato, osserva, approva col capo) e `Gioco.camera.mani(trasformazione, campo, durata)`; `Gioco.camera.lascia_mani()` libera tutti e due.
+- Fine ricetta: `Gioco.nonna.servi(&"sala" | &"belvedere")` (la chiama già lei a `ricetta_finita`: belvedere fra le 17 e le 20 se non piove).
 - Fumetto: ascolta `Eventi.battuta`; lettere visibili `Gioco.nonna.caratteri_mostrati()`, clic → `salta_battuta()`.
 - Pannello aperto: `Gioco.camera.inquadra_libero(riquadro_libero)`; fumetto su `punto_fumetto()`.
 - All'ingresso: `Gioco.nonna.saluto_arrivo({ora, stagione, tempo, festa})`.
 - Ricette: `Eventi.passo_ricetta` (`stazione`, `atto`) la sposta; `ricetta_finita` e `timer_finito` li dice già lei.
 - La voce non la avvia lei: il reparto del suono ascolti `Eventi.discorso` e fornisca `Suoni.bocca()`.
+
+## Gesti solo di Godot
+`Dispensa`, `Uliveto`, `Porta` (solo braccia), `Serve`: stanno in `app-sorgenti/nonna-ninetta-3d/animazioni/scene_nuove.py`.
+Dopo ogni riconversione della nonna si lancia `/home/claude/venv-bpy/v/bin/python aggiungi_godot.py` (servono bpy, numpy, scipy):
+lavora su una copia, il GLB del gioco three.js non cambia. In qualità piena le immagini vengono da `nonna-ninetta-hd` (2048).
+Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo ripercorre all'indietro (`gesti.gd`).
 
 ## Da sapere
 - Dopo `strumenti/converti.mjs` va rilanciato `python3 nonna/sana_modello.py` (scale a zero che rompono l'importazione).

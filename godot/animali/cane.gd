@@ -5,6 +5,8 @@ extends Bestia
 
 var corpo: Quadrupede
 var _pausa_incontro := 0.0
+var _tocchi := 0
+var _chi_tocca := Vector3.INF  ## dove sta chi gioca (la camera), quando lo chiama
 
 
 func prepara() -> void:
@@ -73,16 +75,26 @@ func entra() -> void:
 			v.collo = -0.2
 
 
+## Una volta viene verso chi l'ha chiamato e si siede a farsi accarezzare, una volta abbaia e fa le feste sul posto
 func reagisci() -> void:
 	super()
-	cambia(&"abbaia", 1.6)
+	_tocchi += 1
+	var cam := get_viewport().get_camera_3d()
+	_chi_tocca = cam.global_position if cam else Vector3.INF
+	fretta_tocco = 9.0
+	if _tocchi % 2 == 1 and _chi_tocca != Vector3.INF and not calmo:
+		var verso := Vector2(_chi_tocca.x, _chi_tocca.z) - piano()
+		cambia(&"vieni", 7.0)
+		vai(recinto.vicino(piano() + verso.limit_length(maxf(0.0, verso.length() - 1.3))), 0.9)
+	else:
+		cambia(&"abbaia", 1.6)
 
 
 func anima(dt: float) -> void:
 	var v := corpo.voglio
 	var d := distanza_nonna()
 	_pausa_incontro = maxf(0.0, _pausa_incontro - dt)
-	if d < 6.5 and _pausa_incontro <= 0.0 and stato != &"incontro" and stato != &"dorme" and stato != &"abbaia" and not calmo:
+	if d < 6.5 and _pausa_incontro <= 0.0 and stato != &"incontro" and stato != &"dorme" and stato != &"abbaia" and stato != &"vieni" and fretta_tocco <= 0.0 and not calmo:
 		_pausa_incontro = 40.0
 		cambia(&"incontro", 8.0)
 	if stato == &"incontro":
@@ -97,15 +109,19 @@ func anima(dt: float) -> void:
 		else:
 			fermati()
 			cambia(&"festa", 6.0)
-	var contento := stato == &"festa" or stato == &"incontro" or stato == &"abbaia" or d < 3.0
+	if stato == &"vieni" and (not in_cammino() or _resta < 0.1):
+		fermati()
+		cambia(&"festa", 5.0)
+	var contento := stato == &"vieni" or stato == &"festa" or stato == &"incontro" or stato == &"abbaia" or d < 3.0
 	v.coda_onda = 0.55 if contento and stato != &"dorme" else (0.0 if stato == &"dorme" else 0.08)
 	v.coda_ritmo = 13.0 if contento else 3.0
 	if stato in [&"guardia", &"festa", &"abbaia"]:
 		var n := dov_e_la_nonna()
 		var a := sin(_t * 0.37) * 0.5
-		if d < 6.0:
-			a = angolo_verso(n, 1.1)
-			guarda_verso(Vector2(n.x, n.z))
+		var chi := _chi_tocca if fretta_tocco > 0.0 else (n if d < 6.0 else Vector3.INF)
+		if chi != Vector3.INF:
+			a = angolo_verso(chi, 1.1)
+			guarda_verso(Vector2(chi.x, chi.z))
 		v.collo_gira = a * 0.65
 		v.testa_gira = a * 0.4
 		v.testa = -0.25 if d < 2.5 else 0.05

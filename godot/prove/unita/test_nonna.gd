@@ -263,3 +263,96 @@ func test_giro_quotidiano_e_riposo() -> void:
 	assert_gt(visti.size(), 2, "dopo il lavoro cambia posto da sé, almeno due volte in tre minuti")
 	assert_true(riposata, "dopo 180 s senza un tocco riposa")
 	assert_eq(nonna.luogo, &"belvedere")
+
+
+func test_guarda_mani_si_fa_di_lato_e_torna() -> void:
+	nonna.salta(&"tavola", &"knead")
+	var posto := nonna.position
+	var mani := posto + Vector3(0, 0.95, -0.45)
+	nonna.guarda_mani(mani)
+	for i in 300:
+		nonna.passo_mondo(DT)
+	var qui := Vector2(nonna.position.x, nonna.position.z)
+	assert_gt(qui.distance_to(Vector2(posto.x, posto.z)), 0.4, "si è fatta da parte")
+	assert_eq(nonna.clip_corrente() in [&"Idle", &"Parla"], true, "non lavora")
+	var avanti := Vector2(sin(nonna.direzione()), cos(nonna.direzione()))
+	assert_lt(absf(avanti.angle_to(Vector2(mani.x, mani.z) - qui)), 0.6, "è voltata verso le mani")
+	nonna.lascia_mani()
+	for i in 400:
+		nonna.passo_mondo(DT)
+	assert_almost_eq(nonna.position.distance_to(posto), 0.0, 0.05, "torna al posto")
+	assert_eq(nonna.clip_corrente(), &"Tavola", "riprende il lavoro")
+
+
+func test_serve_il_piatto_in_sala() -> void:
+	nonna.salta(&"tavola", &"knead")
+	nonna.servi(&"sala")
+	var fasi: Array[StringName] = []
+	for i in 60 * 40:
+		nonna.passo_mondo(DT)
+		var f: StringName = nonna._piatto.fase
+		if fasi.is_empty() or fasi.back() != f:
+			fasi.append(f)
+		if f == &"servito":
+			break
+	assert_eq(fasi, [&"porta", &"serve", &"servito"] as Array[StringName])
+	var tavola: Node3D = nonna._oggetti.nodo("og_piatto")
+	assert_almost_eq(nonna._piatto.piatto.global_position.distance_to(tavola.global_position), 0.0, 0.03, "il piatto è in tavola")
+	nonna.vai_a(&"tavola", &"knead")
+	assert_false(nonna._piatto.piatto.visible)
+
+
+func test_gesti_nuovi() -> void:
+	for c: Array in [[&"dispensa", &"touch", &"Dispensa"], [&"uliveto", &"pick", &"Uliveto"]]:
+		nonna.salta(c[0], c[1])
+		for i in 60:
+			nonna.passo_mondo(DT)
+		assert_eq(nonna.clip_corrente(), c[2])
+
+
+func test_lascia_il_pozzo_in_fretta() -> void:
+	for istante: float in [3.0, 7.0, 10.0, 14.0]:
+		nonna.salta(&"pozzo", &"water")
+		for i in int(istante / DT):
+			nonna.passo_mondo(DT)
+		nonna.vai_a(&"orto")
+		var s := 0.0
+		while not nonna.in_cammino and s < 20.0:
+			nonna.passo_mondo(DT)
+			s += DT
+		gut.p("    pozzo a %.0f s: parte dopo %.1f s" % [istante, s])
+		assert_lt(s, 4.3)
+
+
+func test_camera_pizzico_doppio_tocco_e_mani() -> void:
+	var camera: CameraNonna = (load("res://camera/camera.tscn") as PackedScene).instantiate()
+	add_child_autofree(camera)
+	camera.set_process(false)
+	var tocco := func(dito: int, dove: Vector2, giu: bool) -> void:
+		var e := InputEventScreenTouch.new()
+		e.index = dito
+		e.position = dove
+		e.pressed = giu
+		camera._unhandled_input(e)
+	tocco.call(0, Vector2(100, 200), true)
+	tocco.call(1, Vector2(200, 200), true)
+	var muovi := InputEventScreenDrag.new()
+	muovi.index = 1
+	muovi.position = Vector2(300, 200)
+	camera._unhandled_input(muovi)
+	assert_almost_eq(camera.zoom, 0.55, 0.01, "le dita si allargano: si avvicina fino al limite")
+	tocco.call(1, muovi.position, false)
+	tocco.call(0, Vector2(100, 200), false)
+	for i in 2:
+		tocco.call(0, Vector2(20, 20), true)
+		tocco.call(0, Vector2(20, 20), false)
+	assert_eq(camera.zoom, 1.0, "il doppio tocco rimette la vista")
+	var meta := Transform3D(Basis.IDENTITY, Vector3(1, 2, 3))
+	camera.mani(meta, 35.0, 0.5)
+	for i in 60:
+		camera.passo_camera(DT)
+	assert_almost_eq(camera.global_position.distance_to(meta.origin), 0.0, 0.001)
+	tocco.call(0, Vector2(100, 100), true)
+	assert_true(camera._tocchi.is_empty(), "sulle mani l'orbita è ferma")
+	camera.lascia_mani()
+	assert_false(camera.sulle_mani())

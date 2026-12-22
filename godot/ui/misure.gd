@@ -20,7 +20,9 @@ static func sicuri() -> Vector4:
 	var finti := Avvio.parametro("tacca").split(",", false)
 	if finti.size() == 4:
 		return Vector4(float(finti[2]), float(finti[0]), float(finti[3]), float(finti[1]))
-	if not (OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")):
+	if OS.has_feature("web"):
+		return Ponte.margini()
+	if not OS.has_feature("mobile"):
 		return Vector4.ZERO
 	var area := DisplayServer.get_display_safe_area()
 	var finestra := Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size())

@@ -1,0 +1,205 @@
+extends GestoMani
+## Tagliare: il coltello segue il dito; a ogni passata sull'ortaggio si stacca una fetta che cade di lato.
+## L'ortaggio si sceglie dalle parole del passo (cipolla, pomodoro…): se non ce n'è una nota, è un ortaggio qualunque.
+
+## nome: [parole, lunghezza, raggio, buccia, polpa, cuore, forma] — forma 0 tonda, 1 lunga, 2 foglie
+const ORTAGGI := {
+	&"cipolla": [["cipoll"], 0.14, 0.062, "b06a3a", "f2e9dc", "c9a8c8", 0],
+	&"pomodoro": [["pomodor"], 0.13, 0.058, "b3261a", "e0553a", "f2a04a", 0],
+	&"zucchina": [["zucchin"], 0.23, 0.034, "3f6b28", "e8e6b8", "cfd68f", 1],
+	&"aglio": [["aglio", "spicchi"], 0.1, 0.038, "e9e0d2", "f7f1df", "e8dfb8", 0],
+	&"cicoria": [["cicori", "rape", "verdur", "erbe", "bietol", "foglie"], 0.24, 0.042, "3e6b2a", "8fb155", "d8e2ae", 2],
+	&"carota": [["carot"], 0.2, 0.026, "d8711f", "ee9436", "f4b660", 1],
+	&"patata": [["patat"], 0.15, 0.05, "a9824f", "ecd998", "e6cf85", 0],
+	&"peperone": [["peperon"], 0.16, 0.055, "b8281c", "d9552e", "f0d79a", 0],
+	&"melanzana": [["melanzan"], 0.21, 0.048, "3b1c43", "ece3c0", "d6c795", 1],
+	&"ortaggio": [[], 0.18, 0.045, "7c8f36", "e9e3b4", "d5cd90", 1],
+}
+const FETTE := 8
+
+var quale: StringName = &"ortaggio"
+var _fette: Array[MeshInstance3D] = []
+var _coltello := Node3D.new()
+var _succo: CPUParticles3D
+var _ombra: MeshInstance3D
+var _lato := 0.0  ## da che parte del filo stava il dito
+var _colpo := 0.0
+var _lungo := 0.18
+var _r := 0.045
+var _tagliate := 0
+
+
+static func scegli(testo: String) -> StringName:
+	var t := testo.to_lower()
+	var primo: StringName = &"ortaggio"
+	var dove := 100000
+	for nome: StringName in ORTAGGI:
+		for parola: String in ORTAGGI[nome][0]:
+			var i := t.find(parola)
+			if i >= 0 and i < dove:
+				dove = i
+				primo = nome
+	return primo
+
+
+func prepara() -> void:
+	istruzione = "Passa il coltello sull'ortaggio, avanti e indietro"
+	raggio = 0.245
+	alto = 0.16
+	elevazione = 55.0
+	piano = 0.04
+	quale = scegli(testo_passo())
+	var d: Array = ORTAGGI[quale]
+	_lungo = d[1]
+	_r = d[2]
+	Forme.pezzo(self, Forme.lastra(0.48, 0.3, 0.035, 0.035, 0.008), Forme.legno(), Vector3(0, -0.0175, 0))
+	Forme.ombra(self, 0.58, 0.4, Vector3(0, -0.034, 0))
+	_ombra = Forme.ombra(self, _lungo * 1.3, _r * 2.6, Vector3(-0.01, 0.001, 0), 0.5)
+	var mat := Forme.materiale(Color.WHITE, 0.42)
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var x := -_lungo / 2.0
+	for i in FETTE:
+		var passo_x := _lungo / FETTE
+		var m := Forme.pezzo(self, _fetta(x, x + passo_x, d), mat, Vector3(x + passo_x / 2.0, 0, 0))
+		_fette.append(m)
+		x += passo_x
+	_fai_coltello()
+	_succo = Forme.nuvola(self, 14, 0.45, 0.006, Color(str(d[4])), Vector3(0, -1.4, 0), 0.35, 75.0)
+	_succo.one_shot = true
+	_succo.explosiveness = 1.0
+
+
+## Raggio dell'ortaggio alla posizione t (0 punta, 1 coda)
+func _profilo(t: float, forma: int) -> float:
+	var k := clampf(t, 0.0, 1.0) * 2.0 - 1.0
+	if forma == 0:
+		return _r * sqrt(maxf(0.06, 1.0 - k * k * 0.93))
+	return _r * (0.45 + 0.55 * pow(maxf(0.0, 1.0 - pow(absf(k), 4.0)), 0.5)) * (1.0 - 0.14 * maxf(0.0, k))
+
+
+## Una fetta fra x0 e x1: buccia fuori, le due facce tagliate con gli anelli. Colori nei vertici: un solo disegno.
+func _fetta(x0: float, x1: float, d: Array) -> ArrayMesh:
+	var buccia := Color(str(d[3]))
+	var polpa := Color(str(d[4]))
+	var cuore := Color(str(d[5]))
+	var forma: int = d[6]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var meta := (x0 + x1) / 2.0
+	var spicchi := 30
+	var punto := func(x: float, a: float, k: float) -> Vector3:
+		var r := _profilo(x / _lungo + 0.5, forma) * k
+		var schiaccia := 1.0
+		if forma == 2:
+			# un mazzo di foglie: bordo frastagliato e basso
+			r *= 0.78 + 0.3 * absf(sin(a * 4.0 + x * 60.0))
+			schiaccia = 0.6
+		elif quale == &"peperone":
+			r *= 1.0 + 0.09 * cos(a * 4.0)
+		return Vector3(x - meta, _r * schiaccia * (1.0 if forma != 2 else 1.0) + sin(a) * r * schiaccia, cos(a) * r)
+	var tri := func(c: Color, a: Vector3, b: Vector3, e: Vector3) -> void:
+		for v: Vector3 in [a, b, e]:
+			st.set_color(c)
+			st.add_vertex(v)
+	for j in spicchi:
+		var a0 := TAU * j / spicchi
+		var a1 := TAU * (j + 1) / spicchi
+		var tinta := buccia.lightened(0.07 * float((j * 7) % 3 == 0)).darkened(0.06 * float((j * 5) % 4 == 0))
+		for s in 3:
+			var u := lerpf(x0, x1, s / 3.0)
+			var w := lerpf(x0, x1, (s + 1) / 3.0)
+			tri.call(tinta, punto.call(u, a0, 1.0), punto.call(u, a1, 1.0), punto.call(w, a0, 1.0))
+			tri.call(tinta, punto.call(w, a0, 1.0), punto.call(u, a1, 1.0), punto.call(w, a1, 1.0))
+		for x: float in [x0, x1]:
+			var anelli := [[0.0, cuore], [0.28, polpa], [0.47, cuore if quale in [&"cipolla", &"cicoria"] else polpa], [0.56, polpa], [0.73, cuore], [0.82, polpa], [0.91, buccia], [1.0, buccia]]
+			for n in anelli.size() - 1:
+				var c: Color = anelli[n][1]
+				if quale == &"pomodoro" and n == 2 and j % 5 < 3:
+					c = cuore
+				if forma == 2:
+					c = [polpa, cuore, buccia.lightened(0.2), buccia][(j * 3 + n * 5) % 4]
+				var k0: float = anelli[n][0]
+				var k1: float = anelli[n + 1][0]
+				tri.call(c, punto.call(x, a0, k0), punto.call(x, a0, k1), punto.call(x, a1, k1))
+				tri.call(c, punto.call(x, a0, k0), punto.call(x, a1, k1), punto.call(x, a1, k0))
+	st.generate_normals()
+	return st.commit()
+
+
+func _fai_coltello() -> void:
+	add_child(_coltello)
+	var lama := Forme.pezzo(_coltello, Forme.lastra(0.19, 0.05, 0.0035, 0.018, 0.0012), Forme.acciaio(), Vector3(0, 0.025, -0.015))
+	lama.rotation = Vector3(deg_to_rad(90.0), deg_to_rad(90.0), 0)
+	Forme.pezzo(_coltello, Forme.lastra(0.026, 0.11, 0.022, 0.011), Forme.legno(false), Vector3(0, 0.035, 0.13))
+	_coltello.position = Vector3(_lungo / 2.0, _r * 2.2, 0.03)
+	# un filo inclinato, così si vede il piatto della lama
+	_coltello.rotation.z = -0.5
+
+
+## La x del prossimo taglio (si comincia dalla coda, a destra)
+func _taglio_x() -> float:
+	return _lungo / 2.0 - _lungo / FETTE * (_tagliate + 1)
+
+
+func premi(p: Vector3) -> void:
+	super(p)
+	_lato = signf(p.z)
+
+
+func muovi(p: Vector3) -> void:
+	super(p)
+	if not premuto or absf(p.z) < 0.018:
+		return
+	var lato := signf(p.z)
+	if _lato != 0.0 and lato != _lato:
+		taglia()
+	_lato = lato
+
+
+func taglia() -> void:
+	if _tagliate >= FETTE - 1:
+		return
+	var f := _fette[FETTE - 1 - _tagliate]
+	_tagliate += 1
+	_colpo = 1.0
+	var passo_x := _lungo / FETTE
+	# la fetta si corica e scivola verso destra, sfalsata come sul tagliere vero
+	var meta := Vector3(minf(0.165, _lungo / 2.0 + 0.012 + _tagliate * 0.008), passo_x / 2.0 + 0.0015 * _tagliate, (0.038 if _tagliate % 2 == 0 else -0.038))
+	var giro := Vector3(0, randf_range(-0.25, 0.25), deg_to_rad(-90.0))
+	if calmo:
+		f.position = meta
+		f.rotation = giro
+	else:
+		var t := create_tween().set_parallel()
+		t.tween_property(f, "position", meta, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_property(f, "rotation", giro, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		_succo.position = Vector3(_taglio_x() + passo_x, _r, 0)
+		_succo.restart()
+	suono(&"coltello", 100)
+	if Effetti.attivo:
+		var dove := to_global(Vector3(_taglio_x() + passo_x, _r, 0))
+		Effetti.attivo.briciole(dove, Color(str(ORTAGGI[quale][4])), 5, global_position.y + 0.004)
+	vibra(18)
+	var resta := 1.0 - float(_tagliate) / FETTE
+	_ombra.scale.x = resta
+	_ombra.position.x = -_lungo / 2.0 * (1.0 - resta) - 0.01
+	avanza(1.01 / (FETTE - 1))
+
+
+func guida(t: float) -> Vector3:
+	return Vector3(_taglio_x(), piano, sin(t * 7.0) * 0.07)
+
+
+func _process(delta: float) -> void:
+	_colpo = maxf(0.0, _colpo - delta * 5.0)
+	var meta := Vector3(clampf(dito.x, _taglio_x() - 0.015, _taglio_x() + 0.015) if premuto else _taglio_x(), _r * 2.1, 0.03)
+	if premuto:
+		# il filo scende sull'ortaggio quando il dito ci passa sopra
+		meta.y = lerpf(0.004, _r * 2.1, clampf(absf(dito.z) / 0.08, 0.0, 1.0))
+		meta.z = 0.03 + dito.z * 0.35
+	if _colpo > 0.4:
+		meta.y = 0.002
+	_coltello.position = _coltello.position.lerp(meta, 1.0 - exp(-delta * 22.0))

@@ -1,0 +1,14 @@
+{
+  "name": "Cucina di Nonna Ninetta",
+  "short_name": "Nonna Ninetta",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0f3646",
+  "theme_color": "#0f3646",
+  "icons": [
+    {"src": "icona-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icona-512.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

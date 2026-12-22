@@ -50,3 +50,12 @@ body{position:fixed;inset:0;background:#0f3646;color:#fbf4e3;font-family:"Figtre
 @keyframes sale{0%{opacity:0;translate:0 14px}35%{opacity:.8}100%{opacity:0;translate:4px -16px}}
 @media (prefers-reduced-motion:reduce){.fiamma,.vapore{animation:none}.vapore{opacity:.4}.velo,.barra span{transition:none}}
 @media (max-height:420px){.scena{display:none}.velo{gap:8px}}
+
+/* la striscia degli avvisi che non fermano il gioco (ponte.js) */
+#striscia { position: fixed; z-index: 30; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom));
+  width: min(560px, calc(100% - 24px)); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px;
+  border-radius: 14px; background: #fbf5e9; color: #2b1d12; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); font: 600 15px/1.35 Figtree, system-ui, sans-serif; }
+#striscia p { flex: 1 1 220px; margin: 0; }
+#striscia button { min-height: 44px; min-width: 76px; padding: 0 14px; border: 1px solid #7a4a2a; border-radius: 10px; background: #fff; color: #2b1d12; font: inherit; cursor: pointer; }
+#striscia button:first-of-type { background: #0f3646; border-color: #0f3646; color: #fff; }
+#striscia button:last-of-type:not(:first-of-type) { background: transparent; }

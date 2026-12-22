@@ -1,7 +1,6 @@
 class_name ModelloCasa
 extends RefCounted
-## Prepara il modello degli interni: maglie pesanti sostituite con quelle ridotte (strumenti/alleggerisci.mjs),
-## il guscio diviso per stanza, i materiali del modello portati nel nostro shader di superficie.
+## Prepara il modello degli interni (già alleggerito da strumenti/cuoci.mjs): il guscio diviso per stanza, i materiali del modello portati nel nostro shader di superficie.
 
 const SUPERFICIE := preload("res://materiali/interni/superficie.gdshader")
 const SUPERFICIE_DUE := preload("res://materiali/interni/superficie_due.gdshader")
@@ -9,13 +8,12 @@ const VISTA := preload("res://materiali/interni/vista.gdshader")
 
 ## quanto riflette ogni materiale (gli altri: 0)
 const LUCIDI := {"rame": 0.85, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass_pot_01": 0.75, "jug_01": 0.3,
-	"antique_ceramic_vase_01": 0.35, "ceramic_pot": 0.22, "pot_enamel_01": 0.45, "Lantern_01_glass": 0.8,
-	"Baked": 0.18, "Material_0.007": 0.15, "Material_0.008": 0.08}
+	"antique_ceramic_vase_01": 0.35, "ceramic_pot": 0.22, "pot_enamel_01": 0.45, "Lantern_01_glass": 0.8, "interni_cotto": 0.1}
 
 var radice: Node3D
 var materiali: Array[ShaderMaterial] = []  ## tutti quelli di superficie, per i valori che cambiano
 var pannelli: ShaderMaterial  ## porta e finestre
-var arredi: Array[Dictionary] = []  ## {nodo, stanza}
+var arredi: Array[Dictionary] = []  ## {nodo, stanza, gruppo}: il gruppo è ciò che si può togliere
 var _fatti: Dictionary = {}
 var _nascoste: Array = []  ## [nodo, superficie] da non disegnare
 
@@ -24,33 +22,11 @@ func _init(leggera: bool) -> void:
 	var nome := "interni-leggera" if leggera else "interni"
 	radice = (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate() as Node3D
 	radice.name = "Modello"
-	_alleggerisci("res://casa/mesh/leggeri-%s.glb" % nome)
 	pannelli = ShaderMaterial.new()
 	pannelli.shader = VISTA
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		_vesti(nodo)
 	_dividi_guscio()
-
-
-func _alleggerisci(percorso: String) -> void:
-	if not ResourceLoader.exists(percorso):
-		return
-	var leggeri := (load(percorso) as PackedScene).instantiate()
-	for piccolo: MeshInstance3D in leggeri.find_children("*", "MeshInstance3D", true, false):
-		var padre := radice.find_child(str(piccolo.name), true, false)
-		if padre == null:
-			continue
-		var grande: MeshInstance3D = padre as MeshInstance3D
-		if grande == null:
-			var sotto := padre.find_children("*", "MeshInstance3D", false, false)
-			grande = sotto[0] if not sotto.is_empty() else null
-		if grande == null:
-			continue
-		var nuova := piccolo.mesh
-		for i in mini(nuova.get_surface_count(), grande.mesh.get_surface_count()):
-			nuova.surface_set_material(i, grande.mesh.surface_get_material(i))
-		grande.mesh = nuova
-	leggeri.free()
 
 
 func _vesti(nodo: MeshInstance3D) -> void:
@@ -76,7 +52,7 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 	var nome := v.resource_name
 	# copie dello stesso materiale («.001») si riconoscono da tessiture e valori, così si uniscono nello stesso disegno
 	var chiave := str([v.albedo_texture, v.albedo_color, v.normal_texture, v.roughness_texture, v.roughness, v.metallic, v.cull_mode,
-		v.emission_enabled, nome.get_slice(".0", 0) if nome != "Baked.001" else nome])
+		v.emission_enabled, nome.get_slice(".0", 0)])
 	if _fatti.has(chiave):
 		return _fatti[chiave]
 	var m := ShaderMaterial.new()
@@ -124,7 +100,12 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 			# la botte con gli agrumi nella penombra era una massa scura: la sua tessitura le fa da luce tenue
 			p["emis_tex"] = v.albedo_texture
 			p["emis_col"] = Color(1.0, 0.76, 0.52)
-			p["emis_k"] = 0.22
+			p["emis_k"] = 0.2
+		"interni_cotto":
+			# cibi e oggetti ricotti in un atlante solo: un filo di luce propria, che in cantina e di sera non diventino macchie scure
+			p["emis_tex"] = v.albedo_texture
+			p["emis_col"] = Color(1.0, 0.8, 0.6)
+			p["emis_k"] = 0.1
 	for k: String in p:
 		m.set_shader_parameter(k, p[k])
 	materiali.append(m)
@@ -217,7 +198,7 @@ func unisci_arredi() -> void:
 			var mat := nodo.get_surface_override_material(i) as ShaderMaterial
 			if mat == null:
 				continue
-			var k := [stanza, mat]
+			var k := [stanza, mat, ManiCasa.gruppo_di(nodo, radice)]
 			if not gruppi.has(k):
 				gruppi[k] = SurfaceTool.new()
 			(gruppi[k] as SurfaceTool).append_from(nodo.mesh, i, t)
@@ -230,7 +211,7 @@ func unisci_arredi() -> void:
 		pezzo.mesh = (gruppi[k] as SurfaceTool).commit()
 		pezzo.set_surface_override_material(0, k[1])
 		radice.add_child(pezzo)
-		arredi.append({"nodo": pezzo, "stanza": k[0]})
+		arredi.append({"nodo": pezzo, "stanza": k[0], "gruppo": k[2]})
 
 
 func _verso_radice(n: Node3D) -> Transform3D:

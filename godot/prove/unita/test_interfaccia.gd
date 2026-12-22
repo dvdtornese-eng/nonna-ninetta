@@ -71,7 +71,9 @@ func _controlla(dove: String) -> void:
 			continue
 		var r := c.get_global_rect()
 		var scorri := _scorrimento_di(c)
-		if scorri:
+		if scorri is Scorri and scorri.orizzontale:
+			pass  # la riga dei luoghi scorre di lato: ciò che sta fuori si raggiunge col dito
+		elif scorri:
 			var s := scorri.get_global_rect()
 			if r.position.x < s.position.x - 0.5 or r.end.x > s.end.x + 0.5:
 				fuori.append(_nome(c))
@@ -122,7 +124,7 @@ func test_fumetto_dentro_lo_schermo_e_fuori_dal_pannello() -> void:
 		await _apri_a(m)
 		for stato: StringName in [&"ridotto", &"linea", &"pieno"]:
 			_ui.pannello.metti_stato(stato, true)
-			Eventi.battuta.emit(lungo, 0, 3)
+			Eventi.battuta.emit(lungo, 1, 3)
 			await wait_process_frames(5)
 			var f: Fumetto = _ui.fumetto
 			assert_true(f.visible, "si vede %s %s" % [m, stato])
@@ -139,12 +141,23 @@ func test_fumetto_sopra_la_testa_o_in_basso() -> void:
 	var m := Vector2(240, 100)
 	assert_eq(Fumetto.posizione(limiti, m, Vector2(200, 300)), Vector2(80, 196))
 	assert_eq(Fumetto.posizione(limiti, m, Vector2.INF).y, limiti.end.y - m.y, "senza testa sta in basso")
-	assert_eq(Fumetto.posizione(limiti, m, Vector2(5, 100)), Vector2(8, 60), "mai fuori")
+	for testa: Vector2 in [Vector2(5, 100), Vector2(200, 90), Vector2(370, 70)]:
+		var r := Rect2(Fumetto.posizione(limiti, m, testa), m)
+		assert_true(limiti.encloses(r), "mai fuori %s" % testa)
+		assert_false(r.intersects(Fumetto.viso(testa)), "non copre il viso %s" % testa)
+
+
+func test_fumetto_corto_e_piccolo() -> void:
+	await _apri_a(Vector2i(390, 844))
+	Eventi.battuta.emit("Eccomi!", 1, 1)
+	await wait_process_frames(4)
+	assert_lt(_ui.fumetto.size.x, 220.0, "una frase corta sta in un fumetto piccolo")
+	assert_lt(_ui.fumetto.size.y, 110.0)
 
 
 func test_fumetto_pagine_e_avanti() -> void:
 	await _apri_a(Vector2i(390, 844))
-	Eventi.battuta.emit("Prima pagina.", 0, 2)
+	Eventi.battuta.emit("Prima pagina.", 1, 2)
 	await wait_process_frames(2)
 	assert_eq(_ui.fumetto.testo_intero(), "Prima pagina.")
 	assert_eq(_ui.fumetto._pagina.text, "1/2")
@@ -157,7 +170,7 @@ func test_fumetto_pagine_e_avanti() -> void:
 func test_giro_col_tab() -> void:
 	for m: Vector2i in [Vector2i(320, 640), Vector2i(1280, 800)]:
 		await _apri_a(m)
-		Eventi.battuta.emit("Eccoti!", 0, 1)
+		Eventi.battuta.emit("Eccoti!", 1, 1)
 		await wait_process_frames(4)
 		var tutti: Array[Control] = []
 		for c in _tutti(_ui, []):
@@ -366,3 +379,20 @@ func test_a_320_le_schede_restano_intere_anche_col_tasto_della_chat() -> void:
 	_ui.pannello.testata.visible = true
 	await wait_process_frames(4)
 	_controlla("con la chat")
+
+
+func test_ingresso_si_salta_e_mai_se_calmo() -> void:
+	assert_false(Ingresso.serve(true, &"casa", "", ""), "movimento ridotto")
+	assert_false(Ingresso.serve(false, &"ricetta", "", ""), "arrivando da un collegamento")
+	assert_false(Ingresso.serve(false, &"casa", "1", ""), "nelle prove")
+	assert_true(Ingresso.serve(false, &"casa", "", ""))
+	await _apri_a(Vector2i(320, 640))
+	var velati: Array[CanvasItem] = [_ui.pannello]
+	var i := Ingresso.new(velati)
+	_ui.add_child(i)
+	await wait_process_frames(3)
+	assert_eq(_ui.pannello.modulate.a, 0.0)
+	_evento_tasto(Vector2(160, 300), true)
+	await wait_seconds(Ingresso.SFUMA + 0.2)
+	assert_false(is_instance_valid(i), "un tocco lo salta")
+	assert_eq(_ui.pannello.modulate.a, 1.0)

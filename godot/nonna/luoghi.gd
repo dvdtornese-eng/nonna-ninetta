@@ -9,7 +9,7 @@ extends RefCounted
 const FUORI := {
 	&"pozzo": [0.0, 0.7, PI, Vector3(2.8, 1.6, 0.9)],
 	&"orto": [-12.15, 2.3, -PI / 2.0, Vector3(-1.2, 1.5, -2.6)],
-	&"uliveto": [2.75, 28.0, -PI / 2.0, Vector3(2.0, 1.8, -1.4)],
+	&"uliveto": [2.75, 28.0, -PI / 2.0, Vector3(-1.25, 1.6, -2.0)],
 	&"belvedere": [5.0, 31.5, 0.0, Vector3(1.4, 1.6, -3.0)],
 	&"porta_fuori": [12.25, -5.5, PI, Vector3(2.0, 1.7, 3.1)],
 }
@@ -29,11 +29,11 @@ const DENTRO := {
 	&"tagliere": [0.0, 1.05, PI, Vector3(1.6, 1.75, 2.5)],
 }
 ## quanto la postazione si avvicina al mobile (le mani arrivano agli oggetti) e quanto si sposta di lato
-const VICINO := {&"focolare": 0.44, &"tavola": 0.16, &"sala": 0.84, &"forno": 0.15, &"tagliere": 0.16, &"cantina": 0.15}
+const VICINO := {&"focolare": 0.44, &"tavola": 0.16, &"sala": 0.84, &"forno": 0.15, &"tagliere": 0.16, &"cantina": 0.15, &"dispensa": 0.2}
 const LATO := {&"tagliere": -0.52}
 ## dove il gesto si vede male dalla camera di Blender, la camera del luogo è questa (relativa alla nonna)
 const CAMERA_GESTO := {
-	&"tavola": Vector3(-1.35, 1.6, -1.85), &"sala": Vector3(1.75, 1.8, -0.95), &"forno": Vector3(1.35, 1.6, -1.15), &"dispensa": Vector3(0.25, 1.85, 1.25),
+	&"tavola": Vector3(-1.35, 1.6, -1.85), &"sala": Vector3(1.75, 1.8, -0.95), &"forno": Vector3(1.35, 1.6, -1.15), &"dispensa": Vector3(-0.45, 1.75, 1.2),
 	&"tagliere": Vector3(0.5, 1.5, -1.65), &"cantina": Vector3(2.5, 1.55, 0.9),
 }
 const SNODI_DENTRO := {
@@ -65,6 +65,7 @@ const GESTO := {
 	&"tavola": [&"Tavola", [&"knead", &"roll", &"shape", &"sprinkle"]], &"belvedere": [&"Belvedere", [&"wait", &"plate"]],
 	&"sala": [&"Sala", [&"plate"]], &"forno": [&"Forno", [&"oven"]], &"tagliere": [&"Taglia", [&"cut"]],
 	&"cantina": [&"Cantina", [&"pour"]],
+	&"dispensa": [&"Dispensa", [&"touch", &"wait"]], &"uliveto": [&"Uliveto", [&"pick"]],
 }
 ## altrove, o per atti senza gesto proprio
 const CLIP_ATTO := {

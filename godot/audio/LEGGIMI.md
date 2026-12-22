@@ -13,9 +13,25 @@ Provate in Chrome senza schermo misurando ciò che arriva alle casse:
 - un MP3 di 3,5 minuti costa 1,7 s di blocco al primo `play` (tutto decodificato in memoria) → la musica la suona il
   browser (`<audio>` + WebAudio), la voce decodifica una frase alla volta.
 
+## Suoni continui
+`Suoni.continuo(&"mestolo" | &"versa", quanto 0…1, dove := null)`: ciclo `<nome>_1.ogg`, 0 = sfuma e si ferma, si può
+chiamare a ogni fotogramma. I gesti `versa_vino` / `versa_fine` lo aprono e lo chiudono da sé (si chiude comunque dopo 8 s).
+
+## Il pacco «voci» (web)
+Effetti, ambiente e frasi fisse stanno in `voci-comune.pck`: lo apre `Suoni` a `tutto_pronto`. Le voci delle ricette
+sono file sciolti in `voci/ricette/` accanto alla pagina.
+
+## Mix, misurato alle casse (Chromium, telefono, preferenze di partenza; LUFS / picco dBFS)
+voce −21 / −7 · ambiente fuori −32 / −20, in casa −44 · musica (0,45) −28 / −12 · effetti −32 / −10 · tutto insieme
+(due contesti: Godot −25 / −11, musica −25 / −15). Nessun picco sopra −7 dBFS: il limitatore in uscita non serve
+(e sul web «campioni» i bus non ne avrebbero). Nessun salto da clic.
+
 ## Aggiungere un suono
-Funzione in `sintesi.py`, riga in `main()`, rigenerare. Il nome `xxx` ha le varianti `xxx_1.ogg`, `xxx_2.ogg`…
+Funzione in `sintesi_gesti.py` (gesti, passi, interfaccia) o `sintesi.py` (ambiente, animali), riga in `main()` di
+`sintesi.py`, rigenerare. Il nome `xxx` ha le varianti `xxx_1.ogg`, `xxx_2.ogg`…
 Un gesto nuovo della nonna: un suono con lo stesso nome del gesto e il nome in `EffettiSonori.GESTI`.
 
 ## Manca / da provare
 Ascolto vero su telefono e iPhone (volumi fra canali, timbro, musica con lo schermo bloccato).
+Passi: il terreno si indovina dalla posizione (`EffettiSonori.suolo`), `mondo/terra` non espone il tipo di suolo.
+Interiezioni senza parole («mh», canticchiare): non messe, non c'è modo di giudicare a orecchio se suonano finte.
