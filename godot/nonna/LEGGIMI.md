@@ -9,6 +9,8 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 | `animazioni.gd` `gesti.gd` `saluto.gd` | miscelatore delle clip, lavoro di ogni luogo, saluti (anche camminando) |
 | `viso.gd` `viso.gdshader` `viso_*.png` | occhi che guardano, palpebre, bocca a tre forme, sorriso e sopracciglia disegnati sul viso (immagini da `mappa_viso.gd`) |
 | `sguardo.gd` `piedi.gd` `oggetti.gd` | collo e testa, piedi a terra, oggetti `og_*` |
+| `feste.gd` | «festeggia» e «sprona», chiamati dalla cucina |
+| `accanto.gd` | dove si mette mentre chi gioca cucina con le mani: fuori dal piano e dall'inquadratura |
 | `fune.gd` | fune del pozzo: canapa ritorta disegnata, tesa col secchio appeso, molle quando lo versa |
 | `pioggia.gd` `fazzoletto.gd` | sotto la pioggia: fazzoletto in testa (maglia tagliata sulla sua testa), al coperto, frasi adatte |
 | `respiro.gd` | petto e spalle che si muovono piano (fermo col movimento ridotto) |
@@ -21,6 +23,10 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 `secchio_giu` `tonfo` `secchio_su` `versa_acqua` `versa_fine` (pozzo) · `versa_vino` `versa_fine` (cantina) ·
 `zappa` `cesto` (orto) · `mescola` `soffia` `vapore` (focolare) · `impasta` `farina` (tavola; `farina` anche da `rifai()`) ·
 `bicchiere` `piatto` (sala) · `forno_apre` `vapore` `forno_chiude` (forno) · `taglio` (tagliere) · `barattolo` `posa` (dispensa) · `olive` (uliveto) · `posa` (servire il piatto) · `passo_ghiaia` · `legna` (focolare) · `semina` (orto).
+
+## Sguardo
+La testa va verso chi gioca con le orecchie in piano (mai girata attorno agli assi del petto: china si coricava). Limiti in
+`sguardo.gd`; prova `prove/unita/test_nonna_sguardo.gd` (rollio e angoli di testa e collo in tutte le clip).
 
 ## Con la pioggia
 - All'aperto porta il fazzoletto (in casa no). Il giro e il riposo non la portano fuori (riposa in sala); se sta fuori e
@@ -45,8 +51,11 @@ Scene: `scene_impasto.py`, `scene_pentola.py`; le maglie nuove (mattarello, ciot
 porta e finisce a piedi (2-6 s in tutto, prima 10-44). `luogo` e `atto` valgono subito. Vicina, ci va camminando.
 
 ## Per chi si collega
-- Cucina: `Gioco.nonna.vai_a/salta(luogo)`, poi `Gioco.nonna.guarda_mani(punto)` (si fa di lato, osserva, approva col capo) e `Gioco.camera.mani(trasformazione, campo, durata)`; `Gioco.camera.lascia_mani()` libera tutti e due.
+- Cucina: `Gioco.nonna.vai_a/salta(luogo)`, poi `Gioco.nonna.guarda_mani(punto)` (si fa di lato, osserva, approva col capo; subito dopo un `salta` compare già di lato) e `Gioco.camera.mani(trasformazione, campo, durata)`; `Gioco.camera.lascia_mani()` libera tutti e due.
 - Fine ricetta: `Gioco.nonna.servi(&"sala" | &"belvedere")` (la chiama già lei a `ricetta_finita`: belvedere fra le 17 e le 20 se non piove).
+- Cucinando insieme: `Gioco.nonna.festeggia()` a ricetta finita (batte le mani e le alza; se ha appena preso il piatto lo
+  porta dopo) e `Gioco.nonna.sprona()` sull'aiuto (al lavoro ci mette lena e fa sì col capo, libera alza il pugno). La
+  battuta la dicono solo se non sta già parlando: vince quella della cucina (`feste.gd`, `test_nonna_feste.gd`).
 - Fumetto: ascolta `Eventi.battuta`; lettere visibili `Gioco.nonna.caratteri_mostrati()`, clic → `salta_battuta()`.
 - Pannello aperto: `Gioco.camera.inquadra_libero(riquadro_libero)`; fumetto su `punto_fumetto()`.
 - All'ingresso: `Gioco.nonna.saluto_arrivo({ora, stagione, tempo, festa})`.
@@ -55,7 +64,7 @@ porta e finisce a piedi (2-6 s in tutto, prima 10-44). `luogo` e `atto` valgono 
 
 ## Gesti solo di Godot
 `Dispensa`, `Uliveto`, `Porta` (solo braccia), `Serve` in `app-sorgenti/nonna-ninetta-3d/animazioni/scene_nuove.py`; `Dice1-3`,
-`Ride`, `Spavento`, `Vieni` (e le versioni di tutto il corpo con la `T`) in `scene_parole.py`; `Legna` e `Semina` in `scene_lavori.py`. Dopo ogni riconversione della
+`Ride`, `Spavento`, `Vieni`, `Festa`, `Forza` (e le versioni di tutto il corpo con la `T`) in `scene_parole.py`; `Legna` e `Semina` in `scene_lavori.py`. Dopo ogni riconversione della
 nonna si lancia `python aggiungi_godot.py` (bastano numpy e scipy, non serve Blender; per node i pacchetti `@gltf-transform`,
 `meshoptimizer` e `sharp` in `GLTF_LIB`): lavora su una copia, il GLB del gioco three.js non cambia. Il risultato è identico
 byte per byte se le scene non cambiano: dopo un'unione con conflitto sul GLB basta rilanciarlo. In qualità piena le immagini vengono da `nonna-ninetta-hd` (2048).

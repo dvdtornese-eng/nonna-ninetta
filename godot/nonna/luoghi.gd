@@ -16,6 +16,8 @@ const FUORI := {
 const SNODI_FUORI := {
 	&"piazza": Vector2(5.0, 0.5), &"verso_orto": Vector2(-4.5, 4.0), &"sentiero": Vector2(8.0, 5.0),
 	&"sentiero_sud": Vector2(8.0, 23.5), &"costa": Vector2(6.5, 27.5),
+	# davanti al pozzo, un passo a sud: chi passa o parte verso est gira qui, al largo della bacinella
+	&"sud_pozzo": Vector2(0.2, 1.55),
 }
 ## dentro: [x, z, direzione, camera relativa alla stanza] come gli Empty ST_* e CAM_* di interni.glb
 const DENTRO := {
@@ -42,7 +44,7 @@ const SNODI_DENTRO := {
 	&"sala_s": Vector2(6.1, 1), &"k_ov": Vector2(-2.2, -0.3), &"arco_ovest": Vector2(-3, -0.3), &"cantina_est": Vector2(-4.6, 0),
 }
 const ARCHI := [
-	["pozzo", "piazza"], ["piazza", "porta_fuori"], ["pozzo", "verso_orto"], ["verso_orto", "orto"], ["piazza", "sentiero"],
+	["pozzo", "sud_pozzo"], ["sud_pozzo", "piazza"], ["sud_pozzo", "verso_orto"], ["piazza", "porta_fuori"], ["pozzo", "verso_orto"], ["verso_orto", "orto"], ["piazza", "sentiero"],
 	["sentiero", "sentiero_sud"], ["sentiero_sud", "costa"], ["costa", "uliveto"], ["costa", "belvedere"],
 	["porta_dentro", "k_sud"], ["k_sud", "tavola"], ["k_sud", "tagliere"], ["k_se", "tagliere"], ["tavola", "tagliere"], ["k_sud", "k_se"],
 	["k_sud", "k_so"], ["k_se", "k_ne"], ["k_ne", "k_n"], ["k_n", "k_no"], ["k_n", "focolare"], ["k_se", "arco_est"], ["k_ne", "arco_est"],
@@ -50,6 +52,9 @@ const ARCHI := [
 	["k_so", "k_ov"], ["k_no", "k_ov"], ["k_ov", "arco_ovest"], ["arco_ovest", "cantina_est"], ["cantina_est", "cantina"],
 ]
 const PORTA := ["porta_fuori", "porta_dentro"]
+## la bacinella di terracotta accanto al pozzo (og_conca, nel mondo): le strade le girano attorno (MAC-12)
+const BACINELLA := Vector2(0.446, 0.614)
+const BACINELLA_R := 0.212  ## m
 ## le stanze in fila lungo x (per tenere la camera dentro i muri)
 const STANZE := [Vector2(-3.6, 3.6), Vector2(3.95, 9.4), Vector2(-8.6, -3.95)]
 

@@ -35,6 +35,9 @@ var osserva := false
 ## clip che tiene una volta arrivata, al posto del gesto del luogo (servire il piatto); «» = il gesto del luogo
 var al_posto: StringName = &""
 
+const FRETTA := 1.8  ## quanto va più svelta quando ci mette lena («sprona»)
+var fretta_fino := -1.0  ## tempo fino a cui ci mette lena
+
 const CONGEDO_S := 3.5  ## entro tanto lascia il lavoro quando la si manda altrove
 var _congedo_fino := -1.0  ## tempo entro cui avere le mani libere; −1 = nessuno la aspetta
 var _voce: Dictionary = {}  ## la voce di cui si stanno annunciando i momenti
@@ -232,6 +235,8 @@ func scegli(parla: bool, tempo: float, passo: float) -> void:
 	# la camminata va al passo della velocità: i piedi non scivolano
 	if v.nome == &"Walking":
 		v.vel = maxf(0.06, _cammino.v / (PASSO_NATURALE * passo))
+	elif tempo < fretta_fino and v.nome == qui() and _cammino.voluto.is_empty():
+		v.vel = FRETTA
 	elif not _saluto.attivo():
 		# aspettando le mani libere, un gesto lungo accelera un poco (mai durante il saluto, che lo ferma)
 		if v.nome != qui() or _cammino.voluto.is_empty():

@@ -11,7 +11,7 @@ const VOLTA_PASSI := 50.0 * PI / 180.0
 ## a turno; «» è la mano alzata, che resta la più frequente
 const REAZIONI: Array[StringName] = [&"", &"Ride", &"", &"Vieni", &"", &"Spavento"]
 ## i saluti di tutto il corpo (lascia il lavoro e si volta)
-const INTERI: Array[StringName] = [&"SalutoT", &"RideT", &"SpaventoT", &"VieniT"]
+const INTERI: Array[StringName] = [&"SalutoT", &"RideT", &"SpaventoT", &"VieniT", &"FestaT"]
 
 ## {nome, t, dur, tutto, base (voce della pila fermata), h0, giri [{da, dur, ang}], fasi [{clip, da, a}]}
 var in_corso: Dictionary = {}

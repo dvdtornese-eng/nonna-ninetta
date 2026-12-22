@@ -63,7 +63,48 @@ func prepara(modello: Node3D, scala: float) -> void:
 	for n: Node3D in _nodi.values():
 		if n is MeshInstance3D:
 			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Preferenze.leggera() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_versa_meglio()
 	_monta_corda()
+
+
+## Il getto del modello è un cilindro dritto e uguale (IP-N3: pareva una stecca grigia): al suo posto un filo che si
+## assottiglia, ondeggia e sfuma, nella stessa misura (lungo 1 verso il basso, la clip lo scala)
+func _versa_meglio() -> void:
+	var maglia := _filo_d_acqua()
+	for nome: String in ["og_getto", "og_filo"]:
+		var n := _nodi.get(nome) as MeshInstance3D
+		if n:
+			n.mesh = maglia
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func _filo_d_acqua() -> ArrayMesh:
+	const ANELLI := 14
+	const LATI := 6
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in ANELLI + 1:
+		var u := float(i) / ANELLI  # 0 al becco, 1 dove arriva
+		var r := 0.0085 * (1.0 - 0.45 * u) * (1.0 + 0.2 * sin(u * 23.0) + 0.12 * sin(u * 51.0 + 1.0))
+		var storto := Vector3(0.0022 * sin(u * 13.0), 0.0, 0.0018 * sin(u * 17.0 + 2.0)) * u
+		for k in LATI:
+			var a := TAU * k / LATI
+			var fuori := Vector3(cos(a), 0.0, sin(a))
+			st.set_color(Color(0.78, 0.9, 0.97, lerpf(0.66, 0.2, u * u)).srgb_to_linear())
+			st.set_normal(fuori)
+			st.add_vertex(Vector3(0.0, -u, 0.0) + storto + fuori * r)
+	for i in ANELLI:
+		for k in LATI:
+			var a := i * LATI + k
+			var b := i * LATI + (k + 1) % LATI
+			for v: int in [a, b, b + LATI, a, b + LATI, a + LATI]:
+				st.add_index(v)
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.04
+	st.set_material(m)
+	return st.commit()
 
 
 ## dati scritti dalle scene di Blender per il luogo (libera, testa, mira…)
@@ -143,10 +184,15 @@ func _a_mani_libere(luogo: StringName, clip: StringName, t: float) -> bool:
 
 ## Ciò che è ridotto a niente (la cicoria non ancora colta, il filo di vino chiuso) non si disegna: una chiamata in meno.
 ## Il legnetto a riposo sta dentro quello uguale della catasta. Il piatto lo nasconde e lo mostra «piatto.gd».
+## Al pozzo l'acqua che si versa la disegnano gli effetti (acqua_pozzo.gd, col movimento pieno): il getto del modello
+## non deve starci insieme (questa funzione lo riaccendeva a ogni fotogramma, e le acque erano due)
 func sfoltisci() -> void:
+	var versano_gli_effetti := Effetti.attivo != null and not Preferenze.calmo()
 	for n: Node3D in _riposo:
 		if n is MeshInstance3D and n.name != &"og_piatto":
 			n.visible = n.scale.x > 0.004 and (n.name != &"og_legnetto" or not n.position.is_equal_approx(_riposo[n][0]))
+			if n.name == &"og_getto" and versano_gli_effetti:
+				n.visible = false
 
 
 ## Dietro un salto tutto torna com'era

@@ -2,10 +2,12 @@ extends RefCounted
 ## La fine della ricetta: porta il piatto (le braccia di «Porta» sopra la camminata, il piatto fra le mani), lo posa in
 ## tavola con «Serve» e lo offre; al belvedere, dove un tavolo non c'è, resta voltata verso chi gioca col piatto in mano.
 ## Il piatto non compare né sparisce di colpo: cresce mentre le braccia salgono, resta in tavola finché lei è lì.
-## Dipende da: oggetti (la maglia del piatto), animazioni (lo strato «Porta»).
+## Dentro c'è la ricetta finita (IPAD-05: erano sempre orecchiette al sugo, anche per il pasticciotto).
+## Dipende da: oggetti (la maglia del piatto), animazioni (lo strato «Porta»), DisegnoPiatto (il genere della ricetta).
 
 const Animazioni := preload("res://nonna/animazioni.gd")
 const Oggetti := preload("res://nonna/oggetti.gd")
+const Pietanza := preload("res://nonna/pietanza.gd")
 
 const POSA_S := 2.45  ## istante di «Serve» in cui le mani lasciano il piatto sul tavolo
 const SOPRA_LE_MANI := 0.018  ## m dal polso al fondo del piatto
@@ -16,6 +18,7 @@ const VIA_S := 0.3  ## s per farlo rientrare se lei va altrove col piatto in man
 ## · &"resta" (servito, e lei sta andando via) · &"via" (lo aveva in mano e va altrove)
 var fase: StringName = &""
 var piatto: MeshInstance3D
+var _cibo: MeshInstance3D
 
 var _anim: Animazioni
 var _oggetti: Oggetti
@@ -36,47 +39,16 @@ func prepara(padre: Node3D, sk: Skeleton3D, anim: Animazioni, oggetti: Oggetti) 
 	piatto.mesh = base.mesh if base else null
 	piatto.top_level = true
 	piatto.visible = false
-	var cibo := MeshInstance3D.new()
-	cibo.mesh = _mucchietto()
-	piatto.add_child(cibo)
+	_cibo = MeshInstance3D.new()
+	_cibo.name = "Cibo"
+	piatto.add_child(_cibo)
+	cucinato({})
 	padre.add_child(piatto)
 
 
-## un piatto di orecchiette col sugo e due foglie di basilico, tutto in una maglia a colori per vertice
-func _mucchietto() -> ArrayMesh:
-	var caso := RandomNumberGenerator.new()
-	caso.seed = 11
-	var sfera := SphereMesh.new()
-	sfera.radius = 1.0
-	sfera.height = 2.0
-	sfera.radial_segments = 7
-	sfera.rings = 3
-	var dati := sfera.get_mesh_arrays()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 34:
-		var r := sqrt(caso.randf()) * 0.07
-		var a := caso.randf() * TAU
-		var foglia := i >= 32
-		var dove := Vector3(r * cos(a), 0.016 + (0.07 - r) * 0.35 * caso.randf(), r * sin(a))
-		var misura := Vector3(0.017, 0.007, 0.014)
-		var colore := Color(0.86, 0.66, 0.36).lerp(Color(0.66, 0.16, 0.07), caso.randf_range(0.15, 0.8))
-		if foglia:
-			dove = Vector3(0.012 * (i - 32), 0.048, 0.008)
-			misura = Vector3(0.022, 0.003, 0.012)
-			colore = Color(0.16, 0.36, 0.08)
-		var base := Basis.from_euler(Vector3(caso.randf_range(-0.5, 0.5), a, caso.randf_range(-0.5, 0.5))).scaled_local(misura)
-		var v: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
-		var n: PackedVector3Array = dati[Mesh.ARRAY_NORMAL]
-		for k: int in dati[Mesh.ARRAY_INDEX]:
-			st.set_color(colore.srgb_to_linear())
-			st.set_normal((base.inverse().transposed() * n[k]).normalized())
-			st.add_vertex(base * v[k] + dove)
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.45
-	st.set_material(m)
-	return st.commit()
+## Che cosa c'è nel piatto: quello della ricetta appena finita ({} = le orecchiette di casa)
+func cucinato(ricetta: Dictionary) -> void:
+	_cibo.mesh = Pietanza.new().maglia(ricetta)
 
 
 func comincia() -> void:

@@ -6,6 +6,8 @@ extends Node3D
 ## Dipende da: Quote, Ambiente, Eventi, Preferenze, Gioco, Suoni, Pacchi.
 
 const Luoghi := preload("res://nonna/luoghi.gd")
+const Accanto := preload("res://nonna/accanto.gd")
+const Feste := preload("res://nonna/feste.gd")
 const Cammino := preload("res://nonna/cammino.gd")
 const Animazioni := preload("res://nonna/animazioni.gd")
 const Saluto := preload("res://nonna/saluto.gd")
@@ -29,6 +31,7 @@ const CURIOSA_GIRO_S := 10.0  ## s: ogni tanto…
 const CURIOSA_DURA_S := 4.0  ## s: …per tanto
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
 const SECONDO_TOCCO := 40.0  ## s entro cui un altro tocco vale «vai da un'altra parte»
+const LASCIA_S := 0.65  ## s di dissolvenza, almeno, dal lavoro alla strada
 
 ## la pagina del fumetto è tutta «detta» (per chi la scrive lettera per lettera: vedi caratteri_mostrati)
 signal pagina_completata()
@@ -61,6 +64,7 @@ var viso := Viso.new()
 var _giro := Giro.new()
 var _piatto := Piatto.new()
 var mani := Mani.new()
+var _feste := Feste.new()
 var _velo: CanvasLayer
 var _modello: Node3D
 var _scheletro: Skeleton3D
@@ -72,6 +76,7 @@ var _passo := 1.0  ## lunghezza del passo (1 = quella della clip Walking)
 var _pronta := false  ## la masseria si vede
 var _fermo := 0.0  ## s dall'ultimo tocco
 var _sveglia_t := -10.0
+var _salto_t := -1.0  ## quando è comparsa l'ultima volta
 var _tocco_t := -999.0
 var _guarda_t := 0.0
 var _sosta_t := 0.0  ## s che è ferma con chi gioca vicino
@@ -96,11 +101,13 @@ func _ready() -> void:
 	add_child(_velo)
 	_cammino.velo = _velo
 	_cammino.mani_libere = gesti.mani_libere
+	_cammino.trattenuta = func() -> bool: return _saluto.attivo() and _saluto.in_corso.tutto
 	_cammino.casa_pronta = func() -> bool: return Pacchi.pronto(&"casa")
 	_cammino.riprova_salto = salta
 	_cammino.comparsa = _comparsa
 	gesti.prepara(_cammino, _anim, _saluto, _oggetti)
 	_giro.prepara(self)
+	_feste.prepara(self)
 	for g: StringName in Gesti.GIRI:
 		_cammino.piano.durate[g] = _anim.durata(g)
 	_parlato.stato_cambiato.connect(_su_stato)
@@ -194,6 +201,17 @@ func servi(dove: StringName = &"sala") -> void:
 	vai_a(dove, &"plate")
 	_piatto.comincia()
 	gesti.al_posto = &""
+	_feste.rimanda_piatto()
+
+
+## Ricetta finita: festeggia con chi ha cucinato
+func festeggia() -> void:
+	_feste.festeggia()
+
+
+## Un aiuto mentre si cucina: ci mette lena e incoraggia
+func sprona() -> void:
+	_feste.sprona()
 
 
 func _posa_piatto(subito: bool = false) -> void:
@@ -230,6 +248,7 @@ func salta(dove: StringName, che_cosa: StringName = &"") -> void:
 	_anim.strati.clear()
 	_forzata = {}
 	_cammino.salta(dove, che_cosa)
+	_salto_t = tempo
 	_anim.pila.clear()
 	_anim.suona(gesti.clip_ora(false, tempo), 0.0)
 	_piedi.scorda()
@@ -490,19 +509,13 @@ func guarda_mani(punto: Vector3) -> void:
 	if _cammino.occupata():
 		return
 	var qui := Vector2(position.x, position.z)
-	var mani := Vector2(punto.x, punto.z)
-	var dove := qui
-	var f: float = Luoghi.stazioni().get(_cammino.luogo, {}).get("faccia", rotation.y)
-	if qui.distance_to(mani) < 0.85:
-		# di lato lungo il mobile, dalla parte opposta alle mani
-		var destra := Vector2(-cos(f), sin(f))
-		var lato := -1.0 if destra.dot(mani - qui) > 0.0 else 1.0
-		dove = qui + destra * lato * 0.62
-		if dentro:
-			var r := Luoghi.stanza(position.x)
-			if dove.x < r.x + 0.35 or dove.x > r.y - 0.35:
-				dove = qui - destra * lato * 0.62
-	_cammino.accosta(dove, atan2(mani.x - dove.x, mani.y - dove.y))
+	var dove: Vector2 = Accanto.posto(punto, qui, _cammino.luogo, rotation.y, dentro)
+	var verso := atan2(punto.x - dove.x, punto.z - dove.y)
+	_cammino.accosta(dove, verso)
+	if tempo == _salto_t:  # ci è appena comparsa: non attraversa l'inquadratura camminando
+		_cammino.arriva_subito(dove)
+		_piedi.scorda()
+		_posa(0.0)
 
 
 ## Torna al suo posto e al suo lavoro
@@ -512,7 +525,8 @@ func lascia_mani() -> void:
 	gesti.osserva = false
 	if not is_nan(_cammino.faccia_fine):
 		var p: Vector3 = Luoghi.nodi()[_cammino.luogo].p
-		_cammino.accosta(Vector2(p.x, p.z), Luoghi.stazioni()[_cammino.luogo].faccia)
+		var f: float = Luoghi.stazioni()[_cammino.luogo].faccia
+		_cammino.accosta(Vector2(p.x, p.z), f, Accanto.tappa(Vector2(p.x, p.z), f))
 
 
 func _approva(dt: float) -> void:
@@ -545,6 +559,7 @@ func passo_mondo(dt: float) -> void:
 	if gesti.osserva:
 		_approva(dt)
 	_saluto.avanza(dt, _anim)
+	_feste.avanza()
 	_cammino.avanza(dt)
 	_servire()
 	_piatto.strato(dt)
@@ -556,7 +571,13 @@ func passo_mondo(dt: float) -> void:
 	# passi più corti quando va piano (curve, casa, partenza): un piede a terra gira meno intorno a lei
 	var meta_passo := lerpf(0.62, 1.0, clampf((_cammino.v - 0.45) / 0.85, 0.0, 1.0)) if _cammino.in_moto and _cammino.v > 0.0 else 1.0
 	_passo = move_toward(_passo, meta_passo, dt * 0.7)
+	var lavoro := _anim.corrente()
 	gesti.scegli(sta_parlando(), tempo, _passo)
+	# dal lavoro alla strada: braccia, schiena e ciò che ha in mano tornano su senza scatti (chinata nell'orto
+	# andavano a 5 m/s)
+	var ora := _anim.corrente()
+	if ora != lavoro and (ora == &"Walking" or ora in Gesti.GIRI) and not (lavoro in [&"Walking", &"Idle"] or lavoro in Gesti.GIRI):
+		_anim.voce().fusione = maxf(_anim.voce().fusione, LASCIA_S)
 	_anim.avanza(dt)
 	_posa(dt)
 
@@ -692,6 +713,7 @@ func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 func _su_ricetta_finita(slug: String) -> void:
 	# nel tardo pomeriggio di una bella giornata si mangia al belvedere, se no in sala
 	var ora := Ambiente.ora * 24.0
+	_piatto.cucinato(Ricettario.ricetta(slug))
 	servi(&"belvedere" if ora > 17.0 and ora < 20.0 and Ambiente.tempo != &"pioggia" else &"sala")
 	var frase := str(Ricettario.ricetta(slug).get("frase_fine", ""))
 	di(frase if frase != "" else str(dialoghi.cucina.fine), {"stato": &"Spiegazione"})
