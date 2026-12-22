@@ -15,6 +15,7 @@ uniform float autunno = 0.0;
 uniform float primavera = 0.0;
 uniform vec3 tinta : source_color = vec3(1.0);
 uniform float argento = 1.0;
+uniform bool orto = false; // tessitura delle piante basse: niente ritocchi per specie
 uniform bool vigna = false; // le carte di vite (il fico usa le stesse celle ma ha il suo verde) // il rovescio delle foglie d'ulivo
 uniform float cielo = 0.05; // luce di cielo senza direzione: dentro la chioma arriva da ogni parte
 uniform vec2 lod_entra = vec2(-2.0, -1.0);
@@ -25,6 +26,7 @@ varying float v_in;
 varying float v_out;
 varying flat float v_tinta;
 varying float v_ciuffo; // chiari e scuri a ciuffi dentro la chioma
+varying flat float v_carta; // ogni carta di foglie ha il suo tono
 
 void vertex() {
 	vec3 origine = MODEL_MATRIX[3].xyz;
@@ -39,6 +41,7 @@ void vertex() {
 	v_in = lod_entra.y > lod_entra.x && lod_entra.x >= 0.0 ? smoothstep(lod_entra.x, lod_entra.y, d) : 1.01;
 	v_out = smoothstep(lod_esce.x, lod_esce.y, d);
 	v_ciuffo = sin(dot(p, vec3(3.1, 2.3, 4.7))) * sin(dot(p, vec3(-4.3, 3.7, 2.9)));
+	v_carta = fract(float(VERTEX_ID / 4) * 0.6180339);
 	v_tinta = fract(sin(dot(origine.xz + UV2.yy, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
@@ -54,27 +57,29 @@ void fragment() {
 	ALPHA = t.a * (1.0 + lod * 0.28);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	vec3 c = t.rgb * COLOR.rgb * tinta;
-	bool riga_ulivo = UV.y < 0.25;
+	bool riga_ulivo = !orto && UV.y < 0.25;
 	bool riga_vite = vigna && UV.y >= 0.25 && UV.y < 0.5 && UV.x < 0.75;
 	float luma = dot(c, vec3(0.3, 0.55, 0.15));
 	if (riga_ulivo) {
 		// foglie d'ulivo: sopra grigioverde, sotto argento; il vento le rigira e il riflesso corre sulla chioma
 		float giro = 0.5 + 0.5 * sin(tempo_mondo * 1.6 + UV.x * 90.0 + UV.y * 130.0 + v_tinta * 6.3);
 		float a = argento * (FRONT_FACING ? 0.08 + 0.14 * giro * step(0.45, v_tinta + 0.2 * giro) : 0.3 + 0.24 * giro);
-		c = mix(c * vec3(1.05, 1.1, 1.0), vec3(luma) * vec3(1.35, 1.55, 1.45) + 0.03, a);
+		c = mix(c * vec3(1.05, 1.1, 1.0), vec3(luma) * vec3(1.3, 1.42, 1.3) + 0.025, a);
 	} else if (riga_vite) {
-		c *= vec3(0.64, 0.6, 0.64);
+		c *= vec3(0.8, 0.78, 0.74);
 		c = mix(c, luma * mix(vec3(1.55, 0.82, 0.22), vec3(1.4, 0.42, 0.16), step(0.62, v_tinta)), autunno * (0.55 + 0.45 * v_tinta));
 		c = mix(c, c * vec3(1.15, 1.25, 0.8), primavera);
-	} else {
+	} else if (!orto) {
 		c = mix(c, c * vec3(1.45, 1.05, 0.55), autunno * 0.5 * v_tinta);
 		c = mix(c, c * vec3(1.08, 1.18, 0.85), primavera * 0.6);
 	}
-	c *= (0.92 + 0.16 * v_tinta) * (1.0 + 0.28 * v_ciuffo);
+	c *= (0.92 + 0.16 * v_tinta) * (1.0 + 0.2 * v_ciuffo);
+	// carte ora più gialle e chiare, ora più fredde e scure
+	c *= mix(vec3(0.84, 0.88, 0.92), vec3(1.18, 1.12, 0.9), v_carta);
 	ALBEDO = bagna_colore(c);
 	ROUGHNESS = mix(0.8, 0.55, bagnato);
 	SPECULAR = mix(0.16, 0.26, bagnato);
-	BACKLIGHT = ALBEDO * vec3(0.32, 0.36, 0.16);
+	BACKLIGHT = ALBEDO * vec3(0.55, 0.58, 0.2);
 	// niente nero sotto la chioma: un poco di cielo senza direzione (si spegne di notte)
 	EMISSION = ALBEDO * cielo * ora_giorno;
 	if (!FRONT_FACING) {

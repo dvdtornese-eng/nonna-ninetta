@@ -11,16 +11,20 @@ uniform vec2 distanze = vec2(40.0, 90.0);
 uniform float larghezza = 1.15; // rispetto all'altezza
 uniform float piega = 0.14; // m di vento sulla cima
 uniform bool papavero = false;
+// COLOR dell'istanza (INSTANCE_CUSTOM): x = quale ciuffo (0-3), y = caso, z = larghezza, w = prato (1) o terra (0) sotto
 
 varying float v_h;
 varying flat float v_caso;
 varying flat float v_cella;
+varying flat float v_prato;
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
 	float alto = length(MODEL_MATRIX[1].xyz);
 	v_cella = INSTANCE_CUSTOM.x;
 	v_caso = INSTANCE_CUSTOM.y;
+	v_prato = INSTANCE_CUSTOM.w;
+	float largo = larghezza * (INSTANCE_CUSTOM.z > 0.0 ? INSTANCE_CUSTOM.z : 1.0);
 	vec3 verso = CAMERA_POSITION_WORLD - base;
 	float d = length(verso);
 	verso /= max(d, 0.001);
@@ -29,12 +33,12 @@ void vertex() {
 	vec3 destra = normalize(vec3(verso.z, 0.0001, -verso.x));
 	vec3 su = normalize(vec3(0.0, 1.0, 0.0) - verso * verso.y * 0.5);
 	v_h = 1.0 - UV.y;
-	vec3 p = destra * (UV.x - 0.5) * larghezza * (v_caso > 0.5 ? 1.0 : -1.0) + su * v_h;
+	vec3 p = destra * (UV.x - 0.5) * largo * (v_caso > 0.5 ? 1.0 : -1.0) + su * v_h;
 	p *= alto * k;
-	float forza = length(vento);
-	vec3 dv = forza > 0.001 ? vento / forza : vec3(1.0, 0.0, 0.0);
+	float forza = length(vento) * quiete;
+	vec3 dv = forza > 0.001 ? normalize(vento) : vec3(1.0, 0.0, 0.0);
 	float onda = sin(tempo_mondo * 2.3 - dot(base.xz, dv.xz) * 0.55 + v_caso * 2.0) * 0.55 + sin(tempo_mondo * 4.1 + v_caso * 20.0) * 0.18 + 0.45;
-	p += dv * forza * onda * piega * v_h * v_h * k;
+	p += dv * forza * onda * piega * v_h * v_h * k * quiete;
 	VERTEX = base + p;
 	NORMAL = normalize(vec3(verso.x * 0.35, 1.0, verso.z * 0.35));
 }
@@ -51,24 +55,30 @@ void fragment() {
 		c = fiore ? mix(vec3(0.02, 0.008, 0.008), vec3(0.62, 0.028, 0.012) * (0.75 + 1.1 * r), step(0.05, r)) : vec3(0.06, 0.12, 0.02);
 		a = fiore || stelo ? 1.0 : 0.0;
 	} else {
-		vec2 uv = (vec2(v_cella, 3.0) + clamp(UV, vec2(0.004), vec2(0.996))) / 4.0;
+		vec2 uv = (vec2(v_cella, 0.0) + clamp(UV, vec2(0.004), vec2(0.996))) * vec2(0.25, 0.5);
 		vec4 t = texture(atlante, uv);
 		vec2 px = uv * vec2(textureSize(atlante, 0));
 		float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
 		a = t.a * (1.0 + lod * 0.3);
 		c = t.rgb;
 		float lu = dot(c, vec3(0.33));
-		vec3 paglia = lu * vec3(1.35, 1.05, 0.55) + vec3(0.02, 0.014, 0.004);
-		float s = v_cella > 0.5 ? max(secco, 0.55) : secco * (0.55 + 0.45 * fract(v_caso * 7.0));
+		vec3 paglia = lu * vec3(1.3, 1.05, 0.6) + vec3(0.02, 0.014, 0.005);
+		float s = v_cella > 1.5 && v_cella < 2.5 ? 0.3 : secco * (0.25 + 0.75 * fract(v_caso * 7.0));
 		c = mix(c, paglia, s);
-		c = mix(c, c * vec3(0.88, 1.04, 0.7), primavera * (1.0 - v_cella));
-		c *= mix(vec3(0.42, 0.46, 0.34), vec3(0.78, 0.82, 0.66), v_h) * (0.85 + 0.3 * fract(v_caso * 13.0));
+		c = mix(c, c * vec3(0.9, 1.08, 0.75), primavera);
+		c *= 0.8 + 0.35 * fract(v_caso * 13.0);
+		// la base si fonde col suolo: prende il colore di terra o di prato e sfrangia a retino
+		vec3 suolo = mix(vec3(0.23, 0.15, 0.075), vec3(0.11, 0.115, 0.04), v_prato);
+		c = mix(suolo, c, smoothstep(0.02, 0.42, v_h));
+		if (ign(FRAGCOORD.xy) > v_h * 8.0 + 0.15) {
+			a = 0.0;
+		}
 	}
 	ALPHA = a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALBEDO = bagna_colore(c);
 	ROUGHNESS = mix(0.95, 0.55, bagnato);
 	SPECULAR = 0.05;
-	BACKLIGHT = ALBEDO * vec3(0.18, 0.2, 0.1) * v_h;
+	BACKLIGHT = ALBEDO * vec3(0.35, 0.36, 0.14) * v_h;
 	EMISSION = ALBEDO * 0.04 * ora_giorno;
 }
