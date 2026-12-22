@@ -13,6 +13,7 @@ const TINTE := [Color("ffd27a"), Color("ffbf6a"), Color("fff0c0")]
 @onready var _lanterna: OmniLight3D = %Lanterna
 var _filo: Node3D
 var _vetro: StandardMaterial3D
+var _calmo := false  ## in cache: sul web `calmo()` chiede al browser, non ogni fotogramma
 
 
 func _ready() -> void:
@@ -21,18 +22,20 @@ func _ready() -> void:
 	add_child(_filo)
 	_fai_filo()
 	Eventi.ambiente_cambiato.connect(_festa)
+	Preferenze.cambiate.connect(func() -> void: _calmo = Preferenze.calmo())
+	_calmo = Preferenze.calmo()
 	_festa()
 
 
 func _process(_delta: float) -> void:
 	var k := Ambiente.lampade_k
 	# fiammella: un tremolio piccolo, fermo se chi gioca vuole calma
-	var f := 1.0 if Preferenze.calmo() else 0.95 + 0.05 * sin(Ambiente.secondi * 11.0) * sin(Ambiente.secondi * 4.3)
-	_lanterna.light_energy = 1.5 * k * f
+	var f := 1.0 if _calmo else 0.95 + 0.05 * sin(Ambiente.secondi * 11.0) * sin(Ambiente.secondi * 4.3)
+	_lanterna.light_energy = 2.4 * k * f
 	_lanterna.visible = k > 0.01
 	if _filo.visible:
 		# spente di giorno sembrano vetro chiaro; accese superano il bianco e il bagliore le allarga
-		_vetro.albedo_color = Color(0.45, 0.42, 0.36).lerp(Color(2.4, 2.0, 1.4), k)
+		_vetro.albedo_color = Color(0.45, 0.42, 0.36).lerp(Color(1.9, 1.35, 0.7), k)
 
 
 func _festa() -> void:
