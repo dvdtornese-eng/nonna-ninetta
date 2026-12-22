@@ -77,6 +77,7 @@ func _senza_ricetta() -> void:
 
 
 func _disegna() -> void:
+	var fuoco := _comando_col_fuoco()
 	_lascia_mani()
 	_togli_piede()
 	svuota()
@@ -108,13 +109,47 @@ func _disegna() -> void:
 	_ingredienti(str(p.testo))
 	_naviga(ultimo)
 	_mostra_timer()
-	var dato := p.duplicate()
-	dato["stazione"] = str(p.get("luogo", ""))
-	Eventi.passo_ricetta.emit(_slug, _passo, dato)
+	_ridai_fuoco(fuoco)
+	ripassa()
 	_frigge(p)
 	if _passo > 0 and str(p.get("nota", "")) != "":
 		ViaRicette.nonna_dice(str(p.nota), {"stato": &"Spiegazione", "perche": "passo %d" % (_passo + 1)})
 	Ponte.annuncia("Passo %d di %d. %s" % [_passo + 1, passi.size(), p.testo])
+
+
+## Dice alla nonna dov'è il passo di adesso. La richiama anche l'interfaccia quando la nonna arriva dopo la cucina
+## (ricaricando a metà ricetta): sennò resterebbe al pozzo
+func ripassa() -> void:
+	if _ricetta.is_empty():
+		return
+	var dato: Dictionary = (_ricetta.passi[_passo] as Dictionary).duplicate()
+	dato["stazione"] = str(dato.get("luogo", ""))
+	Eventi.passo_ricetta.emit(_slug, _passo, dato)
+
+
+## Il nome del comando della cucina che ha il fuoco della tastiera ("" se non ce l'ha nessuno)
+func _comando_col_fuoco() -> String:
+	var f := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if not f or not f.has_focus(true) or not (is_ancestor_of(f) or (is_instance_valid(_piede) and _piede.is_ancestor_of(f))):
+		return ""
+	return _nome_di(f)
+
+
+## Ridisegnato il passo, il fuoco torna sullo stesso comando; se non c'è più («Avanti» diventato «Servi in tavola»,
+## o spento), sul tasto principale: con la tastiera non si deve ripartire dalla barra in alto
+func _ridai_fuoco(nome: String) -> void:
+	if nome == "":
+		return
+	var tasti := _piede.find_children("*", "Button", true, false)
+	for c: Button in find_children("*", "Button", true, false) + tasti:
+		if _nome_di(c) == nome and not c.disabled:
+			c.grab_focus()
+			return
+	(tasti.back() as Button).grab_focus()
+
+
+static func _nome_di(c: Control) -> String:
+	return c.accessibility_name if c.accessibility_name != "" else str(c.get("text"))
 
 
 ## Il nome della ricetta sta già nella testata del pannello: qui solo il passo, l'uscita e la barra
@@ -309,9 +344,9 @@ func _process(_delta: float) -> void:
 	_scrivi_tempi()
 
 
+## I tasti vanno a capo quando non ci stanno: in fila fissa allargavano il pannello oltre lo schermo
 func _naviga(ultimo: bool) -> void:
-	var riga := HBoxContainer.new()
-	riga.add_theme_constant_override(&"separation", 10)
+	var riga := Pezzi.riga()
 	# con «Lo faccio io» in mezzo, Indietro resta una freccia: sul telefono tre scritte non ci stanno
 	var prima := Pezzi.bottone_icona(&"indietro", "Indietro", indietro, &"Velato") if _mani_tasto else Pezzi.bottone("Indietro", indietro)
 	prima.disabled = _passo == 0

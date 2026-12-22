@@ -81,10 +81,12 @@ func _ready() -> void:
 
 
 func _posa() -> void:
-	var w := minf(300.0, size.x - 16.0)
+	var s := Misure.sicuri()  # fuori dalla tacca e dalla barra di casa
+	var area := Rect2(s.x, s.y, size.x - s.x - s.z, size.y - s.y - s.w).grow(-8.0)
+	var w := minf(300.0, area.size.x)
 	_carta.size = Vector2(w, 0)  # 0: il riquadro prende la sua altezza minima
 	var r := _da.get_global_rect()
-	_carta.position = Vector2(clampf(r.get_center().x - w / 2.0, 8.0, size.x - w - 8.0), maxf(8.0, minf(r.end.y + 6.0, size.y - _carta.size.y - 8.0))).round()
+	_carta.position = Vector2(clampf(r.get_center().x - w / 2.0, area.position.x, area.end.x - w), maxf(area.position.y, minf(r.end.y + 6.0, area.end.y - _carta.size.y))).round()
 
 
 func _gui_input(evento: InputEvent) -> void:

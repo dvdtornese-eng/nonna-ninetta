@@ -191,6 +191,12 @@ static func cursore(nome: String, valore: float, cambia: Callable, minimo: float
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.focus_mode = Control.FOCUS_ALL
 	s.scrollable = false  # la rotella scorre la pagina, non cambia il volume
+	# il cursore del motore non disegna l'anello del fuoco: senza, da tastiera non si capisce dove si è
+	s.draw.connect(func() -> void:
+		if s.has_focus(true):
+			s.draw_style_box(s.get_theme_stylebox(&"focus"), Rect2(Vector2.ZERO, s.size)))
+	s.focus_entered.connect(s.queue_redraw)
+	s.focus_exited.connect(s.queue_redraw)
 	s.value_changed.connect(cambia)
 	return s
 
