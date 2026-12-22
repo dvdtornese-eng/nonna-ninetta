@@ -78,7 +78,7 @@ func test_pesi() -> void:
 	var tutto := fisse
 	for f in DirAccess.get_files_at("res://voci/ricette"):
 		tutto += FileAccess.get_file_as_bytes("res://voci/ricette/" + f).size()
-	assert_lt(tutto, 40_000_000)
+	assert_lt(tutto, 25_000_000)
 
 
 func test_ogni_gesto_e_ogni_nome_ha_il_suo_suono() -> void:
@@ -87,6 +87,8 @@ func test_ogni_gesto_e_ogni_nome_ha_il_suo_suono() -> void:
 		assert_gt(e.quante(nome), 0, "senza suono: " + nome)
 	for suolo: StringName in EffettiSonori.SUOLI:
 		assert_gte(e.quante(StringName("passo_" + suolo)), 3, "passi: " + suolo)
+	for nome: StringName in EffettiSonori.CONTINUI:
+		assert_gt(e.quante(nome), 0, "senza ciclo: " + nome)
 	for nome: StringName in AmbienteSonoro.CICLI:
 		assert_true(ResourceLoader.exists("res://audio/effetti/amb_%s.ogg" % nome), "ciclo: " + nome)
 
@@ -180,4 +182,24 @@ func test_voce_di_una_ricetta() -> void:
 	Suoni.canali.voce.on = true
 	var dati: PackedByteArray = await Suoni.voce._byte(slug)
 	assert_gt(dati.size(), INDICE.FRASI[chiave][1] + INDICE.FRASI[chiave][2] - 1)
+	Suoni.canali = prima
+
+
+func test_suono_continuo_entra_sfuma_e_si_ferma() -> void:
+	var prima: Dictionary = Suoni.canali.duplicate(true)
+	Suoni.canali.effetti = {"on": true, "vol": 0.6}
+	Suoni.sbloccato = true
+	Suoni.continuo(&"mestolo", 0.8)
+	await wait_seconds(0.4)
+	assert_almost_eq(Suoni.effetti.quanto_continuo(&"mestolo"), 0.8, 0.01)
+	Suoni.continuo(&"mestolo", 0.0)
+	await wait_seconds(0.6)
+	assert_eq(Suoni.effetti.quanto_continuo(&"mestolo"), 0.0)
+	Eventi.gesto.emit(&"versa_vino", Vector3.ZERO)
+	await wait_seconds(0.3)
+	assert_gt(Suoni.effetti.quanto_continuo(&"versa"), 0.5)
+	Eventi.gesto.emit(&"versa_fine", Vector3.ZERO)
+	await wait_seconds(0.6)
+	assert_eq(Suoni.effetti.quanto_continuo(&"versa"), 0.0)
+	Suoni.continuo(&"nome_che_non_esiste", 1.0)
 	Suoni.canali = prima
