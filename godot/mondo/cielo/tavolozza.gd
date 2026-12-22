@@ -1,41 +1,49 @@
 class_name TavolozzaCielo
 extends RefCounted
 ## I colori del cielo e della luce secondo l'altezza del sole (Ambiente.alto, −1…1), con una tabella per il mattino
-## (alba rosa) e una per la sera (arancio e viola), più il tempo e la stagione. Il cielo la calcola e la scrive in `ora`;
-## il mare legge la stessa, così all'orizzonte i due si fondono.
+## (alba rosa) e una per la sera (arancio e viola), più il tempo e la stagione. Qui si fanno anche i conti di luce,
+## ambiente e nebbia: `cielo.gd` li applica e basta, così le prove li controllano senza schermo.
+## Il mare legge la stessa tavolozza (`ora`), così all'orizzonte i due si fondono.
 
 ## Colonne: altezza, zenit, orizzonte, orizzonte dalla parte del sole, cintura opposta, luce (sole o luna), energia della luce,
 ## energia dell'ambiente, esposizione, nube in luce, nube in ombra
-const NOTTE := [-1.0, "070d1f", "1c2740", "1c2740", "1c2740", "a6badf", 0.72, 1.15, 1.0, "3a4560", "10172a"]
+const NOTTE := [-1.0, "17254f", "2c4170", "2c4170", "2c4170", "b2c0da", 0.72, 1.15, 1.0, "56648c", "243056"]
 ## Il buio si legge su `-Ambiente.alto`: a −0,3 (le 19) c'è ancora il crepuscolo, a −0,6 (prima notte) resta un filo
 ## di chiaro dov'è sceso il sole, a −1 è notte fonda.
 const MATTINO := [
 	NOTTE,
-	[-0.6, "0a132c", "1f2c4a", "2c2f50", "1f2c4a", "a2b4e0", 0.66, 1.15, 1.02, "3c4766", "131b32"],
-	[-0.3, "18264c", "464474", "c06880", "333f66", "a0aede", 0.5, 1.25, 1.05, "5a5078", "1c2342"],
-	[-0.12, "2e4478", "8a6e98", "ff8c96", "5c6090", "b4bcea", 0.2, 1.55, 1.15, "b87890", "333862"],
-	[-0.02, "5474b0", "d0a8bc", "ff9c98", "a890bc", "ff9a88", 0, 2.09, 1.2, "ffacac", "6e668e"],
-	[0.1, "6490c8", "e4c6c8", "ffb8a8", "bcb0d0", "ffb89c", 0.87, 1.7, 1.1, "ffd0c4", "8e88aa"],
-	[0.3, "4a88cc", "c8dcea", "ecdcca", "bcd4ea", "ffe4c4", 1.33, 1.49, 1.0, "fff0e2", "9aaac4"],
-	[0.6, "2a68be", "b4d4ee", "c8e0f0", "b4d4ee", "fff2de", 1.43, 1.49, 1.0, "ffffff", "a8b8d0"],
-	[1.0, "2462b8", "aed0ec", "c2dcf0", "aed0ec", "fff4e4", 1.43, 1.49, 1.0, "ffffff", "a8b8d0"],
+	[-0.6, "1a2a56", "31466f", "43426c", "31466f", "aebcdc", 0.66, 1.15, 1.02, "5a668e", "263258"],
+	[-0.3, "243566", "55507c", "cc6a80", "404a72", "a0aede", 0.5, 1.25, 1.05, "685a84", "28305a"],
+	[-0.12, "2e4a86", "8e6c9c", "ff8c92", "5a6096", "b4bcea", 0.2, 1.55, 1.15, "c87c92", "383e6c"],
+	[-0.02, "4670b8", "d6a6bc", "ff9a90", "a48cc0", "ff9a88", 0, 2.09, 1.2, "ffaca4", "6e6494"],
+	[0.1, "4f86cc", "e8c4c2", "ffb29e", "b4aed6", "ffb89c", 0.87, 1.7, 1.1, "ffcfc0", "8a86ae"],
+	[0.3, "2f78ca", "bcd8f0", "f0d8c0", "a8cdf0", "ffe4c4", 1.33, 1.49, 1.0, "fff0e0", "8ea2c6"],
+	[0.6, "1559bc", "9ccaf2", "b4daf4", "9ccaf2", "fff2de", 1.43, 1.49, 1.0, "ffffff", "9ab0d2"],
+	[1.0, "0f50b2", "94c4f0", "aad4f4", "94c4f0", "fff4e4", 1.43, 1.49, 1.0, "ffffff", "9ab0d2"],
 ]
 const SERA := [
 	NOTTE,
-	[-0.6, "0b122e", "222a4c", "4a3456", "222a4c", "a2b4e0", 0.66, 1.15, 1.02, "3e4266", "141a32"],
-	[-0.3, "1e2858", "54467a", "e0683a", "4a3c6c", "a0aede", 0.5, 1.3, 1.08, "8a5280", "241f46"],
-	[-0.12, "283470", "7c548c", "ff6c2c", "6a4e82", "b4b4e4", 0.2, 1.55, 1.15, "c4607a", "34285a"],
-	[-0.02, "33427e", "96649a", "ff6a30", "76588e", "ff7a40", 0, 2.09, 1.2, "ff7e5a", "553a70"],
-	[0.1, "4670b0", "c8a0a4", "ff9a48", "9c8cb8", "ffa052", 1.15, 1.61, 1.1, "ffb470", "765c88"],
-	[0.3, "4484ca", "c4d6e6", "f4cf9e", "b8cce4", "ffd9a8", 1.43, 1.49, 1.0, "ffeacc", "96a0bc"],
-	[0.6, "2a68be", "b4d4ee", "cce0ee", "b4d4ee", "fff0da", 1.43, 1.49, 1.0, "ffffff", "a8b8d0"],
-	[1.0, "2462b8", "aed0ec", "c2dcf0", "aed0ec", "fff4e4", 1.43, 1.49, 1.0, "ffffff", "a8b8d0"],
+	[-0.6, "1c2a58", "344672", "5c3e64", "344672", "aebcdc", 0.66, 1.15, 1.02, "5c628c", "283058"],
+	[-0.3, "283470", "60508a", "ea7040", "524478", "a0aede", 0.5, 1.3, 1.08, "945888", "2e2a54"],
+	[-0.12, "303c7e", "84568e", "ff6e2c", "704e88", "b4b4e4", 0.2, 1.55, 1.15, "d0647a", "40306a"],
+	[-0.02, "344a8e", "a0669a", "ff6a2a", "7a5a92", "ff7a40", 0, 2.09, 1.2, "ff8456", "603e76"],
+	[0.1, "3a66b0", "cc9ea0", "ff9840", "968abc", "ffa052", 1.15, 1.61, 1.1, "ffb068", "78608e"],
+	[0.3, "2c72c4", "bcd2ea", "f8c880", "a4c2ea", "ffd9a8", 1.43, 1.49, 1.0, "ffe8c4", "8c96be"],
+	[0.6, "1559bc", "9ccaf2", "bcd8ec", "9ccaf2", "fff0da", 1.43, 1.49, 1.0, "ffffff", "9ab0d2"],
+	[1.0, "0f50b2", "94c4f0", "aad4f4", "94c4f0", "fff4e4", 1.43, 1.49, 1.0, "ffffff", "9ab0d2"],
 ]
 const NOMI := ["zenit", "orizzonte", "orizzonte_sole", "antisole", "luce", "energia", "ambiente", "esposizione", "nube_luce", "nube_ombra"]
-const COPERTURA := {&"sereno": 0.3, &"nuvoloso": 0.62, &"pioggia": 0.92}
-const VELATURA := {&"sereno": 0.0, &"nuvoloso": 0.3, &"pioggia": 0.85}  ## quanto il grigio prende il posto del colore
+const COPERTURA := {&"sereno": 0.3, &"nuvoloso": 0.72, &"pioggia": 0.66}  ## quanti cumuli
+const COLTRE := {&"sereno": 0.0, &"nuvoloso": 0.12, &"pioggia": 1.0}  ## strato compatto sopra i cumuli
+const VELATURA := {&"sereno": 0.0, &"nuvoloso": 0.32, &"pioggia": 0.85}  ## quanto il grigio prende il posto del colore
+## Il sole d'inverno passa basso (ombre lunghe), d'estate alto
+const ALTEZZA_STAGIONE := {&"inverno": 0.8, &"autunno": 0.9, &"primavera": 1.0, &"estate": 1.12}
+const FOSCHIA_STAGIONE := {&"inverno": 1.0, &"autunno": 0.8, &"primavera": 0.45, &"estate": 0.0}  ## nebbiolina del mattino
+const ALTEZZA_MINIMA_LUCE := 0.22  ## sotto, le ombre diventano lunghissime e sgranate
+const ALTEZZA_MINIMA_LUNA := 0.45  ## la luna bassa dà solo ombre a scalini: la luce la si tiene più alta
 
-## La tavolozza di adesso: le voci di NOMI più sole_dir, luna_dir, sole_vis, notte, copertura, velatura
+## La tavolozza di adesso: le voci di NOMI più sole_dir, luna_dir, sole_vis, notte, copertura, coltre, velatura,
+## squarcio e i conti per luce, ambiente e nebbia
 static var ora: Dictionary = {}
 
 
@@ -54,45 +62,108 @@ static func calcola() -> Dictionary:
 			d[NOMI[k]] = Color(a[k + 1]).lerp(Color(b[k + 1]), t)
 		else:
 			d[NOMI[k]] = lerpf(a[k + 1], b[k + 1], t)
-	_tempo_e_stagione(d)
-	d.sole_dir = Ambiente.sole_dir
+	var sole := Ambiente.sole_dir
+	sole.y *= ALTEZZA_STAGIONE.get(Ambiente.stagione, 1.0)
+	d.sole_dir = sole.normalized()
 	d.luna_dir = Ambiente.luna_dir
 	d.sole_vis = smoothstep(-0.07, 0.03, h)
 	d.notte = Ambiente.notte_k
+	_tempo_e_stagione(d)
+	_luce_e_aria(d)
 	ora = d
 	return d
 
 
 static func _tempo_e_stagione(d: Dictionary) -> void:
-	var velo: float = VELATURA.get(Ambiente.tempo, 0.0)
+	var tempo := Ambiente.tempo
+	var inverno := Ambiente.stagione == &"inverno"
+	var velo: float = VELATURA.get(tempo, 0.0)
 	d.velatura = velo
-	# quanto la coltre si apre: solo col cielo coperto, di più d'inverno
-	d.squarcio = 0.0 if velo <= 0.0 else (0.9 if Ambiente.stagione == &"inverno" else 0.4)
-	d.copertura = COPERTURA.get(Ambiente.tempo, 0.3)
+	d.copertura = COPERTURA.get(tempo, 0.3)
+	d.coltre = COLTRE.get(tempo, 0.0)
+	# quanto la coltre della pioggia si apre: d'inverno passa qualche lama di chiaro
+	d.squarcio = 0.0 if tempo != &"pioggia" else (0.45 if inverno else 0.2)
 	# inverno più limpido e freddo, estate un filo di foschia calda all'orizzonte
-	var tinta: Color = {&"inverno": Color(0.88, 0.95, 1.08), &"estate": Color(1.08, 1.01, 0.88), &"autunno": Color(1.1, 0.97, 0.84), &"primavera": Color(0.97, 1.02, 1.0)}.get(Ambiente.stagione, Color.WHITE)
+	var tinta: Color = {&"inverno": Color(0.9, 0.96, 1.06), &"estate": Color(1.05, 1.0, 0.92), &"autunno": Color(1.08, 0.97, 0.86), &"primavera": Color(0.97, 1.02, 1.0)}.get(Ambiente.stagione, Color.WHITE)
 	d.orizzonte = d.orizzonte * tinta
 	d.luce = d.luce * tinta
 	# il cielo alto: slavato d'estate, cobalto d'inverno e in primavera
-	var cielo: Color = {&"inverno": Color(0.85, 0.92, 1.04), &"estate": Color(1.12, 1.05, 0.98), &"autunno": Color(1.05, 0.98, 0.95), &"primavera": Color(0.92, 1.0, 1.05)}.get(Ambiente.stagione, Color.WHITE)
+	var cielo: Color = {&"inverno": Color(0.86, 0.93, 1.04), &"estate": Color(1.14, 1.06, 0.97), &"autunno": Color(1.07, 0.98, 0.94), &"primavera": Color(0.92, 1.0, 1.05)}.get(Ambiente.stagione, Color.WHITE)
 	d.zenit = d.zenit * cielo
 	if velo <= 0.0:
 		return
 	var sole_alto := smoothstep(-0.05, 0.35, Ambiente.alto)
 	for nome: String in ["zenit", "orizzonte", "orizzonte_sole", "antisole", "nube_luce", "nube_ombra", "luce"]:
 		var c: Color = d[nome]
-		var l := c.get_luminance()
+		# di notte il grigio del maltempo va schiarito, sennò il cielo diventa un buco nero
+		var l := c.get_luminance() * (1.0 + 0.2 * Ambiente.notte_k)
 		var grigio := Color(l * 0.95, l, l * 1.06)
 		if nome == "zenit":
-			grigio = grigio.lerp(d.orizzonte, 0.3 * sole_alto)
+			grigio = grigio.lerp(d.orizzonte, 0.25 * sole_alto)
 		d[nome] = c.lerp(grigio * (1.0 - 0.07 * velo), velo)
-	# d'inverno il maltempo lascia passare squarci: più luce e un orizzonte chiaro e caldo, non una coperta grigia
-	var inverno := Ambiente.stagione == &"inverno"
-	d.energia *= 1.0 - (0.5 if inverno else 0.68) * velo
+	if tempo == &"pioggia":
+		# nuvole cariche: più scure del cielo grigio, sennò sembra solo foschia
+		var di_giorno := 1.0 - Ambiente.notte_k
+		d.nube_luce = (d.nube_luce as Color).darkened(0.1 * di_giorno)
+		d.nube_ombra = (d.nube_ombra as Color).darkened(0.24 * di_giorno)
+	# d'inverno il maltempo lascia passare qualche squarcio: più luce e un orizzonte chiaro e caldo, non una coperta grigia
+	d.energia *= 1.0 - (0.58 if inverno else 0.68) * velo
 	if inverno:
 		var lama := velo * sole_alto
-		d.orizzonte_sole = (d.orizzonte_sole as Color).lerp(Color("f2dcb8"), 0.5 * lama)
+		d.orizzonte_sole = (d.orizzonte_sole as Color).lerp(Color("f2dcb8"), 0.4 * lama)
 		d.luce = (d.luce as Color).lerp(Color("ffe6c0"), 0.6 * lama)
-	d.ambiente *= 1.0 + 0.4 * velo
+	d.ambiente *= 1.0 + 0.35 * velo
 	# piove, ma è giorno: si apre un poco il diaframma, sennò l'arrivo sembra sera
-	d.esposizione *= 1.0 + 0.16 * velo * sole_alto
+	d.esposizione *= 1.0 + 0.12 * velo * sole_alto
+
+
+## Quanta nebbiolina c'è la mattina presto (0…1): d'inverno e d'autunno, col cielo non coperto
+static func foschia_mattina() -> float:
+	if Ambiente.ora >= 0.5 or Ambiente.tempo == &"pioggia":
+		return 0.0
+	var finestra := smoothstep(-0.25, -0.02, Ambiente.alto) * (1.0 - smoothstep(0.15, 0.55, Ambiente.alto))
+	return finestra * float(FOSCHIA_STAGIONE.get(Ambiente.stagione, 0.0))
+
+
+## Luce direzionale (sole o luna), ambiente, esposizione, nebbia e correzione colore
+static func _luce_e_aria(d: Dictionary) -> void:
+	var h := Ambiente.alto
+	var velo: float = d.velatura
+	var crepuscolo := Ambiente.crepuscolo_k
+	var buio := Ambiente.notte_k
+
+	var di_giorno := h > -0.04
+	var dir: Vector3 = d.sole_dir if di_giorno else d.luna_dir
+	dir.y = maxf(dir.y, ALTEZZA_MINIMA_LUCE if di_giorno else ALTEZZA_MINIMA_LUNA)
+	d.luce_dir = dir.normalized()
+	# al passaggio fra sole e luna la luce passa per lo zero, così il cambio di direzione non si vede
+	d.luce_energia = float(d.energia) * smoothstep(0.0, 0.05, absf(h + 0.04))
+	d.ombra_opacita = 0.86 - 0.55 * velo
+	# il disco e l'alone hanno il colore del sole, anche quando la luce accesa è la luna
+	d.sole_colore = Color("ff7a30").lerp(Color("fff0d0"), smoothstep(0.0, 0.35, h))
+	d.terra = Color("17181f").lerp(Color("8c7254"), Ambiente.giorno_k).lerp(Color("8a5c48"), crepuscolo * 0.5)
+
+	# l'ambiente è per la maggior parte il cielo, con un riempimento chiaro e azzurrino perché le ombre non si chiudano;
+	# al crepuscolo il riempimento si scalda di più: la calce in ombra prende il color pesca, non il grigio
+	var dorata := crepuscolo * (1.0 - velo)
+	var colore := (d.zenit as Color).lerp(d.orizzonte, 0.5).lerp(Color("fff1dc").lerp(Color("ffb47a"), dorata), 0.35 + 0.3 * dorata)
+	# di notte il riempimento è freddo ma poco saturo (la calce resta calce, non blu elettrico); al crepuscolo
+	# tiene il viola del cielo, poi si spegne piano fino alla notte fonda
+	var notturno := Color("6a5e86").lerp(Color("58627c"), smoothstep(0.25, 0.65, -h))
+	d.amb_colore = colore.lerp(notturno, buio)
+	d.amb_cielo = lerpf(0.55 - 0.25 * dorata, 0.3, buio)
+	# di giorno meno riempimento, così la calce tiene la grana; di notte di più, o fuori non si vede la nonna
+	d.amb_energia = float(d.ambiente) * lerpf(lerpf(0.6, 0.8, crepuscolo), 1.0 + 1.3 * velo, buio)
+
+	var foschia := foschia_mattina() * (1.0 - velo)
+	d.foschia = foschia
+	if foschia > 0.0:
+		d.orizzonte = (d.orizzonte as Color).lerp((d.orizzonte as Color).lerp(Color("e8e4e4"), 0.55), foschia * (1.0 - buio))
+	d.nebbia_colore = (d.orizzonte as Color).lerp(d.orizzonte_sole, 0.3 * crepuscolo)
+	# estate afosa e lontano chiaro, inverno e primavera tersi; la nebbiolina del mattino avvicina tutto
+	var afa: float = {&"estate": 0.75, &"autunno": 0.7, &"inverno": 1.2}.get(Ambiente.stagione, 1.0)
+	d.nebbia_inizio = lerpf(28.0, 10.0, velo) * afa * (1.0 - 0.65 * foschia)
+	d.nebbia_fine = lerpf(520.0, 260.0, velo) * afa * (1.0 - 0.55 * foschia)
+	d.nebbia_sole = 0.25 * crepuscolo * (1.0 - velo)
+	d.saturazione = 1.14 - 0.16 * velo - 0.2 * buio - 0.05 * crepuscolo
+	d.bagliore = lerpf(0.35, 0.7, Ambiente.lampade_k)
