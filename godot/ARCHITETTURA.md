@@ -10,6 +10,7 @@ Godot **4.8**, GDScript tipizzato, renderer **Compatibility** (WebGL2), web **se
 | Importare e controllare script, scene, shader | `strumenti/controlla.sh` (prima di ogni commit) |
 | Prove senza schermo (GUT, `prove/unita/test_*.gd`) | `strumenti/unita.sh [test_nome]` |
 | Vedere il gioco (foto, tocchi, misure) | `strumenti/prova.sh 390x844 '[{"attendi":"mondo_pronto"},{"salta":"pozzo"},{"aspetta":1},{"foto":"/tmp/x.png"},{"misure":"pozzo"}]' --densita=2 --tocco=1 --ora=0.42` |
+| Giocare col motore di Safari | `node strumenti/prova-iphone.mjs --apri "xvfb-run -a /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser"` (pacchetto `webkit2gtk-driver`, con `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` se si è root), oppure Actions → «Prova col motore di Safari» |
 | Solo una parte | aggiungere `--senza=mare,animali,…` (nomi delle scene in `nucleo/principale.gd`) |
 | Parametri | `ora stagione tempo giorno qualita(piena,leggera) calmo tocco densita vista server` (web: `?ora=0.42&…`) |
 | Rifare i modelli dai GLB del gioco three.js | `node strumenti/converti.mjs [nome…]` |
