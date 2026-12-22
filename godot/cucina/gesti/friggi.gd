@@ -63,7 +63,7 @@ func prepara() -> void:
 	var manico := Forme.pezzo(_schiumarola, Forme.lastra(0.012, 0.2, 0.006, 0.005, 0.0015), acciaio, Vector3(0, 0.05, 0.13))
 	manico.rotation.x = deg_to_rad(-27.0)
 	_schiumarola.position = Vector3(-0.1, 0.11, 0.12)
-	_bolle = Forme.nuvola(self, 70, 0.45, 0.012, Color(1.0, 0.93, 0.62, 0.85), Vector3.ZERO, 0.012, 60.0)
+	_bolle = Forme.nuvola(self, 70, 0.45, 0.0075, Color(1.0, 0.86, 0.45, 0.8), Vector3.ZERO, 0.012, 60.0)
 	_bolle.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 
 

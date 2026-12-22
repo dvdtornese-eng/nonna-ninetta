@@ -27,6 +27,8 @@ var _colpo := 0.0
 var _lungo := 0.18
 var _r := 0.045
 var _tagliate := 0
+var _insieme: MeshInstance3D  ## i pezzi fermi, uniti in un disegno solo
+var _ferme: Array[MeshInstance3D] = []
 
 
 static func scegli(testo: String) -> StringName:
@@ -65,6 +67,8 @@ func prepara() -> void:
 		var m := Forme.pezzo(self, _fetta(x, x + passo_x, d), mat, Vector3(x + passo_x / 2.0, 0, 0))
 		_fette.append(m)
 		x += passo_x
+	_ferme = _fette.duplicate()
+	_unisci()
 	_fai_coltello()
 	_succo = Forme.nuvola(self, 14, 0.45, 0.006, Color(str(d[4])), Vector3(0, -1.4, 0), 0.35, 75.0)
 	_succo.one_shot = true
@@ -144,6 +148,26 @@ func _taglio_x() -> float:
 	return _lungo / 2.0 - _lungo / FETTE * (_tagliate + 1)
 
 
+## Una fetta arrivata al suo posto torna nel disegno unico
+func _posata(f: MeshInstance3D) -> void:
+	_ferme.append(f)
+	_unisci()
+
+
+## Tutte le fette ferme (e l'ortaggio ancora intero) diventano una maglia sola: diciotto disegni sarebbero troppi
+func _unisci() -> void:
+	if _insieme == null:
+		_insieme = MeshInstance3D.new()
+		_insieme.material_override = _fette[0].material_override
+		_insieme.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_insieme)
+	var st := SurfaceTool.new()
+	for f in _ferme:
+		f.visible = false
+		st.append_from(f.mesh, 0, f.transform)
+	_insieme.mesh = st.commit() if not _ferme.is_empty() else null
+
+
 func premi(p: Vector3) -> void:
 	super(p)
 	_lato = signf(p.z)
@@ -170,13 +194,18 @@ func taglia() -> void:
 	var meta := Vector3(_lungo / 2.0 + 0.022 + (_tagliate - 1) * minf(passo_x, 0.09 / FETTE), passo_x / 2.0 + 0.0008, 0.0)
 	meta.x = minf(meta.x, 0.19)
 	var giro := Vector3(0, 0, deg_to_rad(-66.0))
+	_ferme.erase(f)
+	f.visible = true
+	_unisci()
 	if calmo:
 		f.position = meta
 		f.rotation = giro
+		_posata(f)
 	else:
 		var t := create_tween().set_parallel()
 		t.tween_property(f, "position", meta, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		t.tween_property(f, "rotation", giro, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		t.chain().tween_callback(_posata.bind(f))
 		_succo.position = Vector3(_taglio_x() + passo_x, _r, 0)
 		_succo.restart()
 	suono(&"coltello", 100)

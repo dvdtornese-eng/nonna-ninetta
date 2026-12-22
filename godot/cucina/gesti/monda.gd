@@ -10,6 +10,7 @@ var _baccelli := false
 var _stato := PackedInt32Array()  ## 0 sul tavolo, 1 fatto
 var _in_mano := -1
 var _fatti := 0
+var _posti := PackedVector3Array()  ## dove sta ogni pezzo sul tavolo (non si rilegge dalla maglia)
 
 
 func prepara() -> void:
@@ -21,7 +22,13 @@ func prepara() -> void:
 	elevazione = 62.0
 	spianatoia(0.56, 0.4)
 	Forme.ombra(self, 0.26, 0.26, CIOTOLA + Vector3(0, 0.001, 0), 0.55)
-	Forme.pezzo(self, Forme.tornio([Vector2(0.001, 0.004), Vector2(0.055, 0.004), Vector2(0.09, 0.045), Vector2(0.095, 0.055), Vector2(0.083, 0.052), Vector2(0.05, 0.015), Vector2(0.001, 0.014)], 40), Forme.coccio(), CIOTOLA)
+	Forme.pezzo(self, Forme.tornio([Vector2(0.001, 0.004), Vector2(0.055, 0.004), Vector2(0.09, 0.045), Vector2(0.095, 0.055), Vector2(0.083, 0.052), Vector2(0.05, 0.015), Vector2(0.001, 0.014)], 40), Forme.smalto(), CIOTOLA)
+	var orlo := TorusMesh.new()
+	orlo.inner_radius = 0.084
+	orlo.outer_radius = 0.096
+	orlo.rings = 40
+	orlo.ring_segments = 6
+	Forme.pezzo(self, orlo, Forme.materiale(Color("2f5d8c"), 0.25), CIOTOLA + Vector3(0, 0.055, 0))
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_colors = true
@@ -33,6 +40,7 @@ func prepara() -> void:
 	_stato.resize(PEZZI)
 	for i in PEZZI:
 		_mm.set_instance_transform(i, _sul_tavolo(i))
+		_posti.append(_sul_tavolo(i).origin)
 		_mm.set_instance_color(i, Color("6f9a32").darkened(0.06 * (i % 4)) if _baccelli else Color("4c7a28").lightened(0.06 * (i % 4)))
 	_strato(_mm, verde)
 	_chicchi = MultiMesh.new()
@@ -88,9 +96,9 @@ func _foglia() -> ArrayMesh:
 
 func _vicino(p: Vector3) -> int:
 	var meglio := -1
-	var d := 0.06
+	var d := 0.075
 	for i in PEZZI:
-		var o := _mm.get_instance_transform(i).origin
+		var o := _posti[i]
 		var q := Vector2(p.x - o.x, p.z - o.z).length()
 		if _stato[i] == 0 and q < d:
 			d = q
