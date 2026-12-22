@@ -9,12 +9,16 @@ const Pezzi := preload("res://mondo/verde/pezzi_campagna.gd")
 const Alberi := preload("res://mondo/verde/alberi.gd")
 const Basse := preload("res://mondo/verde/piante_basse.gd")
 const Erba := preload("res://mondo/verde/erba.gd")
+const Spogli := preload("res://mondo/verde/spogli.gd")
 const MATERIALI := "res://materiali/vegetazione/"
+const CORTECCIA_CHIARA := {"tinta": Color(0.76, 0.68, 0.58), "cielo": 0.2, "forza_rilievo": 0.5}
 const STAGIONI := { # quando si vede; chi non c'è si vede sempre
 	"vite0_foglie": ["primavera", "estate", "autunno"], "vite1_foglie": ["primavera", "estate", "autunno"], "vite2_foglie": ["primavera", "estate", "autunno"],
 	"vite0_uva": ["estate", "autunno"], "vite1_uva": ["estate", "autunno"], "vite2_uva": ["estate", "autunno"],
 	"mandorlo_fiori": ["primavera"], "mandorlo_foglie": ["primavera", "estate", "autunno"], "fico_foglie": ["primavera", "estate", "autunno"],
 	"melograno_foglie_0": ["primavera", "estate", "autunno"], "melograno_frutti_0": ["autunno"],
+	"fico_rami": ["inverno"], "mandorlo_rami": ["inverno"], "melograno_rami": ["inverno"],
+	"orto_pomodori": ["estate", "autunno"],
 	"ficoindia0_frutti": ["estate", "autunno"], "ficoindia1_frutti": ["estate", "autunno"],
 }
 
@@ -31,6 +35,7 @@ func _ready() -> void:
 	_leggera = Preferenze.leggera()
 	_leggi_modello()
 	Basse.aggiungi(_maglie, _materiale("foglie").get_shader_parameter(&"atlante"), _leggera)
+	Spogli.viti(_maglie)
 	_monta_alberi()
 	_monta_fissi()
 	_monta_erba()
@@ -121,14 +126,14 @@ func _monta_fissi() -> void:
 	var basso := {"chioma": 0.014, "ramo": 0.006, "foglia": 0.007, "h0": 0.06, "h1": 0.55, "unite": true, "argento": 0.0, "cielo": 0.07}
 	var orto := basso.duplicate()
 	orto.merge({"orto": true, "atlante": load(MATERIALI + "basse.webp"), "h1": 1.2}, true)
-	_unita(["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0"], _materiale("foglie", albero), true, true)
+	_unita(["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0", "fico_rami", "mandorlo_rami", "melograno_rami"], _materiale("foglie", albero), true, true)
 	_unita(["orto_cicoria", "orto_fave", "geranio_pianta"], _materiale("foglie", basso), false)
 	var verdure := _materiale("foglie", orto).duplicate() as ShaderMaterial # un materiale suo, non quello dei gerani
 	_materiali.append(verdure)
 	_unita(["orto_verdure"], verdure, false)
 	_unita(["vite0_foglie", "vite1_foglie", "vite2_foglie", "vite0_uva", "vite1_uva", "vite2_uva"], _materiale("foglie_vite", {"unite": true}), false)
-	_unita(["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"], _materiale("corteccia_fico"), false)
-	_unita(["vite0_tronco", "vite1_tronco", "vite2_tronco"], _materiale("corteccia"), false)
+	# corteccia grigio-bruna chiara, la stessa per fico, mandorlo, melograno e viti: una chiamata sola
+	_unita(["fico_tronco", "mandorlo_tronco", "melograno_tronco_0", "vite0_tronco", "vite1_tronco", "vite2_tronco"], _materiale("ulivo_corteccia", CORTECCIA_CHIARA), false)
 	_unita(["melograno_frutti_0", "ficoindia0_frutti", "ficoindia1_frutti", "orto_pomodori"], _materiale("frutti"), false)
 	for nome: String in ["agave", "geranio_vaso"]:
 		var mesh := (G.semplifica(_maglie[nome][0], 0.055) if nome == "agave" else (_maglie[nome][0] as Mesh).duplicate()) as Mesh
@@ -145,23 +150,25 @@ func _unita(nomi: Array, materiale: ShaderMaterial, ombra: bool, morbide := fals
 	n.name = "unite_" + str(nomi[0])
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if ombra and not _leggera else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
-	_unite.append({"nodo": n, "nomi": nomi, "materiale": materiale, "morbide": morbide, "stagione": &""})
+	_unite.append({"nodo": n, "nomi": nomi, "materiale": materiale, "morbide": morbide, "ombra": ombra and not _leggera, "stagione": &""})
 
 
-## Via le carte isolate dagli alberi da frutto (il mandorlo, rado, va anche stretto e allargato);
-## i ceppi di vite hanno il doppio dei triangoli che servono per un fusto grosso tre dita
+## Via le carte isolate dagli alberi da frutto (il mandorlo, rado, va anche stretto e allargato)
 func _ritocca(nome: String) -> Mesh:
+	if nome == "fico_rami": # il fico ha rami grossi: pochi rametti
+		return Spogli.rametti(_ritocca("fico_foglie"), 2, 1.3)
+	if nome == "mandorlo_rami" or nome == "melograno_rami":
+		return Spogli.rametti(_ritocca("mandorlo_foglie" if nome == "mandorlo_rami" else "melograno_foglie_0"), 1, 1.3)
 	if nome == "mandorlo_foglie":
 		return G.sfoltisci(G.raduna(_maglie[nome][0], 0.55, 2), 1, 1.45, 0.82)
 	if nome in ["fico_foglie", "melograno_foglie_0", "mandorlo_fiori"]:
 		return G.raduna(_maglie[nome][0], 0.5, 2)
-	if nome.begins_with("vite") and nome.ends_with("_tronco"):
-		return G.semplifica(_maglie[nome][0], 0.05)
 	return _maglie[nome][0]
 
 
 ## In leggera: una vite ogni due, l'uva una ogni quattro, sei ortaggi su dieci
 func _posti(nome: String) -> Array:
+	nome = nome.replace("_rami", "_foglie_0" if nome.begins_with("melograno") else "_foglie")
 	var dove: Array = _maglie[nome][1]
 	# melograno e mandorlo da soli sono radi (si vedono in primo piano all'arrivo): una seconda chioma girata li riempie
 	if nome in ["melograno_foglie_0", "mandorlo_foglie"]:
@@ -189,6 +196,10 @@ func _rifai_unite(stagione: String) -> void:
 		var pezzi: Array = scelti.map(func(n: String) -> Array: return [_ritocca(n), _posti(n)])
 		(u.nodo as MeshInstance3D).mesh = G.unisci(pezzi, u.materiale, u.morbide)
 		(u.nodo as MeshInstance3D).visible = not pezzi.is_empty()
+		# i rametti d'inverno non fanno ombra vera (c'è la macchia ai piedi): una chiamata in meno
+		if u.ombra:
+			var rami := scelti.all(func(n: String) -> bool: return n.ends_with("_rami"))
+			(u.nodo as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if rami else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
 
 func _monta_erba() -> void:
@@ -210,7 +221,7 @@ func _monta_lontano() -> void:
 	var foglie := _materiale("foglie_vite", {"h0": 0.35, "h1": 1.0, "chioma": 0.025, "cielo": 0.22})
 	for n in _lontani(Pezzi.filare_foglie(foglie), filari, "filari"):
 		_stagionali.append([n, ["primavera", "estate", "autunno"]])
-	_lontani(Pezzi.filare_legno(_materiale("corteccia", {"tinta": Color(0.55, 0.45, 0.36), "cielo": 0.02})), filari, "paletti")
+	_lontani(Pezzi.filare_legno(_materiale("ulivo_corteccia", {"tinta": Color(0.8, 0.7, 0.58), "cielo": 0.18})), filari, "paletti")
 
 
 ## In piena in due metà (est e ovest), così quella fuori vista non si disegna; in leggera una sola chiamata

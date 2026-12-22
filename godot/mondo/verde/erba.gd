@@ -11,6 +11,7 @@ const SHADER := preload("res://materiali/vegetazione/erba.gdshader")
 const BASSE := "res://materiali/vegetazione/basse.webp"
 const FILI := preload("res://materiali/vegetazione/erba_fili.gdshader")
 const TERRENO := "res://materiali/terreno/terreno.tres"
+const ORTO := Rect2(-21.0, -2.5, 10.0, 7.0) ## m: l'orto accanto alla nonna
 const CELLA := 3.0 ## m: i ciuffi vicini si scelgono a riquadri
 
 var materiali: Array[ShaderMaterial] = []
@@ -201,6 +202,8 @@ func _plastico(posti: Array, leggera: bool, dove: Array[Transform3D], dati: Pack
 			var alto := (0.17 + 0.27 * fitto * s.x + 0.08 * _caso.randf()) * _caso.randf_range(0.75, 1.3)
 			if giro > 0:
 				alto *= 0.7
+			if ORTO.has_point(Vector2(p.x, p.z)): # fra le verdure l'erba resta bassa
+				alto *= 0.6
 			var forma := _forma(p, s.y)
 			dove.append(Transform3D(Basis.from_scale(Vector3.ONE * alto), Vector3(p.x, x.origin.y - 0.015, p.z)))
 			dati.append(Color(forma, _caso.randf(), _caso.randf_range(1.0, 1.6) * (1.3 if forma == 1.0 else 1.0), s.x))

@@ -6,22 +6,26 @@ extends RefCounted
 
 ## Colonne: altezza, zenit, orizzonte, orizzonte dalla parte del sole, cintura opposta, luce (sole o luna), energia della luce,
 ## energia dell'ambiente, esposizione, nube in luce, nube in ombra
-const NOTTE := [-1.0, "081234", "1a2c5c", "1a2c5c", "1a2c5c", "6c8ce8", 0.3, 1.15, 1.0, "3a4a70", "111a35"]
+const NOTTE := [-1.0, "070d1f", "1c2740", "1c2740", "1c2740", "a6badf", 0.72, 1.15, 1.0, "3a4560", "10172a"]
+## Il buio si legge su `-Ambiente.alto`: a −0,3 (le 19) c'è ancora il crepuscolo, a −0,6 (prima notte) resta un filo
+## di chiaro dov'è sceso il sole, a −1 è notte fonda.
 const MATTINO := [
 	NOTTE,
-	[-0.3, "0d1a3e", "22335c", "2b3862", "22335c", "7590e8", 0.3, 1.2, 1.05, "3f4f76", "141e3b"],
-	[-0.12, "22386e", "5a6491", "a8708a", "4f5a8c", "9fb6ea", 0.14, 1.6, 1.2, "8a6f95", "2b325a"],
-	[-0.02, "4a6aa8", "b9a2bc", "ffa08c", "9a8cb8", "ff9a80", 0, 2.09, 1.2, "ffb0a0", "6a648c"],
-	[0.1, "5a8ac8", "d8c6cc", "ffc0a0", "b4b0d0", "ffbc92", 0.87, 1.7, 1.1, "ffd4c0", "8a88aa"],
+	[-0.6, "0a132c", "1f2c4a", "2c2f50", "1f2c4a", "a2b4e0", 0.66, 1.15, 1.02, "3c4766", "131b32"],
+	[-0.3, "18264c", "464474", "c06880", "333f66", "a0aede", 0.5, 1.25, 1.05, "5a5078", "1c2342"],
+	[-0.12, "2e4478", "8a6e98", "ff8c96", "5c6090", "b4bcea", 0.2, 1.55, 1.15, "b87890", "333862"],
+	[-0.02, "5474b0", "d0a8bc", "ff9c98", "a890bc", "ff9a88", 0, 2.09, 1.2, "ffacac", "6e668e"],
+	[0.1, "6490c8", "e4c6c8", "ffb8a8", "bcb0d0", "ffb89c", 0.87, 1.7, 1.1, "ffd0c4", "8e88aa"],
 	[0.3, "4a88cc", "c8dcea", "ecdcca", "bcd4ea", "ffe4c4", 1.33, 1.49, 1.0, "fff0e2", "9aaac4"],
 	[0.6, "2a68be", "b4d4ee", "c8e0f0", "b4d4ee", "fff2de", 1.43, 1.49, 1.0, "ffffff", "a8b8d0"],
 	[1.0, "2462b8", "aed0ec", "c2dcf0", "aed0ec", "fff4e4", 1.43, 1.49, 1.0, "ffffff", "a8b8d0"],
 ]
 const SERA := [
 	NOTTE,
-	[-0.3, "0d1a3e", "22335c", "2b3862", "22335c", "7590e8", 0.3, 1.2, 1.05, "3f4f76", "141e3b"],
-	[-0.12, "1d2a62", "4a4478", "a0486a", "3f3e74", "9fb6ea", 0.14, 1.6, 1.2, "7a5088", "231f4a"],
-	[-0.02, "33427e", "8a6496", "ff6a30", "6c5890", "ff7a40", 0, 2.09, 1.2, "ff7e5a", "553a70"],
+	[-0.6, "0b122e", "222a4c", "4a3456", "222a4c", "a2b4e0", 0.66, 1.15, 1.02, "3e4266", "141a32"],
+	[-0.3, "1e2858", "54467a", "e0683a", "4a3c6c", "a0aede", 0.5, 1.3, 1.08, "8a5280", "241f46"],
+	[-0.12, "283470", "7c548c", "ff6c2c", "6a4e82", "b4b4e4", 0.2, 1.55, 1.15, "c4607a", "34285a"],
+	[-0.02, "33427e", "96649a", "ff6a30", "76588e", "ff7a40", 0, 2.09, 1.2, "ff7e5a", "553a70"],
 	[0.1, "4670b0", "c8a0a4", "ff9a48", "9c8cb8", "ffa052", 1.15, 1.61, 1.1, "ffb470", "765c88"],
 	[0.3, "4484ca", "c4d6e6", "f4cf9e", "b8cce4", "ffd9a8", 1.43, 1.49, 1.0, "ffeacc", "96a0bc"],
 	[0.6, "2a68be", "b4d4ee", "cce0ee", "b4d4ee", "fff0da", 1.43, 1.49, 1.0, "ffffff", "a8b8d0"],
@@ -81,7 +85,7 @@ static func _tempo_e_stagione(d: Dictionary) -> void:
 		var grigio := Color(l * 0.95, l, l * 1.06)
 		if nome == "zenit":
 			grigio = grigio.lerp(d.orizzonte, 0.3 * sole_alto)
-		d[nome] = c.lerp(grigio * (1.0 - 0.18 * velo), velo)
+		d[nome] = c.lerp(grigio * (1.0 - 0.07 * velo), velo)
 	# d'inverno il maltempo lascia passare squarci: più luce e un orizzonte chiaro e caldo, non una coperta grigia
 	var inverno := Ambiente.stagione == &"inverno"
 	d.energia *= 1.0 - (0.5 if inverno else 0.68) * velo
@@ -89,4 +93,6 @@ static func _tempo_e_stagione(d: Dictionary) -> void:
 		var lama := velo * sole_alto
 		d.orizzonte_sole = (d.orizzonte_sole as Color).lerp(Color("f2dcb8"), 0.5 * lama)
 		d.luce = (d.luce as Color).lerp(Color("ffe6c0"), 0.6 * lama)
-	d.ambiente *= 1.0 + 0.2 * velo
+	d.ambiente *= 1.0 + 0.4 * velo
+	# piove, ma è giorno: si apre un poco il diaframma, sennò l'arrivo sembra sera
+	d.esposizione *= 1.0 + 0.16 * velo * sole_alto

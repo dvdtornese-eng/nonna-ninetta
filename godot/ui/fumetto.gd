@@ -78,6 +78,13 @@ func _ready() -> void:
 	Eventi.discorso_finito.connect(func() -> void: _muto = 0.0)
 
 
+## La nonna avvisa che quello che dice è una risposta dell'IA (Nonna.di con ia)
+func segna_ia(si: bool) -> void:
+	_ia.visible = si
+	if visible:
+		_misura()
+
+
 func attivo() -> bool:
 	return visible
 
@@ -210,7 +217,7 @@ func metti_dentro(si: bool, posto: Control, scena: Control) -> void:
 func _misura() -> void:
 	var f := _testo.get_theme_font(&"font")
 	var una := f.get_string_size(_testo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _testo.get_theme_font_size(&"font_size")).x
-	var massimo := clampf(_limiti.size.x, 160.0, LARGO_MASSIMO)
+	var massimo := clampf(_limiti.size.x, 160.0, LARGO_MASSIMO * Grandezza.fattore())
 	var conta := 34.0 if _pagina.text != "" else 0.0
 	var in_riga := una + conta + 90.0 <= (_limiti.size.x if _dentro else massimo)
 	var stretto := in_riga or _dentro  # nel foglio «Avanti» sta di fianco al testo, per non rubare righe
@@ -247,7 +254,7 @@ func _posa(peso: float) -> void:
 		_ancora = Vector2.INF
 	elif not _ancora.is_finite() or _ancora.distance_to(testa) > FERMA:
 		_ancora = testa
-	var meta := posizione(_limiti, Vector2(w, h), _ancora)
+	var meta := posizione(_limiti, Vector2(w, h), _ancora, _mani())
 	# segue la testa con morbidezza; i salti grandi vanno subito
 	if peso < 1.0 and position.distance_to(meta) < 160.0 and not Preferenze.calmo():
 		meta = position.lerp(meta, peso * 0.5)
@@ -262,22 +269,46 @@ static func viso(testa: Vector2) -> Rect2:
 	return Rect2(testa.x - 26.0, testa.y + 6.0, 52.0, 56.0)
 
 
-## Sopra la testa se ci sta; se coprirebbe il viso, di lato o in basso; senza testa in basso. Sempre dentro i limiti
-static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2) -> Vector2:
+## Dove stanno le mani sullo schermo: la destra e il suo specchio rispetto alla testa (nei gesti lavorano davanti)
+func _mani() -> Rect2:
+	var cam := Gioco.camera
+	if Gioco.nonna == null or cam == null or not cam.is_inside_tree() or not _ancora.is_finite():
+		return Rect2()
+	var p := Gioco.nonna.mano_destra()
+	if cam.is_position_behind(p):
+		return Rect2()
+	return zona_mani(cam.unproject_position(p), _ancora.x)
+
+
+static func zona_mani(mano: Vector2, asse: float) -> Rect2:
+	return Rect2(mano, Vector2.ZERO).expand(Vector2(2.0 * asse - mano.x, mano.y)).grow(28.0)
+
+
+## Sopra la testa se ci sta; se coprirebbe il viso o le mani, di lato o in basso; senza testa in basso.
+## Sempre dentro i limiti
+static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani: Rect2 = Rect2()) -> Vector2:
 	var massimo := Vector2(maxf(limiti_scena.position.x, limiti_scena.end.x - misura.x), maxf(limiti_scena.position.y, limiti_scena.end.y - misura.y))
 	var basso := Vector2(limiti_scena.get_center().x - misura.x / 2.0, limiti_scena.end.y - misura.y)
 	if not testa.is_finite():
 		return basso.clamp(limiti_scena.position, massimo).round()
 	var sopra := Vector2(testa.x - misura.x / 2.0, testa.y - misura.y - 4.0).clamp(limiti_scena.position, massimo)
 	var faccia := viso(testa)
-	if not Rect2(sopra, misura).intersects(faccia):
-		return sopra.round()
+	var scelte: Array[Vector2] = [sopra]
 	for x: float in [faccia.end.x + 6.0, faccia.position.x - 6.0 - misura.x]:
-		var lato := Vector2(x, testa.y - misura.y * 0.5).clamp(limiti_scena.position, massimo)
-		if not Rect2(lato, misura).intersects(faccia):
-			return lato.round()
-	var sotto := basso.clamp(limiti_scena.position, massimo)
-	return (sotto if not Rect2(sotto, misura).intersects(faccia) else sopra).round()
+		scelte.append(Vector2(x, testa.y - misura.y * 0.5).clamp(limiti_scena.position, massimo))
+	scelte.append(basso.clamp(limiti_scena.position, massimo))
+	# in cima e agli angoli: quando sopra la testa non c'è posto e in basso ci sono le mani
+	for x: float in [sopra.x, limiti_scena.position.x, massimo.x]:
+		scelte.append(Vector2(x, limiti_scena.position.y))
+	for p in scelte:
+		var r := Rect2(p, misura)
+		if not r.intersects(faccia) and not (mani.has_area() and r.intersects(mani)):
+			return p.round()
+	# niente è libero del tutto: almeno il viso resta scoperto
+	for p in scelte:
+		if not Rect2(p, misura).intersects(faccia):
+			return p.round()
+	return sopra.round()
 
 
 func _process(delta: float) -> void:

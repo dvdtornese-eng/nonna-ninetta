@@ -95,8 +95,6 @@ func _disegna() -> void:
 	var dato := p.duplicate()
 	dato["stazione"] = str(p.get("luogo", ""))
 	Eventi.passo_ricetta.emit(_slug, _passo, dato)
-	if str(p.get("azione", "")) == "fry":
-		Suoni.effetto(&"sfrigolio")
 	Suoni.continuo(&"friggere", 0.35 if str(p.get("azione", "")) == "fry" else 0.0)
 	if _passo > 0 and str(p.get("nota", "")) != "":
 		ViaRicette.nonna_dice(str(p.nota), {"stato": &"Spiegazione", "perche": "passo %d" % (_passo + 1)})
@@ -313,7 +311,11 @@ func _cambiato() -> void:
 func _fammi_vedere() -> void:
 	var p: Dictionary = _ricetta.passi[_passo]
 	if Gioco.nonna:
-		Gioco.nonna.vai_a(StringName(str(p.get("luogo", ""))), StringName(str(p.get("azione", ""))))
+		var luogo := StringName(str(p.get("luogo", "")))
+		if Gioco.nonna.luogo == luogo:
+			Gioco.nonna.rifai()  # è già lì: ripete il gesto da capo
+		else:
+			Gioco.nonna.vai_a(luogo, StringName(str(p.get("azione", ""))))
 	ViaRicette.nonna_dice(ViaRicette.frase("aiuto"), {"stato": &"Spiegazione"})
 
 

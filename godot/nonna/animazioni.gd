@@ -80,6 +80,16 @@ func corrente() -> StringName:
 	return &"" if pila.is_empty() else pila[-1].nome
 
 
+## Quanto pesa adesso una clip nel miscuglio (0..1)
+func peso(nome: StringName) -> float:
+	var w := 0.0
+	for i in pila.size():
+		var q: float = pila[i].quota
+		var sua := 1.0 if pila[i].nome == nome else 0.0
+		w = sua if i == 0 else lerpf(w, sua, q * q * (3.0 - 2.0 * q))
+	return w
+
+
 func voce() -> Dictionary:
 	return {} if pila.is_empty() else pila[-1]
 

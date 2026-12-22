@@ -23,7 +23,8 @@ void colori_erba(vec2 xz, float prato, float caso, out vec3 suolo, out vec3 punt
 	suolo = mix(t, p, clamp(prato * 1.2, 0.0, 1.0)) * (0.9 + 0.22 * largo);
 	// la punta: oro secco d'estate, verde tenero d'inverno e in primavera, mista d'autunno
 	float s = chiaro_di(suolo);
-	vec3 verde = mix(vec3(0.13, 0.23, 0.035), vec3(0.26, 0.38, 0.07), fract(caso * 5.3));
+	vec3 verde = mix(vec3(0.11, 0.18, 0.04), vec3(0.22, 0.3, 0.08), fract(caso * 5.3));
+	verde = mix(verde, vec3(0.27, 0.26, 0.11), step(0.72, fract(caso * 7.7))); // qualche ciuffo olivastro: erba mista
 	vec3 oro = mix(vec3(0.5, 0.34, 0.1), vec3(0.7, 0.55, 0.22), fract(caso * 3.7));
 	float secchi = step(fract(caso * 11.0), secco * 1.08); // d'autunno metà ciuffi secchi e metà verdi
 	punta = mix(verde, oro, secchi);
@@ -32,5 +33,5 @@ void colori_erba(vec2 xz, float prato, float caso, out vec3 suolo, out vec3 punt
 
 vec3 notte_bagnato(vec3 c, float b) {
 	c *= mix(1.0, 0.72, b);
-	return mix(c, vec3(chiaro_di(c)) * vec3(0.68, 0.82, 1.14), ora_notte * 0.75);
+	return mix(c, vec3(chiaro_di(c)) * vec3(0.82, 0.92, 1.10), ora_notte * 0.75);
 }

@@ -40,14 +40,23 @@ La nonna al tavolo porta una sua spianatoia con l'impasto (oggetto suo): copre q
   Le scansioni sono ricotte nell'atlante `tex/interni-cotto*.ktx2`; botte degli agrumi intera (ridotta si sfaccetta).
 - Misure della casa (1280×800, senza interfaccia/animali/verde, nonna nascosta, vista larga):
   piena cucina 73 mila triangoli e 55 chiamate, sala 31 mila/22, cantina 40 mila/18;
-  leggera cucina 58 mila/47 (il tetto di 40 chiamate non è rispettato), sala 22 mila/22, cantina 34 mila/18.
+  leggera cucina 58 mila/40 (quarto giro), sala 22 mila/22, cantina 34 mila/18.
   Immagini della casa circa 41 MB in piena (21 sono l'atlante 4096 del guscio).
+
+## Quarto giro
+- **Porta da fuori** (`esterno.gd`, la casa lo mette sotto «Fuori» quando arriva il suo pacco): luce sommata nel vano e
+  sotto l'arco del portale, chiarore sulla soglia e due lanterne; segue `lampade_k`.
+  La luce puntiforme vicino alla porta è la lanterna del cielo. Le finestre accese sono di terra (`finestre.gd`).
+- **Lucine** in sala (`lucine.gd`): stesse date del filo sul portale (`Ambiente.festa`), due disegni.
+- **Cucina in leggera**: `snellisci.mjs` mette otto arredi nell'atlante dei cibi (`interni-cotto-leggera`): disegni della
+  casa da 45 a 40 (totale della scena con la nonna 78 → 73, prova a 1280×800 senza verde, animali e interfaccia).
+  Rilanciare `snellisci.mjs` da solo semplifica ancora un poco la botte: si lancia solo dopo `cuoci.mjs`.
+- Tolti il piatto intagliato sul tavolo (sembrava un centrino) e le vecchie camere `CAM_GESTO`.
 
 ## Prove
 GUT: `strumenti/unita.sh test_casa`. Foto: nel gioco vero con `strumenti/prova.sh` (le foto di `casa/strumenti/foto.sh`
 escono nere dopo l'unione: da rivedere).
 
 ## Manca
-- Cucina in leggera sotto le 40 chiamate: servirebbe un atlante unico degli arredi.
 - Il chiusino della nonna a riposo copre la bocca accesa (reparto nonna).
 - Verifica nel browser vero (WebGL2), su telefono vero e con il suono.

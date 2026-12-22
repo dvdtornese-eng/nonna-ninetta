@@ -48,12 +48,18 @@ static func data_scritta(d: Dictionary) -> String:
 	return "%s %d %s" % [GIORNI[giorno], d.day, MESI[d.month - 1]]
 
 
+## La stagione accanto alla data è quella della data: il ricettario salvato senza rete può ricordarne una vecchia.
+## Solo le prove (`?stagione=`) la forzano.
+static func stagione_di(d: Dictionary) -> StringName:
+	return Ambiente.stagione if Avvio.parametro("stagione") != "" else Calendario.stagione(d)
+
+
 ## Che giorno è alla masseria, con l'icona del tempo
 func _oggi() -> void:
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override(&"separation", 6)
 	riga.add_child(Pezzi.figura(Barra.ICONE_TEMPO.get(Ambiente.tempo, &"sole"), 18.0))
-	riga.add_child(Pezzi.testo("%s · %s, %s" % [data_scritta(Ambiente.data), Calendario.NOMI_STAGIONE[String(Ambiente.stagione)].to_lower(), Ambiente.tempo], &"Piccolo"))
+	riga.add_child(Pezzi.testo("%s · %s, %s" % [data_scritta(Ambiente.data), Calendario.NOMI_STAGIONE[String(stagione_di(Ambiente.data))].to_lower(), Ambiente.tempo], &"Piccolo"))
 	add_child(riga)
 
 
@@ -135,7 +141,7 @@ func _riprendi() -> void:
 	testi.add_child(Pezzi.testo("Passo %d di %d" % [s.passo + 1, s.passi], &"Piccolo"))
 	cima.add_child(testi)
 	c.add_child(cima)
-	var riga := HBoxContainer.new()
+	var riga := Pezzi.riga()  # col testo grande «Non serve» va a capo
 	var vai := Pezzi.bottone("Riprendi", func() -> void: Gioco.interfaccia.apri(&"cucina", s.slug), &"Pieno", &"pentola")
 	vai.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	riga.add_child(vai)

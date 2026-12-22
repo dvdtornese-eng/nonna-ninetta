@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3646">
+<title>Le ricette di Nonna Ninetta</title>
+<link rel="icon" type="image/png" href="icona-192.png">
+<link rel="stylesheet" href="leggi.css?v=__V_LEGGI_CSS__">
+<script src="leggi.js?v=__V_LEGGI_JS__" defer></script>
+</head>
+<body>
+<a class="salta" href="#contenuto">Vai al contenuto</a>
+<header class="testata">
+	<p class="marchio">Cucina di Nonna Ninetta</p>
+	<nav aria-label="Principale">
+		<a href="leggi.html" id="tutte">Tutte le ricette</a>
+		<a href="./" id="gioco">Gioca in 3D</a>
+		<a href="/dashboard" id="casa">Torna a tornil</a>
+	</nav>
+</header>
+<main id="contenuto" tabindex="-1">
+	<noscript><h1>Le ricette di Nonna Ninetta</h1><p>Per leggere le ricette serve JavaScript: attivalo nelle impostazioni del browser e ricarica la pagina.</p></noscript>
+	<p id="stato" role="status">Apro il ricettario…</p>
+
+	<section id="elenco" aria-labelledby="titolo-elenco" hidden>
+		<h1 id="titolo-elenco" tabindex="-1">Il ricettario</h1>
+		<form id="cerca" role="search">
+			<label for="q">Cerca per nome o ingrediente</label>
+			<input id="q" type="search" autocomplete="off">
+			<label for="categoria">Categoria</label>
+			<select id="categoria"></select>
+		</form>
+		<p id="quante" aria-live="polite"></p>
+		<ul id="lista" class="carte"></ul>
+	</section>
+
+	<article id="scheda" aria-labelledby="titolo-ricetta" hidden></article>
+</main>
+</body>
+</html>

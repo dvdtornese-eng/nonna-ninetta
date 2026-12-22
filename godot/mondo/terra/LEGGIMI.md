@@ -38,3 +38,12 @@ Prova nel browser (WebGL2) e su telefono vero.
 ## Terzo giro
 Calce senza scrostature sopra 1,5 m (sembravano adesivi), terrazzi puliti e caldi; lastre calde e campi d'inverno
 rosso-bruni con un velo di seminato verde (prima tutto virava al grigio-blu).
+
+## Quarto giro
+- Aia: ogni zona di chianche ha il suo tono, fughe piene di terra e terra portata (`suolo.gdshaderinc`); d'estate chianche,
+  calce e terrazzi stanno un tono sotto (`polvere`), d'inverno la calce resta com'era.
+- Chiamate (senza verde e animali, arrivo 1280×800 piena): terra ≈ 26, di cui pozzo 6, muretti 7, coperture 3, Ape e bici 3.
+  Riquadri più grandi (32 m / 68 m) provati e scartati: il gioco intero restava a 150 chiamate con 69 mila triangoli in più.
+- Strade fuori (pozzo, orto, sentiero, uliveto, belvedere, porta): nessun urto con muretti, case e pozzo (segmenti fra gli
+  snodi di `nonna/luoghi.gd`, a ±25 cm, alti 0,25, 0,7 e 1,2 m). I vasi del verde non sono compresi.
+

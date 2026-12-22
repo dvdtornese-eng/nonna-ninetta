@@ -26,5 +26,5 @@ float lumin(vec3 c) {
 // di notte l'occhio perde il colore: la terra, la calce e le pietre si spengono e virano al blu
 // (le luci calde restano quelle di lampade e finestre, che si sommano dopo con il colore pieno)
 vec3 notturno(vec3 c) {
-	return mix(c, vec3(lumin(c)) * vec3(0.68, 0.82, 1.14), ora_notte * 0.75);
+	return mix(c, vec3(lumin(c)) * vec3(0.82, 0.92, 1.10), ora_notte * 0.75);
 }

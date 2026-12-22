@@ -29,6 +29,12 @@ body{position:fixed;inset:0;background:#0f3646;color:#fbf4e3;font-family:"Figtre
 .barra{width:min(280px,70vw);height:8px;border-radius:8px;background:rgba(251,244,227,.18);overflow:hidden}
 .barra span{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#f4c20d,#ffe066);transform:scaleX(.02);transform-origin:left;transition:transform .25s ease-out}
 
+/* «Versione da leggere»: si vede solo quando ha il fuoco (tastiera); il lettore di schermo lo trova sempre */
+.salta{position:absolute;left:-200vw;z-index:40}
+.salta:focus{left:8px;top:8px;padding:12px 16px;border-radius:12px;background:#fbf4e3;color:#2a2016;font-weight:600}
+button.velo{width:100%;border:0;color:inherit;font:600 1rem "Figtree",system-ui,sans-serif;cursor:pointer;z-index:4}
+button.velo strong{font:400 clamp(1.5rem,6vw,2.2rem)/1.2 "Gloock",Georgia,serif}
+
 .azioni{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:center}
 .azioni button,.azioni a{min-height:44px;display:inline-flex;align-items:center;font:600 .95rem "Figtree",system-ui,sans-serif}
 .azioni button{padding:0 20px;border:0;border-radius:999px;background:#f3e6c4;color:#2a2016;cursor:pointer}

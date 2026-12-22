@@ -33,8 +33,9 @@ func _ready() -> void:
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://animali/lucciole.gdshader")
 	_lucciole.material_override = sm
-	var zone := [Rect2(-20.0, -2.0, 17.0, 8.0), Rect2(-6.0, 2.0, 12.0, 14.0), Rect2(8.0, 4.0, 10.0, 8.0), Rect2(-2.0, 25.5, 20.0, 6.0)]
-	_posa(_lucciole, 80 if leggera else 170, func(i: int) -> Array:
+	## poche e lontane: l'orto, gli ulivi e la costa, mai sull'aia
+	var zone := [Rect2(-24.0, -4.0, 14.0, 10.0), Rect2(-6.0, 12.0, 12.0, 12.0), Rect2(15.0, 6.0, 10.0, 12.0), Rect2(-2.0, 25.5, 20.0, 6.0)]
+	_posa(_lucciole, 28 if leggera else 48, func(i: int) -> Array:
 		var z: Rect2 = zone[i % zone.size()]
 		var x := r.randf_range(z.position.x, z.end.x)
 		var zz := r.randf_range(z.position.y, z.end.y)

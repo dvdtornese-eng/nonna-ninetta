@@ -17,10 +17,14 @@ const Velo := preload("res://nonna/velo.gd")
 const Gesti := preload("res://nonna/gesti.gd")
 const Giro := preload("res://nonna/giro.gd")
 const Piatto := preload("res://nonna/piatto.gd")
+const Viso := preload("res://nonna/viso.gd")
 const MODELLO := "res://modelli/nonna-ninetta.glb"
 const MODELLO_HD := "res://modelli/nonna-ninetta-hd.glb"  ## solo le immagini grandi, per la qualità piena
 
 const SCALA := 0.95
+const CURIOSA_M := 3.6  ## m: entro tanto si accorge di chi la guarda
+const CURIOSA_GIRO_S := 10.0  ## s: ogni tanto…
+const CURIOSA_DURA_S := 4.0  ## s: …per tanto
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
 const SECONDO_TOCCO := 40.0  ## s entro cui un altro tocco vale «vai da un'altra parte»
 
@@ -50,6 +54,7 @@ var _piedi := Piedi.new()
 var _oggetti := Oggetti.new()
 var _parlato := Parlato.new()
 var gesti := Gesti.new()
+var viso := Viso.new()
 var _giro := Giro.new()
 var _piatto := Piatto.new()
 var _velo: CanvasLayer
@@ -65,6 +70,7 @@ var _fermo := 0.0  ## s dall'ultimo tocco
 var _sveglia_t := -10.0
 var _tocco_t := -999.0
 var _guarda_t := 0.0
+var _sosta_t := 0.0  ## s che è ferma con chi gioca vicino
 var _oltre_t := 0.0
 var _mani_punto := Vector3.ZERO  ## dove lavorano le mani di chi gioca
 var _cenno_t := 0.0  ## s al prossimo cenno di approvazione
@@ -113,6 +119,7 @@ func _monta_modello() -> void:
 		# la scatola della maglia resta quella della posa di riposo: allargata, non sparisce quando si china o si allunga
 		m.custom_aabb = m.mesh.get_aabb().grow(0.8)
 	_veste_hd()
+	viso.prepara(_scheletro)
 	_anim.prepara(_modello, _scheletro)
 	_sguardo.prepara(_scheletro)
 	_piedi.prepara(_scheletro, SCALA)
@@ -329,10 +336,22 @@ func cambia() -> StringName:
 ## «Fammi vedere»: rifà da capo il gesto del passo
 func rifai() -> void:
 	guarda_chi_gioca(3.0)
+	lascia_mani()  # se stava guardando le mani di chi gioca, torna al suo posto e lo fa
+	_saluto.interrompi()
+	# per strada il gesto comincerà da sé all'arrivo
+	if _cammino.occupata():
+		return
 	var g := gesti.qui()
-	if g != &"" and _anim.corrente() == g and not _saluto.attivo():
+	if g == &"":
+		# luogo senza un gesto suo: ricomincia il movimento dell'atto
+		g = Luoghi.CLIP_ATTO.get(_cammino.atto, &"Tocca")
+		_anim.suona(g, 0.35)
+	if _anim.corrente() == g:
 		_anim.ricomincia(0.5)
-	Eventi.gesto.emit(&"farina", mano_destra())
+	else:
+		_anim.suona(g, 0.5)
+	if g == &"Tavola":
+		Eventi.gesto.emit(&"farina", mano_destra())
 
 
 ## Si volta verso chi gioca per qualche secondo
@@ -471,6 +490,7 @@ func passo_mondo(dt: float) -> void:
 	tempo += dt
 	_fermo += dt
 	_parlato.avanza(dt, Suoni.sta_parlando())
+	viso.avanza(dt, Suoni.bocca() if Suoni.sta_parlando() else 0.0, Preferenze.calmo())
 	_segui_cucina()
 	if _fermo > RIPOSO_DOPO and _parlato.stato == &"AttivitaQuotidiana" and not sta_parlando():
 		_fermo = 0.0
@@ -497,6 +517,7 @@ func _posa(dt: float) -> void:
 	if not _cammino.in_moto and _saluto.attivo() and not _saluto.in_corso.giri.is_empty():
 		rotation.y = _saluto.direzione()
 	_anim.applica()
+	_oggetti.riponi(_anim.peso(&"Forno"))
 	if _forzata.is_empty():
 		_guarda(dt)
 		# con le mani sugli oggetti il bacino non scende quasi: resta tutto dove la scena l'ha messo
@@ -531,6 +552,12 @@ func _guarda(dt: float) -> void:
 	var vuole := 0
 	if guarda:
 		vuole = 2 if oltre else (1 if absf(atan2(loc.x, loc.z)) < 1.75 else 0)
+	# ferma, con chi gioca vicino e davanti: ogni tanto alza la testa piano verso di lui, poi torna al lavoro
+	var vicino := not _cammino.occupata() and not gesti.osserva and loc.length() < CURIOSA_M and absf(atan2(loc.x, loc.z)) < 1.4
+	_sosta_t = _sosta_t + dt if vicino else 0.0
+	var curiosa := not guarda and vicino and fmod(_sosta_t, CURIOSA_GIRO_S) > CURIOSA_GIRO_S - CURIOSA_DURA_S
+	if curiosa:
+		vuole = 1
 	# negli intervalli «testa» della scena la testa la muove il lavoro (la mano alla fronte, il mestolo alla bocca)
 	var occupata := false
 	var g := gesti.qui()
@@ -548,7 +575,7 @@ func _guarda(dt: float) -> void:
 	if _anim.corrente() in [&"Tocca", &"Prendi", &"Versa"]:
 		china = Luoghi.TESTA_CHINA.get(_cammino.atto, 0.0)
 	var cenno: bool = _saluto.attivo() and _saluto.in_corso.nome == &"Cenno" and _saluto.in_corso.t < _saluto.in_corso.dur - 0.35
-	_sguardo.applica(dt, vuole, occupata, occhio, annuisce, china, cenno)
+	_sguardo.applica(dt, vuole, occupata, occhio, annuisce, china, cenno, curiosa)
 
 
 # --- che cosa succede intorno

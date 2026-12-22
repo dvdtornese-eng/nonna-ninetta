@@ -204,6 +204,21 @@ static func conferma(domanda: String, si: String, azione: Callable, no: String =
 	return c
 
 
+## Il tasto che apre leggi.html: il ricettario in una pagina semplice (con lo slug, quella ricetta)
+static func versione_da_leggere(slug: String = "") -> Button:
+	return bottone("Versione da leggere", func() -> void: apri_da_leggere(slug), &"Velato", &"libro")
+
+
+static func apri_da_leggere(slug: String = "") -> void:
+	var coda := "leggi.html" + ("#" + slug if slug != "" else "")
+	if not OS.has_feature("web"):
+		OS.shell_open(Rete.gioco("godot/" + coda))
+		return
+	# accanto al gioco; il ponte apre solo indirizzi interi
+	var qui := str(JavaScriptBridge.get_interface("location").href).get_slice("#", 0).get_slice("?", 0)
+	Ponte.apri(qui.left(qui.rfind("/") + 1) + coda)
+
+
 ## La scheda di una ricetta in una lista: foto, titolo, categoria, tempo. La disegna res://ui/pezzi/scheda_ricetta.tscn
 static func scheda_ricetta(r: Dictionary, apri: Callable) -> Control:
 	const SCENA := "res://ui/pezzi/scheda_ricetta.tscn"

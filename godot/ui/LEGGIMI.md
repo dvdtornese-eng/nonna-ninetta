@@ -35,9 +35,21 @@ Ingresso: solo entrando dalla Casa, mai col movimento ridotto né nelle prove (`
 
 Icone dei luoghi: `icone/luogo-<nome>.svg` (tratto bianco, 24×24, spessore 2). Righe che scorrono di lato: `Scorri` con `orizzontale`.
 
+## Grandezza del testo, IA, versione da leggere
+`grandezza.gd`: normale 1, grande 1,18, molto grande 1,35 (`ninetta-pref`, voce `testo`): un tema con le sole misure dei
+caratteri, messo su pannello e fumetto (le schede si fermano a 1,15). Barra, menu e conferme restano normali.
+`fumetto.segna_ia(si)` mette «Risposta dell'IA»; il fumetto evita viso e mani (mano destra e il suo specchio).
+`Pezzi.versione_da_leggere(slug)` apre `leggi.html` accanto al gioco.
+
+## Chiamate di disegno (misura del quarto giro, da sola a 1280×800, scheda Casa)
+87 in tutto: barra 14, contenuto del pannello 53, schede e cornice 19. L'obiettivo di 70 non è raggiunto: ogni
+`StyleBoxFlat` è un poligono, cioè una chiamata a sé, e testo e icone spezzano il resto. Scendere vuol dire disegnare
+l'interfaccia in una sua immagine da rifare solo quando cambia: non fatto.
+
 ## Prove
 `strumenti/unita.sh test_interfaccia`: cinque misure (nulla fuori schermo o tagliato, bersagli da 44, giro col Tab), dito
-(lista e foglio), Esc, larghezza ricordata, menu e conferma. `?tacca=sopra,sotto,sinistra,destra` finge la tacca.
+(lista e foglio), Esc, larghezza ricordata, menu e conferma, testo molto grande,
+mani scoperte, Home e Fine sul bordo, stagione dalla data. `?tacca=sopra,sotto,sinistra,destra` finge la tacca.
 
 ## Manca
 Nel browser provato in Chromium con grafica software (tocchi finti), non su telefono vero né col lettore di schermo.

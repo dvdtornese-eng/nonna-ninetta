@@ -5,6 +5,9 @@ extends RefCounted
 
 const Luoghi := preload("res://nonna/luoghi.gd")
 
+## dove sta il portello del forno quando lei non ci lavora: a terra, appoggiato di fianco alla bocca
+const CHIUSINO_A_TERRA := Vector3(0.5, 0.0, 0.42)
+const CHIUSINO_PIEGA := 0.16  ## rad, appoggiato all'indietro
 const CORDA_PUNTI := 25
 const CORDA_LATI := 5
 ## clip → [istante s, nome del gesto, oggetto che dà la posizione («mano_d» = mano destra)]
@@ -85,6 +88,17 @@ func mostra(dentro: bool) -> void:
 func nascondi(luogo: StringName) -> void:
 	_nascosto = luogo
 	mostra(_dentro)
+
+
+## Il portello del forno non copre il fuoco: sta a terra, e va sulla bocca solo mentre lei fa il gesto (quota 0..1).
+## Si chiama dopo il miscelatore, che a ogni fotogramma riscrive la posa della clip.
+func riponi(quota_forno: float) -> void:
+	var c: Node3D = _nodi.get("og_chiusino")
+	if not c or quota_forno >= 1.0:
+		return
+	var w := smoothstep(0.0, 1.0, quota_forno)
+	c.position = CHIUSINO_A_TERRA.lerp(c.position, w)
+	c.quaternion = Quaternion(Vector3.RIGHT, CHIUSINO_PIEGA).slerp(c.quaternion, w)
 
 
 func _monta_corda() -> void:

@@ -18,6 +18,7 @@ var _attesa := 0.0
 var _ora_vista := -1.0
 var _deriva := Vector2.ZERO
 var _dentro := false
+var _ombre_fino := 36.0  ## m, fin dove arrivano le ombre del sole con la camera larga
 
 
 func _ready() -> void:
@@ -35,12 +36,23 @@ func _process(delta: float) -> void:
 	if _dentro:
 		return
 	_deriva += Vector2(Ambiente.vento.x, Ambiente.vento.z) * delta * 0.012
+	_ombre_vicine()
 	_attesa -= delta
 	var salto := absf(Ambiente.ora - _ora_vista) > SALTO_ORA
 	if _attesa <= 0.0 or salto:
 		_attesa = PASSO_CIELO
 		_ora_vista = Ambiente.ora
 		_aggiorna_cielo(TavolozzaCielo.calcola())
+
+
+## Le ombre coprono solo quanto serve: con la camera vicina alla nonna si stringono, così sul viso non fanno scalini
+func _ombre_vicine() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or Gioco.nonna == null:
+		return
+	var fino := minf(_ombre_fino, camera.global_position.distance_to(Gioco.nonna.global_position + Vector3.UP * 1.4) * 5.0 + 5.0)
+	if absf(fino - _luce.directional_shadow_max_distance) > 0.04 * fino:
+		_luce.directional_shadow_max_distance = fino
 
 
 func _aggiorna_cielo(t: Dictionary) -> void:
@@ -77,11 +89,13 @@ func _aggiorna_aria(t: Dictionary) -> void:
 	# al crepuscolo il riempimento si scalda di più: la calce in ombra prende il color pesca, non il grigio
 	var dorata := Ambiente.crepuscolo_k * (1.0 - float(t.velatura))
 	e.ambient_light_color = (t.zenit as Color).lerp(t.orizzonte, 0.5).lerp(Color("fff1dc").lerp(Color("ffb47a"), dorata), 0.35 + 0.3 * dorata)
-	# di notte il riempimento è blu pieno: si capisce che è notte e le finestre risaltano
-	e.ambient_light_color = e.ambient_light_color.lerp(Color("5a6ea8"), Ambiente.notte_k)
+	# di notte il riempimento è freddo ma poco saturo (la calce resta calce, non blu elettrico); al crepuscolo
+	# tiene il viola del cielo, poi si spegne piano fino alla notte fonda
+	var notturno := Color("6a5e86").lerp(Color("58627c"), smoothstep(0.25, 0.65, -Ambiente.alto))
+	e.ambient_light_color = e.ambient_light_color.lerp(notturno, Ambiente.notte_k)
 	e.ambient_light_sky_contribution = lerpf(0.55 - 0.25 * dorata, 0.3, Ambiente.notte_k)
 	# di giorno meno riempimento, così la calce tiene la grana; di notte di più, o fuori non si vede la nonna
-	e.ambient_light_energy = t.ambiente * lerpf(lerpf(0.6, 0.8, Ambiente.crepuscolo_k), 1.5 + 1.1 * float(t.velatura), Ambiente.notte_k)
+	e.ambient_light_energy = t.ambiente * lerpf(lerpf(0.6, 0.8, Ambiente.crepuscolo_k), 1.0 + 1.3 * float(t.velatura), Ambiente.notte_k)
 	e.tonemap_exposure = t.esposizione
 	var velo: float = t.velatura
 	var nebbia: Color = (t.orizzonte as Color).lerp(t.orizzonte_sole, 0.3 * Ambiente.crepuscolo_k)
@@ -91,7 +105,7 @@ func _aggiorna_aria(t: Dictionary) -> void:
 	e.fog_depth_begin = lerpf(28.0, 10.0, velo) * afa
 	e.fog_depth_end = lerpf(520.0, 260.0, velo) * afa
 	e.fog_sun_scatter = 0.25 * Ambiente.crepuscolo_k * (1.0 - velo)
-	e.adjustment_saturation = 1.14 - 0.16 * velo - 0.14 * Ambiente.notte_k - 0.05 * Ambiente.crepuscolo_k
+	e.adjustment_saturation = 1.14 - 0.16 * velo - 0.24 * Ambiente.notte_k - 0.05 * Ambiente.crepuscolo_k
 	e.glow_intensity = lerpf(0.35, 0.7, Ambiente.lampade_k)
 
 
@@ -100,9 +114,10 @@ func _qualita() -> void:
 	var e := _mondo.environment
 	e.glow_enabled = not leggera
 	e.sky.radiance_size = Sky.RADIANCE_SIZE_32 if leggera else Sky.RADIANCE_SIZE_64
-	RenderingServer.directional_shadow_atlas_set_size(1024 if leggera else 1536, true)
+	RenderingServer.directional_shadow_atlas_set_size(1024 if leggera else 2048, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW if leggera else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
-	_luce.directional_shadow_max_distance = 28.0 if leggera else 36.0
+	_ombre_fino = 28.0 if leggera else 36.0
+	_luce.directional_shadow_max_distance = _ombre_fino
 
 
 ## La fase di oggi: 0 nuova, 0.5 piena

@@ -57,7 +57,8 @@ func _ready() -> void:
 	Eventi.discorso.connect(parla)
 	# sul web effetti, ambiente e voce stanno nel pacco «voci», che nessun altro apre: lo si chiede a gioco arrivato
 	Eventi.tutto_pronto.connect(func() -> void:
-		if await Pacchi.apri(&"voci"):
+		# con la rete lenta le voci aspettano la prima frase da dire (web/avvio.js mette rete=lenta)
+		if Avvio.parametro("rete") != "lenta" and await Pacchi.apri(&"voci"):
 			ambiente.aggiorna())
 	Eventi.dentro_fuori.connect(func(si: bool) -> void:
 		dentro = si

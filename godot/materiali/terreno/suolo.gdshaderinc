@@ -166,6 +166,16 @@ void fragment() {
 	b /= max(b.x + b.y + b.z + b.w, 0.0001);
 	vec3 c = c0.rgb * b.x + c1.rgb * b.y + c2.rgb * b.z + c3.rgb * b.w;
 
+	// l'aia: ogni zona di chianche ha il suo tono, le fughe sono piene di terra e con le scarpe se ne porta in giro.
+	// D'estate il sole le sbiancava: si abbassano solo allora (l'inverno resta com'è)
+	if (b.z > 0.01) {
+		float fuga = 1.0 - smoothstep(0.3, 0.65, c2.a);
+		float portata = smoothstep(0.45, 0.8, texture(rumore, xz / 6.5 + 0.55).r * 0.7 + n_vicino * 0.3);
+		c *= mix(1.0, 0.76 + 0.48 * texture(rumore, xz / 4.3 + 0.21).g, b.z);
+		c = mix(c, vec3(0.21, 0.135, 0.075) * (0.7 + 0.6 * n2), b.z * clamp(fuga * 0.38 + portata * 0.36, 0.0, 0.55));
+		c *= mix(1.0, 0.82, polvere * b.z);
+	}
+
 	// macchie larghe: dentro il plastico le dà il colore del plastico di Davide, fuori il rumore
 	float lm = lumin(texture(colore_alto, clamp(p, 0.0, 1.0)).rgb);
 	c *= mix(0.8 + 0.42 * n2, clamp(lm / 0.2, 0.8, 1.2), kp * 0.55);
@@ -175,7 +185,7 @@ void fragment() {
 	c = mix(c, vec3(0.3, 0.26, 0.19) * (0.6 + 0.8 * n2), muro * 0.9);
 
 	// le stagioni a colpo d'occhio: polvere chiara d'estate, terra scura e muschio d'inverno, fiori in primavera
-	c = mix(c, vec3(lumin(c)) * vec3(1.45, 1.22, 0.86), polvere * 0.3 * (b.x + b.w) * smoothstep(0.25, 0.8, n_medio.r));
+	c = mix(c, vec3(lumin(c)) * vec3(1.26, 1.05, 0.72), polvere * 0.3 * (b.x + b.w) * smoothstep(0.25, 0.8, n_medio.r));
 	// terra bagnata d'inverno: rosso bruno pieno (virata al grigio spegneva tutta la campagna)
 	c *= mix(vec3(1.0), vec3(0.76, 0.63, 0.55), terra_umida * (b.x + 0.6 * b.w));
 	c *= mix(vec3(1.0), vec3(0.84, 0.8, 0.74), terra_umida * b.z);

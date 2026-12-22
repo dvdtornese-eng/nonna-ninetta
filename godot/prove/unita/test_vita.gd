@@ -205,3 +205,15 @@ func test_la_nonna_non_si_attraversa() -> void:
 	for i in 60:
 		cane.aggiorna(PASSO)
 	assert_gt(cane.piano().distance_to(Vector2(7.1, -1.0)), 0.55, "si scosta")
+
+
+func test_le_lanterne_si_accendono_la_sera_con_una_sola_luce() -> void:
+	var l := preload("res://effetti/lanterne.gd").new()
+	add_child_autofree(l)
+	l.aggiorna(0.0)
+	assert_false(l.luce.visible, "di giorno spenta")
+	Ambiente.imposta_ora(0.9)
+	l.aggiorna(0.0)
+	assert_true(l.luce.visible, "di notte accesa")
+	assert_false(l.luce.shadow_enabled)
+	assert_eq(l.get_children().filter(func(c: Node) -> bool: return c is OmniLight3D).size(), 1, "oltre al sole una sola luce nostra")

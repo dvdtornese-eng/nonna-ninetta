@@ -6,9 +6,11 @@ extends RefCounted
 const LIMITE := 0.7  ## rad
 const LIMITE_OLTRE := 1.36
 const LIMITE_OCCUPATA := 0.42
+const LIMITE_CURIOSA := 0.61  ## 35°: uno sguardo, non si volta
 
 var peso := 0.0
 var limite := LIMITE
+var _passo_k := 7.0  ## 1/s: prontezza del collo
 
 var _sk: Skeleton3D
 var _testa := -1
@@ -38,11 +40,14 @@ func prepara(sk: Skeleton3D) -> void:
 ## vuole: 0 no, 1 guarda, 2 si volta di più; occupata: la testa serve al lavoro; occhio: posizione della camera nel
 ## mondo; annuisce: rad del «sì» mentre parla; china: testa bassa sul lavoro (gesti generici); fisso: durante il
 ## cenno il riferimento non insegue la testa, così il «sì» col capo si vede
-func applica(dt: float, vuole: int, occupata: bool, occhio: Vector3, annuisce: float, china: float, fisso: bool) -> void:
-	var k := 1.0 - exp(-dt * 7.0)
+func applica(dt: float, vuole: int, occupata: bool, occhio: Vector3, annuisce: float, china: float, fisso: bool, piano: bool = false) -> void:
+	# lo sguardo curioso arriva e se ne va piano; chiamata o salutata, si volta pronta
+	if vuole > 0:
+		_passo_k = 2.2 if piano else 7.0
+	var k := 1.0 - exp(-dt * _passo_k)
 	peso += ((1.0 if vuole > 0 else 0.0) - peso) * k
 	if vuole > 0:
-		var meta := LIMITE_OCCUPATA if occupata else (LIMITE_OLTRE if vuole > 1 else LIMITE)
+		var meta := LIMITE_OCCUPATA if occupata else (LIMITE_OLTRE if vuole > 1 else (LIMITE_CURIOSA if piano else LIMITE))
 		limite += (meta - limite) * k
 	var q_petto := _sk.get_bone_global_pose(_petto).basis.get_rotation_quaternion()
 	var q_collo := q_petto * _sk.get_bone_pose_rotation(_collo)

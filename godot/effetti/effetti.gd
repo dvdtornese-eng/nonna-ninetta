@@ -42,6 +42,7 @@ var _polvere: MultiMeshInstance3D
 var _foglie: MultiMeshInstance3D
 var _vapore: MultiMeshInstance3D
 var _forno: MultiMeshInstance3D
+var _lanterne := preload("res://effetti/lanterne.gd").new()
 
 
 ## Un getto che dura un po' (acqua versata, secchio che sgocciola, mestolo che fuma)
@@ -77,6 +78,7 @@ func _ready() -> void:
 	for i in 6:
 		_getti.append(Getto.new())
 	_crea_continui()
+	_fuori.add_child(_lanterne)
 	Eventi.gesto.connect(gesto)
 	Eventi.passo_nonna.connect(_passo)
 	Eventi.dentro_fuori.connect(_dentro_fuori)
@@ -154,6 +156,8 @@ func _process(delta: float) -> void:
 		_controllo = 0.4
 		_aggiorna()
 		_allinea_casa()
+	if _fuori.visible:
+		_lanterne.aggiorna(Ambiente.secondi)
 	if _calmo:
 		return
 	for g in _getti:

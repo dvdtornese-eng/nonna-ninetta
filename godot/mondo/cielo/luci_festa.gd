@@ -7,7 +7,7 @@ const FILO_DA := Vector3(10.35, 5.24, -7.15)
 const FILO_A := Vector3(15.65, 5.24, -7.15)
 const CALATA := 0.32  ## m, quanto pende il filo a metà
 const LAMPADINE := 23
-const LANTERNA := Vector3(12.3, 3.2, -6.4)
+const LANTERNA := Vector3(14.95, 2.45, -6.85)  ## dentro la lanterna appesa al muro (effetti/lanterne.gd)
 const TINTE := [Color("ffd27a"), Color("ffbf6a"), Color("fff0c0")]
 
 @onready var _lanterna: OmniLight3D = %Lanterna
