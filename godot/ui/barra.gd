@@ -144,6 +144,9 @@ func aggiorna() -> void:
 	if _schermo.x >= LARGO_VENTO and _occupato() > posto:
 		ora.text = fase_e_ora
 	_scrivi_brano(posto)
+	if _occupato() > posto:  # a 320 punti con tutti i tasti: resta l'ora, senza il disegnino
+		ora.icon = null
+		ora.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_riga.position = Vector2(8.0 + _sicuri.x, 8.0 + _sicuri.y)
 	_riga.size = Vector2(posto, 44.0)
 	if aiuto.get_parent() == self:

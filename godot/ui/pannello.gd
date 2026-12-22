@@ -97,6 +97,9 @@ func _ready() -> void:
 	zona.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_colonna.add_child(zona)
 	scorri = Scorri.new()
+	# la lista non passa al pannello la sua larghezza: una riga troppo larga di una vista si taglia (e si raggiunge
+	# di lato), ma non porta fuori dallo schermo schede, titolo e «Chiedi»
+	scorri.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	zona.add_child(scorri)
 	_sfuma = Sfumatura.new()
 	_sfuma.size_flags_vertical = Control.SIZE_SHRINK_END

@@ -84,6 +84,13 @@ func _ready() -> void:
 	Eventi.discorso_finito.connect(func() -> void: _muto = 0.0)
 
 
+## Cambiata la grandezza del testo col fumetto aperto, le misure si rifanno: sennò la frase «su una riga» coi
+## caratteri nuovi allarga il pannello oltre lo schermo
+func _notification(che: int) -> void:
+	if che == NOTIFICATION_THEME_CHANGED and is_node_ready() and visible:
+		_misura.call_deferred()
+
+
 ## La nonna avvisa che quello che dice è una risposta dell'IA (Nonna.di con ia)
 func segna_ia(si: bool) -> void:
 	_ia.visible = si
@@ -226,7 +233,8 @@ func _misura() -> void:
 	var basso := not _dentro and _limiti.size.y < STRISCIA
 	var massimo := clampf(_limiti.size.x, 160.0, (LARGO_STRISCIA if basso else LARGO_MASSIMO) * Grandezza.fattore())
 	var conta := 34.0 if _pagina.text != "" else 0.0
-	var in_riga := una + conta + 90.0 <= (_limiti.size.x if _dentro else massimo)
+	var foglio: float = (get_parent() as Control).size.x if _dentro else 0.0
+	var in_riga := una + conta + 90.0 <= (foglio if _dentro else massimo)
 	# nel foglio e sulla striscia «Avanti» sta di fianco al testo, per non rubare righe
 	var stretto := in_riga or _dentro or basso
 	_conta_pagine(basso and not in_riga)
