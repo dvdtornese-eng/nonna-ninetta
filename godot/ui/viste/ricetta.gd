@@ -128,8 +128,17 @@ func _azioni() -> void:
 	_salvata = Pezzi.chip("Salva", false, func(si: bool) -> void: Ricettario.segna(_slug, "salvata", si), &"segnalibro")
 	_salvata.accessibility_name = "Salva per dopo"
 	var condividi := Pezzi.bottone("Condividi", func() -> void: ViaRicette.condividi(_ricetta), &"Velato", &"condividi")
-	add_child(Pezzi.riga([_preferita, _salvata, condividi, Pezzi.versione_da_leggere(_slug)]))
+	# il disegno di Godot non si seleziona: il testo si prende con un tasto
+	var copia := Pezzi.bottone("Copia il testo", copia_testo, &"Velato", &"quaderno")
+	copia.accessibility_name = "Copia il testo della ricetta"
+	add_child(Pezzi.riga([_preferita, _salvata, condividi, copia, Pezzi.versione_da_leggere(_slug)]))
 	_aggiorna_segni()
+
+
+## Negli appunti del dispositivo la ricetta intera, con le dosi per le porzioni scelte
+func copia_testo() -> void:
+	DisplayServer.clipboard_set(ParteRicetta.testo_da_copiare(_ricetta, _porzioni))
+	Eventi.avviso.emit("Ricetta copiata: ora la puoi incollare.")
 
 
 ## «Cuciniamola insieme» fermo in fondo (o «Riprendi», se si era a metà) e l'indice che compare in cima

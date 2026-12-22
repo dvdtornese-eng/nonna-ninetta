@@ -92,7 +92,8 @@ func _controlla(dove: String) -> void:
 		if c is Button and c.text != "":
 			var b := c as Button
 			var serve := b.get_theme_font(&"font").get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size(&"font_size")).x  # la riga più lunga
-			if b.autowrap_mode == TextServer.AUTOWRAP_OFF and b.size.x < serve:
+			# i puntini sono voluti (il titolo del brano sul tasto dei suoni: intero sta nel suo nome)
+			if b.autowrap_mode == TextServer.AUTOWRAP_OFF and b.text_overrun_behavior == TextServer.OVERRUN_NO_TRIMMING and b.size.x < serve:
 				tagliati.append(_nome(c))
 		if (c is BaseButton or c is LineEdit or c is Range or c is Maniglia or c is Bordo) and c.mouse_filter != Control.MOUSE_FILTER_IGNORE:
 			if r.size.x < 43.5 or r.size.y < 43.5:
@@ -741,3 +742,117 @@ func test_impostazioni_ha_come_si_gioca_anche_col_dito() -> void:
 	var trovati := _ui.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Come si gioca")
 	assert_eq(trovati.size(), 1, "il tasto c'è anche sul telefono")
 	Preferenze.tocco = tocco
+
+
+# --- il piatto disegnato delle schede senza foto
+
+func _ricette_complete() -> Array:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://prove/dati/ricettario.json")).ricette
+
+
+func test_ogni_ricetta_ha_il_suo_disegno() -> void:
+	var viste := {}
+	for r: Dictionary in _ricette_complete():
+		var cose := DisegnoCose.di(r)
+		var firma := "%s %s" % [DisegnoPiatto.genere(r), cose]
+		# le pittule sono solo farina e acqua: le riconosce il cesto di palline fritte
+		assert_true(not cose.is_empty() or DisegnoPiatto.genere(r) == &"fritto", "%s: senza ingredienti da disegnare" % r.slug)
+		assert_false(viste.has(firma), "%s si disegna come %s: %s" % [r.slug, viste.get(firma, ""), firma])
+		viste[firma] = r.slug
+
+
+func test_il_disegno_viene_dagli_ingredienti_e_dal_nome() -> void:
+	var per_slug := {}
+	for r: Dictionary in _ricette_complete():
+		per_slug[r.slug] = r
+	assert_eq(DisegnoPiatto.genere(per_slug["frisa"]), &"frisa")
+	assert_eq(DisegnoPiatto.genere(per_slug["fave-e-cicorie"]), &"pure")
+	assert_eq(DisegnoCose.di(per_slug["fave-e-cicorie"]).slice(0, 2), [&"fave", &"verdura"] as Array[StringName])
+	assert_false(DisegnoCose.di(per_slug["sagne-ncannulate"]).has(&"olive"), "l'olio d'oliva non è un'oliva")
+	for caso: Array in [["Pignata di piselli secchi con pane fritto", &"zuppa", &"piselli"], ["Frittata di zucchine", &"frittata", &"zucchina"],
+			["Cozze arraganate", &"teglia", &"cozze"], ["Polpo alla pignata", &"zuppa", &"polpo"], ["Alici marinate", &"pesce", &"pesce"],
+			["Orecchiette alle cime di rapa", &"pasta", &"verdura"], ["Peperonata", &"verdura", &"peperone"], ["Marmellata di fichi", &"conserva", &"fico"],
+			["Conserva di peperoncini", &"conserva", &"peperoncino"], ["Zeppole di san Giuseppe", &"dolce", &""], ["Pitta di patate", &"pitta", &"patata"]]:
+		var r := {"titolo": caso[0]}
+		assert_eq(DisegnoPiatto.genere(r), caso[1], caso[0])
+		if caso[2] != &"":
+			assert_true(DisegnoCose.di(r).has(caso[2]), "%s: %s" % [caso[0], DisegnoCose.di(r)])
+	assert_false(DisegnoCose.di({"titolo": "Gnocchi"}).has(&"noce"), "«gnocchi» non sono noci")
+
+
+## Ogni ingrediente conosciuto e ogni forma di piatto si disegnano senza maglie rotte, anche nella misura più piccola
+func test_la_maglia_del_disegno_e_sana() -> void:
+	var titoli: Array[String] = ["Frisa", "Marmellata", "Frittata", "Pasticciotto", "Purceddhruzzi", "Cartellate", "Mustaccioli",
+		"Zeppole", "Cotognata", "Torta", "Pitta", "Puccia", "Pittule", "Fave e cicorie", "Zuppa", "Ciceri e tria", "Orecchiette",
+		"Gnocchi", "Sagne", "Teglia al forno", "Alici", "Cozze", "Polpo", "Seppie", "Gamberi", "Piatto"]
+	for voce: Array in DisegnoCose.PAROLE:
+		titoli.append(str(voce[1][0]))
+	for titolo in titoli:
+		for misura: Vector2 in [Vector2(116, 92), Vector2(356, 235)]:
+			var d := DisegnoPiatto.new()
+			var bordo := PackedVector2Array([Vector2.ZERO, Vector2(misura.x, 0), misura, Vector2(0, misura.y)])
+			d.componi(misura, bordo, {"titolo": titolo, "slug": titolo}, [])
+			assert_eq(d.facce.size() % 3, 0, titolo)
+			assert_eq(d.punti.size(), d.tinte.size(), titolo)
+			var massimo := 0
+			var finiti := true
+			for i in d.facce:
+				massimo = maxi(massimo, i)
+			for p in d.punti:
+				finiti = finiti and p.is_finite()
+			assert_lt(massimo, d.punti.size(), titolo)
+			assert_true(finiti, "%s: punti non finiti" % titolo)
+
+
+func test_l_invito_alla_voce_non_finisce_sotto_il_menu_dei_luoghi() -> void:
+	var prima := Gioco.nonna
+	var finta := NonnaFinta.new()
+	Gioco.nonna = finta
+	await _apri_a(Vector2i(390, 844))
+	var invito := InvitoVoce.new()
+	_ui._scena.add_child(invito)
+	_ui.barra.luoghi.pressed.emit()
+	await wait_process_frames(4)
+	assert_false(invito.visible, "col menu aperto l'invito aspetta")
+	(get_tree().get_first_node_in_group(&"sopra_tutto") as MenuLuoghi).chiudi()
+	await wait_process_frames(2)
+	assert_true(invito.visible, "chiuso il menu si rivede")
+	Gioco.nonna = prima
+	finta.free()
+
+
+func test_la_barra_scrive_il_vento_da_600_e_il_brano_che_suona() -> void:
+	var musica: Dictionary = Suoni.canali.musica.duplicate()
+	for m: Vector2i in [Vector2i(390, 844), Vector2i(600, 900), Vector2i(844, 390), Vector2i(1280, 800)]:
+		await _apri_a(m)
+		_ui.barra.casa.visible = true
+		Suoni.canali.musica.on = true
+		Suoni.musica.corrente = "calabrese"
+		_ui.barra.aggiorna()
+		await wait_process_frames(4)
+		var audio: Button = _ui.barra.audio
+		assert_eq(_ui.barra.ora.text.contains(Ambiente.vento_nome), m.x >= 600, "%s: vento «%s»" % [m, _ui.barra.ora.text])
+		assert_string_contains(audio.accessibility_name, "Tarantella calabrese")
+		if m.x >= 800:
+			assert_string_contains(audio.text, "Tarantella", "%s" % m)
+		assert_lte(_ui.barra.schermo.get_global_rect().end.x, m.x - 7.0, "%s: l'ultimo tasto non esce" % m)
+		_controlla("barra col brano")
+		Suoni.canali.musica.on = false
+		Suoni.musica.corrente = ""
+		_ui.barra.aggiorna()
+		await wait_process_frames(2)
+		assert_false(audio.text.contains("Tarantella"), "spenta la musica il titolo se ne va")
+		_finestra.queue_free()
+		await wait_process_frames(2)
+	Suoni.canali.musica = musica
+
+
+func test_il_testo_della_ricetta_si_copia_tutto() -> void:
+	var r: Dictionary = _ricette_complete().filter(func(x: Dictionary) -> bool: return x.slug == "frisa")[0]
+	var testo := ParteRicetta.testo_da_copiare(r, int(r.porzioni) * 3)
+	assert_string_contains(testo, str(r.titolo))
+	assert_string_contains(testo, "Per %d persone" % (int(r.porzioni) * 3))
+	assert_string_contains(testo, "Pomodorini: 900 g")
+	assert_string_contains(testo, "1. " + str(r.passi[0].testo))
+	assert_string_contains(testo, str(r.fonti[0].titolo))
+	assert_false(testo.contains("<null>"))

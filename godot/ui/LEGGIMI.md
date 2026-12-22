@@ -6,13 +6,13 @@ Tutto parte da `interfaccia.tscn` (la carica `nucleo/principale.gd`). Il tema è
 | File | Che cosa |
 |---|---|
 | `interfaccia.gd` | mette insieme le parti; `apri(vista, slug)`, indirizzo, Indietro, Esc, F, scena libera |
-| `barra.gd`, `menu_luoghi.gd`, `luoghi.gd` | barra in alto e «Dove va la nonna» |
+| `barra.gd`, `menu_luoghi.gd`, `luoghi.gd` | barra in alto (vento da 600; il tasto audio scrive il brano se ci sta, sennò scritta breve al cambio) e «Dove va la nonna» (l’invito alla voce aspetta che il menu si chiuda) |
 | `fumetto.gd` | fumetto a pagine (36 lettere al secondo, sparisce dopo 7 s di silenzio) |
 | `pannello.gd`, `maniglia.gd`, `bordo.gd`, `testata.gd`, `scorri.gd` | foglio a tre altezze / colonna; lista con inerzia |
 | `comandi.gd` | «Come si gioca»: dito, oppure mouse e tastiera, e i tasti in alto. «?» in barra (sul telefono sotto, a sinistra), tasti «?» e F1 |
 | `ingresso.gd`, `sfumatura.gd` | titolo d'ingresso sopra la masseria; il foglio che svanisce in fondo alla lista |
 | `invito_voce.gd` | «Vuoi sentire la voce?» al primo tocco, una volta (`nn-invito`); `?invito=1` lo forza nelle prove |
-| `pezzi/disegno_piatto.gd` | il piatto disegnato per categoria e ingredienti, una maglia sola, con la scritta «DISEGNO» |
+| `pezzi/disegno_piatto.gd`, `disegno_cose.gd`, `disegno_forno.gd`, `disegno_tratti.gd` | il piatto disegnato: forma da categoria e nome, ingredienti veri dentro e accanto; una maglia sola, con la scritta «DISEGNO». Un ingrediente nuovo: una riga in `DisegnoCose.PAROLE` e il suo ramo in `disegna` |
 | `avvisi.gd`, `misure.gd` | scritte brevi (mai su barra e schede: di lato in cima alla scena, sul telefono in fondo); soglie (colonna da 600, girato sotto 500 di altezza) e tacca |
 | `pezzi/` | i mattoni per chi scrive viste (`pezzi.gd`) |
 | `viste/casa, mappa, impostazioni` | le viste di questo reparto |
@@ -68,4 +68,5 @@ mani scoperte, Home e Fine sul bordo, stagione dalla data. `?tacca=sopra,sotto,s
 La camera si gira e si avvicina solo con dito o mouse, non da tastiera (come nel gioco di prima).
 Schermo intero e tacca non provati su Safari vero.
 Nel browser provato in Chromium con grafica software (tocchi finti), non su telefono vero né col lettore di schermo.
+La ricetta si copia col tasto «Copia il testo» (`DisplayServer.clipboard_set`): negli appunti del browser non è provato.
 «Una tua canzone»: provata in Chromium (selettore e scelta), non ascoltata; su Safari/iOS il selettore si apre dopo il tocco e non nel tocco: da verificare.
