@@ -1,7 +1,7 @@
 extends Node
 ## Prova della casa da sola: camere fisse nei luoghi (le CAM del gioco di prima), con la nonna ferma sul posto.
 ## Uso: casa/strumenti/foto.sh 390x844 scatti.json [--densita=1 --qualita=leggera …]
-## Un file di scatti è un elenco: {"foto":"/tmp/a.png","luogo":"tavola","ora":0.42,"tempo":"sereno","taglio":true,
+## Un file di scatti è un elenco: {"foto":"/tmp/a.png","luogo":"tavola","ora":0.42,"tempo":"sereno","stagione":"inverno","taglio":true,
 ##   "da":[x,y,z],"a":[x,y,z],"fov":50,"nonna":"tavola","fuoco":1}  (da/a locali della casa)
 
 var casa: Casa
@@ -45,7 +45,7 @@ func _v(a: Array) -> Vector3:
 func _scatta(s: Dictionary) -> void:
 	var luogo := StringName(s.get("luogo", "tavola"))
 	Ambiente.imposta_ora(s.get("ora", 0.42))
-	Ambiente.imposta(Ambiente.stagione, StringName(s.get("tempo", "sereno")), &"")
+	Ambiente.imposta(StringName(s.get("stagione", Ambiente.stagione)), StringName(s.get("tempo", "sereno")), &"")
 	var t := casa.ancora(StringName(s.get("nonna", luogo)))
 	nonna.global_transform = t
 	nonna.visible = not s.get("senza_nonna", false)

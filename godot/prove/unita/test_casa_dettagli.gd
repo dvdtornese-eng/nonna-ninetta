@@ -99,3 +99,10 @@ func test_con_le_nuvole_entra_meno_luce() -> void:
 	assert_eq(LuciCasa.limpido(&"sereno"), 1.0)
 	assert_lt(LuciCasa.limpido(&"nuvoloso"), 1.0, "il nome del tempo è quello del calendario")
 	assert_lt(LuciCasa.limpido(&"pioggia"), LuciCasa.limpido(&"nuvoloso"))
+
+
+func test_la_vista_dalle_finestre_conosce_le_stagioni_del_calendario() -> void:
+	for mese in range(1, 13):
+		assert_has(Casa.STAGIONI, Calendario.stagione({"month": mese}), "mese %d" % mese)
+	assert_gt(LuciCasa.tinta_stagione(&"inverno").b, LuciCasa.tinta_stagione(&"inverno").r, "d'inverno la luce è fredda")
+	assert_gt(LuciCasa.tinta_stagione(&"estate").r, LuciCasa.tinta_stagione(&"estate").b, "d'estate è dorata")

@@ -16,6 +16,7 @@ const AMBIENTE := preload("res://casa/ambiente_casa.tres")
 ## di quanto la nonna si avvicina al mobile e si sposta di lato rispetto al segno ST_* (come il gioco di prima)
 const VICINO := {&"focolare": 0.44, &"tavola": 0.16, &"sala": 0.84, &"forno": 0.15, &"tagliere": 0.16, &"cantina": 0.15}
 const LATO := {&"tagliere": -0.52}
+const STAGIONI: Array[StringName] = [&"inverno", &"primavera", &"estate", &"autunno"]  ## l'ordine che legge vista.gdshader
 const SEGNO := {&"porta_dentro": "porta", &"tagliere": "tavola"}
 const LUOGHI: Array[StringName] = [&"tavola", &"focolare", &"forno", &"dispensa", &"sala", &"cantina", &"porta_dentro", &"tagliere"]
 
@@ -375,4 +376,5 @@ func _aggiorna_materiali(cam: Camera3D, bersaglio: Vector3, delta: float, k_fuoc
 	_modello.pannelli.set_shader_parameter("sole_dir", Ambiente.sole_dir if Ambiente.alto > 0.0 else Ambiente.luna_dir)
 	_modello.pannelli.set_shader_parameter("coperto", 0.0 if Ambiente.tempo == &"sereno" else (1.0 if Ambiente.tempo == &"pioggia" else 0.6))
 	_modello.pannelli.set_shader_parameter("piove", 1.0 if Ambiente.tempo == &"pioggia" else 0.0)
+	_modello.pannelli.set_shader_parameter("stagione", STAGIONI.find(Ambiente.stagione))
 	_modello.pannelli.set_shader_parameter("quota_terra", global_position.y)

@@ -49,7 +49,20 @@ func viso_su(nonna: Node3D) -> void:
 	if nonna == null:
 		return
 	viso.global_position = nonna.global_position + nonna.global_basis.z.normalized() * 0.7 + Vector3(0.0, 1.75, 0.0)
-	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.55
+	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.75
+
+
+## Il colore del sole secondo la stagione: freddo d'inverno, fresco in primavera, dorato d'estate, ramato d'autunno
+static func tinta_stagione(stagione: StringName) -> Color:
+	match stagione:
+		&"inverno":
+			return Color(0.9, 0.95, 1.06)
+		&"primavera":
+			return Color(0.99, 1.02, 0.97)
+		&"autunno":
+			return Color(1.09, 0.96, 0.84)
+		_:
+			return Color(1.07, 1.01, 0.9)
 
 
 ## Quanta luce del cielo passa: tutta col sereno, meno con le nuvole, ancora meno con la pioggia
@@ -65,7 +78,7 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 	var lk := Ambiente.lampade_k
 	# fuori: azzurro profondo di notte, oro al tramonto, bianco caldo di giorno
 	# di giorno dalle aperture entra il cielo, azzurro: fa contrasto col fuoco e la lampada
-	giorno_col = Color(0.45, 0.56, 0.9).lerp(Color(0.8, 0.88, 1.0), g).lerp(Color(1.0, 0.55, 0.26), cr * 0.75)
+	giorno_col = Color(0.45, 0.56, 0.9).lerp(Color(0.8, 0.88, 1.0) * tinta_stagione(Ambiente.stagione), g).lerp(Color(1.0, 0.55, 0.26), cr * 0.75)
 	giorno_forza = lerpf(0.16, 1.0, g) * coperto + cr * 0.25 * coperto
 	var cucina := visibili.has(StanzeCasa.CUCINA)
 	fuoco.visible = cucina and intensita > 0.01
@@ -84,9 +97,9 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 		l.visible = visibili.has(stanza)
 		l.light_color = giorno_col
 		l.light_energy = lerpf(2.2, 1.1, g) * giorno_forza
-	# la luce diffusa: chiara di giorno, bruna e bassa la sera, blu scuro di notte
-	aria = Color(0.3, 0.25, 0.27).lerp(Color(0.63, 0.58, 0.51), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
+	# la luce diffusa: chiara di giorno, bruna e calda la sera; la notte resta leggibile (mai pareti nere)
+	aria = Color(0.39, 0.31, 0.32).lerp(Color(0.63, 0.58, 0.51), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
 	aria = aria.lerp(Color(0.5, 0.52, 0.56) * g, 1.0 - coperto)
 	ambiente.ambient_light_color = aria
-	ambiente.ambient_light_energy = 0.6
+	ambiente.ambient_light_energy = lerpf(0.78, 0.6, g)
 	ambiente.tonemap_exposure = lerpf(1.12, 1.08, g)
