@@ -68,3 +68,17 @@ func test_orto_dove_raccoglie_la_nonna() -> void:
 		assert_not_null(m, nome)
 	var scatola := (verde.get_node("unite_orto_verdure") as MeshInstance3D).mesh.get_aabb()
 	assert_between(scatola.end.x, -14.0, -12.5, "l'orto arriva accanto al punto di raccolta")
+
+
+func test_fili_veri_solo_vicino_alla_camera() -> void:
+	var erba := verde.get_node("Erba")
+	erba.call("riempi", Vector3(8, 1.6, 16), Vector3(0, -0.3, -1).normalized())
+	for forma in 2:
+		var mm := (erba.get_node("fili%d" % forma) as MultiMeshInstance3D).multimesh
+		assert_between(mm.visible_instance_count, 1, mm.instance_count, "ciuffi di fili vicini")
+		var lontani := 0
+		var b := mm.buffer
+		for i in mm.visible_instance_count:
+			if Vector2(b[i * 16 + 3] - 8.0, b[i * 16 + 11] - 16.0).length() > 12.0 + 6.0:
+				lontani += 1
+		assert_eq(lontani, 0, "fili lontani dalla camera")

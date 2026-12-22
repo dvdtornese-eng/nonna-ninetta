@@ -267,25 +267,38 @@ def fili(c, cols, n, hmin, hmax, largo, sparso, curva=60):
             c.linea([(xs[i], ys[i]), (xs[i + 1], ys[i + 1])], per(col, 0.7 + 0.45 * t[i]), largo * (1 - t[i]) + 2)
 
 
+def ciuffo(c, cols, n, hmin, hmax, largo, sparso):
+    """fili sottili a punta, ognuno con il suo piede (la base non è mai una riga dritta) e la sua piega"""
+    for k in range(n):
+        x0 = 256 + rg.normal(0, sparso); y0 = 510 - abs(rg.normal(0, 22)); h = rg.uniform(hmin, hmax)
+        a = (x0 - 256) / 260 + rg.normal(0, 0.22); b = rg.normal(0, 90)
+        t = np.linspace(0, 1, 12)
+        xs = x0 + math.sin(a) * h * t + b * t * t
+        ys = y0 - math.cos(a) * h * t + abs(b) * 0.5 * t * t
+        col = tono(cols[k % len(cols)], 0.18)
+        for i in range(11):
+            c.linea([(xs[i], ys[i]), (xs[i + 1], ys[i + 1])], per(col, 0.85 + 0.35 * t[i]), largo * (1 - t[i]) + 1.5)
+
+
 def basse():
     big = Image.new("RGBA", (4 * S, 2 * S), (0, 0, 0, 0))
     verdi = [(100, 110, 60), (122, 126, 70), (146, 140, 90), (90, 104, 62)]
     paglia = [(178, 156, 102), (158, 134, 86), (198, 178, 124), (132, 112, 72)]
-    c = Cella(big, 0, 0); fili(c, verdi + paglia[:1], 70, 180, 490, 9, 70, 110); c.chiudi()
-    c = Cella(big, 1, 0); fili(c, verdi, 150, 60, 250, 11, 100, 70); fili(c, paglia, 25, 80, 200, 7, 100); c.chiudi()
+    c = Cella(big, 0, 0); ciuffo(c, verdi, 110, 150, 480, 6, 80); c.chiudi()
+    c = Cella(big, 1, 0); ciuffo(c, verdi, 170, 60, 300, 6, 110); c.chiudi()
     c = Cella(big, 2, 0)
-    fili(c, paglia, 55, 150, 400, 7, 55, 90)
-    for _ in range(16):
-        x = 256 + rg.normal(0, 80); y = rg.uniform(40, 260); s = (x - 256) * 0.2 + rg.normal(0, 20)
-        c.linea([(256 + rg.normal(0, 30), 510), (x - s * 0.4, (y + 510) / 2), (x + s, y)], (170, 148, 98, 255), 4)
+    ciuffo(c, paglia, 80, 120, 390, 5, 80)
+    for _ in range(14):
+        x = 256 + rg.normal(0, 85); y = rg.uniform(40, 240); s = (x - 256) * 0.2 + rg.normal(0, 20)
+        c.linea([(256 + rg.normal(0, 60), rg.uniform(440, 505)), (x - s * 0.4, (y + 470) / 2), (x + s, y)], (170, 148, 98, 255), 4)
         for j in range(6):
-            c.disco(x + s + (j % 2 * 2 - 1) * 6 - j * s * 0.02, y + j * 11, 6, 10, tono((206, 184, 128), 0.12))
+            c.disco(x + s + (j % 2 * 2 - 1) * 5 - j * s * 0.02, y + j * 11, 4, 9, tono((206, 184, 128), 0.12))
     c.chiudi()
     c = Cella(big, 3, 0)  # erbe a foglia larga, basse
     for i in range(46):
         a = rg.normal(0, 0.75); x = 256 + rg.normal(0, 80)
         c.foglia(x, 508 - rg.uniform(0, 60), a, rg.uniform(90, 200), rg.uniform(18, 32), tono((98, 114, 66), 0.2, 0.15), 2, 0.2)
-    fili(c, verdi, 30, 100, 280, 7, 100)
+    ciuffo(c, verdi, 60, 100, 280, 5, 100)
     c.chiudi()
     c = Cella(big, 0, 1)  # pomodoro: foglia composta, seghettata
     c.linea([(256, 505), (262, 300), (250, 60)], (122, 134, 76, 255), 10)

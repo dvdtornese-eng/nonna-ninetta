@@ -53,6 +53,19 @@ func _leggi_modello() -> void:
 			var una: Array[Transform3D] = [(n as Node3D).transform]
 			_maglie[str(n.name)] = [(n as MeshInstance3D).mesh, una]
 	scena.free()
+	_olivi_nuovi()
+
+
+## Tronco e chioma degli olivi vengono da modelli/vegetazione-ulivi.glb (materiali/vegetazione/olivi.py);
+## i posti restano quelli di vegetazione.glb
+func _olivi_nuovi() -> void:
+	var scena: Node3D = (load("res://modelli/vegetazione-ulivi.glb") as PackedScene).instantiate()
+	for n: Node in scena.find_children("*", "MeshInstance3D", true, false):
+		var nome := str(n.name)
+		var mesh := (n as MeshInstance3D).mesh
+		mesh.surface_set_material(0, _materiale("foglie" if nome.ends_with("_foglie") else "ulivo_corteccia"))
+		_maglie[nome][0] = mesh
+	scena.free()
 
 
 func _materiale(nome: String, parametri := {}) -> ShaderMaterial:
@@ -229,4 +242,5 @@ func _stagione() -> void:
 	for m in _materiali + _alberi.materiali():
 		m.set_shader_parameter(&"quiete", quiete)
 	for m in _erbe:
-		m.set_shader_parameter(&"secco", 0.75 if s == "estate" else (0.35 if s == "autunno" else 0.0))
+		m.set_shader_parameter(&"secco", {"estate": 0.95, "autunno": 0.5}.get(s, 0.0))
+		m.set_shader_parameter(&"fresco", {"primavera": 1.0, "inverno": 0.7}.get(s, 0.0))

@@ -3,10 +3,11 @@ shader_type spatial;
 // lontano si rimpiccioliscono fino a sparire (ognuno alla sua distanza), così il prato si dirada senza un bordo netto.
 render_mode cull_disabled, world_vertex_coords, shadows_disabled;
 #include "comune.gdshaderinc"
+#include "erba_comune.gdshaderinc"
 
 uniform sampler2D atlante : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform float secco = 0.0; // estate
 uniform float primavera = 0.0;
+uniform float raggio_fili = 0.0; // entro questa distanza ci sono i fili veri e il cartello non si disegna
 uniform vec2 distanze = vec2(40.0, 90.0);
 uniform float larghezza = 1.15; // rispetto all'altezza
 uniform float piega = 0.14; // m di vento sulla cima
@@ -17,6 +18,8 @@ varying float v_h;
 varying flat float v_caso;
 varying flat float v_cella;
 varying flat float v_prato;
+varying flat vec3 v_suolo;
+varying flat vec3 v_punta;
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
@@ -30,6 +33,14 @@ void vertex() {
 	verso /= max(d, 0.001);
 	float soglia = mix(distanze.x, distanze.y, v_caso);
 	float k = 1.0 - smoothstep(soglia * 0.75, soglia, d);
+	if (raggio_fili > 0.0 && !papavero) {
+		k *= smoothstep(raggio_fili - 2.5, raggio_fili, d);
+	}
+	vec3 suolo;
+	vec3 punta;
+	colori_erba(base.xz, INSTANCE_CUSTOM.w, INSTANCE_CUSTOM.y, suolo, punta);
+	v_suolo = suolo;
+	v_punta = punta;
 	vec3 destra = normalize(vec3(verso.z, 0.0001, -verso.x));
 	vec3 su = normalize(vec3(0.0, 1.0, 0.0) - verso * verso.y * 0.5);
 	v_h = 1.0 - UV.y;
@@ -49,10 +60,14 @@ void fragment() {
 	if (papavero) {
 		vec2 q = UV - vec2(0.5, 0.22);
 		float r = length(q * vec2(1.0, 1.25));
-		float petali = 0.19 + 0.035 * cos(atan(q.y, q.x) * 4.0 + v_caso * 6.0);
+		bool margherita = v_cella > 0.5;
+		float ang = atan(q.y, q.x);
+		float petali = margherita ? 0.14 + 0.055 * abs(cos(ang * 5.0 + v_caso * 6.0)) : 0.21 + 0.035 * cos(ang * 4.0 + v_caso * 6.0);
 		bool fiore = r < petali;
 		bool stelo = abs(UV.x - 0.5 - sin(UV.y * 5.0 + v_caso * 6.0) * 0.02) < 0.012 && UV.y > 0.25;
-		c = fiore ? mix(vec3(0.02, 0.008, 0.008), vec3(0.62, 0.028, 0.012) * (0.75 + 1.1 * r), step(0.05, r)) : vec3(0.06, 0.12, 0.02);
+		vec3 petalo = margherita ? (r < 0.055 ? vec3(0.8, 0.45, 0.02) : vec3(0.82, 0.8, 0.72))
+				: (r < 0.05 ? vec3(0.02, 0.008, 0.008) : vec3(0.68, 0.03, 0.012) * (0.75 + 1.1 * r));
+		c = fiore ? petalo : vec3(0.1, 0.19, 0.03);
 		a = fiore || stelo ? 1.0 : 0.0;
 	} else {
 		vec2 uv = (vec2(v_cella, 0.0) + clamp(UV, vec2(0.004), vec2(0.996))) * vec2(0.25, 0.5);
@@ -60,25 +75,21 @@ void fragment() {
 		vec2 px = uv * vec2(textureSize(atlante, 0));
 		float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
 		a = t.a * (1.0 + lod * 0.3);
-		c = t.rgb;
-		float lu = dot(c, vec3(0.33));
-		vec3 paglia = lu * vec3(1.3, 1.05, 0.6) + vec3(0.02, 0.014, 0.005);
-		float s = v_cella > 1.5 && v_cella < 2.5 ? 0.3 : secco * (0.25 + 0.75 * fract(v_caso * 7.0));
-		c = mix(c, paglia, s);
-		c = mix(c, c * vec3(0.9, 1.08, 0.75), primavera);
-		c *= 0.8 + 0.35 * fract(v_caso * 13.0);
-		// la base si fonde col suolo: prende il colore di terra o di prato e sfrangia a retino
-		vec3 suolo = mix(vec3(0.23, 0.15, 0.075), vec3(0.11, 0.115, 0.04), v_prato);
-		c = mix(suolo, c, smoothstep(0.02, 0.42, v_h));
-		if (ign(FRAGCOORD.xy) > v_h * 8.0 + 0.15) {
+		// della tessitura resta solo il chiaroscuro: il colore è quello del suolo che sale verso la punta
+		float ombra = clamp(0.75 + chiaro_di(t.rgb) * 1.1, 0.85, 1.25);
+		c = mix(v_suolo, v_punta * ombra, smoothstep(0.02, 0.7, v_h));
+		if (ign(FRAGCOORD.xy) > v_h * 6.0 + 0.1) {
 			a = 0.0;
 		}
 	}
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
 	ALPHA = a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
-	ALBEDO = bagna_colore(c);
-	ROUGHNESS = mix(0.95, 0.55, bagnato);
-	SPECULAR = 0.05;
-	BACKLIGHT = ALBEDO * vec3(0.35, 0.36, 0.14) * v_h;
-	EMISSION = ALBEDO * 0.04 * ora_giorno;
+	ALBEDO = notte_bagnato(c, bagnato);
+	ROUGHNESS = mix(0.93, 0.45, bagnato);
+	SPECULAR = mix(0.06, 0.3, bagnato);
+	BACKLIGHT = ALBEDO * vec3(0.5, 0.5, 0.2) * v_h;
+	EMISSION = ALBEDO * 0.07 * ora_giorno;
 }

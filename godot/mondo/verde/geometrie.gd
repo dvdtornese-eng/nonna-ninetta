@@ -45,7 +45,9 @@ static func unisci(pezzi: Array, materiale: Material, morbide := false) -> Array
 				v.append(p)
 				var nn := giro * pn[i]
 				if morbide: # tutta la chioma prende luce come un volume solo: chiara al sole, in ombra dall'altra parte
-					nn = (nn * 0.35 + (p - x * cuore).normalized() + Vector3.UP * 0.25).normalized()
+					nn = nn * 0.35 + (p - x * cuore).normalized() + Vector3.UP * 0.25
+					nn.y = maxf(nn.y, 0.15) # anche sotto la chioma un poco di cielo
+					nn = nn.normalized()
 				n.append(nn)
 				uv.append(puv[i] if i < puv.size() else Vector2.ZERO)
 				uv2.append(Vector2(p.y - x.origin.y, fase))
@@ -167,6 +169,42 @@ static func cartello(materiale: Material) -> ArrayMesh:
 	arr[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
 	arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)])
 	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 2, 1, 0, 3, 2])
+	return _maglia(arr, materiale)
+
+
+## Un ciuffo di `quanti` fili d'erba, alto circa 1: ogni filo un quadrilatero rastremato più la punta (3 triangoli),
+## piegato a modo suo. UV = (altezza lungo il filo, numero a caso del filo). `forma` 0: alti e sottili, 1: bassi e fitti.
+static func fili(materiale: Material, seme: int, quanti: int, forma: int) -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = seme
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for i in quanti:
+		var a := r.randf() * TAU
+		var fuori := Vector3(cos(a), 0, sin(a))
+		var piede := fuori * sqrt(r.randf()) * (0.55 if forma == 0 else 0.8)
+		var alto := r.randf_range(0.55, 1.25) if forma == 0 else r.randf_range(0.35, 0.85)
+		var piega := r.randf_range(0.1, 0.55)
+		var verso := (fuori + Vector3(r.randf_range(-0.7, 0.7), 0, r.randf_range(-0.7, 0.7))).normalized()
+		var lato := Vector3(-verso.z, 0, verso.x) * r.randf_range(0.012, 0.022) * (1.0 if forma == 0 else 1.4)
+		var mezzo := piede + Vector3(0, alto * 0.62, 0) + verso * alto * piega * 0.35
+		var punta := piede + Vector3(0, alto * (1.0 - piega * 0.35), 0) + verso * alto * piega
+		var base := v.size()
+		var caso := r.randf()
+		for q: Array in [[piede - lato, 0.0], [piede + lato, 0.0], [mezzo + lato * 0.65, 0.6], [mezzo - lato * 0.65, 0.6], [punta, 1.0]]:
+			v.append(q[0])
+			n.append(verso)
+			uv.append(Vector2(q[1], caso))
+		for k: int in [0, 2, 1, 0, 3, 2, 3, 4, 2]:
+			idx.append(base + k)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_INDEX] = idx
 	return _maglia(arr, materiale)
 
 
