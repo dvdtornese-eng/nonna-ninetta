@@ -5,6 +5,6 @@
 [resource]
 resource_name = "agave"
 shader = ExtResource("1")
-shader_parameter/tinta = Color(0.4, 0.52, 0.47, 1)
+shader_parameter/tinta = Color(0.3, 0.41, 0.36, 1)
 shader_parameter/ruvido = 0.55
 shader_parameter/punte = 0.5

@@ -64,8 +64,9 @@ static func unisci(pezzi: Array, materiale: Material) -> ArrayMesh:
 	return fuori
 
 
-## Tiene una carta di foglie ogni `passo` e la ingrandisce attorno al suo centro (le carte sono 4 vertici di seguito)
-static func sfoltisci(mesh: Mesh, passo: int, ingrandisci: float) -> ArrayMesh:
+## Tiene una carta di foglie ogni `passo` e la ingrandisce attorno al suo centro (le carte sono 4 vertici di seguito);
+## `stringi` < 1 avvicina le carte al centro della chioma
+static func sfoltisci(mesh: Mesh, passo: int, ingrandisci: float, stringi := 1.0) -> ArrayMesh:
 	var a: Array = mesh.surface_get_arrays(0)
 	var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var scelti := PackedInt32Array()
@@ -81,10 +82,14 @@ static func sfoltisci(mesh: Mesh, passo: int, ingrandisci: float) -> ArrayMesh:
 			idx.append(base + k)
 	var fuori := _estrai(a, scelti)
 	var nv: PackedVector3Array = fuori[Mesh.ARRAY_VERTEX]
+	var cuore := Vector3.ZERO
+	for p in nv:
+		cuore += p / nv.size()
 	for c in range(0, nv.size(), 4):
 		var centro := (nv[c] + nv[c + 1] + nv[c + 2] + nv[c + 3]) * 0.25
+		var nuovo := cuore + (centro - cuore) * stringi
 		for k in 4:
-			nv[c + k] = centro + (nv[c + k] - centro) * ingrandisci
+			nv[c + k] = nuovo + (nv[c + k] - centro) * ingrandisci
 	fuori[Mesh.ARRAY_VERTEX] = nv
 	fuori[Mesh.ARRAY_INDEX] = idx
 	return _maglia(fuori, mesh.surface_get_material(0))

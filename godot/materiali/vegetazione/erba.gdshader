@@ -61,7 +61,7 @@ void fragment() {
 		vec3 paglia = lu * vec3(1.35, 1.05, 0.55) + vec3(0.02, 0.014, 0.004);
 		float s = v_cella > 0.5 ? max(secco, 0.55) : secco * (0.55 + 0.45 * fract(v_caso * 7.0));
 		c = mix(c, paglia, s);
-		c = mix(c, c * vec3(1.15, 1.5, 0.8), primavera * (1.0 - v_cella));
+		c = mix(c, c * vec3(0.88, 1.04, 0.7), primavera * (1.0 - v_cella));
 		c *= mix(vec3(0.42, 0.46, 0.34), vec3(0.78, 0.82, 0.66), v_h) * (0.85 + 0.3 * fract(v_caso * 13.0));
 	}
 	ALPHA = a;

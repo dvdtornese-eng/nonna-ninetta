@@ -110,7 +110,7 @@ func _monta_fissi() -> void:
 	_unita(["vite0_tronco", "vite1_tronco", "vite2_tronco"], _materiale("corteccia"), false)
 	_unita(["melograno_frutti_0", "ficoindia0_frutti", "ficoindia1_frutti"], _materiale("frutti"), false)
 	for nome: String in ["agave", "geranio_vaso"]:
-		var mesh := (_maglie[nome][0] as Mesh).duplicate() as Mesh
+		var mesh := (G.semplifica(_maglie[nome][0], 0.045) if nome == "agave" else (_maglie[nome][0] as Mesh).duplicate()) as Mesh
 		mesh.surface_set_material(0, _materiale("agave" if nome == "agave" else "vaso"))
 		var n := MultiMeshInstance3D.new()
 		n.name = nome
@@ -131,7 +131,7 @@ func _unita(nomi: Array, materiale: ShaderMaterial, ombra: bool) -> void:
 ## i ceppi di vite hanno il doppio dei triangoli che servono per un fusto grosso tre dita
 func _ritocca(nome: String) -> Mesh:
 	if nome == "mandorlo_foglie":
-		return G.sfoltisci(_maglie[nome][0], 1, 1.4)
+		return G.sfoltisci(_maglie[nome][0], 1, 1.4, 0.82)
 	if nome.begins_with("vite") and nome.ends_with("_tronco"):
 		return G.semplifica(_maglie[nome][0], 0.05)
 	return _maglie[nome][0]

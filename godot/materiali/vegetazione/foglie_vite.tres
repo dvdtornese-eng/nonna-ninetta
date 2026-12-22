@@ -12,3 +12,4 @@ shader_parameter/ramo = 0.015
 shader_parameter/foglia = 0.012
 shader_parameter/h0 = 0.3
 shader_parameter/h1 = 0.9
+shader_parameter/vigna = true

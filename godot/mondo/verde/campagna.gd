@@ -81,7 +81,7 @@ static func erba(leggera: bool) -> Array[Transform3D]:
 		var x := punti[i]
 		punti[i] = punti[j]
 		punti[j] = x
-	punti.resize(mini(punti.size(), 1800 if leggera else 5000))
+	punti.resize(mini(punti.size(), 1800 if leggera else 3800))
 	return punti
 
 

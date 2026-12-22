@@ -12,3 +12,4 @@ shader_parameter/ramo = 0.012
 shader_parameter/foglia = 0.006
 shader_parameter/h0 = 0.9
 shader_parameter/h1 = 3.2
+shader_parameter/cielo = 0.09
