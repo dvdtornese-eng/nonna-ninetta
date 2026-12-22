@@ -1,7 +1,7 @@
 extends RefCounted
 ## Gli oggetti dei luoghi (i gruppi «og_<luogo>» del modello): stanno fermi nel mondo alla loro postazione e le clip li
-## muovono insieme alle mani. Qui anche la corda del pozzo (un tubo ritesa fra secchio, carrucola, mani e gancio) e i
-## momenti delle clip da annunciare (`Eventi.gesto`).
+## muovono insieme alle mani. Qui anche la corda del pozzo (un tubo ritesa fra secchio, carrucola, mani e gancio), i
+## momenti delle clip da annunciare (`Eventi.gesto`) e ciò che deve restare dove lei l'ha lasciato.
 
 const Luoghi := preload("res://nonna/luoghi.gd")
 
@@ -38,6 +38,9 @@ var _voce: Dictionary = {}
 var _prima := 0.0
 var _nascosto := &""  ## il luogo i cui oggetti sono tolti di scena
 var _dentro := false
+var _lasciati: Dictionary = {}  ## clip del luogo → {t, pose {Node3D: [posizione, giro, scala]}}
+var _riposo: Dictionary = {}  ## Node3D → [posizione, giro, scala] prima di ogni clip
+var _figli: Dictionary = {}  ## luogo → Array dei suoi Node3D (cercati una volta sola)
 
 
 func prepara(modello: Node3D, scala: float) -> void:
@@ -53,6 +56,9 @@ func prepara(modello: Node3D, scala: float) -> void:
 		var n: Dictionary = Luoghi.nodi()[luogo]
 		g.global_transform = Transform3D(Basis(Vector3.UP, st.faccia).scaled(Vector3.ONE * scala), n.p)
 		gruppi[luogo] = g
+		_figli[luogo] = g.find_children("*", "Node3D", true, false)
+		for o: Node3D in _figli[luogo]:
+			_riposo[o] = [o.position, o.quaternion, o.scale]
 	for n in modello.find_children("og_*", "Node3D", true, false):
 		_nodi[String(n.name)] = n
 	for n: Node3D in _nodi.values():
@@ -88,6 +94,46 @@ func mostra(dentro: bool) -> void:
 func nascondi(luogo: StringName) -> void:
 	_nascosto = luogo
 	mostra(_dentro)
+
+
+## Se se ne va a mani libere, le cose restano dove le ha messe (la cicoria nel cesto): senza, il miscelatore le
+## riporterebbe al posto di partenza sotto gli occhi di chi guarda. Quando torna al lavoro sfumano verso la clip.
+## Va chiamata dopo il miscelatore, a ogni fotogramma.
+func resta(anim: RefCounted) -> void:
+	for k: StringName in gruppi:
+		if not Luoghi.GESTO.has(k):
+			continue
+		var clip: StringName = Luoghi.GESTO[k][0]
+		var w: float = anim.peso(clip)
+		if w >= 1.0:
+			if not _lasciati.has(clip):
+				_lasciati[clip] = {"t": 0.0, "pose": {}}
+			_lasciati[clip].t = anim.voce().t
+			for n: Node3D in _figli[k]:
+				_lasciati[clip].pose[n] = [n.position, n.quaternion, n.scale]
+		elif _lasciati.has(clip):
+			if not _a_mani_libere(k, _lasciati[clip].t):
+				_lasciati.erase(clip)  # le aveva in mano (guarda le mani di chi gioca): tornano al loro posto
+				continue
+			# il miscelatore ha scritto «riposo → clip» pesato w: si aggiunge lo scarto lasciato, pesato 1 − w
+			for n: Node3D in _lasciati[clip].pose:
+				var p: Array = _lasciati[clip].pose[n]
+				var r: Array = _riposo[n]
+				n.position += ((p[0] as Vector3) - (r[0] as Vector3)) * (1.0 - w)
+				n.quaternion = Quaternion.IDENTITY.slerp((p[1] as Quaternion) * (r[1] as Quaternion).inverse(), 1.0 - w) * n.quaternion
+				n.scale += ((p[2] as Vector3) - (r[2] as Vector3)) * (1.0 - w)
+
+
+func _a_mani_libere(luogo: StringName, t: float) -> bool:
+	for x: Array in dato(luogo, "libera", []):
+		if t >= x[0] - 0.1 and t <= x[1] + 0.1:
+			return true
+	return false
+
+
+## Dietro un salto tutto torna com'era
+func scorda() -> void:
+	_lasciati.clear()
 
 
 ## Il portello del forno non copre il fuoco: sta a terra, e va sulla bocca solo mentre lei fa il gesto (quota 0..1).

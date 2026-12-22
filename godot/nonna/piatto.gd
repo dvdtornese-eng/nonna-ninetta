@@ -1,6 +1,7 @@
 extends RefCounted
 ## La fine della ricetta: porta il piatto (le braccia di «Porta» sopra la camminata, il piatto fra le mani), lo posa in
 ## tavola con «Serve» e lo offre; al belvedere, dove un tavolo non c'è, resta voltata verso chi gioca col piatto in mano.
+## Il piatto non compare né sparisce di colpo: cresce mentre le braccia salgono, resta in tavola finché lei è lì.
 ## Dipende da: oggetti (la maglia del piatto), animazioni (lo strato «Porta»).
 
 const Animazioni := preload("res://nonna/animazioni.gd")
@@ -8,8 +9,11 @@ const Oggetti := preload("res://nonna/oggetti.gd")
 
 const POSA_S := 2.45  ## istante di «Serve» in cui le mani lasciano il piatto sul tavolo
 const SOPRA_LE_MANI := 0.018  ## m dal polso al fondo del piatto
+const LONTANA_M := 4.5  ## m: oltre, il piatto lasciato in tavola è fuori vista e si sparecchia
+const VIA_S := 0.3  ## s per farlo rientrare se lei va altrove col piatto in mano
 
 ## &"" niente · &"porta" · &"serve" (la clip) · &"servito" (il piatto è in tavola) · &"offre" (lo tiene, ferma)
+## · &"resta" (servito, e lei sta andando via) · &"via" (lo aveva in mano e va altrove)
 var fase: StringName = &""
 var piatto: MeshInstance3D
 
@@ -80,11 +84,18 @@ func comincia() -> void:
 	_t = 0.0
 	_peso = 0.0
 	piatto.visible = true
-	_vuoto(false)
+	piatto.global_basis = Basis.IDENTITY.scaled(Vector3.ONE * 0.001)
 
 
-func togli() -> void:
+## Lei va altrove. «subito» = dietro un salto, dove nessuno vede: sparisce e basta.
+func togli(subito: bool) -> void:
 	if fase == &"":
+		return
+	if not subito:
+		if fase == &"servito" or fase == &"resta":
+			fase = &"resta"
+		else:
+			fase = &"via"
 		return
 	fase = &""
 	piatto.visible = false
@@ -108,10 +119,13 @@ func _tra_le_mani() -> Transform3D:
 
 ## Lo strato delle braccia: va chiamato dopo il saluto (che riscrive gli strati) e prima di avanzare il miscelatore
 func strato(dt: float) -> void:
-	if fase != &"porta" and fase != &"offre":
+	if fase != &"porta" and fase != &"offre" and fase != &"via":
 		return
 	_t = fposmod(_t + dt, maxf(0.1, _anim.durata(&"Porta")))
-	_peso = move_toward(_peso, 1.0, dt / 0.4)
+	_peso = move_toward(_peso, 0.0 if fase == &"via" else 1.0, dt / (VIA_S if fase == &"via" else 0.4))
+	if fase == &"via" and _peso <= 0.0:
+		togli(true)
+		return
 	_anim.strati.append({"nome": &"Porta", "t": _t, "peso": _peso})
 
 
@@ -120,12 +134,17 @@ func segui(dt: float) -> void:
 	if fase == &"":
 		return
 	var voce := _anim.voce()
-	var posato: bool = fase == &"servito" or (fase == &"serve" and voce.get("nome", &"") == &"Serve" and voce.t >= POSA_S)
+	var posato: bool = fase == &"servito" or fase == &"resta" or (fase == &"serve" and voce.get("nome", &"") == &"Serve" and voce.t >= POSA_S)
 	if not posato:
 		piatto.global_transform = _tra_le_mani()
+		var grande := clampf((_peso - 0.15) / 0.75, 0.0, 1.0)
+		piatto.global_basis = Basis.IDENTITY.scaled(Vector3.ONE * maxf(0.001, grande * grande * (3.0 - 2.0 * grande)))
 		return
+	_vuoto(false)  # il piatto apparecchiato lascia il posto solo quando il suo arriva lì
 	var tavola := _oggetti.nodo("og_piatto")
 	if tavola:
 		var meta := tavola.global_position
 		piatto.global_position = piatto.global_position.lerp(meta, minf(1.0, dt * 14.0)) if dt > 0.0 else meta
 		piatto.global_basis = Basis.IDENTITY
+	if fase == &"resta" and _sk.global_position.distance_to(piatto.global_position) > LONTANA_M:
+		togli(true)

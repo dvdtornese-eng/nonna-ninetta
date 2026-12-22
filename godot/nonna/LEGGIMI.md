@@ -11,6 +11,7 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 | `sguardo.gd` `piedi.gd` `oggetti.gd` | collo e testa, piedi a terra, oggetti `og_*` e corda del pozzo |
 | `respiro.gd` | petto e spalle che si muovono piano (fermo col movimento ridotto) |
 | `piatto.gd` | fine ricetta: porta il piatto, lo posa in sala (o lo porge al belvedere) |
+| `mani.gd` | le braccia che accompagnano le parole (`Dice1-3`, una per pagina) quando non ha niente in mano |
 | `parlato.gd` `giro.gd` | stati e fumetto a pagine, giro quotidiano |
 | `../camera/camera.gd` `ostacoli.gd` | inseguimento, dito e mouse, muri e muretti |
 
@@ -30,10 +31,19 @@ Non emessi: `legna`, `semina` (nessuna clip ha quel momento).
 - La voce non la avvia lei: il reparto del suono ascolti `Eventi.discorso` e fornisca `Suoni.bocca()`.
 
 ## Gesti solo di Godot
-`Dispensa`, `Uliveto`, `Porta` (solo braccia), `Serve`: stanno in `app-sorgenti/nonna-ninetta-3d/animazioni/scene_nuove.py`.
-Dopo ogni riconversione della nonna si lancia `/home/claude/venv-bpy/v/bin/python aggiungi_godot.py` (servono bpy, numpy, scipy):
-lavora su una copia, il GLB del gioco three.js non cambia. In qualità piena le immagini vengono da `nonna-ninetta-hd` (2048).
+`Dispensa`, `Uliveto`, `Porta` (solo braccia), `Serve` in `app-sorgenti/nonna-ninetta-3d/animazioni/scene_nuove.py`; `Dice1-3`,
+`Ride`, `Spavento`, `Vieni` (e le versioni di tutto il corpo con la `T`) in `scene_parole.py`. Dopo ogni riconversione della
+nonna si lancia `python aggiungi_godot.py` (bastano numpy e scipy, non serve Blender; per node i pacchetti `@gltf-transform`,
+`meshoptimizer` e `sharp` in `GLTF_LIB`): lavora su una copia, il GLB del gioco three.js non cambia. Il risultato è identico
+byte per byte se le scene non cambiano: dopo un'unione con conflitto sul GLB basta rilanciarlo. In qualità piena le immagini vengono da `nonna-ninetta-hd` (2048).
 Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo ripercorre all'indietro (`gesti.gd`).
+
+## Mani, reazioni, cose lasciate
+- Al tocco: a turno mano alzata, risata, «vieni», spavento (la frase di `dialoghi.tocco` può chiedere il suo); con le mani
+  occupate resta il `Cenno`.
+- Gli `og_*` restano dove li ha lasciati se se ne va a mani libere (`oggetti.resta`); dietro un salto tornano al loro posto.
+- Il piatto cresce mentre alza le braccia, resta in tavola finché lei è vicina (4,5 m) e si sparecchia fuori vista.
+- Le prese si misurano in `prove/unita/test_nonna_mani.gd`: al più 4,2 cm dal centro di un'articolazione alla superficie.
 
 ## Camera e luoghi (terzo giro)
 - La testa ha un posto fisso nella parte libera (`TESTA_IN_FOGLIO`, `TESTA_IN_SCENA` in `camera.gd`); col foglio a metà il campo si allarga a 66°.

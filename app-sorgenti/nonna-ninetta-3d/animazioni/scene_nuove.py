@@ -1,8 +1,9 @@
-"""I gesti aggiunti per la versione Godot: Dispensa (~12 s), Uliveto (~14 s), Serve (~6 s) e Porta (lo strato delle
-braccia che portano il piatto camminando). Entrano nella copia del modello che va a Godot (aggiungi_godot.py): il GLB
-del gioco three.js non cambia."""
+"""I gesti aggiunti per la versione Godot: Dispensa (~12 s), Uliveto (~14 s), Serve (~6 s), Porta (lo strato delle
+braccia che portano il piatto camminando) e, in scene_parole.py, le mani che accompagnano le parole e le reazioni al
+tocco. Entrano nella copia del modello che va a Godot (aggiungi_godot.py): il GLB del gioco three.js non cambia."""
 from scena import *
 from prese import presa_di_lato
+from scene_parole import PARLANDO, REAZIONI
 
 # ------------------------------------------------------------------ dispensa
 VICINO_DISPENSA = 0.2                                      # la postazione si accosta alla credenza (luoghi.gd VICINO)
@@ -187,4 +188,4 @@ class Serve(Scena):
         self.guarda_peso = Traccia(1.0)
         self.testa.k(0, (0, 0, 0)).k(3.7, (0, 0, 0)).k(4.05, (0, 9 * G, 0)).k(4.4, (0, -1 * G, 0)).k(4.8, (0, 5 * G, 0)).k(5.2, (0, 0, 0)).k(6, (0, 0, 0))
 
-SCENE = [Dispensa, Uliveto, Porta, Serve]
+SCENE = [Dispensa, Uliveto, Porta, Serve] + PARLANDO + REAZIONI

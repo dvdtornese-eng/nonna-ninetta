@@ -19,6 +19,7 @@ const Gesti := preload("res://nonna/gesti.gd")
 const Giro := preload("res://nonna/giro.gd")
 const Piatto := preload("res://nonna/piatto.gd")
 const Viso := preload("res://nonna/viso.gd")
+const Mani := preload("res://nonna/mani.gd")
 const MODELLO := "res://modelli/nonna-ninetta.glb"
 const MODELLO_HD := "res://modelli/nonna-ninetta-hd.glb"  ## solo le immagini grandi, per la qualità piena
 
@@ -59,6 +60,7 @@ var gesti := Gesti.new()
 var viso := Viso.new()
 var _giro := Giro.new()
 var _piatto := Piatto.new()
+var mani := Mani.new()
 var _velo: CanvasLayer
 var _modello: Node3D
 var _scheletro: Skeleton3D
@@ -103,6 +105,7 @@ func _ready() -> void:
 	_parlato.stato_cambiato.connect(_su_stato)
 	_parlato.pagina_completata.connect(func() -> void: pagina_completata.emit())
 	_piedi.appoggio.connect(_su_appoggio)
+	Eventi.battuta.connect(_su_battuta)
 	Eventi.dentro_fuori.connect(_oggetti.mostra)
 	Eventi.mondo_pronto.connect(func() -> void: _pronta = true)
 	Eventi.passo_ricetta.connect(_su_passo_ricetta)
@@ -173,8 +176,8 @@ func servi(dove: StringName = &"sala") -> void:
 	gesti.al_posto = &""
 
 
-func _posa_piatto() -> void:
-	_piatto.togli()
+func _posa_piatto(subito: bool = false) -> void:
+	_piatto.togli(subito)
 	gesti.al_posto = &""
 
 
@@ -200,7 +203,9 @@ func salta(dove: StringName, che_cosa: StringName = &"") -> void:
 	if not Luoghi.stazioni().has(dove):
 		return
 	gesti.osserva = false
-	_posa_piatto()
+	_posa_piatto(true)
+	_oggetti.scorda()
+	mani.scorda()
 	_saluto.in_corso = {}
 	_anim.strati.clear()
 	_forzata = {}
@@ -303,12 +308,13 @@ func tocco() -> void:
 			di(_caso(frasi), {"stato": &"Interazione"})
 			return
 	_tocco_t = tempo
-	saluta()
-	di(_caso(dialoghi.tocco), {"stato": &"Interazione"})
+	var frase := _caso(dialoghi.tocco)
+	saluta(frase)
+	di(frase, {"stato": &"Interazione"})
 
 
-## Saluta con la mano o col capo; rende il nome del saluto scelto
-func saluta() -> StringName:
+## Saluta (mano, risata, «vieni»… o col capo); rende il nome scelto. La frase, se c'è, suggerisce il gesto
+func saluta(frase: String = "") -> StringName:
 	_guarda_t = maxf(_guarda_t, 4.0)
 	if _saluto.attivo() or not _forzata.is_empty() or _cammino.porta_attiva:
 		return &""
@@ -316,12 +322,18 @@ func saluta() -> StringName:
 	var nel_gesto: bool = not _cammino.in_moto and g != &"" and _anim.corrente() == g
 	var occhio := _occhio()
 	var nome: StringName
-	if nel_gesto:
-		nome = &"SalutoT" if gesti.in_intervallo("libera", _anim.voce().t, 0.0, 0.0) else &"Cenno"
+	if nel_gesto and not gesti.in_intervallo("libera", _anim.voce().t, 0.0, 0.0):
+		nome = &"Cenno"
 	else:
-		nome = &"SalutoS" if to_local(occhio).x > 0.0 else &"SalutoD"
+		var r := _saluto.reazione(frase)
+		if r != &"" and _anim.clip.has(r):
+			nome = StringName(String(r) + "T") if nel_gesto else r
+		elif nel_gesto:
+			nome = &"SalutoT"
+		else:
+			nome = &"SalutoS" if to_local(occhio).x > 0.0 else &"SalutoD"
 	_saluto.comincia(_anim, _cammino.piano, nome, _anim.voce() if nel_gesto else {})
-	if nome == &"SalutoT":
+	if _saluto.in_corso.tutto:
 		var verso := atan2(occhio.x - _cammino.pos.x, occhio.z - _cammino.pos.z)
 		_guarda_t = _saluto.prepara_volta(_anim, _cammino.piano, rotation.y, verso, _cammino.faccia)
 	elif nome == &"Cenno":
@@ -381,6 +393,8 @@ func giro(si: bool) -> void:
 func forza_clip(nome: StringName, istante: float = 0.0) -> void:
 	_forzata = {} if nome == &"" else {"nome": nome, "t": istante}
 	_saluto.in_corso = {}
+	_oggetti.scorda()
+	mani.scorda()
 	if nome == &"":
 		_anim.pila.clear()
 	else:
@@ -504,6 +518,9 @@ func passo_mondo(dt: float) -> void:
 	_cammino.avanza(dt)
 	_servire()
 	_piatto.strato(dt)
+	# le parole vanno con le mani quando non ha niente da fare con loro: non lavora, non saluta, non porta il piatto
+	var lavora := gesti.qui() != &"" and _anim.corrente() == gesti.qui()
+	mani.strato(dt, _anim, sta_parlando() and not lavora and not _saluto.attivo() and _piatto.fase in [&"", &"servito", &"resta"])
 	_giro.avanza(dt)
 	# passi più corti quando va piano (curve, casa, partenza): un piede a terra gira meno intorno a lei
 	var meta_passo := lerpf(0.62, 1.0, clampf((_cammino.v - 0.45) / 0.85, 0.0, 1.0)) if _cammino.in_moto and _cammino.v > 0.0 else 1.0
@@ -520,6 +537,7 @@ func _posa(dt: float) -> void:
 	if not _cammino.in_moto and _saluto.attivo() and not _saluto.in_corso.giri.is_empty():
 		rotation.y = _saluto.direzione()
 	_anim.applica()
+	_oggetti.resta(_anim)
 	_oggetti.riponi(_anim.peso(&"Forno"))
 	if _forzata.is_empty():
 		if not Preferenze.calmo():
@@ -584,6 +602,10 @@ func _guarda(dt: float) -> void:
 
 
 # --- che cosa succede intorno
+
+func _su_battuta(_testo: String, _indice: int, _totale: int) -> void:
+	mani.pagina()
+
 
 func _su_stato(da: StringName, a: StringName) -> void:
 	if a == &"Cucina":
