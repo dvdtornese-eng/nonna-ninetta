@@ -18,5 +18,8 @@ void fragment() {
 	float venature = 0.65 + 0.7 * n(vec2(mondo.x * 6.0 + mondo.y * 2.0, tempo_mondo * 0.08));
 	// vicino alla camera sparisce (niente «lastra» che taglia lo schermo)
 	float vicino = smoothstep(0.4, 1.6, -VERTEX.z);
-	ALBEDO = colore * forza * bordo * lungo * venature * vicino;
+	// le facce viste di taglio non devono diventare righe
+	vec3 n = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	float taglio = smoothstep(0.08, 0.45, abs(dot(n, VIEW)));
+	ALBEDO = colore * forza * bordo * lungo * venature * vicino * taglio;
 }

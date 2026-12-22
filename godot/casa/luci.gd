@@ -66,7 +66,7 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 		l.light_color = giorno_col.lerp(Color(1.0, 0.7, 0.45), 0.35 * (1.0 - g))
 		l.light_energy = lerpf(0.7, 0.65, g) * giorno_forza
 	# la luce diffusa: chiara di giorno, bruna e bassa la sera, blu scuro di notte
-	aria = Color(0.23, 0.19, 0.22).lerp(Color(0.68, 0.57, 0.43), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
+	aria = Color(0.3, 0.25, 0.27).lerp(Color(0.68, 0.57, 0.43), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
 	aria = aria.lerp(Color(0.5, 0.52, 0.56) * g, 1.0 - coperto)
 	ambiente.ambient_light_color = aria
 	ambiente.ambient_light_energy = 0.6
