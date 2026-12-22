@@ -120,6 +120,12 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 			p["emis_tex"] = v.albedo_texture
 			p["emis_col"] = Color(1.0, 0.8, 0.6)
 			p["emis_k"] = 0.1
+	if nome.begins_with("wicker_basket"):
+		# il vimini del modello è quasi nero: il cesto accanto al camino sembrava una catasta bruciata
+		p["albedo_col"] = v.albedo_color * Color(1.5, 1.4, 1.25)
+		p["emis_tex"] = v.albedo_texture
+		p["emis_col"] = Color(1.0, 0.8, 0.58)
+		p["emis_k"] = 0.18
 	if nome.begins_with("forno_"):
 		p["albedo_tex"] = load(DETTAGLIO)
 		p["solo_grana"] = true
@@ -170,9 +176,11 @@ func _dividi_guscio() -> void:
 	var ind: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var gruppi: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	var t := casa.transform
+	var rovinati := PuliziaCasa.da_togliere(v, ind, t)  # gli oggetti minuti che rifà dettagli.gd
 	for i in range(0, ind.size(), 3):
 		var c := t * ((v[ind[i]] + v[ind[i + 1]] + v[ind[i + 2]]) / 3.0)
-		if VECCHIO_FORNO.has_point(c):
+		@warning_ignore("integer_division")
+		if VECCHIO_FORNO.has_point(c) or rovinati.has(i / 3):
 			continue
 		var k := StanzeCasa.ORDINE.find(StanzeCasa.di(c))
 		gruppi[k].append(ind[i])

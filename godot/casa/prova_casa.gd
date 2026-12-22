@@ -1,7 +1,7 @@
 extends Node
 ## Prova della casa da sola: camere fisse nei luoghi (le CAM del gioco di prima), con la nonna ferma sul posto.
 ## Uso: casa/strumenti/foto.sh 390x844 scatti.json [--densita=1 --qualita=leggera …]
-## Un file di scatti è un elenco: {"foto":"/tmp/a.png","luogo":"tavola","ora":0.42,"tempo":"sereno","taglio":true,
+## Un file di scatti è un elenco: {"foto":"/tmp/a.png","luogo":"tavola","ora":0.42,"tempo":"sereno","stagione":"inverno","taglio":true,
 ##   "da":[x,y,z],"a":[x,y,z],"fov":50,"nonna":"tavola","fuoco":1}  (da/a locali della casa)
 
 var casa: Casa
@@ -45,22 +45,23 @@ func _v(a: Array) -> Vector3:
 func _scatta(s: Dictionary) -> void:
 	var luogo := StringName(s.get("luogo", "tavola"))
 	Ambiente.imposta_ora(s.get("ora", 0.42))
-	Ambiente.imposta(Ambiente.stagione, StringName(s.get("tempo", "sereno")), &"")
+	Ambiente.imposta(StringName(s.get("stagione", Ambiente.stagione)), StringName(s.get("tempo", "sereno")), &"")
 	var t := casa.ancora(StringName(s.get("nonna", luogo)))
 	nonna.global_transform = t
+	nonna.visible = not s.get("senza_nonna", false)
 	casa.taglio = s.get("taglio", true)
 	casa.fuoco(&"focolare", s.get("fuoco", 1.0))
 	var da := _v(s.da) if s.has("da") else casa.camera_di(luogo)
 	var verso := _v(s.a) if s.has("a") else t.origin + Vector3(0, 1.05, 0)
 	var misura := get_viewport().get_visible_rect().size
 	camera.fov = s.get("fov", 56.0 if misura.x < misura.y else 44.0)
-	camera.look_at_from_position(da, verso)
+	camera.fissa(true, da, verso, camera.fov)  # ferma: sennò insegue la nonna e la foto esce da lontano (nera)
 	for g: String in ["SPIANATOIA", "TAGLIERE", "panini", "ciotola", "tagliere", "pentola"]:
 		casa.nascondi(StringName(g), false)
 	if s.has("nascondi"):
 		casa.nascondi(StringName(s.nascondi), true)
 	if s.has("mani"):
-		camera.global_transform = casa.camera_mani(StringName(s.mani))
+		camera.global_transform = casa.camera_mani(StringName(s.mani))  # con la camera ferma non viene ripresa
 		camera.fov = s.get("fov", 48.0)
 	for i in int(s.get("fotogrammi", 5)):
 		await get_tree().process_frame
