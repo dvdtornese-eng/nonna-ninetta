@@ -552,7 +552,6 @@ func test_la_conversazione_si_chiude_cambiando_pagina() -> void:
 	await wait_process_frames(4)
 	assert_true(_ui.pannello.chat._riquadro.visible)
 	_ui.apri(&"impostazioni")
-	Eventi.vista_cambiata.emit(&"impostazioni", "")
 	await wait_process_frames(3)
 	assert_false(_ui.pannello.chat._riquadro.visible)
 
