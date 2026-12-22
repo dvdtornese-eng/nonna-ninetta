@@ -6,14 +6,19 @@ extends Node
 ##   {"camera":[[x,y,z],[mx,my,mz],fov]} {"camera":null} {"ambiente":["inverno","pioggia","natale"]}
 ##   {"vista":["ricetta","fave-e-cicorie"]} {"tocca":[x,y]} {"trascina":[[x,y],[x,y],durata]} {"scrivi":"testo"} {"tasto":"Escape"}
 ##   {"chiama":["Gioco.nonna","saluta",[]]} {"foto":"/tmp/a.png"} {"misure":"nome"} {"attendi":"mondo_pronto"} {"esci":0}
+##   {"apri":"casa"} aspetta un pacco, {"mostra":"res://modelli/pozzo.glb"} aggiunge un modello alla scena (controllo dei pacchi)
+##   {"campo":[x,y,l,a]} mette un campo di testo di prova (tastiera del telefono), {"leggi_campo":true} ne stampa il testo
 ## Le coordinate dello schermo sono in punti dell'interfaccia (come i px del CSS).
 
 var _pronto := false
+var _campo: LineEdit
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Eventi.mondo_pronto.connect(func() -> void: _pronto = true)
+	Eventi.mondo_pronto.connect(func() -> void:
+		_pronto = true
+		print("PROVA mondo"))
 	var testo: String
 	if OS.has_feature("web"):
 		var w := JavaScriptBridge.get_interface("window")
@@ -83,12 +88,46 @@ func _fai(p: Dictionary) -> void:
 			await RenderingServer.frame_post_draw
 			var img := get_viewport().get_texture().get_image()
 			if OS.has_feature("web"):
+				# la foto la scatta la pagina (strumenti/prova-web.mjs): si aspetta che l'abbia presa
 				print("PROVA foto ", v)
+				var w := JavaScriptBridge.get_interface("window")
+				while str(w.provaFotoFatta) != str(v):
+					await get_tree().process_frame
 			else:
 				img.save_png(v)
 				print("PROVA foto ", v, " ", img.get_size())
 		"misure":
 			print("PROVA misure ", v, " ", JSON.stringify({"chiamate": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "triangoli": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), "immagini_mb": snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1), "video_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1), "fps": Engine.get_frames_per_second(), "nodi": Performance.get_monitor(Performance.OBJECT_NODE_COUNT)}))
+		"apri": print("PROVA pacco ", v, " ", await Pacchi.apri(StringName(v)))
+		"mostra":
+			# «%q» diventa «-leggera» con la qualità leggera, se quel modello esiste
+			var percorso := str(v).replace("%q", "-leggera" if Preferenze.leggera() else "")
+			var scena := load(percorso) as PackedScene
+			if scena == null:
+				push_error("PROVA: non si carica " + percorso)
+			else:
+				if get_tree().root.find_children("*", "DirectionalLight3D", true, false).is_empty():
+					var sole := DirectionalLight3D.new()
+					sole.rotation_degrees = Vector3(-42, 35, 0)
+					get_tree().current_scene.add_child(sole)
+					var aria := WorldEnvironment.new()
+					aria.environment = Environment.new()
+					aria.environment.background_mode = Environment.BG_COLOR
+					aria.environment.background_color = Color(0.55, 0.7, 0.85)
+					aria.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+					aria.environment.ambient_light_color = Color(0.55, 0.6, 0.7)
+					get_tree().current_scene.add_child(aria)
+				get_tree().current_scene.add_child(scena.instantiate())
+				print("PROVA mostrato ", percorso)
+		"campo":
+			var strato := CanvasLayer.new()
+			strato.layer = 100
+			_campo = LineEdit.new()
+			_campo.position = Vector2(v[0], v[1])
+			_campo.size = Vector2(v[2], v[3])
+			strato.add_child(_campo)
+			add_child(strato)
+		"leggi_campo": print("PROVA campo ", JSON.stringify(_campo.text))
 		"esci": get_tree().quit(int(v))
 		_: push_error("PROVA: passo sconosciuto " + chiave)
 
