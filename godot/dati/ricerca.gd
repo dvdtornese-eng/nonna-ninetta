@@ -46,9 +46,23 @@ static func paglia(r: Dictionary) -> String:
 	return r["_paglia"]
 
 
+## Chi ha le parole cercate nel nome viene prima; se non si trova niente si riprova senza l'ultima vocale
+## («cece» trova i ceci, «melanzana» le melanzane)
 static func filtra(ricette: Array, f: Dictionary) -> Array:
 	var cercate := parole(str(f.get("q", "")))
-	return ricette.filter(func(r: Dictionary) -> bool: return _passa(r, f, cercate))
+	var trovate := ricette.filter(func(r: Dictionary) -> bool: return _passa(r, f, cercate))
+	if cercate.is_empty():
+		return trovate
+	if trovate.is_empty():
+		var radici := PackedStringArray()
+		for p in cercate:
+			radici.append(p.left(p.length() - 1) if p.length() > 3 and "aeio".contains(p.right(1)) else p)
+		cercate = radici
+		trovate = ricette.filter(func(r: Dictionary) -> bool: return _passa(r, f, cercate))
+	var nel_nome := func(r: Dictionary) -> bool:
+		var nome := piano(str(r.get("titolo", "")))
+		return Array(cercate).all(func(p: String) -> bool: return nome.contains(p))
+	return trovate.filter(nel_nome) + trovate.filter(func(r: Dictionary) -> bool: return not nel_nome.call(r))
 
 
 ## Quanti filtri (oltre a ricerca e categoria) sono accesi: si scrive sul tasto «Filtri · 2»
@@ -79,6 +93,9 @@ static func _passa(r: Dictionary, f: Dictionary, cercate: PackedStringArray) -> 
 	var t := str(f.get("tempo", ""))
 	if t != "":
 		var m := Formati.minuti(r) + Formati.attesa(r)
+		# senza il tempo di lavoro non si promette «in 30 minuti»: resta solo «più di un'ora», se lo dice già l'attesa
+		if Formati.minuti(r) <= 0 and (t != "lungo" or m <= 60):
+			return false
 		if (t == "30" and m > 30) or (t == "60" and m > 60) or (t == "lungo" and m <= 60):
 			return false
 	return true

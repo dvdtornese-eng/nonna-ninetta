@@ -26,10 +26,11 @@ func _disegna() -> void:
 	if not piatto:
 		# senza fotografia si vede il piatto disegnato con i colori della ricetta
 		piatto = ParteRicetta._immagine("", r, str(r.titolo))
-	add_child(piatto)
+	# prima il saluto: col foglio a metà si deve leggere senza scorrere
 	var saluto := Pezzi.titolo("%s è in tavola!" % r.titolo)
 	saluto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(saluto)
+	add_child(piatto)
 	add_child(Pezzi.fregio())
 	var box := Pezzi.riquadro(&"Festa")
 	var parole := Pezzi.testo(frase, &"Mano")
@@ -52,17 +53,16 @@ func _disegna() -> void:
 	riga.alignment = FlowContainer.ALIGNMENT_CENTER
 	add_child(riga)
 	if appena:
-		_registra(frase)
+		_registra()
 
 
-func _registra(frase: String) -> void:
+func _registra() -> void:
 	var porzioni := int(Ricettario.da_registrare.porzioni)
 	Ricettario.da_registrare = {}
+	Ricettario.timer.togli(_slug)
 	CucinaSalvata.togli(_slug)
 	Ricettario.registra_preparata(_slug, porzioni)
-	Eventi.ricetta_finita.emit(_slug)
-	Suoni.effetto(&"festa")
-	ViaRicette.nonna_dice(frase, {"stato": &"Spiegazione", "perche": "ricetta finita"})
+	Eventi.ricetta_finita.emit(_slug)  # la festa si sente e la frase la dice la nonna: ascoltano loro
 	Ponte.annuncia("%s è in tavola!" % Ricettario.ricetta(_slug).titolo)
 
 

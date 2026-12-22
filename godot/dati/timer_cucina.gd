@@ -20,6 +20,19 @@ func resta() -> float:
 	return maxf(0.0, _fine - float(orologio.call())) if stato == &"corre" else _resta
 
 
+## Ciò che serve a ritrovarlo dopo una ricarica: la fine in secondi dall'epoca, non il conto alla rovescia
+func salva() -> Dictionary:
+	return {"stato": String(stato), "tot": totale, "resta": _resta, "fine": _fine}
+
+
+static func da_salvato(d: Dictionary) -> TimerCucina:
+	var t := TimerCucina.new(float(d.get("tot", 0)))
+	t.stato = StringName(str(d.get("stato", "ferma")))
+	t._resta = float(d.get("resta", t.totale))
+	t._fine = float(d.get("fine", 0))
+	return t
+
+
 ## Il tasto grande: Avvia, Pausa, Riprendi o Rifai secondo lo stato
 func tocco() -> void:
 	match stato:

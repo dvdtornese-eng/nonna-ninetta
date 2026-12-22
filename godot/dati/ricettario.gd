@@ -33,6 +33,7 @@ var ia_attiva := false
 var storia_chat: Array = []  ## [{role, content}], solo le risposte dell'IA (contesto per chiedi.php)
 
 var http: RicettarioRete
+var timer: TimerInCorso  ## i timer dei passi avviati
 var _csrf := ""
 var _chi := ""  ## impronta dell'account (mai il nome) per la coda delle scritture
 var _svuotando := false
@@ -43,6 +44,8 @@ var _per_slug := {}
 func _init() -> void:
 	http = RicettarioRete.new()
 	add_child(http)
+	timer = TimerInCorso.new()
+	add_child(timer)
 
 
 func _ready() -> void:
@@ -72,6 +75,7 @@ func carica() -> void:
 	# scrivendo su un quaderno ancora vuoto cancellerebbero preferite e preparate
 	if not account:
 		_mio_locale()
+	timer.riprendi(ricette)
 	caricato.emit()
 	await _carica_mio()
 	await _inizia_ia()
