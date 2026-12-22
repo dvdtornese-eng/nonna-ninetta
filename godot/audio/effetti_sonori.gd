@@ -25,7 +25,7 @@ const CICLO_SU_S := 0.12  ## un suono continuo entra in questo tempo…
 const CICLO_GIU_S := 0.3  ## …e sfuma in questo
 ## gesto che apre un ciclo → [ciclo, intensità, dopo quanti secondi si chiude da sé se «versa_fine» non arriva (clip interrotta)]
 const VERSATE := {
-	&"versa_vino": [&"versa", 0.7, 8.0],
+	&"versa_vino": [&"versa", 0.7, 4.5],  # in cantina si versa in 3,25 s
 	&"versa_acqua": [&"secchiata", 0.85, 3.5],  # al pozzo il secchio si svuota in 2,4 s
 }
 
@@ -55,6 +55,10 @@ func _ready() -> void:
 		_nello_spazio.append(q)
 	Eventi.gesto.connect(gesto)
 	Eventi.passo_nonna.connect(passo)
+	# mandata via a metà la clip torna indietro senza «versa_fine»: quando parte, ciò che versava si chiude
+	Eventi.nonna_partita.connect(func(_luogo: StringName) -> void:
+		for v: Array in VERSATE.values():
+			continuo(v[0], 0.0))
 	Eventi.timer_finito.connect(func(_s: String) -> void: suona(&"timer"))
 	Eventi.ricetta_finita.connect(func(_s: String) -> void: suona(&"festa"))
 	# il passaggio è dietro il velo nero: la porta si sente soltanto, per questo senza posto nel mondo

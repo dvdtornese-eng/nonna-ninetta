@@ -56,6 +56,7 @@ class Getto:
 	var verso := Vector3.ZERO
 	var sparso := 0.0
 	var terra := 0.0
+	var finche := Callable()  ## se c'è e dice falso non nasce niente (la clip è tornata indietro)
 
 
 func _enter_tree() -> void:
@@ -164,6 +165,8 @@ func _process(delta: float) -> void:
 		if g.resta <= 0.0:
 			continue
 		g.resta -= dt
+		if g.finche.is_valid() and not g.finche.call():
+			continue
 		g.acc += dt * g.ritmo * _q
 		while g.acc >= 1.0:
 			g.acc -= 1.0
@@ -187,7 +190,7 @@ func _focolare(dt: float) -> void:
 			particelle.nasci(Famiglie.di(&"scintilla"), p + Vector3(randf_range(-0.1, 0.1), 0.02, randf_range(-0.06, 0.06)), Vector3(randf_range(-0.25, 0.25), randf_range(0.45, 1.15), randf_range(-0.1, 0.25)))
 
 
-func _getto(tipo: StringName, da: Vector3, verso: Vector3, sparso: float, ritmo: float, durata: float, terra: float) -> void:
+func _getto(tipo: StringName, da: Vector3, verso: Vector3, sparso: float, ritmo: float, durata: float, terra: float, finche := Callable()) -> void:
 	var scelto := _getti[0]
 	for g in _getti:
 		if g.resta < scelto.resta:
@@ -200,6 +203,7 @@ func _getto(tipo: StringName, da: Vector3, verso: Vector3, sparso: float, ritmo:
 	scelto.resta = durata
 	scelto.acc = 0.0
 	scelto.terra = terra
+	scelto.finche = finche
 
 
 ## Ferma i getti di un tipo; vero se ce n'era uno acceso
