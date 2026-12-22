@@ -1,8 +1,8 @@
 [gd_resource type="ShaderMaterial" load_steps=7 format=3]
 
 [ext_resource type="Shader" path="res://materiali/muri/pietra_secca.gdshader" id="s"]
-[ext_resource type="CompressedTexture2D" path="res://modelli/tex/muro-5bdcd6ab.ktx2" id="t0"]
-[ext_resource type="Texture2D" path="res://modelli/tex/muro-n-625ccc0f.webp" id="t1"]
+[ext_resource type="Texture2D" path="res://materiali/muri/pietre.webp" id="t0"]
+[ext_resource type="Texture2D" path="res://materiali/muri/pietre-n.webp" id="t1"]
 [ext_resource type="Texture2D" path="res://materiali/terreno/mappa.png" id="t2"]
 [ext_resource type="Texture2D" path="res://materiali/terreno/altezza.png" id="t3"]
 [ext_resource type="Texture2D" path="res://materiali/terreno/rumore.png" id="t4"]
