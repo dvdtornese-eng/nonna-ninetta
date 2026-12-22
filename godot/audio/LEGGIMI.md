@@ -17,6 +17,17 @@ Provate in Chrome senza schermo misurando ciò che arriva alle casse:
 `Suoni.continuo(&"mestolo" | &"versa" | &"friggere", quanto 0…1, dove := null)`: ciclo `<nome>_1.ogg`, 0 = sfuma e si ferma, si può
 chiamare a ogni fotogramma. I gesti `versa_vino` / `versa_fine` lo aprono e lo chiudono da sé (si chiude comunque dopo 8 s).
 
+Al pozzo `versa_acqua` apre il ciclo `secchiata` (stesso meccanismo, `EffettiSonori.VERSATE`): dura fino a `versa_fine`
+(2,4 s nella clip; si chiude comunque dopo 3,5 s).
+
+## Porta, cielo e tetto
+- `porta`: a ogni `Eventi.dentro_fuori`, anche quando la nonna compare di colpo dall'altra parte (`salta`). Senza posto:
+  il passaggio è dietro il velo nero.
+- Voci sparse (`AmbienteSonoro.SPARSE`, regole in `puo_cantare`): rondini di giorno in primavera ed estate (le stesse
+  condizioni di `animali/volanti.gd`), civetta di notte fra gli ulivi (ogni 30-80 s), un gallo lontano all'alba (quello
+  dell'aia canta al cambio di fase, `animali/animali.gd`). Con la pioggia tacciono tutti; in casa non partono.
+- Pioggia in casa: ciclo `amb_tetto`, ovattato già nel file, al posto di `amb_pioggia`.
+
 Effetti in più: `foglio` (il pannello cambia altezza), `voltapagina` (cambio pagina, piano), `pala` (forno).
 
 ## La tua canzone
@@ -31,6 +42,12 @@ sono file sciolti in `voci/ricette/` accanto alla pagina.
 voce −21 / −7 · ambiente fuori −32 / −20, in casa −44 · musica (0,45) −28 / −12 · effetti −32 / −10 · tutto insieme
 (due contesti: Godot −25 / −11, musica −25 / −15). Nessun picco sopra −7 dBFS: il limitatore in uscita non serve
 (e sul web «campioni» i bus non ne avrebbero). Nessun salto da clic.
+Queste misure alle casse sono di prima di porta, secchiata, rondini, civetta e tetto: per i file vale `misura.py`
+(picco vero dei file in `effetti/` al massimo −3,9 dBFS, bordi e giunzioni dei cicli a posto).
+
+## Controllare i file
+`python misura.py` (stesse librerie di `sintesi.py`): picco vero sopra −3 dBFS, primo o ultimo campione sopra −40 dBFS,
+salto alla giunzione dei cicli. «guai 0» è la regola.
 
 ## Aggiungere un suono
 Funzione in `sintesi_gesti.py` (gesti, passi, interfaccia) o `sintesi.py` (ambiente, animali), riga in `main()` di

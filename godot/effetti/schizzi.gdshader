@@ -9,7 +9,7 @@ uniform sampler2D quote : filter_linear, repeat_disable;  // altezze del terreno
 uniform vec4 plastico;  // x, z, larghezza, lunghezza
 uniform float lato = 12.0;
 uniform vec3 colore : source_color = vec3(0.82, 0.88, 0.95);
-uniform float alfa = 0.85;
+uniform float alfa = 0.65;
 
 varying vec2 cella;
 varying float a_vita;
