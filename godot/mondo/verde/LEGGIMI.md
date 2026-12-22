@@ -23,5 +23,23 @@ orto `[[-12.5,1.8,4.6],[-15.5,0.4,0.8]]`, gerani `[[2.2,1.2,-1.2],[3.6,0.4,-3]]`
 
 La qualità si legge all'avvio: cambiarla a gioco aperto non rimonta il verde.
 
+## Ramo d'olivo da riusare (per il reparto nonna, gruppo `og_uliveto`)
+
+Dentro Godot bastano due materiali, da mettere al posto di quelli del modello (`material_override` o per superficie):
+
+- `res://materiali/vegetazione/ulivo_foglie.tres` — foglie a carte; atlante `res://materiali/vegetazione/foglie.webp`
+  (1024², con trasparenza). Vento già piccolo, argento sul rovescio, due facce.
+- `res://materiali/vegetazione/ulivo_corteccia.tres` — corteccia grigia a solchi; `corteccia_ulivo.webp` e
+  `corteccia_ulivo_n.webp` (512², si ripetono; U attorno al ramo, V lungo il ramo, un giro di V ogni 0,5 m circa).
+
+Coordinate dell'atlante (Godot/glTF: origine in alto a sinistra): 4 rametti nella riga in alto, casella `i` = 0…3 in
+`u ∈ [i/4, (i+1)/4]`, `v ∈ [0, 0.25]`; la 3 ha le olive. **Il picciolo del rametto è in basso al centro**
+(`u = i/4 + 0.125`, `v = 0.25`), la punta verso `v = 0`. In Blender la V è capovolta: `v ∈ [0.75, 1]`, picciolo a 0.75.
+
+Come si monta: ogni rametto è una carta di 4 vertici (quadrato di 0,22-0,32 m), col picciolo sul ramo di legno e la
+punta verso fuori e un po' in su; 40-70 carte incrociate (girate anche attorno al proprio asse) fanno un ramo pieno.
+Normali: verso l'esterno del ramo, uguali sulle due facce. Colore dei vertici bianco (o assente). Il legno: tubi a
+6-8 lati, storti, grossi 4-5 cm alla base e 1 cm in punta, niente cilindri lisci.
+
 Che cosa manca: gli impostori degli ulivi sono ancora quelli cotti col fogliame di prima (la tinta è pareggiata a mano);
 `prova_verde.tscn` (sole e cielo finti) non serve più per tarare i colori.
