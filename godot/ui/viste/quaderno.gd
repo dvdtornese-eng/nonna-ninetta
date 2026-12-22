@@ -5,7 +5,7 @@ const CRONOLOGIA_IN_VISTA := 30
 
 
 func mostra(_argomento: String) -> void:
-	titolo = "Quaderno"
+	titolo = "Il tuo quaderno"
 	Ricettario.assicura()
 	if not Ricettario.caricato.is_connected(_disegna):
 		Ricettario.caricato.connect(_disegna)
@@ -16,7 +16,6 @@ func mostra(_argomento: String) -> void:
 func _disegna() -> void:
 	svuota()
 	var mio := Ricettario.mio
-	add_child(Pezzi.titolo("Il tuo quaderno"))
 	var rete := ViaRicette.box_rete()
 	if rete:
 		add_child(rete)

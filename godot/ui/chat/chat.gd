@@ -74,6 +74,11 @@ func _in_fondo() -> void:
 		_scorre.scroll_vertical = int(_messaggi.size.y)
 
 
+## Il pannello lo chiama col tasto «Chiedi alla nonna»: il campo pronto per scrivere
+func apri_campo() -> void:
+	_campo.grab_focus()
+
+
 ## Manda la domanda che sta nel campo
 func chiedi() -> void:
 	var q := _campo.text.strip_edges()

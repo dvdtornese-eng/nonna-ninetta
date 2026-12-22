@@ -3,7 +3,6 @@ extends Vista
 ## anche con le frecce e scorrendo col dito. Lo schermo resta acceso; il punto si ricorda (chiave nn-cucina-<slug>).
 
 const SCORRIMENTO_MINIMO := 60.0  ## punti di dito in orizzontale per cambiare passo
-const SCHERMO_BASSO := 500.0  ## sotto questa altezza Indietro e Avanti vanno in alto, sennò restano fuori vista
 
 var _slug := ""
 var _ricetta: Dictionary = {}
@@ -14,6 +13,7 @@ var _tempo: Label
 var _tasto_timer: Button
 var _azzera: Button
 var _dito := Vector2.INF
+var _piede: Control  ## Indietro e Avanti, fermi sotto il contenuto che scorre
 
 
 func _ready() -> void:
@@ -25,10 +25,10 @@ func _exit_tree() -> void:
 	Gioco.in_cucina = false
 	Ricettario.passo_corrente = -1
 	Ponte.sveglio(false)
+	_togli_piede()
 
 
 func mostra(argomento: String) -> void:
-	size_flags_vertical = Control.SIZE_EXPAND_FILL  # così Indietro e Avanti stanno in fondo al pannello
 	_slug = argomento
 	Ricettario.assicura()
 	if not Ricettario.caricato.is_connected(_apri):
@@ -56,6 +56,7 @@ func _apri() -> void:
 
 
 func _senza_ricetta() -> void:
+	_togli_piede()
 	svuota()
 	titolo = "Cucina"
 	add_child(Pezzi.testo("Apro il ricettario…" if Ricettario.rete == &"attesa" else "Non c'è nessuna ricetta da cucinare.", &"Muto"))
@@ -63,6 +64,7 @@ func _senza_ricetta() -> void:
 
 
 func _disegna() -> void:
+	_togli_piede()
 	svuota()
 	var passi: Array = _ricetta.passi
 	var p: Dictionary = passi[_passo]
@@ -72,9 +74,6 @@ func _disegna() -> void:
 	Ricettario.passo_corrente = _passo
 	Gioco.in_cucina = true
 	_testa(p, passi.size())
-	var basso := get_viewport_rect().size.y < SCHERMO_BASSO
-	if basso:
-		_naviga(ultimo)
 	add_child(Pezzi.testo(str(p.testo), &"Sottotitolo"))
 	if str(p.get("nota", "")) != "":
 		add_child(Pezzi.testo(str(p.nota), &"Mano"))
@@ -82,12 +81,7 @@ func _disegna() -> void:
 	_timer = null
 	if p.get("timer") != null and int(p.timer) > 0:
 		_riquadro_timer(int(p.timer))
-	if not basso:
-		var aria := Control.new()
-		aria.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		aria.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(aria)
-		_naviga(ultimo)
+	_naviga(ultimo)
 	var dato := p.duplicate()
 	dato["stazione"] = str(p.get("luogo", ""))
 	Eventi.passo_ricetta.emit(_slug, _passo, dato)
@@ -204,7 +198,35 @@ func _naviga(ultimo: bool) -> void:
 	dopo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	riga.add_child(prima)
 	riga.add_child(dopo)
-	add_child(riga)
+	_fissa(riga)
+
+
+## Indietro e Avanti restano sempre in vista, anche col pannello ridotto: stanno accanto al contenuto che scorre
+## e non dentro (se il pannello non è fatto così, in fondo alla vista)
+func _fissa(riga: Control) -> void:
+	_piede = riga
+	var s := ViaRicette.scorrimento(self)
+	if s and s.get_parent() is VBoxContainer:
+		s.add_sibling(riga)
+		riga.visible = s.visible
+		if not s.visibility_changed.is_connected(_segui_scorrimento):
+			s.visibility_changed.connect(_segui_scorrimento)
+	else:
+		add_child(riga)
+
+
+## Col pannello chiuso il contenuto sparisce, e Indietro e Avanti con lui
+func _segui_scorrimento() -> void:
+	var s := ViaRicette.scorrimento(self)
+	if s and is_instance_valid(_piede):
+		_piede.visible = s.visible
+
+
+func _togli_piede() -> void:
+	if is_instance_valid(_piede):
+		_piede.get_parent().remove_child(_piede)
+		_piede.queue_free()
+	_piede = null
 
 
 func indietro() -> void:

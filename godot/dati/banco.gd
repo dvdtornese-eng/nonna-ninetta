@@ -28,8 +28,12 @@ func _ready() -> void:
 	_pannello = PanelContainer.new()
 	_pannello.theme_type_variation = &"Carta"
 	add_child(_pannello)
+	var margini := MarginContainer.new()
+	for lato: String in ["left", "right", "bottom"]:
+		margini.add_theme_constant_override("margin_" + lato, 14)
+	_pannello.add_child(margini)
 	var colonna := VBoxContainer.new()
-	_pannello.add_child(colonna)
+	margini.add_child(colonna)
 	_scorre = ScrollContainer.new()
 	_scorre.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scorre.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -38,16 +42,12 @@ func _ready() -> void:
 	_corpo = MarginContainer.new()
 	_corpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for lato: String in ["left", "right", "top", "bottom"]:
-		_corpo.add_theme_constant_override("margin_" + lato, 14)
+		_corpo.add_theme_constant_override("margin_" + lato, 4)
 	_corpo.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scorre.add_child(_corpo)
 	if ResourceLoader.exists("res://ui/chat/chat.tscn") and Avvio.parametro("chat", "1") == "1":
 		_chat = (load("res://ui/chat/chat.tscn") as PackedScene).instantiate()
-		var bordo := MarginContainer.new()
-		for lato: String in ["left", "right", "bottom"]:
-			bordo.add_theme_constant_override("margin_" + lato, 14)
-		bordo.add_child(_chat)
-		colonna.add_child(bordo)
+		colonna.add_child(_chat)
 	resized.connect(_disponi)
 	_disponi()
 	_metti_foto()

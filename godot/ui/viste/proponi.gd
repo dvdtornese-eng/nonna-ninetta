@@ -7,10 +7,9 @@ var _tasto: Button
 
 
 func mostra(_argomento: String) -> void:
-	titolo = "Cosa preparo?"
+	titolo = "Nonna, cosa preparo?"
 	Ricettario.assicura()
 	svuota()
-	add_child(Pezzi.titolo("Nonna, cosa preparo?"))
 	add_child(Pezzi.testo("Dimmi cosa hai in casa o che voglia hai: ti propongo solo ricette del ricettario.", &"Muto"))
 	_campo = Pezzi.campo("Es. ho dei ceci, un dolce")
 	_campo.accessibility_name = "Cosa vorresti cucinare"

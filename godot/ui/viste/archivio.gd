@@ -13,7 +13,7 @@ var _cerca: LineEdit
 
 
 func mostra(_argomento: String) -> void:
-	titolo = "Ricette"
+	titolo = "Il ricettario"
 	Ricettario.assicura()
 	if not Ricettario.caricato.is_connected(_disegna):
 		Ricettario.caricato.connect(_disegna)
@@ -25,14 +25,7 @@ func _disegna() -> void:
 	_categorie.clear()
 	_filtri.clear()
 	_elenco = null
-	var testa := HBoxContainer.new()
-	testa.add_child(Pezzi.titolo("Il ricettario"))
 	_quante = Pezzi.testo("", &"Muto")
-	_quante.autowrap_mode = TextServer.AUTOWRAP_OFF
-	_quante.size_flags_horizontal = Control.SIZE_SHRINK_END
-	_quante.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	testa.add_child(_quante)
-	add_child(testa)
 	var rete := ViaRicette.box_rete()
 	if rete:
 		add_child(rete)
@@ -45,6 +38,7 @@ func _disegna() -> void:
 	_riga_ricerca()
 	_riga_categorie()
 	_riquadro_filtri()
+	add_child(_quante)
 	_vuoto = VBoxContainer.new()
 	_vuoto.add_theme_constant_override(&"separation", 10)
 	add_child(_vuoto)

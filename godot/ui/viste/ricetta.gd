@@ -1,5 +1,5 @@
 extends Vista
-## La scheda di una ricetta: in alto ciò che serve per decidere e il tasto per cucinare, sotto un indice che porta a
+## La scheda di una ricetta (Indietro e titolo stanno nella testata del pannello): in alto ciò che serve per decidere e il tasto per cucinare, sotto un indice che porta a
 ## Ingredienti, Procedimento, Storia, Fonti. Porzioni, spunte, preferita e salvata cambiano sul posto.
 
 const PORZIONI_MASSIME := 40
@@ -33,13 +33,12 @@ func _disegna() -> void:
 	_sezioni.clear()
 	if _ricetta.is_empty():
 		titolo = "Ricetta"
-		add_child(_indietro())
 		var rete := ViaRicette.box_rete()
 		if rete:
 			add_child(rete)
 		add_child(Pezzi.testo("Apro il ricettario…" if Ricettario.rete == &"attesa" else "Questa ricetta nel ricettario non c'è.", &"Muto"))
 		return
-	titolo = str(_ricetta.titolo)
+	titolo = "Ricetta"
 	var salvata := CucinaSalvata.leggi(_slug)
 	_presi = salvata.get("got", {})
 	_porzioni = int(float(salvata.get("serv", _ricetta.get("porzioni") if _ricetta.get("porzioni") else 4)))
@@ -59,14 +58,7 @@ func _disegna() -> void:
 	_entra()
 
 
-func _indietro() -> Button:
-	var b := Pezzi.bottone("Ricettario", func() -> void: ViaRicette.apri(&"archivio"), &"Link", &"indietro")
-	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	return b
-
-
 func _testa() -> void:
-	add_child(_indietro())
 	var rete := ViaRicette.box_rete()
 	if rete:
 		add_child(rete)
