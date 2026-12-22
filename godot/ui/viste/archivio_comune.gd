@@ -81,3 +81,29 @@ static func scorrimento(da: Node) -> ScrollContainer:
 	while n and not n is ScrollContainer:
 		n = n.get_parent()
 	return n as ScrollContainer
+
+
+## Tiene un pezzo fermo sopra o sotto il contenitore che scorre (non dentro). Se il pannello non è fatto così, finisce
+## in fondo alla vista. Si toglie con togli(). Col pannello chiuso si nasconde insieme al contenuto.
+static func fissa(vista: Control, pezzo: Control, in_cima: bool = false) -> void:
+	var s := scorrimento(vista)
+	if not s or not s.get_parent() is VBoxContainer:
+		vista.add_child(pezzo)
+		return
+	s.add_sibling(pezzo)
+	if in_cima:
+		s.get_parent().move_child(pezzo, s.get_index())
+	pezzo.visible = s.visible and not in_cima
+	var segui := func() -> void:
+		if is_instance_valid(pezzo) and not in_cima:
+			pezzo.visible = s.visible
+	s.visibility_changed.connect(segui)
+	pezzo.tree_exiting.connect(func() -> void:
+		if is_instance_valid(s) and s.visibility_changed.is_connected(segui):
+			s.visibility_changed.disconnect(segui))
+
+
+static func togli(pezzo: Control) -> void:
+	if is_instance_valid(pezzo):
+		pezzo.visible = false  # si libera a fine fotogramma: intanto non occupa posto
+		pezzo.queue_free()

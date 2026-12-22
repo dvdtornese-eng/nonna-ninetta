@@ -14,6 +14,11 @@ var _preferita: Button
 var _salvata: Button
 var _sezioni: Dictionary = {}  ## nome → il titolo della sezione
 var _vista_segnata := false
+var _indice_fisso: Control  ## l'indice che resta in cima quando quello della scheda è passato
+var _piede: Control  ## «Cuciniamola insieme», sempre a portata
+var _indice_dentro: Control
+var _presi_conta: Label
+var _torna: Button
 
 
 func mostra(argomento: String) -> void:
@@ -28,6 +33,7 @@ func mostra(argomento: String) -> void:
 
 func _disegna() -> void:
 	_ricetta = Ricettario.ricetta(_slug)
+	_togli_fissi()
 	svuota()
 	_quantita.clear()
 	_sezioni.clear()
@@ -43,7 +49,8 @@ func _disegna() -> void:
 	_presi = salvata.get("got", {})
 	_porzioni = int(float(salvata.get("serv", _ricetta.get("porzioni") if _ricetta.get("porzioni") else 4)))
 	_testa()
-	_indice()
+	_indice_dentro = _indice()
+	add_child(_indice_dentro)
 	_sezione_ingredienti()
 	_sezione("procedimento", "Procedimento", ParteRicetta.procedimento(_ricetta))
 	var storia := ParteRicetta.storia(_ricetta)
@@ -55,6 +62,8 @@ func _disegna() -> void:
 		fonti.add_child(immagini)
 	_sezione("fonti", "Fonti", fonti)
 	_scrivi_quantita()
+	_scrivi_presi()
+	_fissa_pezzi()
 	_entra()
 
 
@@ -66,35 +75,53 @@ func _testa() -> void:
 	if foto:
 		add_child(foto)
 	var nome := VBoxContainer.new()
-	nome.add_theme_constant_override(&"separation", 4)
+	nome.add_theme_constant_override(&"separation", 6)
 	nome.add_child(Pezzi.titolo(str(_ricetta.titolo)))
-	if _ricetta.get("titolo_dialetto"):
-		nome.add_child(Pezzi.testo(str(_ricetta.titolo_dialetto), &"Mano"))
-	var dati := Pezzi.riga()
-	var classe := str(_ricetta.get("classificazione", ""))
-	dati.add_child(Pezzi.etichetta(str(Formati.NOMI_CLASSE.get(classe, classe))))
-	nome.add_child(dati)
-	var righe: Array[String] = []
-	var t := Formati.tempo(Formati.minuti(_ricetta))
-	if t != "":
-		righe.append(t + (" + " + Formati.tempo(Formati.attesa(_ricetta)) + " di attesa" if Formati.attesa(_ricetta) > 0 else ""))
-	righe.append(str(Formati.NOMI_DIFF.get(int(_ricetta.get("difficolta") if _ricetta.get("difficolta") else 1), "")))
-	var stagioni: Array = (_ricetta.get("stagioni", []) as Array).map(func(s: String) -> String: return str(Calendario.NOMI_STAGIONE.get(s, s)))
-	if not stagioni.is_empty():
-		righe.append(", ".join(stagioni))
-	for x: String in _ricetta.get("temperature", []):
-		righe.append(x)
-	nome.add_child(Pezzi.testo(" · ".join(righe), &"Muto"))
+	var dialetto: Variant = _ricetta.get("titolo_dialetto")
+	if dialetto and str(dialetto).to_lower() != str(_ricetta.titolo).to_lower():
+		nome.add_child(Pezzi.testo(str(dialetto), &"Mano"))
+	nome.add_child(_dati())
 	add_child(nome)
+	var avviso := ParteRicetta.avviso_uova(_ricetta)
+	if avviso != "":
+		add_child(ParteRicetta.riquadro_avviso(avviso))
 	add_child(Pezzi.testo(str(_ricetta.get("descrizione", ""))))
 	_azioni()
 
 
+## Tempo, difficoltà e il resto, ognuno con la sua icona
+func _dati() -> Control:
+	var voci: Array[Control] = []
+	var t := Formati.tempo(Formati.minuti(_ricetta))
+	if t != "":
+		if Formati.attesa(_ricetta) > 0:
+			t += " + " + Formati.tempo(Formati.attesa(_ricetta)) + " di attesa"
+		voci.append(_dato(&"orologio", t))
+	voci.append(_dato(&"pentola", str(Formati.NOMI_DIFF.get(int(_ricetta.get("difficolta") if _ricetta.get("difficolta") else 1), ""))))
+	var stagioni: Array = (_ricetta.get("stagioni", []) as Array).map(func(x: String) -> String: return str(Calendario.NOMI_STAGIONE.get(x, x)))
+	if not stagioni.is_empty():
+		voci.append(_dato(&"sole", ", ".join(stagioni)))
+	for x: String in _ricetta.get("temperature", []):
+		voci.append(_dato(&"", x))
+	var classe := str(_ricetta.get("classificazione", ""))
+	voci.append(Pezzi.etichetta(str(Formati.NOMI_CLASSE.get(classe, classe))))
+	var r := Pezzi.riga(voci)
+	r.add_theme_constant_override(&"h_separation", 14)
+	return r
+
+
+func _dato(icona: StringName, testo: String) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override(&"separation", 5)
+	if icona != &"":
+		h.add_child(Pezzi.figura(icona, 18.0))
+	var l := Pezzi.testo(testo, &"Muto")
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	h.add_child(l)
+	return h
+
+
 func _azioni() -> void:
-	if not (_ricetta.get("passi", []) as Array).is_empty():
-		var cucina := Pezzi.bottone("Cuciniamola insieme", _cuciniamola, &"Pieno", &"pentola")
-		Pezzi.largo(cucina)
-		add_child(cucina)
 	_preferita = Pezzi.chip("Preferita", false, func(si: bool) -> void: Ricettario.segna(_slug, "preferita", si), &"cuore")
 	_salvata = Pezzi.chip("Salva", false, func(si: bool) -> void: Ricettario.segna(_slug, "salvata", si), &"segnalibro")
 	_salvata.accessibility_name = "Salva per dopo"
@@ -103,20 +130,65 @@ func _azioni() -> void:
 	_aggiorna_segni()
 
 
+## «Cuciniamola insieme» fermo in fondo e l'indice che compare in cima
+func _fissa_pezzi() -> void:
+	if not (_ricetta.get("passi", []) as Array).is_empty():
+		var cucina := Pezzi.bottone("Cuciniamola insieme", _cuciniamola, &"Pieno", &"pentola")
+		Pezzi.largo(cucina)
+		_piede = cucina
+		ViaRicette.fissa(self, cucina)
+	var s := ViaRicette.scorrimento(self)
+	if s:
+		_indice_fisso = _indice()
+		ViaRicette.fissa(self, _indice_fisso, true)
+		if not s.get_v_scroll_bar().value_changed.is_connected(_segui_indice):
+			s.get_v_scroll_bar().value_changed.connect(_segui_indice)
+
+
+## Quando l'indice della scheda esce dall'alto ne compare uno uguale fermo in cima; lo scorrimento si sposta di
+## quanto è alto, così ciò che si sta leggendo non salta
+func _segui_indice(_v: float = 0.0) -> void:
+	var s := ViaRicette.scorrimento(self)
+	if not s or not is_instance_valid(_indice_fisso) or not is_instance_valid(_indice_dentro):
+		return
+	var alta := _indice_fisso.get_combined_minimum_size().y + (s.get_parent() as VBoxContainer).get_theme_constant(&"separation")
+	# calcolato dal valore di scorrimento: nel momento del segnale le posizioni sullo schermo sono ancora quelle di prima
+	var passato := _indice_dentro.global_position.y - global_position.y + _indice_dentro.size.y - s.scroll_vertical
+	var serve := s.visible and (passato < (-alta if _indice_fisso.visible == false else 0.0))
+	if serve == _indice_fisso.visible:
+		return
+	_indice_fisso.visible = serve
+	s.scroll_vertical += int(alta if serve else -alta)
+
+
+func _togli_fissi() -> void:
+	ViaRicette.togli(_indice_fisso)
+	ViaRicette.togli(_piede)
+	_indice_fisso = null
+	_piede = null
+
+
+func _exit_tree() -> void:
+	var s := ViaRicette.scorrimento(self)
+	if s and s.get_v_scroll_bar().value_changed.is_connected(_segui_indice):
+		s.get_v_scroll_bar().value_changed.disconnect(_segui_indice)
+	_togli_fissi()
+
+
 func _aggiorna_segni() -> void:
 	if is_instance_valid(_preferita):
 		_preferita.set_pressed_no_signal(Ricettario.mio.preferite.has(_slug))
 		_salvata.set_pressed_no_signal(Ricettario.mio.salvate.has(_slug))
 
 
-func _indice() -> void:
+func _indice() -> Control:
 	var voci: Array[Control] = []
 	for coppia: Array in [["ingredienti", "Ingredienti"], ["procedimento", "Procedimento"], ["storia", "Storia"], ["fonti", "Fonti"]]:
 		var chiave: String = coppia[0]
 		if chiave == "storia" and ParteRicetta.storia(_ricetta) == null:
 			continue
 		voci.append(Pezzi.bottone(coppia[1], func() -> void: vai_a_sezione(chiave), &"Link"))
-	add_child(Pezzi.riga(voci))
+	return Pezzi.riga(voci)
 
 
 func vai_a_sezione(nome: String) -> void:
@@ -140,19 +212,25 @@ func _sezione(chiave: String, nome: String, corpo: Control) -> void:
 func _sezione_ingredienti() -> void:
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override(&"separation", 8)
+	var box := Pezzi.riquadro()
 	var porzioni := HBoxContainer.new()
-	porzioni.add_theme_constant_override(&"separation", 8)
-	var meno := Pezzi.bottone("−", func() -> void: _cambia_porzioni(-1))
-	meno.accessibility_name = "Meno porzioni"
+	porzioni.add_theme_constant_override(&"separation", 12)
+	porzioni.alignment = BoxContainer.ALIGNMENT_CENTER
+	var meno := Pezzi.bottone_icona(&"meno", "Meno porzioni", func() -> void: _cambia_porzioni(-1), &"Velato")
 	_conta = Pezzi.testo("", &"Numero")
 	_conta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var piu := Pezzi.bottone("+", func() -> void: _cambia_porzioni(1))
-	piu.accessibility_name = "Più porzioni"
+	_conta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var piu := Pezzi.bottone_icona(&"piu", "Più porzioni", func() -> void: _cambia_porzioni(1), &"Velato")
 	porzioni.add_child(meno)
 	porzioni.add_child(_conta)
 	porzioni.add_child(piu)
-	c.add_child(porzioni)
-	c.add_child(Pezzi.testo("Tocca un ingrediente quando ce l'hai.", &"Muto"))
+	Pezzi.colonna(box).add_child(porzioni)
+	_torna = Pezzi.bottone("", func() -> void: _cambia_porzioni(_porzioni_scheda() - _porzioni), &"Link")
+	_torna.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	Pezzi.colonna(box).add_child(_torna)
+	c.add_child(box)
+	_presi_conta = Pezzi.testo("", &"Muto")
+	c.add_child(_presi_conta)
 	var ingredienti: Array = _ricetta.get("ingredienti", [])
 	for k in ingredienti.size():
 		c.add_child(_riga_ingrediente(k, ingredienti[k]))
@@ -172,7 +250,9 @@ func _riga_ingrediente(k: int, i: Dictionary) -> Control:
 	riga.add_theme_constant_override(&"separation", 10)
 	var spunta := Pezzi.chip(nome, bool(_presi.get(chiave, false)), func(si: bool) -> void:
 		_presi[chiave] = si
-		_ricorda())
+		_scrivi_presi()
+		_ricorda(), &"spunta" if bool(_presi.get(chiave, false)) else &"")
+	spunta.toggled.connect(func(si: bool) -> void: spunta.icon = Pezzi.icona(&"spunta") if si else null)
 	Pezzi.largo(spunta)
 	spunta.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	riga.add_child(spunta)
@@ -186,6 +266,19 @@ func _riga_ingrediente(k: int, i: Dictionary) -> Control:
 	return riga
 
 
+func _porzioni_scheda() -> int:
+	return int(_ricetta.get("porzioni") if _ricetta.get("porzioni") else 4)
+
+
+func _scrivi_presi() -> void:
+	var quanti := (_ricetta.get("ingredienti", []) as Array).size()
+	var presi := _presi.values().filter(func(x: Variant) -> bool: return bool(x)).size()
+	if presi == 0:
+		_presi_conta.text = "Tocca un ingrediente quando ce l'hai."
+	else:
+		_presi_conta.text = "Ce li hai tutti: si può cominciare." if presi >= quanti else "Ne hai %d su %d." % [presi, quanti]
+
+
 func _cambia_porzioni(di: int) -> void:
 	_porzioni = clampi(_porzioni + di, 1, PORZIONI_MASSIME)
 	_scrivi_quantita()
@@ -195,6 +288,8 @@ func _cambia_porzioni(di: int) -> void:
 func _scrivi_quantita() -> void:
 	var f := float(_porzioni) / maxf(1.0, float(_ricetta.get("porzioni") if _ricetta.get("porzioni") else 1))
 	_conta.text = "%d %s" % [_porzioni, _ricetta.get("unita_porzioni") if _ricetta.get("unita_porzioni") else "persone"]
+	_torna.visible = _porzioni != _porzioni_scheda()
+	_torna.text = "Torna alla dose della ricetta (%d)" % _porzioni_scheda()
 	var ingredienti: Array = _ricetta.get("ingredienti", [])
 	for k in ingredienti.size():
 		var u: Variant = ingredienti[k].get("unita")
