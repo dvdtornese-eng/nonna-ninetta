@@ -191,6 +191,8 @@ func annuncia(voce: Dictionary, mano: Vector3) -> void:
 	var t: float = voce.t
 	var da := _prima
 	_prima = t
+	if voce.get("vel", 1.0) < 0.0:
+		return  # il gesto che torna indietro non rifà i suoi momenti
 	if not MOMENTI.has(voce.nome) or voce.quota < 0.5:
 		return
 	for m: Array in MOMENTI[voce.nome]:

@@ -308,3 +308,17 @@ func test_gesti_nuovi() -> void:
 		for i in 60:
 			nonna.passo_mondo(DT)
 		assert_eq(nonna.clip_corrente(), c[2])
+
+
+func test_lascia_il_pozzo_in_fretta() -> void:
+	for istante: float in [3.0, 7.0, 10.0, 14.0]:
+		nonna.salta(&"pozzo", &"water")
+		for i in int(istante / DT):
+			nonna.passo_mondo(DT)
+		nonna.vai_a(&"orto")
+		var s := 0.0
+		while not nonna.in_cammino and s < 20.0:
+			nonna.passo_mondo(DT)
+			s += DT
+		gut.p("    pozzo a %.0f s: parte dopo %.1f s" % [istante, s])
+		assert_lt(s, 4.3)
