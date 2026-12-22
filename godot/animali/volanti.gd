@@ -57,6 +57,7 @@ func _aggiorna() -> void:
 	_gabbiani.visible = giorno and not piove
 	_farfalle.visible = giorno and calda and not piove
 	_lucciole.visible = Ambiente.stagione == &"estate" and Ambiente.notte_k > 0.4 and not piove
+	visible = not Preferenze.calmo()  # movimento ridotto: in aria non si muove niente
 	if _lucciole.visible:
 		(_lucciole.material_override as ShaderMaterial).set_shader_parameter(&"forza", smoothstep(0.4, 0.9, Ambiente.notte_k))
 

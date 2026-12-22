@@ -18,7 +18,7 @@ void vertex() {
 	p += vec3(sin(t * (0.11 + d.x * 0.12) + d.y * 30.0), sin(t * (0.17 + d.y * 0.13) + d.z * 30.0) * 0.5,
 		cos(t * (0.09 + d.z * 0.12) + d.x * 30.0)) * 0.7 + vento * sin(t * 0.13 + d.w * 6.0) * 0.5;
 	vec4 vista = VIEW_MATRIX * vec4(p, 1.0);
-	float m = max(0.008 + d.w * 0.012, -vista.z * 0.0016);
+	float m = max(0.012 + d.w * 0.016, -vista.z * 0.0025);
 	POSITION = PROJECTION_MATRIX * vec4(vista.xyz + vec3(VERTEX.xy * m, 0.0), 1.0);
 	float luccica = 0.55 + 0.45 * sin(t * (0.7 + d.x) + d.w * 40.0);
 	a_ = luccica * (0.6 + ora_crepuscolo) * smoothstep(0.5, 2.0, -vista.z) * (1.0 - smoothstep(12.0, 20.0, -vista.z));

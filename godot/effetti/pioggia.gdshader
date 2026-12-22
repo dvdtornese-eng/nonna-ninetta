@@ -8,8 +8,8 @@ global uniform vec3 vento;
 
 uniform float lato = 18.0;
 uniform float alto = 11.0;
-uniform vec3 colore : source_color = vec3(0.75, 0.82, 0.92);
-uniform float alfa = 0.34;
+uniform vec3 colore : source_color = vec3(0.82, 0.87, 0.95);
+uniform float alfa = 0.46;
 
 varying float a_lungo;
 varying float traverso;
@@ -27,7 +27,7 @@ void vertex() {
 	float dist = length(verso);
 	vec3 fianco = normalize(cross(asse, verso));
 	// mai più sottile di circa un punto dello schermo
-	float largo = max(0.008, dist * 0.0012);
+	float largo = max(0.01, dist * 0.0022);
 	p += asse * VERTEX.y * (0.34 + d.w * 0.2) + fianco * VERTEX.x * largo;
 	a_lungo = UV.y;
 	traverso = UV.x;

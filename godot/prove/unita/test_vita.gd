@@ -108,6 +108,17 @@ func test_tocco_fa_reagire_e_annuncia() -> void:
 		assert_has(visti, nome)
 
 
+func test_tocco_sullo_schermo() -> void:
+	var cam := Camera3D.new()
+	add_child_autofree(cam)
+	cam.current = true
+	var asino: Bestia = animali.bestie[0]
+	cam.look_at_from_position(asino.global_position + Vector3(3, 1.5, 3), asino.global_position + Vector3.UP * 0.5)
+	var p := cam.unproject_position(asino.global_position + Vector3.UP * asino.altezza_corpo() * 0.7)
+	assert_true(animali.tocca(p), "toccando l'asino sullo schermo")
+	assert_false(animali.tocca(Vector2(-500, -500)), "fuori da tutto")
+
+
 func test_riserva_delle_particelle_ferma() -> void:
 	var fx: Node3D = (load("res://effetti/effetti.tscn") as PackedScene).instantiate()
 	add_child_autofree(fx)

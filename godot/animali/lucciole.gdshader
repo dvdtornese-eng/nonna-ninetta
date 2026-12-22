@@ -21,7 +21,7 @@ void vertex() {
 	vec3 centro = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 	vec3 occhio = (VIEW_MATRIX * vec4(centro, 1.0)).xyz;
 	// mai più piccola di un punto e mezzo, anche da lontano
-	float misura = clamp(-occhio.z * 0.011, 0.11, 0.32);
+	float misura = clamp(-occhio.z * 0.016, 0.13, 0.45);
 	POSITION = PROJECTION_MATRIX * vec4(occhio + vec3(VERTEX.xy * misura, 0.0), 1.0);
 }
 
