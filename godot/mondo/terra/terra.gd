@@ -35,6 +35,7 @@ func _ready() -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_scogliere_lontane(muri)
 	_raggruppa_coperture(muri)
+	_spezza(muri.get_node("muri") as MeshInstance3D, 34.0)
 
 	var pozzo := _modello("pozzo")
 	for m: MeshInstance3D in pozzo.find_children("*", "MeshInstance3D", true, false):
@@ -175,6 +176,53 @@ func _raggruppa_coperture(muri: Node3D) -> void:
 		add_child(pezzo)
 		if materiale is ShaderMaterial and not _materiali.has(materiale):
 			_materiali.append(materiale)
+
+
+## Un modello grande un pezzo solo si disegna (e fa ombra) tutto anche quando se ne vede un angolo: lo si taglia
+## a riquadri, così ciò che sta alle spalle o fuori dall'ombra si salta. Stessa forma e stesso materiale.
+func _spezza(intero: MeshInstance3D, lato: float) -> void:
+	var dati := intero.mesh.surface_get_arrays(0)
+	var punti: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
+	var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]
+	var riquadri: Dictionary[Vector2i, PackedInt32Array] = {}
+	for i in range(0, indici.size(), 3):
+		var c := (punti[indici[i]] + punti[indici[i + 1]] + punti[indici[i + 2]]) / 3.0
+		var cella := Vector2i(floori(c.x / lato), floori(c.z / lato))
+		var lista: PackedInt32Array = riquadri.get(cella, PackedInt32Array())
+		lista.append_array(indici.slice(i, i + 3))
+		riquadri[cella] = lista
+	for cella in riquadri:
+		# ogni pezzo tiene solo i suoi vertici: altrimenti la scatola di ingombro resterebbe quella intera
+		var nuovo: Dictionary[int, int] = {}
+		var usati := PackedInt32Array()
+		var loro := PackedInt32Array()
+		for j in riquadri[cella]:
+			if not nuovo.has(j):
+				nuovo[j] = usati.size()
+				usati.append(j)
+			loro.append(nuovo[j])
+		var a: Array = []
+		a.resize(Mesh.ARRAY_MAX)
+		for tipo: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+			if dati[tipo] == null:
+				continue
+			var da: Variant = dati[tipo]
+			var in_piu := 4 if tipo == Mesh.ARRAY_TANGENT else 1
+			var fuori: Variant = da.slice(0, 0)
+			for j in usati:
+				fuori.append_array(da.slice(j * in_piu, (j + 1) * in_piu))
+			a[tipo] = fuori
+		a[Mesh.ARRAY_INDEX] = loro
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		mesh.surface_set_material(0, intero.mesh.surface_get_material(0))
+		var pezzo := MeshInstance3D.new()
+		pezzo.name = "Muri_%d_%d" % [cella.x, cella.y]
+		pezzo.mesh = mesh
+		pezzo.transform = intero.transform
+		pezzo.cast_shadow = intero.cast_shadow
+		add_child(pezzo)
+	intero.queue_free()
 
 
 ## La campagna intorno al plastico, fino all'orizzonte: tre rettangoli a filo sotto il terreno, con lo stesso suolo.
