@@ -26,7 +26,8 @@ void fragment() {
 	c = mix(c, mix(vec3(0.38, 0.4, 0.29), vec3(0.54, 0.31, 0.05), step(0.6, r.a)), licheni * 0.6);
 	c = mix(c, vec3(0.06, 0.085, 0.015), smoothstep(0.82, 0.95, r.r) * (1.0 - sopra) * 0.5);
 	c *= 1.0 - 0.35 * bagnato;
-	ALBEDO = c;
+	// di notte come il muro che le porta: restando chiare parevano una fila di sassi per aria
+	ALBEDO = notturno(c * mix(1.0, 0.7, ora_notte));
 	ROUGHNESS = mix(0.93, 0.5, bagnato * sopra);
 	SPECULAR = 0.2;
 	EMISSION = c * (vec3(0.07, 0.05, 0.035) * ora_giorno * (1.0 - sopra) + vec3(0.004, 0.008, 0.018) * ora_notte);

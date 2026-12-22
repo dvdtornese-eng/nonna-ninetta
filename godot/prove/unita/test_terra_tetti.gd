@@ -79,3 +79,25 @@ func test_le_ombre_della_raccolta_seguono_la_stagione() -> void:
 	assert_eq(mm.visible_instance_count, -1, "in autunno ci sono tutte")
 	assert_between(estate, 40, mm.instance_count - 1, "d'estate mancano quelle della raccolta")
 	Ambiente.imposta(prima[0], prima[1], prima[2])
+
+
+func test_la_striscia_di_costa_lontana_si_vede_da_terra() -> void:
+	var campagna := (terra.get_node("Campagna") as MeshInstance3D).mesh
+	var oltre := 0
+	for v: Vector3 in campagna.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if v.z > Quote.COSTA_Z + 0.5:
+			oltre += 1
+	assert_gt(oltre, 30, "dove la costa sporge oltre la campagna il piano arriva fino al ciglio")
+
+
+## Di sera le finestre basse buttano un chiarore caldo a terra (nessuna luce vera in più)
+func test_le_finestre_accese_rischiarano_il_suolo() -> void:
+	var suolo: Array = (terra.get(&"_materiali") as Array).filter(
+		func(m: ShaderMaterial) -> bool: return m.shader.resource_path.contains("suolo"))
+	assert_eq(suolo.size(), 1, "un solo materiale del suolo")
+	var m := suolo[0] as ShaderMaterial
+	var n: int = m.get_shader_parameter(&"chiarori_n")
+	assert_between(n, 5, 12, "davanti alle finestre basse")
+	for v: Vector4 in (m.get_shader_parameter(&"chiarori") as PackedVector4Array).slice(0, n):
+		assert_between(v.w, 0.1, 1.0, "finestra accesa")
+		assert_between(v.z, 1.0, 4.0, "un chiarore raccolto, in metri")

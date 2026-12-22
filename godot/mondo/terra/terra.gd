@@ -77,6 +77,8 @@ func _ready() -> void:
 	for m in _materiali:
 		if m.shader.resource_path.contains("intonaco"):
 			_finestre.racconta(m)
+		elif m.shader.resource_path.contains("suolo"):
+			_finestre.rischiara(m)
 
 	Eventi.ambiente_cambiato.connect(_stagione)
 	_stagione()
