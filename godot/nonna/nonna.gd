@@ -7,6 +7,7 @@ extends Node3D
 
 const Luoghi := preload("res://nonna/luoghi.gd")
 const Accanto := preload("res://nonna/accanto.gd")
+const Feste := preload("res://nonna/feste.gd")
 const Cammino := preload("res://nonna/cammino.gd")
 const Animazioni := preload("res://nonna/animazioni.gd")
 const Saluto := preload("res://nonna/saluto.gd")
@@ -62,6 +63,7 @@ var viso := Viso.new()
 var _giro := Giro.new()
 var _piatto := Piatto.new()
 var mani := Mani.new()
+var _feste := Feste.new()
 var _velo: CanvasLayer
 var _modello: Node3D
 var _scheletro: Skeleton3D
@@ -103,6 +105,7 @@ func _ready() -> void:
 	_cammino.comparsa = _comparsa
 	gesti.prepara(_cammino, _anim, _saluto, _oggetti)
 	_giro.prepara(self)
+	_feste.prepara(self)
 	for g: StringName in Gesti.GIRI:
 		_cammino.piano.durate[g] = _anim.durata(g)
 	_parlato.stato_cambiato.connect(_su_stato)
@@ -196,6 +199,17 @@ func servi(dove: StringName = &"sala") -> void:
 	vai_a(dove, &"plate")
 	_piatto.comincia()
 	gesti.al_posto = &""
+	_feste.rimanda_piatto()
+
+
+## Ricetta finita: festeggia con chi ha cucinato
+func festeggia() -> void:
+	_feste.festeggia()
+
+
+## Un aiuto mentre si cucina: ci mette lena e incoraggia
+func sprona() -> void:
+	_feste.sprona()
 
 
 func _posa_piatto(subito: bool = false) -> void:
@@ -542,6 +556,7 @@ func passo_mondo(dt: float) -> void:
 	if gesti.osserva:
 		_approva(dt)
 	_saluto.avanza(dt, _anim)
+	_feste.avanza()
 	_cammino.avanza(dt)
 	_servire()
 	_piatto.strato(dt)

@@ -1,5 +1,7 @@
 """Le mani che parlano e le reazioni al tocco (solo Godot, entrano con scene_nuove.py).
 
+Festa (battimani), FestaT e Forza sono i gesti di quando si cucina (nonna.festeggia e nonna.sprona).
+
 Dice1-3 portano solo le braccia: il gioco le somma alla camminata o alla posa ferma mentre lei racconta, una per
 pagina del fumetto (nonna/mani.gd). Ride, Spavento e Vieni sono saluti diversi dalla mano alzata: la versione senza
 suffisso si somma a ciò che fa (braccia, schiena, collo), quella con la T è di tutto il corpo, per quando lascia il
@@ -128,5 +130,48 @@ class RideT(Ride): nome = "RideT"; intero = True
 class SpaventoT(Spavento): nome = "SpaventoT"; intero = True
 class VieniT(Vieni): nome = "VieniT"; intero = True
 
+# ------------------------------------------------------------------ in cucina: a ricetta finita e quando sprona
+class Festa(_Reazione):
+    """«brava, brava!»: batte le mani quattro volte davanti al petto, poi le alza aperte, contenta"""
+    nome = "Festa"; durata = 3.0
+    def prepara(self):
+        for l in ("Left", "Right"):
+            s = _lato(l); m = self.mano[l]
+            def batte(x, y=1.24, s=s):
+                return _davanti((s * x, y, 0.29), (-s * 0.12, 0.8, 0.6), (-s, 0.0, 0.05), dita=0.05, pollice=0.05, allarga=0.1, polo=(s * 0.85, -0.55, -0.2))
+            su = _davanti((s * 0.28, 1.56, 0.19), (s * 0.22, 1.0, 0.12), (-s * 0.15, -0.05, 1.0), dita=0.04, pollice=0.0, allarga=0.75, polo=(s * 0.9, -0.45, -0.15))
+            m.k(0, **self.lungo_i_fianchi(l)).k(0.4, arco=(s * 0.08, 0, 0.1), **batte(0.09))
+            for i in range(4):
+                m.k(0.55 + 0.32 * i, **batte(-0.022)).k(0.71 + 0.32 * i, **batte(0.09))  # il polso resta 4 cm più fuori
+            m.k(2.0, **su).k(2.4, **su).k(3.0, arco=(s * 0.09, 0, 0.06), **self.lungo_i_fianchi(l))
+        self.schiena.k(0, (0, 0, 0)).k(0.45, (4 * G, 0, 0)).k(1.7, (3 * G, 0, 0)).k(2.1, (-5 * G, 0, 0)).k(3.0, (0, 0, 0))
+        self.testa.k(0, (0, 0, 0))
+        for i in range(4):
+            self.testa.k(0.55 + 0.32 * i, (0, 5 * G, (4 if i % 2 == 0 else -4) * G)).k(0.71 + 0.32 * i, (0, 0, 0))
+        self.testa.k(2.05, (0, -10 * G, 0)).k(2.4, (0, -8 * G, 3 * G)).k(3.0, (0, 0, 0))
+        self.pronta()
+
+class Forza(_Reazione):
+    """«forza, che ci siamo!»: il pugno destro che spinge in su due volte, la sinistra sul fianco, il capo che fa sì"""
+    nome = "Forza"; durata = 2.2
+    def prepara(self):
+        D, S = self.mano["Right"], self.mano["Left"]
+        def pugno(y, z):
+            return _davanti((-0.21, y, z), (0.05, 0.9, 0.45), (0.9, -0.1, -0.2), dita=0.95, pollice=0.75, allarga=0.0, polo=(-0.75, -0.7, -0.1))
+        D.k(0, **self.lungo_i_fianchi("Right")).k(0.42, arco=(-0.08, 0, 0.1), **pugno(1.16, 0.25))
+        for i in range(2):
+            D.k(0.68 + 0.5 * i, **pugno(1.34, 0.30)).k(0.93 + 0.5 * i, **pugno(1.17, 0.26))
+        D.k(1.72, **pugno(1.18, 0.26)).k(2.2, arco=(-0.07, 0, 0.08), **self.lungo_i_fianchi("Right"))
+        fianco = dict(self.sul_fianco("Left"), pos=(0.205, 0.975, 0.035), dita=0.35)
+        S.k(0, **self.lungo_i_fianchi("Left")).k(0.5, arco=(0.06, 0, 0.02), **fianco).k(1.7, **fianco).k(2.2, **self.lungo_i_fianchi("Left"))
+        self.schiena.k(0, (0, 0, 0)).k(0.45, (4 * G, 3 * G, 0)).k(1.7, (4 * G, 2 * G, 0)).k(2.2, (0, 0, 0))
+        self.testa.k(0, (0, 0, 0))
+        for i in range(2):
+            self.testa.k(0.68 + 0.5 * i, (0, -5 * G, 0)).k(0.93 + 0.5 * i, (0, 9 * G, 0))
+        self.testa.k(2.2, (0, 0, 0))
+        self.pronta()
+
+class FestaT(Festa): nome = "FestaT"; intero = True
+
 PARLANDO = [Dice1, Dice2, Dice3]
-REAZIONI = [Ride, Spavento, Vieni, RideT, SpaventoT, VieniT]
+REAZIONI = [Ride, Spavento, Vieni, RideT, SpaventoT, VieniT, Festa, Forza, FestaT]
