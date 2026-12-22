@@ -1,7 +1,7 @@
 [gd_resource type="ShaderMaterial" load_steps=3 format=3]
 
 [ext_resource type="Shader" path="res://materiali/vegetazione/foglie.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://modelli/tex/foglie-397daae3.webp" id="2"]
+[ext_resource type="Texture2D" path="res://materiali/vegetazione/foglie.webp" id="2"]
 
 [resource]
 resource_name = "foglie_vite"

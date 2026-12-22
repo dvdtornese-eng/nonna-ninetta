@@ -16,7 +16,7 @@ static func trasformazioni(mm: MultiMesh) -> Array[Transform3D]:
 
 
 ## Unisce pezzi [Mesh, Array[Transform3D]] in una maglia nel mondo. UV2 = (altezza sul piede della pianta, fase/40)
-static func unisci(pezzi: Array, materiale: Material) -> ArrayMesh:
+static func unisci(pezzi: Array, materiale: Material, morbide := false) -> ArrayMesh:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var t := PackedFloat32Array()
@@ -32,6 +32,9 @@ static func unisci(pezzi: Array, materiale: Material) -> ArrayMesh:
 		var puv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if a[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array()
 		var pc: PackedColorArray = a[Mesh.ARRAY_COLOR] if a[Mesh.ARRAY_COLOR] != null else PackedColorArray()
 		var pt: PackedFloat32Array = a[Mesh.ARRAY_TANGENT] if a[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+		var cuore := Vector3.ZERO # centro della chioma, per le normali morbide
+		for p in pv:
+			cuore += p / pv.size()
 		for x: Transform3D in pezzo[1]:
 			var base := v.size()
 			var giro := x.basis.orthonormalized()
@@ -39,7 +42,10 @@ static func unisci(pezzi: Array, materiale: Material) -> ArrayMesh:
 			for i in pv.size():
 				var p := x * pv[i]
 				v.append(p)
-				n.append(giro * pn[i])
+				var nn := giro * pn[i]
+				if morbide: # tutta la chioma prende luce come un volume solo: chiara al sole, in ombra dall'altra parte
+					nn = (nn * 0.35 + (p - x * cuore).normalized() + Vector3.UP * 0.25).normalized()
+				n.append(nn)
 				uv.append(puv[i] if i < puv.size() else Vector2.ZERO)
 				uv2.append(Vector2(p.y - x.origin.y, fase))
 				col.append(pc[i] if i < pc.size() else Color.WHITE)
@@ -199,3 +205,30 @@ static func scrivi(b: PackedFloat32Array, k: int, x: Transform3D) -> void:
 	b[k + 9] = x.basis.y.z
 	b[k + 10] = x.basis.z.z
 	b[k + 11] = x.origin.z
+
+
+## Toglie le carte di foglie rimaste sole: meno di `minimo` altre carte entro `raggio` metri
+static func raduna(mesh: Mesh, raggio: float, minimo: int) -> ArrayMesh:
+	var a: Array = mesh.surface_get_arrays(0)
+	var pv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var centri := PackedVector3Array()
+	@warning_ignore("integer_division")
+	for c in pv.size() / 4:
+		centri.append((pv[c * 4] + pv[c * 4 + 1] + pv[c * 4 + 2] + pv[c * 4 + 3]) * 0.25)
+	var scelti := PackedInt32Array()
+	var idx := PackedInt32Array()
+	for c in centri.size():
+		var vicine := -1
+		for altro in centri:
+			if centri[c].distance_squared_to(altro) < raggio * raggio:
+				vicine += 1
+		if vicine < minimo:
+			continue
+		var base := scelti.size()
+		for k in 4:
+			scelti.append(c * 4 + k)
+		for k: int in [0, 1, 2, 0, 3, 1]:
+			idx.append(base + k)
+	var fuori := _estrai(a, scelti)
+	fuori[Mesh.ARRAY_INDEX] = idx
+	return _maglia(fuori, mesh.surface_get_material(0))

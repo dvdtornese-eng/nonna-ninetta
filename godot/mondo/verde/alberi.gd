@@ -52,7 +52,15 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 			var leggero: Mesh = G.sfoltisci(p[0], 2, 1.38) if foglie else G.semplifica(p[0], 0.13)
 			m.nodi.append(_nodo(leggero, vicino, medio, m.mm_n, false))
 		t.liste.append(m)
-	# impostore
+	# il fico d'India lontano è la stessa pianta semplificata: stessa forma e stesso colore da vicino e da lontano
+	if not ulivo:
+		var pale := _lista(dove.size(), medio.x, 1e9)
+		for p: Array in parti:
+			pale.nodi.append(_nodo(G.semplifica(p[0], 0.11), medio, Vector2(1e5, 1e5 + 1.0), pale.mm_n, false))
+		t.liste.append(pale)
+		_tipi.append(t)
+		return
+	# impostore (solo ulivi)
 	var lontano := _lista(dove.size(), medio.x, 1e9)
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
@@ -60,18 +68,18 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 	mat.shader = IMPOSTORE
 	var suffisso := "-imp-l" if leggera else "-imp"
 	mat.set_shader_parameter(&"atlante", load(IMP + tipo + suffisso + ".webp"))
-	var normali := not leggera or not ulivo
+	var normali := not leggera
 	if normali:
 		mat.set_shader_parameter(&"normali", load(IMP + tipo + "-imp-n.webp"))
 	mat.set_shader_parameter(&"con_normali", normali)
 	mat.set_shader_parameter(&"quattro", not leggera)
 	mat.set_shader_parameter(&"centro", c)
 	mat.set_shader_parameter(&"raggio", raggio)
-	mat.set_shader_parameter(&"argento", 0.28 if ulivo else 0.0)
-	mat.set_shader_parameter(&"ombra_tronco", 1.0 if ulivo else 0.0)
+	mat.set_shader_parameter(&"argento", 0.28)
+	mat.set_shader_parameter(&"ombra_tronco", 1.0)
 	# misurati sul confronto con le maglie nello stesso punto (l'atlante esce più chiaro della pianta vera)
-	mat.set_shader_parameter(&"tinta", Color(0.62, 0.62, 0.62) if ulivo else Color(0.4, 0.47, 0.42))
-	mat.set_shader_parameter(&"contrasto", 0.09 if ulivo else 0.0)
+	mat.set_shader_parameter(&"tinta", Color(0.62, 0.62, 0.6))
+	mat.set_shader_parameter(&"contrasto", 0.09)
 	mat.set_shader_parameter(&"lod_entra", medio)
 	_materiali.append(mat)
 	q.material = mat

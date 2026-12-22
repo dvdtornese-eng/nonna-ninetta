@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://0k3m00g0f0eq"
-path="res://.godot/imported/ficoindia1-imp.webp-7b17e9f222a67e1e30397cd973ed5ba2.ctex"
+uid="uid://emca8c46e6el"
+path="res://.godot/imported/basse.webp-12fba6e1690279198107ac7f250caed0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://mondo/verde/imp/ficoindia1-imp.webp"
-dest_files=["res://.godot/imported/ficoindia1-imp.webp-7b17e9f222a67e1e30397cd973ed5ba2.ctex"]
+source_file="res://materiali/vegetazione/basse.webp"
+dest_files=["res://.godot/imported/basse.webp-12fba6e1690279198107ac7f250caed0.ctex"]
 
 [params]
 
