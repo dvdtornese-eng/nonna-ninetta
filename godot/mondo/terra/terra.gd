@@ -141,8 +141,12 @@ func _raccogli(nodo: GeometryInstance3D) -> void:
 		mesh = (nodo as MultiMeshInstance3D).multimesh.mesh
 	if mesh == null:
 		return
+	# anche il materiale messo sul nodo (la rete delle olive): sennò non sente pioggia, stagione e sera
+	var tutti: Array = [nodo.material_override]
 	for i in mesh.get_surface_count():
-		var m := mesh.surface_get_material(i) as ShaderMaterial
+		tutti.append(mesh.surface_get_material(i))
+	for v: Variant in tutti:
+		var m := v as ShaderMaterial
 		if m and not _materiali.has(m):
 			_materiali.append(m)
 

@@ -124,7 +124,8 @@ static func _tempo_e_stagione(d: Dictionary) -> void:
 static func foschia_mattina() -> float:
 	if Ambiente.ora >= 0.5 or Ambiente.tempo == &"pioggia":
 		return 0.0
-	var finestra := smoothstep(-0.25, -0.02, Ambiente.alto) * (1.0 - smoothstep(0.15, 0.55, Ambiente.alto))
+	# sale piano: la nebbia si avvicina di centinaia di metri e a scatti si vedrebbe
+	var finestra := smoothstep(-0.5, 0.05, Ambiente.alto) * (1.0 - smoothstep(0.15, 0.75, Ambiente.alto))
 	return finestra * float(FOSCHIA_STAGIONE.get(Ambiente.stagione, 0.0))
 
 
@@ -156,7 +157,7 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	d.amb_colore = colore.lerp(notturno, buio)
 	d.amb_cielo = lerpf(0.55 - 0.25 * dorata, 0.3, buio)
 	# di giorno meno riempimento, così la calce tiene la grana; di notte di più, o fuori non si vede la nonna
-	d.amb_energia = float(d.ambiente) * lerpf(lerpf(0.6, 0.8, crepuscolo), 1.0 + 1.3 * velo, buio)
+	d.amb_energia = float(d.ambiente) * lerpf(lerpf(0.6, 0.8, crepuscolo), 1.0 + 0.95 * velo, buio)
 	# nell'ora dorata il cielo è carico e rimanda meno: un poco in più, sennò la terra si spegne col sole basso
 	d.amb_energia *= 1.0 + 0.3 * crepuscolo * (1.0 - buio)
 
