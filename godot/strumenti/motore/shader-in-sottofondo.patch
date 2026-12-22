@@ -1,0 +1,336 @@
+--- a/drivers/gles3/shader_gles3.h
++++ b/drivers/gles3/shader_gles3.h
+@@ -94,6 +94,7 @@
+ 			LocalVector<GLint> uniform_location;
+ 			LocalVector<GLint> texture_uniform_locations;
+ 			bool build_queued = false;
++			uint64_t key = 0; // Nonna Ninetta: con quale specializzazione è stato compilato
+ 			bool ok = false;
+ 			Specialization() {
+ 				id = 0;
+@@ -108,6 +109,18 @@
+ 	void _get_uniform_locations(Version::Specialization &spec, Version *p_version);
+ 	void _compile_specialization(Version::Specialization &spec, uint32_t p_variant, Version *p_version, uint64_t p_specialization);
+ 
++	// Nonna Ninetta: compilazione in sottofondo (vedi _start_specialization)
++	void _start_specialization(Version::Specialization &spec, uint32_t p_variant, Version *p_version, uint64_t p_specialization);
++	bool _finish_specialization(Version::Specialization &spec, Version *p_version);
++	Version::Specialization *_background_bind(Version *p_version, int p_variant, uint64_t p_specialization);
++	bool background = false;
++	uint64_t background_keep = 0; // i bit che un ripiego deve avere uguali
++	uint64_t background_never = 0; // con questi bit si compila subito
++	static LocalVector<GLuint> background_programs;
++	static int background_started;
++	static int background_finished;
++	static int background_refused;
++
+ 	void _clear_version(Version *p_version);
+ 	void _initialize_version(Version *p_version);
+ 
+@@ -193,24 +206,23 @@
+ 		}
+ 
+ 		Version::Specialization *spec = version->variants[p_variant].getptr(p_specialization);
+-		if (!spec) {
+-			if (false) {
+-				// Queue load this specialization and use defaults in the meantime (TODO)
+-
+-				spec = version->variants[p_variant].getptr(specialization_default_mask);
+-			} else {
+-				// Compile on the spot
+-				Version::Specialization s;
+-				_compile_specialization(s, p_variant, version, p_specialization);
+-				version->variants[p_variant].insert(p_specialization, s);
+-				spec = version->variants[p_variant].getptr(p_specialization);
+-				if (shader_cache_dir_valid) {
+-					_save_to_cache(version);
++		if (background && !(p_specialization & background_never)) {
++			if (!spec || spec->build_queued) {
++				spec = _background_bind(version, p_variant, p_specialization);
++				if (!spec) {
++					current_shader = nullptr;
++					return false; // non ancora pronto: questo pezzo si disegna fra qualche fotogramma
+ 				}
+ 			}
+-		} else if (spec->build_queued) {
+-			// Still queued, wait
+-			spec = version->variants[p_variant].getptr(specialization_default_mask);
++		} else if (!spec) {
++			// Compile on the spot
++			Version::Specialization s;
++			_compile_specialization(s, p_variant, version, p_specialization);
++			version->variants[p_variant].insert(p_specialization, s);
++			spec = version->variants[p_variant].getptr(p_specialization);
++			if (shader_cache_dir_valid) {
++				_save_to_cache(version);
++			}
+ 		}
+ 
+ 		if (!spec || !spec->ok) {
+@@ -229,6 +241,12 @@
+ 		ERR_FAIL_NULL_V(version, -1);
+ 		ERR_FAIL_INDEX_V(p_variant, int(version->variants.size()), -1);
+ 		Version::Specialization *spec = version->variants[p_variant].getptr(p_specialization);
++		if (background && (!spec || spec->build_queued)) {
++			spec = current_shader; // il ripiego messo da _background_bind
++			if (!spec) {
++				return -1;
++			}
++		}
+ 		ERR_FAIL_NULL_V(spec, -1);
+ 		ERR_FAIL_INDEX_V(p_which, int(spec->uniform_location.size()), -1);
+ 		return spec->uniform_location[p_which];
+@@ -245,6 +263,29 @@
+ 
+ 	bool version_free(RID p_version);
+ 
++	void set_background(uint64_t p_keep, uint64_t p_never) {
++		background = true;
++		background_keep = p_keep;
++		background_never = p_never;
++	}
++	static void background_frame();
++	// C'è già qualcosa con cui disegnare questa variante? (altrimenti il pezzo non entra nemmeno nella profondità)
++	bool background_ready(RID p_version, int p_variant) {
++		if (!background) {
++			return true;
++		}
++		Version *version = version_owner.get_or_null(p_version);
++		if (!version || version->variants.is_empty()) {
++			return false;
++		}
++		for (const KeyValue<uint64_t, Version::Specialization> &kv : version->variants[p_variant]) {
++			if (kv.value.ok) {
++				return true;
++			}
++		}
++		return false;
++	}
++
+ 	static void set_shader_cache_dir(const String &p_dir);
+ 	static void set_shader_cache_save_compressed(bool p_enable);
+ 	static void set_shader_cache_save_compressed_zstd(bool p_enable);
+--- a/drivers/gles3/shader_gles3.cpp
++++ b/drivers/gles3/shader_gles3.cpp
+@@ -38,6 +38,10 @@
+ #include "drivers/gles3/rasterizer_util_gles3.h"
+ #include "drivers/gles3/storage/config.h"
+ 
++#ifdef WEB_ENABLED
++#include <emscripten/emscripten.h>
++#endif
++
+ #ifndef WEB_ENABLED
+ #include "core/io/file_access.h"
+ #endif
+@@ -694,6 +698,148 @@
+ #endif // WEB_ENABLED
+ }
+ 
++// ---- Nonna Ninetta: compilazione in sottofondo ----
++// WebGL non conserva gli shader compilati, e compilarli uno dietro l'altro sul filo principale blocca la pagina per
++// decine di secondi (sul Mac ogni programma della scena costa da 100 a 400 ms). Qui il browser li compila per conto suo
++// (KHR_parallel_shader_compile): si avviano pochi per fotogramma, e finché uno non è pronto si usa una variante vicina
++// già pronta oppure il pezzo salta il fotogramma. Senza l'estensione se ne compila uno per fotogramma.
++
++#ifndef GL_COMPLETION_STATUS_KHR
++#define GL_COMPLETION_STATUS_KHR 0x91B1
++#endif
++
++LocalVector<GLuint> ShaderGLES3::background_programs;
++int ShaderGLES3::background_started = 0;
++int ShaderGLES3::background_finished = 0;
++int ShaderGLES3::background_refused = 0;
++
++static bool _parallel_compile() {
++	static int parallel = -1;
++	if (parallel < 0) {
++		const HashSet<String> &ext = GLES3::Config::get_singleton()->extensions;
++		parallel = ext.has("GL_KHR_parallel_shader_compile") || ext.has("KHR_parallel_shader_compile");
++	}
++	return parallel == 1;
++}
++
++void ShaderGLES3::_start_specialization(Version::Specialization &spec, uint32_t p_variant, Version *p_version, uint64_t p_specialization) {
++	spec.id = glCreateProgram();
++	const StageType types[2] = { STAGE_TYPE_VERTEX, STAGE_TYPE_FRAGMENT };
++	GLuint *ids[2] = { &spec.vert_id, &spec.frag_id };
++	for (int i = 0; i < 2; i++) {
++		StringBuilder builder;
++		_build_variant_code(builder, p_variant, p_version, types[i], p_specialization);
++		CharString cs = builder.as_string().utf8();
++		const char *cstr = cs.ptr();
++		GLint cstr_len = cs.length();
++		*ids[i] = glCreateShader(i == 0 ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER);
++		glShaderSource(*ids[i], 1, &cstr, &cstr_len);
++		glCompileShader(*ids[i]);
++		glAttachShader(spec.id, *ids[i]);
++	}
++	glLinkProgram(spec.id);
++	spec.build_queued = true;
++	background_programs.push_back(spec.id);
++}
++
++bool ShaderGLES3::_finish_specialization(Version::Specialization &spec, Version *p_version) {
++	background_programs.erase(spec.id);
++	spec.build_queued = false;
++	GLint status = GL_FALSE;
++	glGetProgramiv(spec.id, GL_LINK_STATUS, &status);
++	if (status == GL_FALSE) {
++		char log[2048] = {};
++		GLsizei length = 0;
++		glGetShaderInfoLog(spec.vert_id, sizeof(log) - 1, &length, log);
++		if (length <= 0) {
++			glGetShaderInfoLog(spec.frag_id, sizeof(log) - 1, &length, log);
++		}
++		if (length <= 0) {
++			glGetProgramInfoLog(spec.id, sizeof(log) - 1, &length, log);
++		}
++		ERR_PRINT(name + ": background compilation failed:\n" + String::utf8(log));
++		return false; // resta «non ok»: non si riprova a ogni fotogramma
++	}
++	_get_uniform_locations(spec, p_version);
++	spec.ok = true;
++	return true;
++}
++
++ShaderGLES3::Version::Specialization *ShaderGLES3::_background_bind(Version *p_version, int p_variant, uint64_t p_specialization) {
++	AHashMap<uint64_t, Version::Specialization> &map = p_version->variants[p_variant];
++	Version::Specialization *spec = map.getptr(p_specialization);
++	const bool parallel = _parallel_compile();
++
++	if (!spec) {
++		if (background_started < (parallel ? 4 : 1)) {
++			background_started++;
++			Version::Specialization s;
++			s.key = p_specialization;
++			if (parallel) {
++				_start_specialization(s, p_variant, p_version, p_specialization);
++			} else {
++				_compile_specialization(s, p_variant, p_version, p_specialization);
++			}
++			map.insert(p_specialization, s);
++			spec = map.getptr(p_specialization);
++			if (!parallel) {
++				return spec;
++			}
++		} else {
++			background_refused++;
++		}
++	} else if (background_finished < 8) {
++		GLint done = GL_FALSE;
++		glGetProgramiv(spec->id, GL_COMPLETION_STATUS_KHR, &done);
++		if (done != GL_FALSE) {
++			background_finished++;
++			_finish_specialization(*spec, p_version);
++			return spec;
++		}
++	}
++
++	// il ripiego: la variante pronta che somiglia di più a quella chiesta
++	Version::Specialization *best = nullptr;
++	int best_distance = 65;
++	for (KeyValue<uint64_t, Version::Specialization> &kv : map) {
++		const uint64_t diff = kv.value.key ^ p_specialization;
++		if (!kv.value.ok || (diff & background_keep)) {
++			continue;
++		}
++		int distance = 0;
++		for (uint64_t bits = diff; bits; bits &= bits - 1) {
++			distance++;
++		}
++		if (distance < best_distance) {
++			best_distance = distance;
++			best = &kv.value;
++		}
++	}
++	return best;
++}
++
++// Una volta per fotogramma: quanti ne mancano, detto alla pagina (window.ninettaDaPreparare)
++void ShaderGLES3::background_frame() {
++	int waiting = background_refused;
++	for (uint32_t i = 0; i < background_programs.size(); i++) {
++		GLint done = GL_FALSE;
++		glGetProgramiv(background_programs[i], GL_COMPLETION_STATUS_KHR, &done);
++		if (done == GL_FALSE) {
++			waiting++;
++		}
++	}
++	background_started = 0;
++	background_finished = 0;
++	background_refused = 0;
++#ifdef WEB_ENABLED
++	static int told = -1;
++	if (waiting != told) {
++		told = waiting;
++		EM_ASM({ globalThis.ninettaDaPreparare = $0; }, waiting);
++	}
++#endif
++}
++
+ void ShaderGLES3::_clear_version(Version *p_version) {
+ 	// Variants not compiled yet, just return
+ 	if (p_version->variants.is_empty()) {
+@@ -702,6 +848,9 @@
+ 
+ 	for (int i = 0; i < variant_count; i++) {
+ 		for (KeyValue<uint64_t, Version::Specialization> &kv : p_version->variants[i]) {
++			if (kv.value.build_queued) {
++				background_programs.erase(kv.value.id);
++			}
+ 			if (kv.value.id != 0) {
+ 				glDeleteShader(kv.value.vert_id);
+ 				glDeleteShader(kv.value.frag_id);
+@@ -721,10 +870,9 @@
+ 	}
+ 	p_version->variants.reserve(variant_count);
+ 	for (int i = 0; i < variant_count; i++) {
++		// Nonna Ninetta: niente variante «con tutto acceso» compilata in anticipo. Serviva solo da ripiego, nessuno
++		// la usava, ed era metà del lavoro (quattro programmi enormi per ogni materiale).
+ 		p_version->variants.push_back(AHashMap<uint64_t, Version::Specialization>());
+-		Version::Specialization spec;
+-		_compile_specialization(spec, i, p_version, specialization_default_mask);
+-		p_version->variants[i].insert(specialization_default_mask, spec);
+ 	}
+ 	if (use_cache) {
+ 		_save_to_cache(p_version);
+--- a/drivers/gles3/rasterizer_gles3.cpp
++++ b/drivers/gles3/rasterizer_gles3.cpp
+@@ -120,6 +120,7 @@
+ void RasterizerGLES3::end_frame(bool p_swap_buffers) {
+ 	GLES3::Utilities *utils = GLES3::Utilities::get_singleton();
+ 	utils->capture_timestamps_end();
++	ShaderGLES3::background_frame();
+ }
+ 
+ void RasterizerGLES3::gl_end_frame(bool p_swap_buffers) {
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -3794,6 +3794,13 @@
+ 				if (!success) {
+ 					break;
+ 				}
++				if constexpr (p_pass_mode == PASS_MODE_DEPTH) {
++					// Nonna Ninetta: finché non c'è con che colorarlo, il pezzo non entra nella profondità (sarebbe una sagoma nera)
++					if (!material_storage->shaders.scene_shader.background_ready(shader->version, instance_variant - SceneShaderGLES3::MODE_DEPTH + SceneShaderGLES3::MODE_COLOR)) {
++						prev_shader = nullptr;
++						break;
++					}
++				}
+ 
+ 				float opaque_prepass_threshold = 0.0;
+ 				if constexpr (p_pass_mode == PASS_MODE_DEPTH || p_pass_mode == PASS_MODE_MOTION_VECTORS) {
+@@ -4764,7 +4771,11 @@
+ 		}
+ 		material_storage->shaders.scene_shader.initialize(global_defines);
+ 		scene_globals.shader_default_version = material_storage->shaders.scene_shader.version_create();
+-		material_storage->shaders.scene_shader.version_bind_shader(scene_globals.shader_default_version, SceneShaderGLES3::MODE_COLOR);
++		// Nonna Ninetta: gli shader della scena si compilano in sottofondo. Il ripiego deve fare lo stesso passaggio di
++		// luce; le ombre si compilano subito, perché la mappa di una lampada non si ridisegna da sola.
++		material_storage->shaders.scene_shader.set_background(
++				SceneShaderGLES3::BASE_PASS | SceneShaderGLES3::ADDITIVE_OMNI | SceneShaderGLES3::ADDITIVE_SPOT | SceneShaderGLES3::APPLY_TONEMAPPING | SceneShaderGLES3::USE_MULTIVIEW | SceneShaderGLES3::RENDER_MATERIAL | SceneShaderGLES3::RENDER_MOTION_VECTORS,
++				SceneShaderGLES3::RENDER_SHADOWS | SceneShaderGLES3::RENDER_SHADOWS_LINEAR);
+ 	}
+ 
+ 	{

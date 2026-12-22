@@ -8,6 +8,8 @@
   const tela = $("canvas");
   const QUOTA_MOTORE = 0.55; // il resto della barra lo riempiono i pacchi della masseria (nucleo/pacchi.gd)
   const LENTO_MS = 12000;
+  const FERMO_S = 45; // secondi senza un passo avanti prima di dirlo
+  const inizio = Date.now();
   let guasto = false, partito = false;
 
   /* ---- avvisi ---- */
@@ -15,11 +17,44 @@
     guasto = true;
     $("guasto-titolo").textContent = titolo;
     $("guasto-testo").textContent = testo;
+    $("guasto-dettagli").textContent = dettagli();
     $("guasto-ricarica").hidden = !conRicarica;
     $("guasto").hidden = false;
     const primo = conRicarica ? $("guasto-ricarica") : $("guasto-leggi");
     if (primo) primo.focus();
   }
+  // una riga da fotografare e mandare, se il gioco non si apre
+  function dettagli() {
+    const passo = $("attesa-testo") ? $("attesa-testo").textContent : "gioco aperto";
+    return "Passo: " + passo + " · grafica da preparare: " + (globalThis.ninettaDaPreparare || 0) + " · " + Math.round((Date.now() - inizio) / 1000) + " s";
+  }
+
+  /* ---- la guardia: se la barra e la scritta non cambiano più, lo si dice invece di aspettare per sempre.
+     Si contano i battiti e non l'orologio: mentre il browser è occupato, o la scheda è nascosta, il tempo non corre ---- */
+  let visto = "", fermo = 0, fermato = false;
+  const guardia = setInterval(() => {
+    if (!$("attesa") || $("attesa").classList.contains("via")) {
+      clearInterval(guardia);
+      if (fermato) $("guasto").hidden = true;
+      return;
+    }
+    if (document.hidden) return;
+    const adesso = $("attesa-barra").style.transform + $("attesa-testo").textContent + (globalThis.ninettaDaPreparare || 0);
+    if (adesso !== visto) {
+      visto = adesso; fermo = 0;
+      if (fermato) { fermato = guasto = false; $("guasto").hidden = true; } // era solo lento: si riprende
+    } else if (++fermo === FERMO_S && !guasto) {
+      fermato = true;
+      fallito("La masseria non si apre", "Il caricamento si è fermato. Ricarica la pagina; se succede ancora, usa il gioco di prima.", true);
+    }
+    if (Date.now() - inizio > 20000) { $("attesa-dettagli").hidden = false; $("attesa-dettagli").textContent = dettagli(); }
+  }, 1000);
+  // il motore non aspetta l'esito di WebAssembly: senza questo un errore lì lascerebbe la schermata ferma
+  addEventListener("unhandledrejection", e => {
+    if (partito || guasto) return;
+    console.error(e.reason);
+    fallito("La masseria non si è aperta", "Il browser non è riuscito ad avviare il gioco. Ricarica la pagina; se succede ancora, usa il gioco di prima.", true);
+  });
   $("guasto-ricarica").addEventListener("click", () => location.reload());
   if (location.pathname.indexOf("/p/") === 0) $("guasto-casa").hidden = true; // dal link pubblico non c'è il sito
 
@@ -95,6 +130,9 @@
   $("attesa-ricette").addEventListener("click", () => { window.NinettaPonte.attesa(1); tela.focus(); });
 
   const motore = new Engine({
+    // niente archivio IndexedDB: il gioco non ci scrive (le preferenze stanno in localStorage), e il motore ne aspetterebbe
+    // la risposta prima di partire, per sempre se Safari non la dà
+    persistentPaths: [],
     canvas: tela,
     executable: "index",
     args: [],

@@ -41,6 +41,7 @@ func _ready() -> void:
 			_dove[parte[2]].add_child((load(parte[0]) as PackedScene).instantiate())
 			await get_tree().process_frame
 		if parte[0] == "res://nonna/nonna.tscn":
+			await Pacchi.prepara()
 			Eventi.mondo_pronto.emit()
 	Eventi.tutto_pronto.emit()
 

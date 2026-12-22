@@ -101,6 +101,11 @@ static func ricarica() -> void:
 		_js.ricarica()
 
 
+## Quanti shader mancano ancora: il motore ridotto li compila in sottofondo (strumenti/motore/). Col motore ufficiale è 0
+static func da_preparare() -> int:
+	return int(_js.daPreparare()) if _ponte() else 0
+
+
 ## La schermata d'attesa della pagina: quota 0…1; 1 la toglie
 static func attesa(quota: float, testo: String = "") -> void:
 	if _ponte():
