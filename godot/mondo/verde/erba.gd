@@ -50,19 +50,16 @@ func monta(verdi: Array, secchi: Array, leggera: bool) -> void:
 	_plastico(verdi + secchi, leggera, dove, dati)
 	_ciuffi(cartello, dove, dati, "erba")
 	_riquadra(dove, dati)
-	# la campagna, in due metà (est e ovest): quella fuori vista non si disegna
-	var meta: Array = [[[] as Array[Transform3D], PackedColorArray()], [[] as Array[Transform3D], PackedColorArray()]]
+	# la campagna
+	var lontani: Array[Transform3D] = []
+	var dati_lontani := PackedColorArray()
 	for x in Campagna.erba(leggera):
-		var lato := int(x.origin.x > 4.0 and not leggera)
 		var n := _macchie.get_noise_2d(x.origin.x, x.origin.z)
 		var forma := _forma(x.origin, 0.3)
-		meta[lato][0].append(Transform3D(x.basis * (1.0 + 0.6 * n), x.origin))
-		meta[lato][1] = meta[lato][1] + PackedColorArray([Color(forma, _caso.randf(), _caso.randf_range(0.9, 1.4), 0.6)])
-	for m: Array in meta:
-		var parte: Array[Transform3D] = m[0]
-		if not parte.is_empty():
-			_ciuffi(cartello, parte, m[1], "erba_campagna")
-			_riquadra(parte, m[1])
+		lontani.append(Transform3D(x.basis * (1.0 + 0.6 * n), x.origin))
+		dati_lontani.append(Color(forma, _caso.randf(), _caso.randf_range(0.9, 1.4), 0.6))
+	_ciuffi(cartello, lontani, dati_lontani, "erba_campagna")
+	_riquadra(lontani, dati_lontani)
 	_monta_fili(leggera)
 	_papaveri(mat, dove, leggera)
 
