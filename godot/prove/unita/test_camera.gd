@@ -287,3 +287,121 @@ func test_il_gallo_all_alba_non_sposta_la_camera() -> void:
 		if b.specie == &"gallo":
 			Eventi.gesto.emit(&"gallo", b.global_position)
 	assert_false(camera.guarda_animale())
+
+
+# --- quanto si vede di lei nella parte libera (telefono, iPad in piedi)
+
+func _sta_in(p: Vector3, riquadro: Rect2) -> bool:
+	return not camera.is_position_behind(p) and riquadro.has_point(camera.unproject_position(p))
+
+
+## il telefono col foglio a metà: fra la barra e il foglio restano 328 punti
+func _striscia() -> void:
+	libero = Rect2(0, 52, 390, 328)
+	camera.inquadra_libero(libero)
+
+
+func test_sulla_striscia_del_telefono_si_vedono_viso_e_mani_con_posto_per_il_fumetto() -> void:
+	_striscia()
+	var guasti: Array[String] = []
+	for k: StringName in Luoghi.stazioni():
+		if k == &"porta_fuori" or k == &"porta_dentro":
+			continue
+		nonna.salta(k)
+		camera.salta_dietro()
+		_avanti(1.0)
+		var testa := nonna.testa()
+		var p := camera.unproject_position(testa)
+		if not _sta_in(testa, libero.grow(-30.0)):
+			guasti.append("%s viso %s" % [k, p.round()])
+		if not _sta_in(testa - Vector3.UP * 0.6, libero):
+			guasti.append("%s mani fuori" % k)
+		var sopra := camera.punto_fumetto().y - libero.position.y
+		if sopra < 70.0:
+			guasti.append("%s sopra il viso %d punti" % [k, sopra])
+	assert_eq(guasti, [] as Array[String])
+
+
+func test_al_pozzo_la_conca_sta_sopra_il_foglio() -> void:
+	_striscia()
+	nonna.salta(&"pozzo", &"water")
+	camera.salta_dietro()
+	_avanti(1.0)
+	var conca := nonna.find_child("og_conca_acqua", true, false) as Node3D
+	assert_true(_sta_in(conca.global_position, libero.grow(-10.0)), "conca a %s" % camera.unproject_position(conca.global_position))
+
+
+func _arriva() -> void:
+	nonna.salta(&"pozzo", &"water")
+	camera._arrivo = CameraNonna.Arrivo.new()
+	camera._entra()
+
+
+func test_scendendo_non_esce_mai_dall_inquadratura_e_alla_fine_e_intera() -> void:
+	var casi := [[Vector2i(390, 844), Rect2(0, 52, 390, 328)], [Vector2i(844, 390), Rect2(0, 52, 436, 338)],
+		[Vector2i(820, 1180), Rect2(0, 52, 408, 1128)], [Vector2i(1280, 800), Rect2(0, 52, 730, 748)]]
+	for caso: Array in casi:
+		get_tree().root.size = caso[0]
+		libero = caso[1]
+		camera.inquadra_libero(libero)
+		_arriva()
+		var fuori := 0
+		for i in 6 * 30:
+			camera.passo_camera(DT)
+			fuori += int(not _sta_in(nonna.testa(), libero.grow(-8.0)))
+		assert_eq(fuori, 0, "%s: in vista per tutta la discesa" % caso[0])
+		var piedi := nonna.global_position
+		assert_true(_sta_in(piedi, libero), "%s: intera" % caso[0])
+		var alta := camera.unproject_position(piedi).y - camera.unproject_position(piedi + Vector3.UP * 1.6).y
+		if minf(libero.size.x, libero.size.y) < 500.0:
+			assert_gt(alta, 0.18 * minf(libero.size.x, libero.size.y) * 1.5, "%s: non è un puntino" % caso[0])
+	get_tree().root.size = Vector2i(390, 844)
+
+
+func test_sulle_mani_un_pezzo_di_lei_non_resta_in_scena() -> void:
+	nonna.salta(&"tavola")
+	camera.salta_dietro()
+	var lei := nonna.testa()
+	# sul piano, di fianco a lei, guardando in basso: la testa resta fuori
+	var piano := nonna.global_position + Vector3(1.4, 0.9, 0.0)
+	camera.mani(Transform3D(Basis.IDENTITY, piano + Vector3(0, 0.6, 0.3)).looking_at(piano), 40.0, 0.0)
+	_avanti(0.2)
+	assert_false(nonna.visible, "tolta")
+	camera.lascia_mani()
+	assert_true(nonna.visible, "poi torna")
+	# se invece ci sta col viso, resta
+	camera.mani(Transform3D(Basis.IDENTITY, lei + Vector3(0, 0.2, 2.0)).looking_at(lei), 44.0, 0.0)
+	_avanti(0.2)
+	assert_true(nonna.visible)
+	camera.lascia_mani()
+
+
+func test_col_primo_piano_il_fumetto_si_fa_da_parte() -> void:
+	var animali := _animali()
+	var fumetto := Fumetto.new()
+	add_child_autofree(fumetto)
+	fumetto.limiti(Rect2(8, 58, 374, 298))
+	nonna.salta(&"pozzo")
+	camera.salta_dietro()
+	fumetto._battuta("La pazienza è il primo ingrediente.", 1, 1)
+	fumetto._process(DT)
+	assert_true(fumetto._carta.visible)
+	for b: Bestia in animali.bestie:
+		if b.specie == &"gallina":
+			_guarda(b)
+			break
+	fumetto._process(DT)
+	assert_false(fumetto._carta.visible, "l'animale si vede tutto")
+	assert_true(fumetto.attivo(), "ma il discorso non si perde")
+	camera._primo.chiudi(true)
+	fumetto._process(DT)
+	assert_true(fumetto._carta.visible, "poi torna")
+
+
+func test_il_fumetto_scansa_il_punto_interrogativo_invece_di_scendere() -> void:
+	var limiti := Rect2(8, 58, 374, 298)
+	var aiuto: Array[Rect2] = [Rect2(8, 58, 44, 44)]
+	var testa := Vector2(190, 166)
+	var p := Fumetto.posizione(limiti, Vector2(322, 100), testa, Rect2(), aiuto, 182.0)
+	assert_lt(p.y + 90.0, testa.y, "sta sopra la testa")
+	assert_false(Rect2(p, Vector2(322, 100)).intersects(aiuto[0]), "senza coprire il «?»")

@@ -13,6 +13,7 @@ const Stanze := preload("res://camera/stanze.gd")
 const PrimoPiano := preload("res://camera/primo_piano.gd")
 const Mani := preload("res://camera/mani.gd")
 const Arrivo := preload("res://camera/arrivo.gd")
+const Veduta := preload("res://camera/veduta.gd")
 
 const TESTA_SOPRA := 0.24  ## dal centro della testa al bordo alto dell'inquadratura, con un po' d'aria (m)
 const CAMPO_ALTO := 56.0  ## gradi, schermo in piedi
@@ -41,7 +42,8 @@ var _fissa := false
 var _arrivo := Arrivo.new()
 var _da_saltare := false  ## passata la porta: si riposiziona al primo fotogramma, quando lei è già di là
 var _libero := Rect2()
-var _campo := CAMPO_LARGO
+var _campo := CAMPO_LARGO  ## di adesso, seguendo lei
+var _campo_schermo := CAMPO_LARGO  ## quello che lo schermo chiede, prima di guardare dov'è lei
 var ostacoli := Ostacoli.new()
 var _dito := Dito.new()
 var _tocchi: Dictionary = _dito.tocchi  ## indice del dito (o −1 per il mouse) → posizione
@@ -88,7 +90,10 @@ func _ready() -> void:
 
 func _misura() -> void:
 	var s := get_viewport().get_visible_rect().size
-	_campo = lerpf(CAMPO_ALTO, CAMPO_FOGLIO, clampf((0.75 - _quota_libera()) / 0.3, 0.0, 1.0)) if s.x < s.y else CAMPO_LARGO
+	_campo_schermo = lerpf(CAMPO_ALTO, CAMPO_FOGLIO, clampf((0.75 - _quota_libera()) / 0.3, 0.0, 1.0)) if s.x < s.y else CAMPO_LARGO
+	_campo = _campo_schermo
+	if not _fissa and Gioco.nonna:
+		_campo = _campo_voluto()
 	_proietta()
 
 
@@ -134,6 +139,7 @@ func _chiudi_entrata() -> void:
 ## dito. «trasformazione» è nel mondo; «campo» in gradi (0 = quello normale). Si torna con lascia_mani().
 func mani(trasformazione: Transform3D, campo: float, durata: float) -> void:
 	var da := _campo_ora if _campo_ora > 0.0 else _campo
+	_mani.rimetti()
 	_mani.inizia(global_transform, trasformazione, da, campo if campo > 0.0 else _campo, 0.0 if Preferenze.calmo() else durata)
 	_arrivo.chiudi()
 	_dito.lascia()
@@ -145,6 +151,7 @@ func lascia_mani() -> void:
 	if not _mani.attive:
 		return
 	_mani.attive = false
+	_mani.rimetti()
 	# riparte da dove sta, guardando dove sta guardando: niente scatti
 	_pos = global_position
 	_alza = 0.0
@@ -220,9 +227,11 @@ func salta_dietro() -> void:
 	_da_saltare = false
 	_arrivo.resta_s = 0.0
 	_pos = _voluta()
-	_sguarda = _mira()
 	_alza = _quanto_alzare()
+	_campo = _campo_voluto()
+	_sguarda = _mira()
 	_applica()
+	_proietta()
 
 
 # --- il fotogramma
@@ -238,6 +247,7 @@ func passo_camera(dt: float) -> void:
 		global_transform = _mani.passo(dt)
 		_campo_ora = _mani.campo
 		_proietta()
+		_mani.togli_monconi(self)
 		return
 	var scorre := _dito.passo(dt, Preferenze.calmo())
 	if scorre != Vector2.ZERO:
@@ -273,6 +283,27 @@ func _segui(dt: float) -> void:
 	# sale in fretta e scende piano, così non saltella lungo un muretto
 	_alza = lerpf(_alza, serve, 1.0 if calmo else 1.0 - exp(-dt * (4.0 if serve > _alza else 1.2)))
 	_applica()
+	var campo := _campo_voluto()
+	if not is_equal_approx(campo, _campo):
+		_campo = campo if calmo or absf(campo - _campo) < 0.05 else lerpf(_campo, campo, 1.0 - exp(-dt * 2.5))
+		_proietta()
+
+
+## il campo visivo per come sta adesso: sulla striscia del telefono si allarga quanto serve perché lei ci stia
+func _campo_voluto() -> float:
+	if _in_arrivo():
+		var c: float = _ripresa().campo
+		return c if c > 0.0 else _campo_schermo
+	if not Veduta.striscia(_libero):
+		return _campo_schermo
+	var dove: StringName = &"" if Gioco.nonna.in_cammino else Gioco.nonna.luogo
+	var lontano := (_pos + Vector3(0, _alza, 0)).distance_to(Gioco.nonna.testa())
+	var campo := Veduta.campo(Veduta.ALTA_AL.get(dove, Veduta.ALTA), lontano, _quota_libera())
+	return clampf(campo, _campo_schermo, Veduta.CAMPO_MASSIMO)
+
+
+func _ripresa() -> Dictionary:
+	return Arrivo.ripresa(_libero, get_viewport().get_visible_rect().size.y, Gioco.nonna.global_position)
 
 
 ## Sopra la vista della nonna si sfuma quella sull'animale; se lei parte, si torna da lei
@@ -292,12 +323,16 @@ func _passo_primo(dt: float) -> void:
 	_proietta(lerpf(normale, PrimoPiano.CAMPO, w))
 
 
-## L'entrata: dall'alto e da lontano scende fino all'inquadratura del luogo, e ci arriva proprio allo scadere
+## L'entrata: dall'alto e da lontano scende fino all'inquadratura del luogo, e ci arriva proprio allo scadere.
+## Lo sguardo lascia lei per il panorama solo alla fine: a metà discesa non esce mai dall'inquadratura
 func _passo_entrata(dt: float) -> void:
 	var u := _arrivo.avanza(dt)
 	_pos = (Gioco.nonna.global_position + Arrivo.DA).lerp(_voluta(), u)
-	_sguarda = Gioco.nonna.testa().lerp(_mira(), u)
+	_campo = lerpf(_campo_schermo, _campo_voluto(), u)
+	var testa := Gioco.nonna.testa()
+	_sguarda = Arrivo.tenendola(_pos, testa, testa.lerp(_mira(), u * u * u), riquadro_libero(), get_viewport().get_visible_rect().size.y, _campo)
 	_applica()
+	_proietta()
 
 
 ## la ripresa d'arrivo, se vale ancora
@@ -323,8 +358,7 @@ func _applica() -> void:
 ## di lato va verso il punto scritto dalla scena del gesto, senza far uscire il viso
 func _mira() -> Vector3:
 	if _in_arrivo():
-		var s := get_viewport().get_visible_rect().size
-		return Arrivo.MIRA_STRETTA if s.x < s.y else Arrivo.MIRA
+		return _ripresa().mira
 	var testa := Gioco.nonna.testa()
 	var quota := _quota_libera()
 	var mezza := _pos.distance_to(testa) * tan(deg_to_rad(_campo) / 2.0)  # mezzo schermo in metri, alla testa
@@ -334,9 +368,14 @@ func _mira() -> Vector3:
 		var s := get_viewport().get_visible_rect().size
 		var largo := mezza * (_libero.size.x if _libero.has_area() else s.x) / maxf(1.0, s.y)
 		# su uno schermo largo lei resta quasi al centro della parte libera: il punto del gesto la sposta poco
-		var lato := Vector2(m.x - testa.x, m.z - testa.z).limit_length(largo * (0.45 if s.x < s.y else 0.16))
+		var quanto := 0.45 if s.x < s.y else 0.16
+		if Veduta.striscia(_libero):
+			quanto = 0.25  # sulla striscia lei sta comunque tutta dentro
+		var lato := Vector2(m.x - testa.x, m.z - testa.z).limit_length(largo * quanto)
 		mira += Vector3(lato.x, 0, lato.y)
 	var dove := lerpf(TESTA_IN_FOGLIO, TESTA_IN_SCENA, clampf((quota - 0.4) / 0.45, 0.0, 1.0))
+	if Veduta.striscia(_libero):
+		dove = Veduta.TESTA_IN
 	# mai oltre il bordo alto: la testa resta intera con un po' d'aria
 	mira.y = testa.y - maxf(0.0, minf((0.5 - dove) * quota * 2.0 * mezza, quota * mezza - TESTA_SOPRA))
 	return mira
@@ -352,7 +391,7 @@ func _quota_libera() -> float:
 ## la posizione che la camera vorrebbe adesso, con i limiti di stanza, terreno e muri
 func _voluta() -> Vector3:
 	if _in_arrivo():
-		return Arrivo.POSTO
+		return _ripresa().posto
 	var nonna := Gioco.nonna
 	var p := nonna.global_position
 	var st: Dictionary = Luoghi.stazioni().get(nonna.luogo, {})
@@ -365,9 +404,11 @@ func _voluta() -> Vector3:
 		off = avanti * lontano + Vector3(avanti.z * lato, 1.6 if nonna.dentro else 1.75, -avanti.x * lato)
 	else:
 		off = st.camera
+		if Veduta.striscia(_libero):
+			off = Veduta.POSTO_AL.get(nonna.luogo, off)
 	if not nonna.dentro:
 		# e si sta un poco più indietro, quanto serve perché ci stiano 1,35 m di altezza (al più un terzo in più)
-		var serve := 1.35 / (_quota_libera() * 2.0 * tan(deg_to_rad(_campo) / 2.0))
+		var serve := 1.35 / (_quota_libera() * 2.0 * tan(deg_to_rad(_campo_schermo) / 2.0))
 		off *= clampf(serve / maxf(0.1, off.length()), 1.0, 1.33)
 	if nonna.dentro:
 		if nonna.in_cammino and imbardata == 0.0 and alzo == 0.0:

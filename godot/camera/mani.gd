@@ -10,6 +10,7 @@ var _t := 1.0  ## s trascorsi
 var _durata := 1.0
 var _campo_da := 0.0
 var _campo_meta := 0.0
+var _nascosta := false  ## l'ha tolta la camera: si vedeva solo un pezzo di lei
 
 
 func inizia(da: Transform3D, a: Transform3D, campo_da: float, campo_meta: float, durata: float) -> void:
@@ -30,3 +31,22 @@ func passo(dt: float) -> Transform3D:
 	u = u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
 	campo = lerpf(_campo_da, _campo_meta, u)
 	return _da.interpolate_with(_a, u)
+
+
+## Sulle mani lei sta di fianco al lavoro: se la testa resta fuori dall'inquadratura si vedrebbe solo un pezzo di
+## braccio dentro il tavolo, e allora si toglie finché si cucina
+func togli_monconi(camera: CameraNonna) -> void:
+	var nonna := Gioco.nonna
+	if _nascosta or not nonna.visible:
+		return
+	var testa := nonna.testa()
+	if camera.is_position_behind(testa) or not camera.riquadro_libero().has_point(camera.unproject_position(testa)):
+		nonna.visible = false
+		_nascosta = true
+
+
+## rimette in scena chi era stata tolta
+func rimetti() -> void:
+	if _nascosta and Gioco.nonna:
+		Gioco.nonna.visible = true
+	_nascosta = false
