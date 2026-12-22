@@ -20,21 +20,34 @@ Gesti di chi gioca (`mani.gd`): `punto`/`posto(&"SPIANATOIA"|&"TAGLIERE"|&"PENTO
 La nonna al tavolo porta una sua spianatoia con l'impasto (oggetto suo): copre quella della casa.
 
 - `taglio`: bordo netto; il retino c'è solo mentre un muro si apre o si chiude (0,2 s).
-- `forno.gd` conci e bocca accesa; `ombra.gd` ombra sotto nonna e gatto; `scalda.gd` (parte da sola, `Casa.scalda()`);
+- `ombra.gd` ombra sotto nonna e gatto; `scalda.gd` (parte da sola, `Casa.scalda()`);
   `luci.gd` ha un chiarore davanti al viso della nonna, più forte la sera.
+
+## Terzo giro: forno, ciotola, grana
+- **Forno**: `modelli/interni-forno.glb` (`strumenti/forno.py`, bpy). Il forno vecchio non si disegna (`VECCHIO_FORNO` in `modello.gd`).
+  La bocca è dove stava (`TOCCO_forno_bocca`); dietro c'è la camera vera con la brace (`bagliore` e `brace` nello shader).
+  Il chiusino che copre la bocca è della nonna (`og_chiusino`): si apre con la clip «Forno».
+- **Ciotola** di pomodori: `modelli/interni-oggetti.glb` (`strumenti/oggetti.py`), gruppo `ciotola` (si toglie come prima).
+- **Grana** vicina di tavolo, spianatoia, tagliere, pavimenti e forno: `materiali/interni/dettaglio.webp` (`strumenti/grana.py`),
+  R venature, G farina, B pietra; valori in `GRANA` (`modello.gd`).
+- `strumenti/snellisci.mjs` (lo chiama `cuoci.mjs`): via la vecchia ciotola e il piatto di pasta, bottiglie in due materiali.
+- Qualità leggera: di una stanza vista solo da un arco si disegnano muri e pezzi grandi (`GRANDI`).
 
 ## Numeri scelti
 - Niente ombre dalle lampade: con l'ombra del fuoco si misuravano 380 000 triangoli e 138 chiamate. Il contatto è cotto nelle tessiture.
 - Una maglia sola per qualità, dentro `modelli/interni*.glb`. Dopo ogni conversione dei modelli, da `godot/`:
   `node strumenti/converti.mjs interni interni-leggera && node casa/strumenti/cuoci.mjs` (serve bpy, `BPY=…`).
   Le scansioni sono ricotte nell'atlante `tex/interni-cotto*.ktx2`; botte degli agrumi intera (ridotta si sfaccetta).
-- Misure (gioco vero, 760×480, senza interfaccia/animali/verde): piena 72-136 mila triangoli, 16-93 chiamate;
-  leggera al tavolo 66 mila e 40. **Il tetto di 95 mila / 60 non è rispettato** in piena quando si vedono tre stanze.
+- Misure della casa (1280×800, senza interfaccia/animali/verde, nonna nascosta, vista larga):
+  piena cucina 73 mila triangoli e 55 chiamate, sala 31 mila/22, cantina 40 mila/18;
+  leggera cucina 58 mila/47 (il tetto di 40 chiamate non è rispettato), sala 22 mila/22, cantina 34 mila/18.
+  Immagini della casa circa 41 MB in piena (21 sono l'atlante 4096 del guscio).
 
 ## Prove
 GUT: `strumenti/unita.sh test_casa`. Foto: nel gioco vero con `strumenti/prova.sh` (le foto di `casa/strumenti/foto.sh`
 escono nere dopo l'unione: da rivedere).
 
 ## Manca
-- Stare nei 95 mila triangoli: spegnere meglio le stanze viste di sbieco, ridurre a parte le sole foglie della botte.
+- Cucina in leggera sotto le 40 chiamate: servirebbe un atlante unico degli arredi.
+- Il chiusino della nonna a riposo copre la bocca accesa (reparto nonna).
 - Verifica nel browser vero (WebGL2), su telefono vero e con il suono.

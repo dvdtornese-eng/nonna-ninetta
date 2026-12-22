@@ -68,7 +68,7 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 	fuoco.position = Vector3(0.05 + sin(Ambiente.secondi * 9.0) * 0.015, 0.85 + (tremolio - 1.0) * 0.08, -1.95)
 	porta.visible = cucina
 	porta.light_color = giorno_col
-	porta.light_energy = 1.05 * giorno_forza
+	porta.light_energy = lerpf(2.6, 1.05, g) * giorno_forza  # di notte un filo di luna
 	for stanza: StringName in lampade:
 		var l: OmniLight3D = lampade[stanza]
 		l.visible = visibili.has(stanza)
@@ -78,7 +78,7 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 		var l: OmniLight3D = finestre[stanza]
 		l.visible = visibili.has(stanza)
 		l.light_color = giorno_col
-		l.light_energy = lerpf(0.7, 1.1, g) * giorno_forza
+		l.light_energy = lerpf(2.2, 1.1, g) * giorno_forza
 	# la luce diffusa: chiara di giorno, bruna e bassa la sera, blu scuro di notte
 	aria = Color(0.3, 0.25, 0.27).lerp(Color(0.63, 0.58, 0.51), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
 	aria = aria.lerp(Color(0.5, 0.52, 0.56) * g, 1.0 - coperto)
