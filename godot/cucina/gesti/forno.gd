@@ -30,7 +30,7 @@ func prepara() -> void:
 	Forme.pezzo(_pala, Forme.lastra(0.27, 0.25, 0.014, 0.04), Forme.legno(), Vector3.ZERO)
 	Forme.pezzo(_pala, Forme.lastra(0.03, 0.34, 0.018, 0.012), Forme.legno(), Vector3(0, 0, 0.28))
 	add_child(_teglia)
-	Forme.pezzo(_teglia, Forme.lastra(0.25, 0.21, 0.012, 0.025), Forme.materiale(Color("34302c"), 0.45, 0.6), Vector3(0, 0.013, 0))
+	Forme.pezzo(_teglia, Forme.lastra(0.25, 0.21, 0.012, 0.025), Forme.materiale(Color("6a625a"), 0.4, 0.55), Vector3(0, 0.013, 0))
 	_carica()
 	_pala.position = Vector3(0, 0.0, FUORI)
 	_teglia.position = _pala.position
@@ -50,30 +50,64 @@ func prepara() -> void:
 	suono(&"forno_apre")
 
 
-## Che cosa si inforna, letto dal testo del passo
+## Che cosa si inforna: melanzane, la teglia con carne e patate, pane, pasticciotti (dal passo, se no dalla ricetta)
 func _carica() -> void:
-	var colore := Color("e8c379")
-	var misura := Vector3(0.033, 0.022, 0.026)
-	if ha_parola(["pane", "puccia", "pucce", "frisell", "focacc"]):
-		colore = Color("d6a45c")
-		misura = Vector3(0.036, 0.028, 0.036)
-	if ha_parola(["teglia", "tiella", "tegame", "parmigiana", "pirofila"]) and not ha_parola(["pasticciott", "biscott"]):
-		var coccio := Forme.pezzo(_teglia, Forme.tornio([Vector2(0.001, 0.0), Vector2(0.085, 0.0), Vector2(0.105, 0.05), Vector2(0.095, 0.05), Vector2(0.08, 0.012), Vector2(0.001, 0.012)], 32), Forme.coccio(), Vector3(0, 0.019, 0))
-		coccio.scale = Vector3(1.1, 1.0, 0.9)
-		var dentro := Forme.pezzo(_teglia, Forme.grumi(Forme.tornio(Forme.sagoma_palla(0.09, 0.016, 10), 36), 0.009), Forme.materiale(Color("d59a3e"), 0.6), Vector3(0, 0.055, 0))
-		dentro.scale = Vector3(1.05, 1.0, 0.86)
+	var cosa := cibo([&"melanzana", &"carne", &"patata", &"pasticciotto", &"pane"], &"pasticciotto")
+	if ha_parola(["patat", "pangrattato"]) and cibo([&"carne"]) == &"carne":
+		cosa = &"carne"
+	if ha_parola(["friselle", "frisell", "focacc", "pucc"]):
+		cosa = &"pane"
+	if cosa in [&"carne", &"patata"] or (ha_parola(["teglia", "tiella", "tegame", "parmigiana", "pirofila"]) and cosa != &"pasticciotto"):
+		_teglia_piena()
 		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Forme.tornio(Forme.sagoma_palla(1.0, 1.0, 8), 18)
-	mm.instance_count = 6
-	for i in 6:
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(misura), Vector3((i % 3 - 1) * 0.076, 0.033, (i / 3 - 0.5) * 0.09)))
-	var tutti := MultiMeshInstance3D.new()
-	tutti.multimesh = mm
-	tutti.material_override = Forme.materiale(colore, 0.55)
-	tutti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_teglia.add_child(tutti)
+	var quanti := 3 if cosa == &"melanzana" else 6
+	if cosa == &"pane":
+		var mm_pane := MultiMesh.new()
+		mm_pane.transform_format = MultiMesh.TRANSFORM_3D
+		mm_pane.mesh = Forme.tornio(Forme.sagoma_palla(1.0, 1.0, 8), 18)
+		mm_pane.instance_count = quanti
+		for i in quanti:
+			mm_pane.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(0.036, 0.028, 0.036)), Vector3((i % 3 - 1) * 0.078, 0.036, (i / 3 - 0.5) * 0.09)))
+		var forme := MultiMeshInstance3D.new()
+		forme.multimesh = mm_pane
+		forme.material_override = Forme.materiale(Color("d6a45c"), 0.7)
+		_teglia.add_child(forme)
+		return
+	var n := Cibo.mucchio(_teglia, cosa, quanti)
+	for i in quanti:
+		var t := Transform3D(Basis.IDENTITY, Vector3((i % 3 - 1) * 0.078, 0.033, (i / 3 - 0.5) * 0.09))
+		if cosa == &"melanzana":
+			t = Transform3D(Basis(Vector3.UP, PI / 2.0 + (i - 1) * 0.12), Vector3((i - 1) * 0.074, 0.046, 0))
+		n.multimesh.set_instance_transform(i, t)
+	if cosa == &"pasticciotto":
+		# ognuno nel suo stampino
+		var latta := Forme.materiale(Color("b9b4a8"), 0.35, 0.8)
+		var stampo := Forme.tornio([Vector2(0.001, 0.0), Vector2(0.03, 0.0), Vector2(0.04, 0.018), Vector2(0.043, 0.019), Vector2(0.036, 0.008), Vector2(0.001, 0.006)], 24)
+		for i in quanti:
+			var m := Forme.pezzo(_teglia, stampo, latta, Vector3((i % 3 - 1) * 0.078, 0.019, (i / 3 - 0.5) * 0.09))
+			m.scale = Vector3(1.0, 1.0, 0.76)
+
+
+## Carne, cipolla e pomodorini stesi nella teglia; le patate solo quando il passo le ha aggiunte
+func _teglia_piena() -> void:
+	var cose: Array = [[&"carne", 6, 0.031]]
+	if ha_parola(["patat", "pangrattato"]):
+		cose.append([&"patata", 14, 0.033])
+	else:
+		cose.append([&"cipolla", 10, 0.04])
+		cose.append([&"pomodoro", 6, 0.035])
+	var k := 0
+	for c: Array in cose:
+		var n := Cibo.mucchio(_teglia, c[0], c[1])
+		for i in n.multimesh.instance_count:
+			k += 1
+			var dove := Vector3((fmod(k * 0.618, 1.0) - 0.5) * 0.2, c[2], (fmod(k * 0.414, 1.0) - 0.5) * 0.15)
+			if c[0] == &"carne":
+				dove = Vector3((i % 3 - 1) * 0.07, c[2], (i / 3 - 0.5) * 0.085)
+			n.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, k * 2.2), dove))
+	if ha_parola(["pangrattato"]):
+		var pane := Cibo.mucchio(_teglia, &"grano", 60)
+		Cibo.spargi(pane, 0.095, 0.05, 0.006, 0.7)
 
 
 func muovi(p: Vector3) -> void:

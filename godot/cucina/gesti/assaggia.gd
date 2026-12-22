@@ -26,7 +26,9 @@ func prepara() -> void:
 	_liquido = ShaderMaterial.new()
 	_liquido.shader = load("res://cucina/liquido.gdshader")
 	_liquido.set_shader_parameter(&"raggio", R * 1.02)
-	var colori := Mescola.colori(self)
+	# la pasta si assaggia dall'acqua salata, non dal sugo
+	var in_acqua := ha_parola(["acqua"]) and Cibo.quali(testo_passo(), [&"sagne", &"orecchietta", &"gnocchi", &"tria"]).size() > 0
+	var colori := [Color("d9d2ae"), Color("c9bd8c")] if in_acqua else Mescola.colori(self)
 	_liquido.set_shader_parameter(&"chiaro", colori[0])
 	_liquido.set_shader_parameter(&"denso", colori[1])
 	_liquido.set_shader_parameter(&"addensato", 0.6)
@@ -35,13 +37,20 @@ func prepara() -> void:
 	disco.subdivide_width = 30
 	disco.subdivide_depth = 30
 	Forme.pezzo(self, disco, _liquido, Vector3(0, 0.062, 0))
+	var pasta: StringName = cibo([&"sagne", &"orecchietta", &"gnocchi", &"tria"]) if in_acqua else &""
+	if pasta != &"":
+		Cibo.spargi(Cibo.mucchio(self, pasta, 9), R * 0.72, 0.064)
 	add_child(_cucchiaio)
 	var legno := Forme.legno()
-	var coppa := Forme.pezzo(_cucchiaio, Forme.tornio([Vector2(0.001, -0.012), Vector2(0.024, -0.009), Vector2(0.036, 0.006), Vector2(0.031, 0.006), Vector2(0.02, -0.004), Vector2(0.001, -0.006)], 24), legno)
+	var coppa := Forme.pezzo(_cucchiaio, Forme.tornio([Vector2(0.001, -0.014), Vector2(0.026, -0.01), Vector2(0.039, 0.006), Vector2(0.033, 0.007), Vector2(0.022, 0.0), Vector2(0.001, -0.002)], 24), legno)
 	coppa.scale.z = 1.25
 	var manico := Forme.pezzo(_cucchiaio, Forme.lastra(0.015, 0.2, 0.009, 0.006, 0.002), legno, Vector3(0.078, 0.038, 0.075))
 	manico.rotation = Vector3(deg_to_rad(-18.0), deg_to_rad(48.0), 0)
-	_sugo = Forme.pezzo(_cucchiaio, Forme.tornio(Forme.sagoma_palla(0.028, 0.006, 6), 20), Forme.materiale(colori[0].lerp(colori[1], 0.5), 0.15), Vector3(0, 0.003, 0))
+	# il boccone sta colmo nel cucchiaio, più chiaro del tegame: si vede che è pieno
+	_sugo = Forme.pezzo(_cucchiaio, Forme.tornio(Forme.sagoma_palla(0.031, 0.012, 8), 20), Forme.materiale((colori[0] as Color).lightened(0.18), 0.2), Vector3(0, 0.005, 0))
+	if pasta != &"":
+		var boccone := Forme.pezzo(_sugo, Cibo.maglia(pasta), Cibo.materiale(0.5), Vector3(0, 0.012, 0))
+		boccone.scale = Vector3.ONE * 0.6
 	_sugo.scale.z = 1.25
 	_sugo.visible = false
 	_cucchiaio.position = Vector3(-0.07, 0.12, 0.07)
@@ -100,7 +109,7 @@ func _process(delta: float) -> void:
 		0:
 			if premuto:
 				var q := Vector3(dito.x, 0, dito.z).limit_length(R * 0.65)
-				meta = Vector3(q.x, 0.062, q.z)
+				meta = Vector3(q.x, 0.071, q.z)  # l'orlo e il fondo stanno sopra il sugo, sennò pare un anello
 		1:
 			meta = SOFFIO + Vector3(0, sin(Time.get_ticks_msec() * 0.004) * 0.004, 0)
 		2:

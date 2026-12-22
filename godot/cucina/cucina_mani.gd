@@ -5,6 +5,7 @@ extends Node3D
 ## `finito` si chiama senza argomenti quando si torna alla ricetta (gesto compiuto o lasciato: è uguale).
 ## Niente punti, tempo o errori.
 
+const Cibo := preload("res://cucina/cibo.gd")
 const GESTI := {
 	&"knead": "impasta", &"cut": "taglia", &"stir": "mescola", &"pour": "versa", &"water": "versa", &"sprinkle": "versa",
 	&"roll": "stendi", &"shape": "forma", &"plate": "impiatta",
@@ -61,6 +62,23 @@ var _posto: StringName = &""  ## il posto della cucina vera in uso
 var _spenti: Array[Node3D] = []  ## gli oggetti del lavoro della nonna, tolti durante il gesto
 
 
+## Quale gesto e in quale posto: di solito lo dice l'azione, ma le parole del passo possono cambiarlo
+## (la carne nella teglia non si impasta, le pittule non si fanno come le orecchiette).
+## Dà [nome del file in gesti/, azione che sceglie il posto in cucina].
+static func quale(passo: Dictionary, contesto: Array) -> Array:
+	var azione := StringName(str(passo.get("azione", "")))
+	var testo := str(passo.get("testo", "")).to_lower()
+	var tutto := testo + " " + str(contesto[0])
+	if azione == &"knead" and Cibo.quali(testo, [&"carne"]).size() > 0:
+		return ["rigira", azione]
+	if azione == &"shape":
+		if Cibo.dice(testo, "cucchiaio") and (Cibo.dice(testo, "olio") or Cibo.dice(tutto, "pittul")):
+			return ["cucchiaio", &"fry"]
+		if Cibo.dice(testo, "(disco di|stampin)") or Cibo.dice(tutto, "pasticciott"):
+			return ["stampini", azione]
+	return [str(GESTI[azione]), azione]
+
+
 ## Il passo si può fare con le mani?
 static func si_puo(passo: Dictionary) -> bool:
 	return GESTI.has(StringName(str(passo.get("azione", ""))))
@@ -101,11 +119,15 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	_finito = finito
 	_chiude = -1.0
 	_tastiera = false
-	gesto = (load("res://cucina/gesti/%s.gd" % GESTI[azione]) as GDScript).new()
+	var contesto := Cibo.contesto(passo, Ricettario.ricette)
+	var quale_gesto := quale(passo, contesto)
+	gesto = (load("res://cucina/gesti/%s.gd" % quale_gesto[0]) as GDScript).new()
 	gesto.passo = passo
+	gesto.ricetta_nome = contesto[0]
+	gesto.ingredienti = contesto[1]
 	gesto.calmo = Preferenze.calmo()
 	add_child(gesto)
-	_posto = _vai_in_cucina(azione)
+	_posto = _vai_in_cucina(quale_gesto[1])
 	gesto.in_casa = _posto != &""
 	if gesto.in_casa:
 		var casa := Casa.attiva
@@ -154,8 +176,11 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 
 
 ## Per le prove col regista (che non sa passare una Callable)
-func prova_gesto(azione: String, testo: String = "") -> void:
-	comincia({"azione": azione, "testo": testo}, Callable())
+func prova_gesto(azione: String, testo: String = "", ricetta: String = "") -> void:
+	var passo := {"azione": azione, "testo": testo}
+	if ricetta != "":
+		passo["ricetta"] = ricetta
+	comincia(passo, Callable())
 
 
 ## Per le prove: i gesti giocati con un dito vero (vedi prova_dito.gd)
@@ -342,6 +367,7 @@ func _disponi() -> void:
 	_scritta.size = Vector2(r.size.x - 32, 0)
 	_anello.position = Vector2(r.size.x / 2.0 - 24, 8)
 	_esci.position = Vector2((r.size.x - 180) / 2.0, r.size.y - 64)
+
 
 
 ## Il punto dello schermo portato sul piano di lavoro

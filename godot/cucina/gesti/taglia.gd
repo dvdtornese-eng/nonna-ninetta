@@ -11,7 +11,7 @@ const ORTAGGI := {
 	&"cicoria": [["cicori", "rape", "verdur", "erbe", "bietol", "foglie"], 0.24, 0.042, "3e6b2a", "8fb155", "d8e2ae", 2],
 	&"carota": [["carot"], 0.2, 0.026, "d8711f", "ee9436", "f4b660", 1],
 	&"patata": [["patat"], 0.15, 0.05, "a9824f", "ecd998", "e6cf85", 0],
-	&"peperone": [["peperon"], 0.16, 0.055, "b8281c", "d9552e", "f0d79a", 0],
+	&"peperone": [["peperoni", "peperone "], 0.16, 0.055, "b8281c", "d9552e", "f0d79a", 0],
 	&"melanzana": [["melanzan"], 0.21, 0.048, "3b1c43", "ece3c0", "d6c795", 1],
 	&"ortaggio": [[], 0.18, 0.045, "7c8f36", "e9e3b4", "d5cd90", 1],
 }
@@ -37,7 +37,7 @@ static func scegli(testo: String) -> StringName:
 	var dove := 100000
 	for nome: StringName in ORTAGGI:
 		for parola: String in ORTAGGI[nome][0]:
-			var i := t.find(parola)
+			var i := Cibo._trova(t, parola)  # dall'inizio di parola: «aglio» non è dentro «taglio»
 			if i >= 0 and i < dove:
 				dove = i
 				primo = nome
@@ -51,6 +51,9 @@ func prepara() -> void:
 	elevazione = 55.0
 	piano = 0.04
 	quale = scegli(testo_passo())
+	for altro: String in [ricetta_nome, ingredienti]:  # «tagliale per il lungo»: di che cosa lo dice la ricetta
+		if quale == &"ortaggio":
+			quale = scegli(altro)
 	var d: Array = ORTAGGI[quale]
 	_lungo = d[1]
 	_r = d[2]
@@ -70,7 +73,8 @@ func prepara() -> void:
 	_ferme = _fette.duplicate()
 	_unisci()
 	_fai_coltello()
-	_succo = Forme.nuvola(self, 14, 0.45, 0.006, Color(str(d[4])), Vector3(0, -1.4, 0), 0.35, 75.0)
+	# pochi schizzi piccoli della polpa: le briciole del mondo, così da vicino, sembravano coriandoli
+	_succo = Forme.nuvola(self, 9, 0.35, 0.0045, Color(str(d[4])), Vector3(0, -1.4, 0), 0.28, 70.0)
 	_succo.one_shot = true
 	_succo.explosiveness = 1.0
 
@@ -209,9 +213,6 @@ func taglia() -> void:
 		_succo.position = Vector3(_taglio_x() + passo_x, _r, 0)
 		_succo.restart()
 	suono(&"coltello", 100)
-	if Effetti.attivo:
-		var dove := to_global(Vector3(_taglio_x() + passo_x, _r, 0))
-		Effetti.attivo.briciole(dove, Color(str(ORTAGGI[quale][4])), 5, global_position.y + 0.004)
 	vibra(18)
 	var resta := 1.0 - float(_tagliate) / FETTE
 	_ombra.scale.x = resta

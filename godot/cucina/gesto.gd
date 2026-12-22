@@ -4,7 +4,11 @@ extends Node3D
 ## chi gioca col dito, col mouse o dalla tastiera passa sempre da premi/muovi/rilascia.
 ## Non ci sono errori: ogni movimento o fa avanzare o non fa niente.
 
+const Cibo := preload("res://cucina/cibo.gd")
+
 var passo: Dictionary = {}
+var ricetta_nome := ""  ## il titolo della ricetta, in minuscolo (per i passi che non nominano il cibo)
+var ingredienti := ""  ## i nomi degli ingredienti della ricetta, in minuscolo
 var calmo := false
 var in_casa := false  ## si lavora nella cucina vera: il tavolo e la spianatoia ci sono già
 var fatto := 0.0  ## avanzamento 0…1
@@ -79,6 +83,11 @@ func vibra(ms: int = 15) -> void:
 ## Il testo del passo, per scegliere ortaggio o liquido (non si inventa niente: si legge)
 func testo_passo() -> String:
 	return str(passo.get("testo", "")).to_lower()
+
+
+## Che cosa si sta cucinando fra i cibi ammessi: lo dice il passo, se no il titolo, se no gli ingredienti
+func cibo(ammessi: Array, altrimenti: StringName = &"") -> StringName:
+	return Cibo.primo([testo_passo(), ricetta_nome, ingredienti], ammessi, altrimenti)
 
 
 func ha_parola(parole: Array) -> bool:

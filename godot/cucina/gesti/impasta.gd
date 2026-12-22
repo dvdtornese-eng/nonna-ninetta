@@ -15,7 +15,7 @@ var _lavoro := 0.0  ## metri di dito sulla pasta
 func prepara() -> void:
 	istruzione = "Premi la pasta e spingila col dito"
 	raggio = 0.21
-	alto = 0.15
+	alto = 0.175
 	piano = 0.08
 	spianatoia(0.46, 0.34)
 	# il velo di farina sulla spianatoia, poi l'ombra della pasta
@@ -25,6 +25,9 @@ func prepara() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://cucina/pasta.gdshader")
 	_mat.set_shader_parameter(&"raggio", RAGGIO)
+	var tinte := tinte_pasta(self)
+	_mat.set_shader_parameter(&"colore_ruvido", tinte[0])
+	_mat.set_shader_parameter(&"colore_liscio", tinte[1])
 	var s := SphereMesh.new()
 	s.radius = RAGGIO
 	s.height = RAGGIO * 2.0
@@ -35,6 +38,18 @@ func prepara() -> void:
 	_farina = Forme.nuvola(self, 24, 0.7, 0.008, Color(1, 0.98, 0.93), Vector3(0, -0.6, 0), 0.22, 80.0)
 	_farina.one_shot = true
 	_farina.explosiveness = 0.9
+
+
+## Che pasta è: la frolla è gialla di burro e uova, quella di patate chiara, di semola color grano.
+## [cruda, lavorata]
+static func tinte_pasta(g: GestoMani) -> Array:
+	if g.ha_parola(["frolla", "burro", "tuorl"]) or "pasticciotto" in g.ricetta_nome:
+		return [Color("e3ca88"), Color("e6b85a")]
+	if g.ha_parola(["patat", "gnocch", "pecorino"]) or "gnocchi" in g.ricetta_nome:
+		return [Color("e6d6a4"), Color("e8cd84")]
+	if g.ha_parola(["lievito", "pittul"]) or "pittule" in g.ricetta_nome:
+		return [Color("e2d8c0"), Color("eadab4")]
+	return [Color("dcc791"), Color("ddb865")]  # semola e acqua
 
 
 func premi(p: Vector3) -> void:
@@ -61,7 +76,7 @@ func _sbuffo(p: Vector3) -> void:
 	if not calmo:
 		_farina.restart()
 	suono(&"impasto", 300)
-	momento(&"farina", p, 900)
+	suono(&"spolvera", 900)
 	vibra(12)
 
 
