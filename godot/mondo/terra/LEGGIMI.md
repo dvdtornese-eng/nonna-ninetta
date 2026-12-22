@@ -22,8 +22,13 @@ terreno, edifici, muri, pozzo, alberi o percorsi). R = piede scuro, G = foglie s
 - Nodi del pozzo (`pozzo_*`): quelli del modello, non rinominati né uniti. Secchio e corda stanno nel GLB della nonna (`og_*`).
 - Ape a `(19,9 · −6,35)`, giro 0, lunga 2,6 m: contro il muro del cortile, a est del portale, alle spalle di chi guarda il pozzo.
   Bici a `(−8,4 · −9,3)`, contro l'ala ovest. Solo in qualità piena, come prima.
-- Pietre di copertura: un pezzo ogni 16 m, visibile entro 26 m, senza ombra. A riquadri anche muretti (34 m), edifici (16 m),
-  terreno e scogliera (24 m): ciò che è fuori vista non si disegna.
+- Pietre di copertura: un pezzo ogni 16 m, visibile entro 26 m, senza ombra.
+- **Chiamate**: ogni pezzo è una chiamata, i riquadri piccoli costavano più di quel che risparmiavano. Terreno intero (semplificato
+  all'importazione da `banco_importa.gd`, scritto in `terreno*.glb.import`; idem il pozzo), edifici e muretti a riquadri di 48 m,
+  un'ombra sola per il pozzo, arredi e macchie di contatto uniti. Parete di scogliera, costa lontana e massi al piede si disegnano
+  solo se la camera li può vedere (`_dal_mare`); la striscia di ciglio lontano sta nella maglia «Campagna».
+- **Notte**: terra e muri si smorzano più del resto (`suolo.gdshaderinc`, `pietra_secca`, `sasso`, `roccia`); sotto le finestre
+  basse il suolo ha un chiarore caldo dipinto (`finestre.gd` → `rischiara`), senza luci vere in più.
 - Muretti di campagna: entro 90 m (62 in leggera) li fa in pietra `mondo/verde/`, e la riga dipinta sparisce; oltre resta,
   diritta sulla stessa linea. Se cambiano le distanze in `campagna.gd`, cambiarle in `suolo.gdshaderinc`.
 - Stagioni nel suolo (da `terra.gd`): `polvere` estate, `terra_umida` inverno e autunno, `fiori` primavera, foglie, erba.
@@ -34,7 +39,7 @@ terreno, edifici, muri, pozzo, alberi o percorsi). R = piede scuro, G = foglie s
 `mondo/terra/prova.sh 1024x640 scatti.json --msaa=0` (formato in testa a `prova_terra.gd`, con sole e cielo di prova).
 Una foto costa 20-45 s senza scheda grafica.
 
-## Misure (solo terra, ombre comprese)
+## Misure (solo terra, ombre comprese; numeri di prima dei tetti)
 Piena 1024×640: 46-131 mila triangoli, 15-37 chiamate. Leggera 390×844: 43-64 mila, 10-21.
 
 ## Manca
