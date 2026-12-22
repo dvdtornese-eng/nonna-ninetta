@@ -1,0 +1,306 @@
+class_name Casa
+extends Node3D
+## La casa: cucina, sala e cantina. La scena ha y = 0 al pavimento (la radice «Dentro» è già a Quote.INTERNI_Y).
+## Gli altri reparti la leggono da `Casa.attiva` (può mancare: controllare). Tutte le posizioni rese sono GLOBALI.
+##   ancora(&"tavola")      dove sta la nonna in quel luogo, rivolta dalla parte giusta (+z del transform = davanti)
+##   camera_di(&"tavola")   il punto di vista consigliato per quel luogo
+##   punto(&"TOCCO_forno_bocca")   un segno del modello (TOCCO_*, ST_*, CAM_*, L_*)
+##   stanza_di(p), stanza_aabb(&"cucina")   le stanze e lo spazio libero per la camera
+##   fuoco(&"focolare", 0..1), fuoco(&"forno", 0..1)
+
+static var attiva: Casa
+
+const AMBIENTE := preload("res://casa/ambiente_casa.tres")
+## di quanto la nonna si avvicina al mobile e si sposta di lato rispetto al segno ST_* (come il gioco di prima)
+const VICINO := {&"focolare": 0.44, &"tavola": 0.16, &"sala": 0.84, &"forno": 0.15, &"tagliere": 0.16, &"cantina": 0.15}
+const LATO := {&"tagliere": -0.52}
+const SEGNO := {&"porta_dentro": "porta", &"tagliere": "tavola"}
+## camere scelte perché il gesto si veda (relative alla nonna); gli altri luoghi usano il segno CAM_*
+const CAM_GESTO := {&"tavola": Vector3(-1.35, 1.6, -1.85), &"sala": Vector3(1.75, 1.8, -0.95), &"forno": Vector3(1.6, 1.55, -0.24),
+	&"tagliere": Vector3(0.5, 1.5, -1.65), &"cantina": Vector3(2.5, 1.55, 0.9)}
+const LUOGHI: Array[StringName] = [&"tavola", &"focolare", &"forno", &"dispensa", &"sala", &"cantina", &"porta_dentro", &"tagliere"]
+
+var ambiente: Environment
+var taglio := true  ## le prove lo spengono per confrontare le foto
+var _modello: ModelloCasa
+var _luci: LuciCasa
+var _fuoco: FuocoCasa
+var _aria: AriaCasa
+var _lampade: LampadeCasa
+var _punti: Dictionary = {}  ## nome -> Transform3D locale
+var _visibili: Array[StringName] = [StanzeCasa.CUCINA]
+var _taglio_k := 0.0
+var _dentro := false
+
+
+func _enter_tree() -> void:
+	attiva = self
+
+
+func _exit_tree() -> void:
+	if attiva == self:
+		attiva = null
+	_metti_ambiente(false)
+
+
+func _ready() -> void:
+	var leggera := Preferenze.leggera()
+	ambiente = AMBIENTE.duplicate()
+	ambiente.glow_enabled = not leggera
+	_modello = ModelloCasa.new(leggera)
+	add_child(_modello.radice)
+	_leggi_punti()
+	_sistema_arredi()
+	_modello.unisci_arredi()
+	_luci = LuciCasa.new(ambiente)
+	add_child(_luci)
+	var brace := _punto_locale("brace_cima", Vector3(0.09, 0.5, -2.25))
+	var bocca := _punto_locale("TOCCO_forno_bocca", Vector3(-2.29, 0.95, -1.2))
+	var fuori := _punto_locale("ST_forno", Vector3(-2.0, 0.0, -0.7)) - bocca
+	fuori.y = 0.0
+	_fuoco = FuocoCasa.new(brace, bocca, fuori.normalized(), leggera)
+	add_child(_fuoco)
+	_aria = AriaCasa.new(leggera)
+	add_child(_aria)
+	var rame := _materiale(&"rame")
+	_lampade = LampadeCasa.new({StanzeCasa.CUCINA: [Vector3(0.0, 2.5, 0.35), 3.95], StanzeCasa.SALA: [Vector3(6.7, 2.3, -0.3), 3.75],
+		StanzeCasa.CANTINA: [Vector3(-6.3, 2.3, 0.0), 3.6]}, rame)
+	add_child(_lampade)
+	for m in _modello.materiali:
+		m.set_shader_parameter("fuoco_pos", global_position + brace)
+		m.set_shader_parameter("pavimento_y", global_position.y)
+	_soglia()
+	Eventi.dentro_fuori.connect(_dentro_fuori)
+	_dentro_fuori(Gioco.nonna != null and Gioco.nonna.dentro)
+
+
+## La pietra della soglia, nello spessore del muro della porta (lì il modello lascia un vuoto nero)
+func _soglia() -> void:
+	var q := PlaneMesh.new()
+	q.size = Vector2(1.5, 0.52)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.62, 0.55, 0.43)
+	m.roughness = 0.95
+	var n := MeshInstance3D.new()
+	n.name = "Soglia"
+	n.mesh = q
+	n.material_override = m
+	n.position = Vector3(0.0, -0.004, 3.05)
+	add_child(n)
+
+
+func _materiale(nome: StringName) -> ShaderMaterial:
+	for m in _modello.materiali:
+		if m.resource_name == nome:
+			return m
+	return null
+
+
+func _dentro_fuori(dentro: bool) -> void:
+	_dentro = dentro
+	_taglio_k = 0.0
+	_metti_ambiente(dentro)
+
+
+func _metti_ambiente(si: bool) -> void:
+	if Gioco.camera == null or not is_instance_valid(Gioco.camera):
+		return
+	if si:
+		Gioco.camera.environment = ambiente
+	elif Gioco.camera.environment == ambiente:
+		Gioco.camera.environment = null
+
+
+## I segni vuoti del modello (posti, camere, luci, tocchi) come trasformazioni locali della casa
+func _leggi_punti() -> void:
+	for n: Node3D in _modello.radice.find_children("*", "Node3D", true, false):
+		var s := str(n.name)
+		if s.begins_with("ST_") or s.begins_with("CAM_") or s.begins_with("L_") or s.begins_with("TOCCO_"):
+			_punti[s] = _locale(n)
+	var br := _modello.radice.find_child("brace", true, false) as MeshInstance3D
+	if br:
+		var b := _locale(br) * br.mesh.get_aabb()
+		_punti["brace_cima"] = Transform3D(Basis.IDENTITY, Vector3(b.get_center().x, b.end.y - 0.015, b.get_center().z))
+
+
+## La trasformazione di un nodo del modello rispetto alla casa (vale anche prima di entrare in scena)
+func _locale(n: Node3D) -> Transform3D:
+	var t := n.transform
+	var su := n.get_parent()
+	while su != null and su != self and su is Node3D:
+		t = (su as Node3D).transform * t
+		su = su.get_parent()
+	return t
+
+
+func _punto_locale(nome: String, riserva: Vector3) -> Vector3:
+	return (_punti[nome] as Transform3D).origin if _punti.has(nome) else riserva
+
+
+## Come nel gioco di prima: il coperchio della pentola sta posato sul camino, la brocca e il tagliere fanno posto
+func _sistema_arredi() -> void:
+	var coperchio := _modello.radice.find_child("pot_enamel_01_lid", true, false) as Node3D
+	if coperchio:
+		var maglie := coperchio.find_children("*", "MeshInstance3D", true, false)
+		if not maglie.is_empty():
+			var m := maglie[0] as MeshInstance3D
+			var b := _locale(m) * m.mesh.get_aabb()
+			_sposta(coperchio, Vector3(0.32, 0.452 - b.position.y, 0.21))
+	_sposta(_modello.radice.find_child("ciotola", false, false) as Node3D, Vector3(0.06, 0.0, -0.2))
+	_sposta(_modello.radice.find_child("tagliere", false, false) as Node3D, Vector3(-0.05, 0.0, -0.06))
+
+
+func _sposta(n: Node3D, di: Vector3) -> void:
+	if n == null:
+		return
+	var padre := n.get_parent() as Node3D
+	var base := _locale(padre).basis if padre and padre != _modello.radice else Basis.IDENTITY
+	n.position += base.inverse() * di
+
+
+# --- ciò che serve agli altri reparti ------------------------------------------------------------
+
+func ancora(nome: StringName) -> Transform3D:
+	var segno := "ST_" + String(SEGNO.get(nome, nome))
+	if not _punti.has(segno):
+		return global_transform
+	var t: Transform3D = _punti[segno]
+	var avanti := t.basis * Vector3(0, 0, -1)
+	var f := atan2(avanti.x, avanti.z)
+	var v: float = VICINO.get(nome, 0.0)
+	var l: float = LATO.get(nome, 0.0)
+	var p := t.origin + Vector3(sin(f) * v + cos(f) * l, 0.0, cos(f) * v - sin(f) * l)
+	p.y = 0.0
+	return global_transform * Transform3D(Basis(Vector3.UP, f), p)
+
+
+func camera_di(nome: StringName) -> Vector3:
+	if CAM_GESTO.has(nome):
+		return ancora(nome).origin + (CAM_GESTO[nome] as Vector3)
+	var segno := "CAM_" + String(SEGNO.get(nome, nome))
+	if _punti.has(segno):
+		return global_transform * (_punti[segno] as Transform3D).origin
+	return ancora(nome).origin + Vector3(1.5, 1.7, 1.5)
+
+
+func punto(nome: StringName) -> Vector3:
+	return global_transform * _punto_locale(String(nome), Vector3.ZERO)
+
+
+func stanza_di(p: Vector3) -> StringName:
+	return StanzeCasa.di(to_local(p))
+
+
+## Lo spazio interno libero di una stanza (globale), già tolti 25 cm dai muri e il colmo della volta
+func stanza_aabb(nome: StringName) -> AABB:
+	var v := StanzeCasa.volume(nome)
+	v.position += Vector3(0.25, 0.25, 0.25)
+	v.size = Vector3(v.size.x - 0.5, minf(v.size.y - 0.25, 2.75), v.size.z - 0.5)
+	return global_transform * v
+
+
+## I passaggi fra le stanze: [{da, a, centro (globale, a terra), mezza_larghezza, alto}]
+func varchi() -> Array[Dictionary]:
+	var r: Array[Dictionary] = []
+	for v: Dictionary in StanzeCasa.VARCHI:
+		r.append({"da": v.da, "a": v.a, "centro": global_transform * Vector3(v.x, 0.0, v.z), "mezza_larghezza": v.mezzo, "alto": v.alto})
+	return r
+
+
+func fuoco(nome: StringName, intensita: float) -> void:
+	if _fuoco and _fuoco.intensita.has(nome):
+		_fuoco.intensita[nome] = clampf(intensita, 0.0, 1.0)
+
+
+func stanze_visibili() -> Array[StringName]:
+	return _visibili
+
+
+# --- ogni fotogramma -----------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree() or _modello == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	if _dentro and cam == Gioco.camera and cam.environment != ambiente:
+		cam.environment = ambiente
+	var t := Ambiente.secondi
+	var calmo := Preferenze.calmo()
+	_fuoco.aggiorna(t, calmo)
+	var bersaglio := _bersaglio(cam)
+	_aggiorna_stanze(cam, bersaglio)
+	var k_fuoco: float = _fuoco.intensita[&"focolare"]
+	_luci.aggiorna(_fuoco.tremolio, k_fuoco, _visibili)
+	_aria.aggiorna(_luci.giorno_col, _luci.giorno_forza, _visibili)
+	_lampade.aggiorna(t, _fuoco.tremolio)
+	_aggiorna_materiali(cam, bersaglio, delta, k_fuoco)
+
+
+## Il punto che deve restare in vista: il petto della nonna, se è in casa
+func _bersaglio(cam: Camera3D) -> Vector3:
+	var n := Gioco.nonna
+	if n != null and is_instance_valid(n) and n.is_inside_tree() and n.global_position.y < global_position.y + 50.0:
+		return n.global_position + Vector3(0, 1.2, 0)
+	return cam.global_position - cam.global_basis.z * 2.5
+
+
+func _aggiorna_stanze(cam: Camera3D, bersaglio: Vector3) -> void:
+	var viste: Array[StringName] = [stanza_di(cam.global_position)]
+	var sua := stanza_di(bersaglio)
+	if not viste.has(sua):
+		viste.append(sua)
+	# le stanze che si vedono attraverso un arco, a catena
+	for giro in 2:
+		for v: Dictionary in StanzeCasa.VARCHI:
+			for coppia: Array in [[v.da, v.a], [v.a, v.da]]:
+				if viste.has(coppia[0]) and not viste.has(coppia[1]) and _arco_in_vista(cam, v):
+					viste.append(coppia[1])
+	_visibili = viste
+	for d in _modello.arredi:
+		(d.nodo as Node3D).visible = viste.has(d.stanza)
+	for stanza: StringName in _lampade.per_stanza:
+		(_lampade.per_stanza[stanza] as Node3D).visible = viste.has(stanza)
+	_fuoco.visible = viste.has(StanzeCasa.CUCINA)
+
+
+func _arco_in_vista(cam: Camera3D, v: Dictionary) -> bool:
+	var schermo := cam.get_viewport().get_visible_rect()
+	var r := Rect2()
+	var quanti := 0
+	var dietro := 0
+	for z: float in [-v.mezzo, 0.0, v.mezzo]:
+		for y: float in [0.0, v.alto * 0.5, v.alto]:
+			var p: Vector3 = global_transform * Vector3(v.x, y, v.z + z)
+			if cam.is_position_behind(p):
+				dietro += 1
+				continue
+			var s := cam.unproject_position(p)
+			r = Rect2(s, Vector2.ZERO) if quanti == 0 else r.expand(s)
+			quanti += 1
+	if quanti == 0:
+		return false
+	return dietro > 0 or schermo.grow(40.0).intersects(r, true)
+
+
+func _aggiorna_materiali(cam: Camera3D, bersaglio: Vector3, delta: float, k_fuoco: float) -> void:
+	var voluto := 0.0
+	if taglio and Gioco.nonna != null and bersaglio.y < global_position.y + 50.0 and _dentro:
+		voluto = 1.0
+	_taglio_k = move_toward(_taglio_k, voluto, delta * 4.0)
+	var box := StanzeCasa.volume(stanza_di(bersaglio))
+	var a := global_position + box.position
+	var b := global_position + box.end
+	for m in _modello.materiali:
+		m.set_shader_parameter("taglio_k", _taglio_k)
+		m.set_shader_parameter("taglio_punto", bersaglio)
+		m.set_shader_parameter("stanza_min", a)
+		m.set_shader_parameter("stanza_max", b)
+		m.set_shader_parameter("aria_col", _luci.aria)
+		m.set_shader_parameter("fuoco_k", k_fuoco * _fuoco.tremolio)
+		m.set_shader_parameter("tempo", fmod(Ambiente.secondi, 600.0))
+	_modello.pannelli.set_shader_parameter("sole_dir", Ambiente.sole_dir if Ambiente.alto > 0.0 else Ambiente.luna_dir)
+	_modello.pannelli.set_shader_parameter("coperto", 0.0 if Ambiente.tempo == &"sereno" else (1.0 if Ambiente.tempo == &"pioggia" else 0.6))
+	_modello.pannelli.set_shader_parameter("piove", 1.0 if Ambiente.tempo == &"pioggia" else 0.0)
+	_modello.pannelli.set_shader_parameter("quota_terra", global_position.y)

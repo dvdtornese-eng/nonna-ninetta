@@ -1,0 +1,144 @@
+// La superficie di casa: tessiture del modello (colore, rilievo, ruvidezza) e in più ciò che la rende viva:
+// il «taglio» a retino davanti alla camera, la fuliggine del focolare, il riverbero caldo dal pavimento,
+// il riflesso finto di rame e maioliche, la brace che pulsa. I riflessi sono finti (nessuna cubemap da scaricare).
+
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable, hint_default_white;
+uniform vec4 albedo_col : source_color = vec4(1.0);
+uniform sampler2D normali_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform float normali_k = 0.0;
+uniform sampler2D orm_tex : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform float ruvido = 0.9;
+uniform float metallo = 0.0;
+uniform float speculare = 0.5;
+uniform sampler2D emis_tex : source_color, filter_linear_mipmap, hint_default_white;
+uniform vec3 emis_col : source_color = vec3(0.0);
+uniform float emis_k = 1.0;
+uniform float alfa_taglio = 0.0;
+uniform bool colore_vertice = false;
+
+uniform float riflesso = 0.0;        // 0 opaco, 1 lucido
+uniform float rimbalzo = 0.6;        // la luce che risale dal pavimento sulle facce che guardano giù
+uniform bool fuliggine = false;
+uniform bool brace = false;
+
+// valori che cambiano (messi dalla casa a ogni fotogramma)
+uniform vec3 fuoco_pos = vec3(0.0, -199.5, -2.25);  // cima della brace, nel mondo
+uniform float fuoco_k = 1.0;
+uniform vec3 aria_col : source_color = vec3(0.5, 0.4, 0.3);   // la luce diffusa della stanza
+uniform float taglio_k = 0.0;
+uniform vec3 taglio_punto = vec3(0.0, -199.0, 0.0);
+uniform vec3 stanza_min = vec3(-100.0);
+uniform vec3 stanza_max = vec3(100.0);
+uniform float pavimento_y = -200.0;
+uniform float tempo = 0.0;
+
+varying vec3 mondo;
+varying vec3 normale_mondo;
+
+void vertex() {
+	mondo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	normale_mondo = normalize(mat3(MODEL_MATRIX) * NORMAL);
+}
+
+float bayer2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
+float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+
+float h3(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float rumore3(vec3 x) {
+	vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+// quanto aprire un muro: `fuori` = di quanto la camera è oltre il suo filo, `dentro_muro` = dove sta il punto rispetto al filo
+float parete(float fuori, float dentro_muro) {
+	return (dentro_muro > -0.03 && dentro_muro < 0.6) ? smoothstep(-0.05, 0.3, fuori) : 0.0;
+}
+
+void fragment() {
+	// --- il taglio: ciò che sta fra la camera e la nonna si apre con un retino fermo (niente sfarfallii)
+	float alto = mondo.y - pavimento_y;
+	if (taglio_k > 0.001 && alto > 0.06) {
+		vec3 t = (VIEW_MATRIX * vec4(taglio_punto, 1.0)).xyz;
+		float dt = max(-t.z, 0.1);
+		float df = max(-VERTEX.z, 0.02);
+		float a = 0.0;
+		if (df < dt - 0.55) {
+			vec2 p = VERTEX.xy * (dt / df) - t.xy;   // sul piano della nonna
+			// verso il basso l'apertura è più corta: tavoli e ripiani bassi non si bucano
+			float e = length(p / vec2(0.52, p.y > 0.0 ? 0.62 : 0.38));
+			a = (1.0 - smoothstep(0.88, 1.12, e)) * smoothstep(0.0, 0.25, dt - 0.55 - df);
+		}
+		vec3 cam = INV_VIEW_MATRIX[3].xyz;
+		// camera fuori dalla stanza della nonna: il muro dalla sua parte (e solo il suo spessore) si apre,
+		// sfumando man mano che la camera lo attraversa; da sopra si tolgono le volte
+		a = max(a, parete(cam.x - stanza_max.x, mondo.x - stanza_max.x));
+		a = max(a, parete(stanza_min.x - cam.x, stanza_min.x - mondo.x));
+		a = max(a, parete(cam.z - stanza_max.z, mondo.z - stanza_max.z));
+		a = max(a, parete(stanza_min.z - cam.z, stanza_min.z - mondo.z));
+		if (mondo.y - pavimento_y > 2.5) a = max(a, smoothstep(-0.05, 0.3, cam.y - stanza_max.y));
+		a = max(a, 1.0 - smoothstep(0.12, 0.35, df));
+		if (a * taglio_k > bayer4(FRAGCOORD.xy) + 0.001) discard;
+	}
+
+	vec4 c = texture(albedo_tex, UV) * albedo_col;
+	if (colore_vertice) c *= COLOR;
+	if (alfa_taglio > 0.0 && c.a < alfa_taglio) discard;
+	vec3 col = c.rgb;
+	vec3 orm = texture(orm_tex, UV).rgb;
+	float r = clamp(max(ruvido * orm.g, ruvido - 0.7), 0.04, 1.0);
+	float m = metallo * orm.b;
+	vec3 emis = emis_col * texture(emis_tex, UV).rgb * emis_k;
+
+	if (fuliggine) {
+		vec3 d = mondo - fuoco_pos;
+		float ax = abs(d.x);
+		float boc = (1.0 - smoothstep(0.85, 1.2, ax)) * (1.0 - smoothstep(0.05, 0.4, d.z)) * smoothstep(-0.12, 0.45, d.y)
+			* (1.0 - smoothstep(1.1, 1.45, d.y)) * (1.0 - 0.45 * smoothstep(-0.6, -0.3, d.z));
+		// (il fumo sulla cappa è già nella tessitura cotta: qui solo la bocca, a chiazze)
+		float f = boc * (0.45 + 0.3 * smoothstep(0.1, 0.75, d.y)) * (0.75 + 0.6 * rumore3(mondo * 3.1) * rumore3(mondo * 9.0));
+		float cen = (1.0 - smoothstep(0.15, 0.75, length(d.xz))) * (1.0 - smoothstep(0.04, 0.14, abs(d.y + 0.03)));
+		col = mix(col, vec3(0.028, 0.022, 0.018), clamp(f, 0.0, 0.95));
+		col = mix(col, vec3(0.2, 0.18, 0.16), cen * 0.55);
+		r = mix(r, 0.97, f);
+	}
+
+	if (brace) {
+		float b = rumore3(mondo * 26.0 + vec3(0.0, tempo * 0.5, tempo * 0.3)) * 0.65 + rumore3(mondo * 61.0 - vec3(tempo * 0.9, 0.0, 0.0)) * 0.35;
+		float acceso = smoothstep(0.32, 0.72, b);
+		emis = vec3(1.0, 0.22, 0.03) * (0.12 + 2.6 * acceso * acceso) * fuoco_k;
+		col = vec3(0.04, 0.02, 0.015);
+	}
+
+	// --- le facce che guardano in giù (mensole, sotto i ripiani) non restano nere: risale la luce del pavimento
+	float giu = clamp(-normale_mondo.y, 0.0, 1.0);
+	emis += col * aria_col * (rimbalzo * giu * giu * (1.0 - smoothstep(2.15, 2.45, alto)));
+
+	// --- riflesso finto: pavimento caldo scuro, muri chiari, la finestra a sud e il fuoco
+	if (riflesso > 0.0) {
+		vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		vec3 v = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+		vec3 R = reflect(-v, n);
+		vec3 amb = mix(aria_col * 0.18, aria_col * 1.15, smoothstep(-0.5, 0.6, R.y));
+		float fin = pow(max(dot(R, normalize(vec3(-0.25, 0.22, 1.0))), 0.0), mix(12.0, 90.0, 1.0 - r));
+		float fin2 = pow(max(dot(R, normalize(vec3(0.0, 0.85, 0.3))), 0.0), 30.0);
+		vec3 verso_fuoco = normalize(fuoco_pos + vec3(0.0, 0.15, 0.0) - mondo);
+		float fu = pow(max(dot(R, verso_fuoco), 0.0), mix(8.0, 50.0, 1.0 - r));
+		vec3 luce_fin = mix(vec3(0.07, 0.1, 0.2), vec3(1.6, 1.55, 1.4), ora_giorno) + vec3(0.9, 0.35, 0.1) * ora_crepuscolo;
+		vec3 env = amb + luce_fin * (fin * 1.4 + fin2 * 0.25) + vec3(1.8, 0.7, 0.2) * fu * fuoco_k;
+		float fres = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+		vec3 f0 = mix(vec3(fres), col * 1.1, m);
+		emis += env * f0 * riflesso * (1.0 - r * 0.65);
+	}
+
+	ALBEDO = col;
+	ROUGHNESS = r;
+	METALLIC = m * (1.0 - riflesso * 0.55);   // senza cubemap il metallo pieno sarebbe nero
+	SPECULAR = speculare;
+	AO = mix(1.0, orm.r, 0.85);
+	if (normali_k > 0.0) {
+		NORMAL_MAP = texture(normali_tex, UV).rgb;
+		NORMAL_MAP_DEPTH = normali_k;
+	}
+	EMISSION = emis;
+}

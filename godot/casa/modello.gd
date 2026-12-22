@@ -1,0 +1,235 @@
+class_name ModelloCasa
+extends RefCounted
+## Prepara il modello degli interni: maglie pesanti sostituite con quelle ridotte (strumenti/alleggerisci.mjs),
+## il guscio diviso per stanza, i materiali del modello portati nel nostro shader di superficie.
+
+const SUPERFICIE := preload("res://materiali/interni/superficie.gdshader")
+const SUPERFICIE_DUE := preload("res://materiali/interni/superficie_due.gdshader")
+const VISTA := preload("res://materiali/interni/vista.gdshader")
+
+## quanto riflette ogni materiale (gli altri: 0)
+const LUCIDI := {"rame": 0.85, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass_pot_01": 0.75, "jug_01": 0.3,
+	"antique_ceramic_vase_01": 0.35, "ceramic_pot": 0.22, "pot_enamel_01": 0.45, "Lantern_01_glass": 0.8,
+	"Baked": 0.18, "Material_0.007": 0.15, "Material_0.008": 0.08}
+
+var radice: Node3D
+var materiali: Array[ShaderMaterial] = []  ## tutti quelli di superficie, per i valori che cambiano
+var pannelli: ShaderMaterial  ## porta e finestre
+var arredi: Array[Dictionary] = []  ## {nodo, stanza}
+var _fatti: Dictionary = {}
+var _nascoste: Array = []  ## [nodo, superficie] da non disegnare
+
+
+func _init(leggera: bool) -> void:
+	var nome := "interni-leggera" if leggera else "interni"
+	radice = (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate() as Node3D
+	radice.name = "Modello"
+	_alleggerisci("res://casa/mesh/leggeri-%s.glb" % nome)
+	pannelli = ShaderMaterial.new()
+	pannelli.shader = VISTA
+	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
+		_vesti(nodo)
+	_dividi_guscio()
+
+
+func _alleggerisci(percorso: String) -> void:
+	if not ResourceLoader.exists(percorso):
+		return
+	var leggeri := (load(percorso) as PackedScene).instantiate()
+	for piccolo: MeshInstance3D in leggeri.find_children("*", "MeshInstance3D", true, false):
+		var padre := radice.find_child(str(piccolo.name), true, false)
+		if padre == null:
+			continue
+		var grande: MeshInstance3D = padre as MeshInstance3D
+		if grande == null:
+			var sotto := padre.find_children("*", "MeshInstance3D", false, false)
+			grande = sotto[0] if not sotto.is_empty() else null
+		if grande == null:
+			continue
+		var nuova := piccolo.mesh
+		for i in mini(nuova.get_surface_count(), grande.mesh.get_surface_count()):
+			nuova.surface_set_material(i, grande.mesh.surface_get_material(i))
+		grande.mesh = nuova
+	leggeri.free()
+
+
+func _vesti(nodo: MeshInstance3D) -> void:
+	var mesh := nodo.mesh
+	for i in mesh.get_surface_count():
+		var vecchio := mesh.surface_get_material(i) as BaseMaterial3D
+		if vecchio == null:
+			continue
+		var nome := vecchio.resource_name
+		if nome.contains("_wine_"):
+			# il vino sta dentro bottiglie di vetro scuro, che non lo lasciano vedere: non si disegna
+			_nascoste.append([nodo, i])
+			continue
+		if nome in ["luce_porta", "cielo_finestra"]:
+			nodo.set_surface_override_material(i, pannelli)
+			nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
+		var colori := (mesh as ArrayMesh).surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR != 0
+		nodo.set_surface_override_material(i, _materiale(vecchio, colori))
+
+
+func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
+	var nome := v.resource_name
+	# copie dello stesso materiale («.001») si riconoscono da tessiture e valori, così si uniscono nello stesso disegno
+	var chiave := str([v.albedo_texture, v.albedo_color, v.normal_texture, v.roughness_texture, v.roughness, v.metallic, v.cull_mode,
+		v.emission_enabled, nome.get_slice(".0", 0) if nome != "Baked.001" else nome])
+	if _fatti.has(chiave):
+		return _fatti[chiave]
+	var m := ShaderMaterial.new()
+	m.resource_name = nome
+	m.shader = SUPERFICIE_DUE if v.cull_mode == BaseMaterial3D.CULL_DISABLED else SUPERFICIE
+	var p := {"albedo_col": v.albedo_color, "ruvido": v.roughness, "metallo": v.metallic, "speculare": v.metallic_specular,
+		"colore_vertice": colori, "riflesso": LUCIDI.get(nome, LUCIDI.get(nome.get_slice(".0", 0), 0.0))}
+	if v.albedo_texture:
+		p["albedo_tex"] = v.albedo_texture
+	if v.normal_enabled and v.normal_texture:
+		p["normali_tex"] = v.normal_texture
+		p["normali_k"] = v.normal_scale
+	if v.roughness_texture:
+		p["orm_tex"] = v.roughness_texture
+	if v.emission_enabled:
+		p["emis_col"] = v.emission
+		if v.emission_texture:
+			p["emis_tex"] = v.emission_texture
+			p["emis_col"] = Color.WHITE
+	if v.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+		p["alfa_taglio"] = v.alpha_scissor_threshold
+	match nome:
+		"interni_casa":
+			p["fuliggine"] = true
+			p["rimbalzo"] = 0.7
+		"brace":
+			p["brace"] = true
+		"rame":
+			p["ruvido"] = 0.32
+			p["metallo"] = 0.9
+		"WoodenTable_01", "painted_wooden_table":
+			# legno unto e consumato: niente specchio della lampada sul piano
+			p["ruvido"] = 1.25
+			p["speculare"] = 0.25
+		"maioliche":
+			p["ruvido"] = 0.18
+		"Baked.001":
+			# la botte con gli agrumi nella penombra era una massa scura: la sua tessitura le fa da luce tenue
+			p["emis_tex"] = v.albedo_texture
+			p["emis_col"] = Color(1.0, 0.76, 0.52)
+			p["emis_k"] = 0.22
+	for k: String in p:
+		m.set_shader_parameter(k, p[k])
+	materiali.append(m)
+	_fatti[chiave] = m
+	return m
+
+
+## Il guscio (muri, volte, pavimenti) è una maglia sola: tre pezzi, uno per stanza, così quelle lontane si spengono
+func _dividi_guscio() -> void:
+	var casa := radice.find_child("casa", true, false) as MeshInstance3D
+	if casa == null:
+		return
+	var mat := casa.get_surface_override_material(0)
+	var a := casa.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ind: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var gruppi: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+	var t := casa.transform
+	for i in range(0, ind.size(), 3):
+		var c := t * ((v[ind[i]] + v[ind[i + 1]] + v[ind[i + 2]]) / 3.0)
+		var k := StanzeCasa.ORDINE.find(StanzeCasa.di(c))
+		gruppi[k].append(ind[i])
+		gruppi[k].append(ind[i + 1])
+		gruppi[k].append(ind[i + 2])
+	for k in 3:
+		var pezzo := MeshInstance3D.new()
+		pezzo.name = "guscio_" + String(StanzeCasa.ORDINE[k])
+		pezzo.mesh = _compatta(a, gruppi[k])
+		pezzo.transform = t
+		pezzo.set_surface_override_material(0, mat)
+		casa.get_parent().add_child(pezzo)
+	casa.get_parent().remove_child(casa)
+	casa.free()
+
+
+static func _compatta(a: Array, ind: PackedInt32Array) -> ArrayMesh:
+	var mappa := {}
+	var usati := PackedInt32Array()
+	var nuovi := PackedInt32Array()
+	nuovi.resize(ind.size())
+	for i in ind.size():
+		var o := ind[i]
+		var n: int = mappa.get(o, -1)
+		if n < 0:
+			n = usati.size()
+			mappa[o] = n
+			usati.append(o)
+		nuovi[i] = n
+	var b := []
+	b.resize(Mesh.ARRAY_MAX)
+	for canale: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+		if a[canale] == null or a[canale].size() == 0:
+			continue
+		var s: Variant = a[canale]
+		var d: Variant = s.duplicate()
+		d.resize(usati.size())
+		for i in usati.size():
+			d[i] = s[usati[i]]
+		b[canale] = d
+	if a[Mesh.ARRAY_TANGENT] != null and a[Mesh.ARRAY_TANGENT].size() > 0:
+		var tg: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+		var d := PackedFloat32Array()
+		d.resize(usati.size() * 4)
+		for i in usati.size():
+			for k in 4:
+				d[i * 4 + k] = tg[usati[i] * 4 + k]
+		b[Mesh.ARRAY_TANGENT] = d
+	b[Mesh.ARRAY_INDEX] = nuovi
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+	return mesh
+
+
+## Unisce tutte le maglie ferme che hanno lo stesso materiale nella stessa stanza: un disegno invece di tanti.
+## Restano fuori i pannelli (porta e finestre) e la brace.
+func unisci_arredi() -> void:
+	var gruppi := {}  ## [stanza, materiale] -> SurfaceTool
+	var da_togliere: Array[MeshInstance3D] = []
+	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
+		var mat0 := nodo.get_surface_override_material(0)
+		if mat0 == pannelli or str(nodo.name) == "brace":
+			continue
+		var t := _verso_radice(nodo)
+		var stanza := StanzeCasa.di((t * nodo.mesh.get_aabb()).get_center())
+		if str(nodo.name).begins_with("guscio_"):
+			stanza = StringName(str(nodo.name).trim_prefix("guscio_"))
+		for i in nodo.mesh.get_surface_count():
+			if _nascoste.has([nodo, i]):
+				continue
+			var mat := nodo.get_surface_override_material(i) as ShaderMaterial
+			if mat == null:
+				continue
+			var k := [stanza, mat]
+			if not gruppi.has(k):
+				gruppi[k] = SurfaceTool.new()
+			(gruppi[k] as SurfaceTool).append_from(nodo.mesh, i, t)
+		da_togliere.append(nodo)
+	for nodo in da_togliere:
+		nodo.get_parent().remove_child(nodo)
+		nodo.free()
+	for k: Array in gruppi:
+		var pezzo := MeshInstance3D.new()
+		pezzo.mesh = (gruppi[k] as SurfaceTool).commit()
+		pezzo.set_surface_override_material(0, k[1])
+		radice.add_child(pezzo)
+		arredi.append({"nodo": pezzo, "stanza": k[0]})
+
+
+func _verso_radice(n: Node3D) -> Transform3D:
+	var t := n.transform
+	var su := n.get_parent()
+	while su != radice and su is Node3D:
+		t = (su as Node3D).transform * t
+		su = su.get_parent()
+	return t
