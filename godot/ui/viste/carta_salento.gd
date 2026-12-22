@@ -30,8 +30,8 @@ func metti(punti: Array) -> void:
 	_punti = punti
 	for p: Dictionary in punti:
 		var chiave: String = p.chiave
-		var b := Pezzi.bottone(str(p.nome), func() -> void: scelto.emit(chiave), &"Chip", &"luoghi")
-		b.accessibility_name = "%s: %d ricette" % [p.nome, p.quante]
+		var b := Pezzi.bottone("%s · %d" % [p.nome, p.quante], func() -> void: scelto.emit(chiave), &"Chip", &"luoghi")
+		b.accessibility_name = "%s: %d %s" % [p.nome, p.quante, "ricetta" if p.quante == 1 else "ricette"]
 		add_child(b)
 		_tasti.append(b)
 	_posa()
@@ -72,6 +72,7 @@ func _posa() -> void:
 		presi.append(r)
 		b.position = r.position.round()
 		b.size = m
+	queue_redraw()
 
 
 func _draw() -> void:
@@ -107,6 +108,9 @@ func _draw() -> void:
 			messi += 1
 			draw_circle(v + Vector2(1, 2), 3.2, Color(0.35, 0.25, 0.1, 0.18))
 			draw_circle(v, 3.2, Color("8b9a63"), true, -1.0, true)
+	# il filo dal tasto al suo punto, quando il tasto ha dovuto scostarsi
+	for i in _tasti.size():
+		draw_line(punto(_punti[i].lon, _punti[i].lat), _tasti[i].position + _tasti[i].size / 2.0, Color("2a2016", 0.55), 1.5, true)
 	for p: Dictionary in _punti:
 		var c := punto(p.lon, p.lat)
 		draw_circle(c, 7.5, Color("fffaec"), true, -1.0, true)

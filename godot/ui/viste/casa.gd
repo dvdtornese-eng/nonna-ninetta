@@ -159,7 +159,7 @@ func _strade() -> void:
 	add_child(proponi)
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override(&"separation", 8)
-	for voce: Array in [["Le ricette", &"archivio", &"libro"], ["I luoghi", &"mappa", &"luoghi"]]:
+	for voce: Array in [["Le ricette", &"archivio", &"libro"], ["La mappa", &"mappa", &"luoghi"]]:
 		var vista: StringName = voce[1]
 		riga.add_child(Pezzi.largo(Pezzi.bottone(voce[0], func() -> void: Gioco.interfaccia.apri(vista), &"Velato", voce[2])))
 	add_child(riga)
@@ -197,7 +197,7 @@ func _luoghi() -> void:
 
 
 func _momento() -> void:
-	var stagione := String(Ambiente.stagione)
+	var stagione := String(stagione_di(Ambiente.data))  # la stessa scritta in cima
 	var di_stagione := Ricettario.ricette.filter(func(r: Dictionary) -> bool: return stagione in r.get("stagioni", []))
 	if di_stagione.is_empty():
 		if Ricettario.rete == &"attesa":
