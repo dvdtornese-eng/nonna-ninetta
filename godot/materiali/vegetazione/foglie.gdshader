@@ -79,9 +79,11 @@ void fragment() {
 	ALBEDO = bagna_colore(c);
 	ROUGHNESS = mix(0.8, 0.55, bagnato);
 	SPECULAR = mix(0.16, 0.26, bagnato);
-	BACKLIGHT = ALBEDO * vec3(0.55, 0.58, 0.2);
+	// chi guarda da sotto la chioma vede il rovescio con la luce che passa: chiaro, non nero
+	float sotto = clamp(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y * 1.8, 0.0, 1.0);
+	BACKLIGHT = ALBEDO * (riga_ulivo ? vec3(0.34, 0.38, 0.28) : vec3(0.55, 0.58, 0.2)) * (1.0 + sotto);
 	// niente nero sotto la chioma: un poco di cielo senza direzione (si spegne di notte)
-	EMISSION = ALBEDO * cielo * ora_giorno;
+	EMISSION = ALBEDO * (cielo + 0.3 * sotto) * ora_giorno;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}

@@ -1,5 +1,6 @@
 extends Node3D
-## I ciuffi d'erba: a gruppi (un rumore decide dove è fitto e alto), quattro forme (materiali/vegetazione/basse.webp),
+## L'erba: vicino alla camera ciuffi di fili veri (maglie di 3 triangoli a filo, due forme), lontano cartelli.
+## A gruppi (un rumore decide dove è fitto e alto), quattro forme (materiali/vegetazione/basse.webp),
 ## fitti dove il suolo disegnato è prato, radi su terra e sterrato, niente su chianche e sentieri (stesse immagini
 ## che legge lo shader del suolo). In più i papaveri di primavera.
 
@@ -8,9 +9,20 @@ const Campagna := preload("res://mondo/verde/campagna.gd")
 const Suolo := preload("res://mondo/verde/suolo_verde.gd")
 const SHADER := preload("res://materiali/vegetazione/erba.gdshader")
 const BASSE := "res://materiali/vegetazione/basse.webp"
+const FILI := preload("res://materiali/vegetazione/erba_fili.gdshader")
+const TERRENO := "res://materiali/terreno/terreno.tres"
+const CELLA := 3.0 ## m: i ciuffi vicini si scelgono a riquadri
 
 var materiali: Array[ShaderMaterial] = []
 var papaveri: MultiMeshInstance3D
+var raggio := 12.0 ## m: entro qui fili veri
+
+var _celle := {} ## Vector2i → [PackedFloat32Array (forme sottili), PackedFloat32Array (forme basse)]
+var _vicini: Array[MultiMeshInstance3D] = []
+var _capienza := 0
+var _occhio := Vector3(1e9, 0, 0)
+var _guarda := Vector3.ZERO
+var _attesa := 0.0
 
 var _caso := RandomNumberGenerator.new()
 var _macchie := FastNoiseLite.new() ## dove l'erba fa gruppo (celle di circa 3 m)
@@ -23,16 +35,20 @@ func monta(verdi: Array, secchi: Array, leggera: bool) -> void:
 	_macchie.frequency = 0.28
 	_specie.seed = 21
 	_specie.frequency = 0.11
+	raggio = 7.5 if leggera else 12.0
 	var mat := ShaderMaterial.new()
 	mat.shader = SHADER
 	mat.set_shader_parameter(&"atlante", load(BASSE))
 	mat.set_shader_parameter(&"distanze", Vector2(26, 62) if leggera else Vector2(48, 115))
+	mat.set_shader_parameter(&"raggio_fili", raggio)
+	_suolo(mat)
 	materiali.append(mat)
 	var cartello := G.cartello(mat)
 	var dove: Array[Transform3D] = []
 	var dati := PackedColorArray()
 	_plastico(verdi + secchi, leggera, dove, dati)
 	_ciuffi(cartello, dove, dati, "erba")
+	_riquadra(dove, dati)
 	# la campagna, in due metà (est e ovest): quella fuori vista non si disegna
 	var meta: Array = [[[] as Array[Transform3D], PackedColorArray()], [[] as Array[Transform3D], PackedColorArray()]]
 	for x in Campagna.erba(leggera):
@@ -45,7 +61,112 @@ func monta(verdi: Array, secchi: Array, leggera: bool) -> void:
 		var parte: Array[Transform3D] = m[0]
 		if not parte.is_empty():
 			_ciuffi(cartello, parte, m[1], "erba_campagna")
+			_riquadra(parte, m[1])
+	_monta_fili(leggera)
 	_papaveri(mat, dove, leggera)
+
+
+## Il colore del suolo: le stesse tessiture del terreno
+func _suolo(mat: ShaderMaterial) -> void:
+	var terra := load(TERRENO) as ShaderMaterial
+	for k: StringName in [&"s_prato", &"s_terra", &"rumore"]:
+		mat.set_shader_parameter(k, terra.get_shader_parameter(k))
+
+
+## Mette ogni ciuffo nel suo riquadro, già scritto come lo vuole il MultiMesh (12 numeri di posto, 4 di dati)
+func _riquadra(dove: Array[Transform3D], dati: PackedColorArray) -> void:
+	var b := PackedFloat32Array()
+	b.resize(16)
+	for i in dove.size():
+		var x := dove[i]
+		var c := dati[i]
+		var chiave := Vector2i(floori(x.origin.x / CELLA), floori(x.origin.z / CELLA))
+		if not _celle.has(chiave):
+			_celle[chiave] = [PackedFloat32Array(), PackedFloat32Array()]
+		var giro := Basis(Vector3.UP, c.g * TAU * 3.0)
+		G.scrivi(b, 0, Transform3D(giro.scaled(Vector3.ONE * x.basis.get_scale().x), x.origin))
+		b[12] = c.r
+		b[13] = c.g
+		b[14] = c.b
+		b[15] = c.a
+		var forma := int(c.r) % 2
+		var lista: PackedFloat32Array = _celle[chiave][forma]
+		lista.append_array(b)
+		_celle[chiave][forma] = lista
+
+
+func _monta_fili(leggera: bool) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = FILI
+	mat.set_shader_parameter(&"raggio", raggio)
+	_suolo(mat)
+	materiali.append(mat)
+	_capienza = 700 if leggera else 1800
+	for forma in 2:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = G.fili(mat, 40 + forma, (14 if leggera else 24) if forma == 0 else (12 if leggera else 20), forma)
+		mm.instance_count = _capienza
+		mm.visible_instance_count = 0
+		var n := MultiMeshInstance3D.new()
+		n.name = "fili%d" % forma
+		n.multimesh = mm
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.custom_aabb = AABB(Vector3(-320, -5, -320), Vector3(640, 16, 640))
+		add_child(n)
+		_vicini.append(n)
+
+
+func _process(delta: float) -> void:
+	_attesa -= delta
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _attesa > 0.0 or not is_visible_in_tree():
+		return
+	var p := cam.global_position
+	var g := -cam.global_basis.z
+	if p.distance_squared_to(_occhio) < 0.25 and g.dot(_guarda) > 0.98:
+		return
+	_attesa = 0.15
+	_occhio = p
+	_guarda = g
+	riempi(p, g)
+
+
+## Raccoglie nei due MultiMesh i riquadri entro `raggio` e davanti alla camera, dal più vicino
+func riempi(p: Vector3, g: Vector3) -> void:
+	var piano := Vector2(p.x, p.z)
+	var avanti := Vector2(g.x, g.z).normalized()
+	var scelte: Array[Vector3] = [] # x, y = riquadro, z = distanza
+	# dall'alto i fili non si vedono: il raggio in piano si stringe con l'altezza della camera
+	var in_piano := sqrt(maxf(raggio * raggio - pow(maxf(p.y - 0.5, 0.0), 2.0), 0.0))
+	var n := ceili(in_piano / CELLA) + 1 if in_piano > 0.0 else -1
+	var mio := Vector2i(floori(p.x / CELLA), floori(p.z / CELLA))
+	for i in range(-n, n + 1):
+		for k in range(-n, n + 1):
+			var c := mio + Vector2i(i, k)
+			if not _celle.has(c):
+				continue
+			var verso := (Vector2(c) + Vector2(0.5, 0.5)) * CELLA - piano
+			var d := verso.length()
+			# guardando quasi dritto in giù contano tutti i riquadri intorno
+			if d > in_piano + CELLA * 0.7 or (d > CELLA * 1.6 and g.y > -0.8 and verso.dot(avanti) < d * 0.2):
+				continue
+			scelte.append(Vector3(c.x, c.y, d))
+	scelte.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.z < b.z)
+	for forma in 2:
+		var buf := PackedFloat32Array()
+		for s in scelte:
+			buf.append_array(_celle[Vector2i(int(s.x), int(s.y))][forma])
+			if buf.size() >= _capienza * 16:
+				break
+		@warning_ignore("integer_division")
+		var quanti := mini(buf.size() / 16, _capienza)
+		buf.resize(_capienza * 16)
+		var mm := _vicini[forma].multimesh
+		mm.buffer = buf
+		mm.visible_instance_count = quanti
+		_vicini[forma].visible = quanti > 0
 
 
 func _forma(p: Vector3, terra: float) -> float:
@@ -97,10 +218,11 @@ func _papaveri(erba: ShaderMaterial, base: Array[Transform3D], leggera: bool) ->
 	for i in posti.size():
 		var x: Transform3D = posti[i]
 		var macchia := sin(x.origin.x * 0.21) * sin(x.origin.z * 0.17 + 1.3)
-		if macchia > 0.12 and i % (4 if leggera else 1) == 0:
-			var alto := _caso.randf_range(0.32, 0.5)
+		if absf(macchia) > 0.1 and i % (4 if leggera else 3) == 0:
+			var margherita := macchia < 0.0 or _caso.randf() < 0.1 # a chiazze: bianche di qua, rosse di là
+			var alto := _caso.randf_range(0.22, 0.34) if margherita else _caso.randf_range(0.36, 0.54)
 			fiori.append(Transform3D(Basis.from_scale(Vector3.ONE * alto), x.origin + Vector3(_caso.randf_range(-0.3, 0.3), 0, _caso.randf_range(-0.3, 0.3))))
-			dati.append(Color(0, _caso.randf(), 1, 1))
+			dati.append(Color(float(margherita), _caso.randf(), 1, 1))
 	papaveri = _ciuffi(G.cartello(rossi), fiori, dati, "papaveri")
 
 
