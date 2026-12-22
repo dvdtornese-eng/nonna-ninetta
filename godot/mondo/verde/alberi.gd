@@ -12,6 +12,7 @@ const ALTO := 1.5 ## m: il punto dell'albero da cui si misura la distanza (lo st
 
 var vicino := Vector2(13.0, 16.0) ## fascia modello intero → leggero, m
 var medio := Vector2(32.0, 38.0) ## fascia modello → impostore, m
+var pale := Vector2(15.0, 19.0) ## fascia fico d'India intero → semplificato, m
 var _tipi: Array[Dictionary] = []
 var _materiali: Array[ShaderMaterial] = []
 var _ombre: ShaderMaterial
@@ -20,10 +21,10 @@ var _guarda := Vector3.ZERO
 var _attesa := 0.0
 
 
-## `parti`: [[maglia, ombra: bool]], `dove`: le trasformazioni di tutte le piante del tipo
+## `parti`: [[maglia, ombra: bool, maglia lontana (facoltativa)]], `dove`: le trasformazioni di tutte le piante del tipo
 func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: bool) -> void:
 	var ulivo := tipo.begins_with("ulivo")
-	var fascia_vicina := vicino if ulivo else medio
+	var fascia_vicina := vicino if ulivo else pale
 	var t := {"dove": dove, "liste": []}
 	var centro := AABB()
 	for i in parti.size():
@@ -38,11 +39,6 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 	var lista := _lista(dove.size(), 0.0, fascia_vicina.y)
 	for p: Array in parti:
 		lista.nodi.append(_nodo(p[0], Vector2(-2, -1), fascia_vicina, lista.mm_n, false))
-		# l'ombra vera la fa una chioma leggera (metà carte): con due fette di ombra ogni triangolo si paga tre volte
-		if ulivo and not leggera and (p[0].surface_get_material(0) as Material).resource_name == "foglie":
-			var ombra := _nodo(G.sfoltisci(p[0], 2, 1.4), Vector2(-2, -1), Vector2(1e5, 1e5 + 1.0), lista.mm_n, true)
-			ombra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			lista.nodi.append(ombra)
 	t.liste.append(lista)
 	# livello di mezzo
 	if ulivo:
@@ -54,10 +50,11 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 		t.liste.append(m)
 	# il fico d'India lontano è la stessa pianta semplificata: stessa forma e stesso colore da vicino e da lontano
 	if not ulivo:
-		var pale := _lista(dove.size(), medio.x, 1e9)
+		var semplici := _lista(dove.size(), pale.x, 1e9)
 		for p: Array in parti:
-			pale.nodi.append(_nodo(G.semplifica(p[0], 0.16), medio, Vector2(1e5, 1e5 + 1.0), pale.mm_n, false))
-		t.liste.append(pale)
+			var lontana: Mesh = p[2] if p.size() > 2 else G.semplifica(p[0], 0.16)
+			semplici.nodi.append(_nodo(lontana, pale, Vector2(1e5, 1e5 + 1.0), semplici.mm_n, false))
+		t.liste.append(semplici)
 		_tipi.append(t)
 		return
 	# impostore (solo ulivi)
@@ -86,6 +83,17 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 	lontano.nodi.append(_nodo(q, Vector2.ZERO, Vector2.ZERO, lontano.mm_n, false))
 	t.liste.append(lontano)
 	_tipi.append(t)
+
+
+## La chioma che fa solo ombra, agli ulivi vicini: con due fette di ombra ogni triangolo si paga tre volte, perciò
+## è una maglia leggera, la stessa per i tre tipi
+func ombra_vera(chioma: Mesh, dove: Array[Transform3D]) -> void:
+	var lista := _lista(dove.size(), 0.0, vicino.y)
+	var nodo := _nodo(chioma, Vector2(-2, -1), Vector2(1e5, 1e5 + 1.0), lista.mm_n, true)
+	nodo.name = "ombra_vera"
+	nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	lista.nodi.append(nodo)
+	_tipi.append({"dove": dove, "liste": [lista]})
 
 
 ## Le macchie d'ombra ai piedi: `dove` = posizioni, scala = raggio della chioma. `da` = da che distanza compaiono

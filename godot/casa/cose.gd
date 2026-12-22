@@ -1,0 +1,154 @@
+class_name CoseCasa
+extends RefCounted
+## Gli oggetti che tornano in più stanze (vasi, barattoli, orci, fiaschi, bottiglie, cesti, frutti, ceppi).
+## `o` è la maglia opaca, `l` quella lucida (smalto, vetro, buccia): ogni funzione disegna nella sua.
+
+const F := preload("res://casa/forme.gd")
+const COTTO_COL := Color(0.83, 0.66, 0.51)  ## terracotta chiara: quella satura veniva rossa sotto la luce calda
+const SMALTO := Color(0.92, 0.88, 0.76)
+const RAMINA := Color(0.36, 0.6, 0.4)  ## lo smalto verde degli orci pugliesi
+const VIMINE := Color(0.74, 0.55, 0.32)
+const LEGNO_SCURO := Color(0.5, 0.38, 0.27)
+const LEGNO_CHIARO := Color(0.76, 0.62, 0.45)
+const FERRO := Color(0.2, 0.18, 0.17)
+const SPAGO := Color(0.76, 0.66, 0.46)
+const VETRO_VERDE := Color(0.24, 0.46, 0.22)
+
+
+static func a(x: float, y: float, z: float) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, Vector3(x, y, z))
+
+
+static func profilo(punti: Array, s: float = 1.0) -> PackedVector2Array:
+	var r := PackedVector2Array()
+	for p: Array in punti:
+		r.append(Vector2(p[0], p[1]) * s)
+	return r
+
+
+## La capasa salentina: pancia di cotto, spalla smaltata, coperchio di legno
+static func capasa(o: F, l: F, dove: Vector3, s: float, smalto: Color) -> void:
+	var t := Transform3D(Basis.IDENTITY, dove)
+	o.tornio(profilo([[0, 0], [0.12, 0], [0.15, 0.03], [0.2, 0.15], [0.217, 0.24]], s), t, F.COTTO, COTTO_COL, 20, 2.0)
+	l.tornio(profilo([[0.217, 0.24], [0.222, 0.29], [0.2, 0.4], [0.14, 0.49], [0.105, 0.53], [0.118, 0.56], [0.1, 0.578]], s),
+		t, F.LISCIO, smalto, 20)
+	o.tornio(profilo([[0.1, 0.578], [0.108, 0.578], [0.108, 0.6], [0.03, 0.605], [0.022, 0.64], [0, 0.645]], s), t, F.LEGNO, LEGNO_SCURO, 14)
+
+
+## L'orcio panciuto a due manici, col bordo smaltato
+static func orcio(o: F, l: F, dove: Vector3, r: float, h: float, smalto: Color) -> void:
+	var t := Transform3D(Basis.IDENTITY, dove)
+	o.tornio(profilo([[0, 0], [r * 0.56, 0], [r * 0.8, h * 0.1], [r, h * 0.4], [r * 0.96, h * 0.62], [r * 0.7, h * 0.82]]), t, F.COTTO, COTTO_COL, 20, 2.0)
+	l.tornio(profilo([[r * 0.7, h * 0.82], [r * 0.5, h * 0.92], [r * 0.56, h * 0.97], [r * 0.46, h], [r * 0.38, h * 0.97]]), t, F.LISCIO, smalto, 20)
+	o.disco(Transform3D(Basis.IDENTITY, dove + Vector3(0, h * 0.97, 0)), r * 0.42, F.ANELLI, LEGNO_CHIARO, 14)
+	for sg: float in [-1.0, 1.0]:
+		var p := PackedVector3Array()
+		for k in 7:
+			var an := -PI / 2.0 + PI * k / 6.0
+			p.append(dove + Vector3(0.0, h * 0.75 + sin(an) * h * 0.11, sg * (r * 0.78 + cos(an) * r * 0.32)))
+		o.tubo(p, PackedFloat32Array([r * 0.085]), F.COTTO, COTTO_COL.darkened(0.08), 6)
+
+
+## Il barattolo di vetro pieno di conserva, col cappuccio di stoffa legato con lo spago
+static func barattolo(o: F, l: F, dove: Vector3, r: float, h: float, dentro: Color, stoffa: Color) -> void:
+	var t := Transform3D(Basis.IDENTITY, dove)
+	l.tornio(profilo([[0, 0], [r * 0.9, 0], [r, h * 0.06], [r, h * 0.66]]), t, F.VIMINI, dentro, 14)
+	l.tornio(profilo([[r, h * 0.66], [r, h * 0.74], [r * 0.8, h * 0.84], [r * 0.8, h * 0.9]]), t, F.LISCIO, dentro.lerp(Color(0.82, 0.9, 0.86), 0.6), 14)
+	o.tornio(profilo([[r * 0.97, h * 0.84], [r * 0.93, h * 0.93], [r * 0.6, h * 1.0], [0, h * 1.02]]), t, F.JUTA, stoffa, 14)
+	o.tornio(profilo([[r * 0.93, h * 0.875], [r * 0.96, h * 0.885], [r * 0.93, h * 0.9]]), t, F.PAGLIA, SPAGO, 14)
+
+
+static func bottiglia(o: F, l: F, dove: Vector3, h: float, vetro: Color, carta := true) -> void:
+	var t := Transform3D(Basis.IDENTITY, dove)
+	var r := h * 0.12
+	l.tornio(profilo([[0, 0], [r * 0.95, 0], [r, h * 0.04], [r, h * 0.56], [r * 0.82, h * 0.66], [r * 0.34, h * 0.76], [r * 0.3, h * 0.96], [r * 0.38, h * 0.97]]),
+		t, F.LISCIO, vetro, 10)
+	o.tornio(profilo([[r * 0.38, h * 0.97], [r * 0.34, h], [0, h]]), t, F.COTTO, Color(0.5, 0.12, 0.08), 10)
+	if carta:
+		o.tornio(profilo([[r * 1.03, h * 0.2], [r * 1.03, h * 0.44]]), t, F.MAIOLICA, Color(0.9, 0.84, 0.68), 10)
+
+
+## Il fiasco impagliato: corpo di paglia, spalla e collo di vetro verde, turacciolo
+static func fiasco(o: F, l: F, dove: Vector3) -> void:
+	var t := Transform3D(Basis.IDENTITY, dove)
+	o.tornio(profilo([[0, 0], [0.05, 0], [0.058, 0.012], [0.05, 0.02], [0.072, 0.07], [0.068, 0.115], [0.05, 0.16]]), t, F.PAGLIA, Color(0.86, 0.68, 0.36), 14, 3.0)
+	l.tornio(profilo([[0.05, 0.16], [0.028, 0.195], [0.013, 0.22], [0.012, 0.285], [0.015, 0.292]]), t, F.LISCIO, VETRO_VERDE, 12)
+	o.tornio(profilo([[0.013, 0.29], [0.012, 0.31], [0, 0.312]]), t, F.LEGNO, LEGNO_CHIARO, 8)
+	for y: float in [0.025, 0.155]:
+		o.tornio(profilo([[0.052, y], [0.058, y + 0.006], [0.05, y + 0.012]]), t, F.PAGLIA, Color(0.6, 0.16, 0.1), 14)
+
+
+## La damigiana: vimini fin sopra la spalla, collo di vetro verde
+static func damigiana(o: F, l: F, dove: Vector3) -> void:
+	var t := Transform3D(Basis.IDENTITY, dove)
+	o.tornio(profilo([[0, 0], [0.17, 0], [0.215, 0.07], [0.232, 0.2], [0.2, 0.33], [0.13, 0.39]]), t, F.VIMINI, VIMINE, 20, 3.0)
+	o.tornio(profilo([[0.14, 0.385], [0.15, 0.4], [0.12, 0.41]]), t, F.VIMINI, VIMINE.darkened(0.2), 20, 3.0)
+	l.tornio(profilo([[0.125, 0.395], [0.06, 0.43], [0.035, 0.45], [0.034, 0.53], [0.047, 0.545], [0.04, 0.555]]), t, F.LISCIO, VETRO_VERDE, 14)
+	o.tornio(profilo([[0.037, 0.555], [0.035, 0.58], [0, 0.582]]), t, F.LEGNO, LEGNO_CHIARO, 10)
+
+
+## Cesto di vimini intrecciato, con l'orlo a treccia; il fondo di dentro sta a `fondo`
+static func cesto(o: F, dove: Vector3, r: float, h: float, fondo: float, manici := true) -> void:
+	var t := Transform3D(Basis.IDENTITY, dove)
+	o.tornio(profilo([[0, 0], [r * 0.74, 0], [r * 0.86, h * 0.2], [r, h * 0.95]]), t, F.VIMINI, VIMINE, 22, 3.0)
+	o.tornio(profilo([[r * 0.92, h * 0.96], [r * 0.82, fondo], [0, fondo]]), t, F.VIMINI, VIMINE.darkened(0.3), 22, 3.0)
+	var orlo := PackedVector3Array()
+	var spire := PackedFloat32Array()
+	for k in 45:
+		var an := TAU * k / 44.0
+		orlo.append(dove + Vector3(cos(an) * r * 0.97, h * 0.97 + 0.004 * sin(an * 22.0), sin(an) * r * 0.97))
+		spire.append(r * 0.085)
+	o.tubo(orlo, spire, F.PAGLIA, VIMINE.lightened(0.08), 6)
+	if manici:
+		for sg: float in [-1.0, 1.0]:
+			var p := PackedVector3Array()
+			for k in 7:
+				var an := PI * k / 6.0
+				p.append(dove + Vector3(sg * (r * 0.98 + sin(an) * r * 0.16), h * 0.95 + sin(an) * h * 0.22, cos(an) * r * 0.34))
+			o.tubo(p, PackedFloat32Array([r * 0.055]), F.PAGLIA, VIMINE, 6)
+
+
+## La testa d'aglio, con le radichette e il collo secco
+static func aglio(o: F, dove: Vector3, r: float, giro: Basis) -> void:
+	var t := Transform3D(giro, dove)
+	var carta := Color(0.93, 0.89, 0.82)
+	o.tornio(profilo([[0, -0.78], [0.55, -0.72], [0.98, -0.3], [0.96, 0.12], [0.62, 0.55], [0.24, 0.8], [0.13, 1.25], [0, 1.28]], r), t, F.AGLIO, carta, 10, 2.0)
+	o.tornio(profilo([[0, -0.9], [0.22, -0.82], [0.1, -0.74]], r), t, F.PAGLIA, Color(0.6, 0.48, 0.3), 7)
+
+
+## Il pomodoro tondo col picciolo a stella
+static func pomodoro(o: F, l: F, dove: Vector3, r: float, rosso: Color) -> void:
+	l.palla(dove, Vector3(r, r * 0.88, r), F.LISCIO, rosso, 10, 6)
+	for k in 5:
+		var an := TAU * k / 5.0 + dove.x * 37.0
+		var d := Vector3(cos(an), 0.15, sin(an))
+		o.foglia(dove + Vector3(0, r * 0.86, 0), d, d.cross(Vector3.UP), r * 0.72, r * 0.16, Color(0.3, 0.45, 0.18))
+
+
+## Un ciocco di legna coricato lungo `asse`: corteccia fuori, gli anelli alle due teste
+static func ciocco(o: F, centro: Vector3, asse: Vector3, lungo: float, r: float, tinta: float) -> void:
+	var y := asse.normalized()
+	var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
+	var base := Basis(x, y, x.cross(y))
+	var t := Transform3D(base, centro - y * lungo * 0.5)
+	var scorza := Color(0.66, 0.55, 0.43) * Color(tinta, tinta, tinta)
+	o.tornio(PackedVector2Array([Vector2(r * 0.97, 0.0), Vector2(r, lungo * 0.5), Vector2(r * 0.95, lungo)]), t, F.CORTECCIA, scorza, 10, 2.0)
+	var legno := Color(0.97, 0.82, 0.56) * Color(tinta, tinta, tinta)
+	o.disco(Transform3D(base, centro + y * lungo * 0.5), r * 0.96, F.ANELLI, legno, 10)
+	o.disco(Transform3D(Basis(x, -y, -x.cross(y)), centro - y * lungo * 0.5), r * 0.98, F.ANELLI, legno.darkened(0.12), 10)
+
+
+## Un quadretto appeso: cornice di legno a quattro listelli e la tela. `t`: +z esce dal muro
+static func quadretto(o: F, t: Transform3D, largo: float, alto: float, casella: int) -> void:
+	var w := largo / 2.0
+	var h := alto / 2.0
+	var c := 0.032
+	o.quadro(t * Vector3(-w, -h, 0.012), t * Vector3(w, -h, 0.012), t * Vector3(w, h, 0.012), t * Vector3(-w, h, 0.012), casella, Color(0.95, 0.93, 0.88))
+	for s: Array in [[Vector3(0, h + c / 2.0, 0), Vector3(largo + c * 2.0, c, 0.034)], [Vector3(0, -h - c / 2.0, 0), Vector3(largo + c * 2.0, c, 0.034)],
+			[Vector3(-w - c / 2.0, 0, 0), Vector3(c, alto, 0.034)], [Vector3(w + c / 2.0, 0, 0), Vector3(c, alto, 0.034)]]:
+		var centro: Vector3 = s[0]
+		o.scatola(t * (centro + Vector3(0, 0, 0.017)), s[1], F.LEGNO, LEGNO_SCURO, t.basis)
+	# il chiodo e lo spago che lo regge
+	o.tubo(PackedVector3Array([t * Vector3(-w * 0.6, h + c, 0.008), t * Vector3(0, h + c + 0.07, 0.008), t * Vector3(w * 0.6, h + c, 0.008)]),
+		PackedFloat32Array([0.0025]), F.PAGLIA, SPAGO, 4)
+	o.palla(t * Vector3(0, h + c + 0.075, 0.01), Vector3.ONE * 0.01, F.LISCIO, FERRO, 6, 4)

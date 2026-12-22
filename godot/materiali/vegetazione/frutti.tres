@@ -1,9 +1,7 @@
 [gd_resource type="ShaderMaterial" load_steps=2 format=3]
 
-[ext_resource type="Shader" path="res://materiali/vegetazione/liscio.gdshader" id="1"]
+[ext_resource type="Shader" path="res://materiali/vegetazione/colore.gdshader" id="1"]
 
 [resource]
 resource_name = "frutti"
 shader = ExtResource("1")
-shader_parameter/tinta = Color(0.82, 0.2, 0.08, 1)
-shader_parameter/ruvido = 0.45

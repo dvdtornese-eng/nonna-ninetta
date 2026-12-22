@@ -59,12 +59,13 @@ void fragment() {
 	c = mix(c, c * (0.65 + 0.8 * vena) * vec3(1.15, 1.0, 0.85), porta);
 
 	// lo zoccolo sporco di terra e l'umido che sale, a bordo irregolare
-	float bordo_z = alto - (r_medio.r - 0.5) * 0.45 - (dl.g - 0.5) * 0.2;
+	float bordo_z = alto - (r_medio.r - 0.5) * 0.3 - (dl.g - 0.5) * 0.16 - (d.r - 0.5) * 0.22;
 	float zoccolo = (1.0 - smoothstep(0.38, 0.62, bordo_z)) * parete;
 	float umido = (1.0 - smoothstep(0.5, 1.6, bordo_z + (r_largo.g - 0.5) * 1.0)) * parete;
-	c = mix(c, c * vec3(0.84, 0.78, 0.66), umido * 0.6 * calce);
-	c = mix(c, vec3(0.34, 0.25, 0.155) * (0.6 + 0.8 * d.r), zoccolo * 0.62 * max(calce, pietra));
-	c = mix(c, c * vec3(0.75, 0.6, 0.46), (1.0 - smoothstep(0.02, 0.2, bordo_z)) * parete * 0.65);
+	// segni del tempo, non un'alluvione: una velatura calda in basso e solo al piede la terra schizzata
+	c = mix(c, c * vec3(0.9, 0.855, 0.76), umido * 0.45 * calce);
+	c = mix(c, vec3(0.38, 0.3, 0.2) * (0.6 + 0.8 * d.r), zoccolo * 0.36 * max(calce, pietra));
+	c = mix(c, c * vec3(0.78, 0.65, 0.52), (1.0 - smoothstep(0.02, 0.2, bordo_z)) * parete * 0.5);
 	// scrostature: la calce caduta lascia vedere il tufo, soprattutto in basso
 	// (in alto niente: macchie brune sparse sulla calce pulita sembravano adesivi)
 	float scrosta = smoothstep(0.962, 0.985, texture(rumore, faccia / 5.2 + 0.13).g + (d.g - 0.5) * 0.3) * calce * parete * (1.0 - smoothstep(0.5, 1.5, alto));

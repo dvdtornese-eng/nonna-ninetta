@@ -16,6 +16,7 @@ const AMBIENTE := preload("res://casa/ambiente_casa.tres")
 ## di quanto la nonna si avvicina al mobile e si sposta di lato rispetto al segno ST_* (come il gioco di prima)
 const VICINO := {&"focolare": 0.44, &"tavola": 0.16, &"sala": 0.84, &"forno": 0.15, &"tagliere": 0.16, &"cantina": 0.15}
 const LATO := {&"tagliere": -0.52}
+const STAGIONI: Array[StringName] = [&"inverno", &"primavera", &"estate", &"autunno"]  ## l'ordine che legge vista.gdshader
 const SEGNO := {&"porta_dentro": "porta", &"tagliere": "tavola"}
 const LUOGHI: Array[StringName] = [&"tavola", &"focolare", &"forno", &"dispensa", &"sala", &"cantina", &"porta_dentro", &"tagliere"]
 
@@ -27,6 +28,7 @@ var _fuoco: FuocoCasa
 var _aria: AriaCasa
 var _lampade: LampadeCasa
 var _lucine: LucineCasa
+var _dettagli: DettagliCasa
 var _punti: Dictionary = {}  ## nome -> Transform3D locale
 var _visibili: Array[StringName] = [StanzeCasa.CUCINA]
 var _taglio_k := 0.0
@@ -57,6 +59,11 @@ func _ready() -> void:
 	_leggi_punti()
 	_sistema_arredi()
 	_modello.unisci_arredi()
+	_dettagli = DettagliCasa.new()
+	_dettagli.costruisci(_modello.radice)
+	_modello.arredi.append_array(_dettagli.pezzi)
+	_modello.materiali.append_array([_dettagli.opaco, _dettagli.lucido])
+	add_child(_dettagli)
 	_luci = LuciCasa.new(ambiente)
 	add_child(_luci)
 	var brace := _punto_locale("brace_cima", Vector3(0.09, 0.5, -2.25))
@@ -290,6 +297,8 @@ func _process(delta: float) -> void:
 	_luci.viso_su(n if _dentro and n != null and is_instance_valid(n) else null)
 	_aria.aggiorna(_luci.giorno_col, _luci.giorno_forza, _visibili)
 	_lampade.aggiorna(t, _fuoco.tremolio)
+	if _dettagli.visible:
+		_dettagli.aggiorna(t, calmo)
 	_aggiorna_materiali(cam, bersaglio, delta, k_fuoco)
 
 
@@ -319,6 +328,7 @@ func _aggiorna_stanze(cam: Camera3D, bersaglio: Vector3) -> void:
 	for stanza: StringName in _lampade.per_stanza:
 		(_lampade.per_stanza[stanza] as Node3D).visible = viste.has(stanza)
 	_fuoco.visible = viste.has(StanzeCasa.CUCINA)
+	_dettagli.visible = viste.has(StanzeCasa.SALA)  # solo orologio e lampada: le maglie ferme stanno fra gli arredi
 	_lucine.visible = viste.has(StanzeCasa.SALA) and LucineCasa.di_festa(Ambiente.festa)
 
 
@@ -366,4 +376,5 @@ func _aggiorna_materiali(cam: Camera3D, bersaglio: Vector3, delta: float, k_fuoc
 	_modello.pannelli.set_shader_parameter("sole_dir", Ambiente.sole_dir if Ambiente.alto > 0.0 else Ambiente.luna_dir)
 	_modello.pannelli.set_shader_parameter("coperto", 0.0 if Ambiente.tempo == &"sereno" else (1.0 if Ambiente.tempo == &"pioggia" else 0.6))
 	_modello.pannelli.set_shader_parameter("piove", 1.0 if Ambiente.tempo == &"pioggia" else 0.0)
+	_modello.pannelli.set_shader_parameter("stagione", STAGIONI.find(Ambiente.stagione))
 	_modello.pannelli.set_shader_parameter("quota_terra", global_position.y)

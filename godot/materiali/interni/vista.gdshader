@@ -12,6 +12,7 @@ uniform vec3 sole_dir = vec3(0.3, 0.8, 0.5);
 uniform float coperto = 0.0;      // 0 sereno, 1 pioggia
 uniform float quota_terra = -200.0;
 uniform float piove = 0.0;
+uniform int stagione = 2;         // 0 inverno, 1 primavera, 2 estate, 3 autunno
 
 varying vec3 mondo;
 void vertex() { mondo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -22,6 +23,16 @@ float n2(vec2 p) {
 	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
 }
 float fbm(vec2 p) { return n2(p) * 0.55 + n2(p * 2.3) * 0.3 + n2(p * 5.1) * 0.15; }
+
+// Una cortina di gocce sul piano `p` (metri): quante colonne per metro, quanto corrono, quanto sono piene
+float gocce(vec2 p, float fitte, float corsa, float pienezza) {
+	vec2 q = vec2(p.x * fitte + p.y * 0.6, p.y * 2.6 + tempo_mondo * corsa);
+	float col = floor(q.x);
+	q.y += h(vec2(col, 3.0)) * 17.0;
+	float c = step(1.0 - pienezza, h(vec2(col, floor(q.y))));
+	float f = fract(q.y);
+	return c * smoothstep(0.0, 0.5, f) * (1.0 - smoothstep(0.55, 0.62, f)) * (1.0 - smoothstep(0.06, 0.16, abs(fract(q.x) - 0.5)));
+}
 
 vec3 cielo(vec3 d) {
 	float alt = clamp(d.y, 0.0, 1.0);
@@ -58,6 +69,8 @@ void fragment() {
 	vec3 luce = mix(vec3(0.14, 0.22, 0.42), vec3(1.0, 0.93, 0.8), ora_giorno);
 	luce = mix(luce, vec3(1.0, 0.55, 0.3) * 0.8, ora_crepuscolo * 0.7);
 	luce *= 1.0 - coperto * 0.3;
+	bool inverno = stagione == 0, primavera = stagione == 1, autunno = stagione == 3;
+	luce *= inverno ? vec3(0.9, 0.95, 1.05) : (autunno ? vec3(1.08, 0.94, 0.82) : vec3(1.0));
 	vec3 c = cielo(normalize(vec3(d.x, abs(d.y) * 1.0 + 0.001, max(d.z, 0.05))));
 	float dz = max(d.z, 0.02);
 	float zm = mondo.z + 7.0;   // muretto a secco
@@ -77,6 +90,9 @@ void fragment() {
 	float storto = sin(yo * 3.1 + cella) * 0.12;
 	float tronco = step(abs(dx + storto), 0.24 - yo * 0.06 + 0.1 * n2(po.xy * 4.0)) * step(yo, 2.3) * step(0.0, yo);
 	vec3 ulivo = mix(vec3(0.07, 0.11, 0.06), vec3(0.4, 0.46, 0.33), smoothstep(0.3, 0.75, foglie)) * luce;
+	// d'autunno le olive nere fra le foglie, in primavera i germogli chiari
+	if (autunno) ulivo = mix(ulivo, vec3(0.05, 0.03, 0.06), step(0.86, n2(po.xy * 13.0)));
+	if (primavera) ulivo = mix(ulivo, vec3(0.46, 0.56, 0.28) * luce, smoothstep(0.62, 0.85, n2(po.xy * 17.0)) * 0.7);
 	c = mix(c, vec3(0.14, 0.11, 0.08) * luce, tronco);
 	c = mix(c, ulivo, chioma);
 	// muretto a secco: pietre irregolari (celle di Voronoi schiacciate)
@@ -105,21 +121,57 @@ void fragment() {
 			vec3 p = mondo + d * tg;
 			vec3 terra = mix(vec3(0.55, 0.32, 0.17), vec3(0.7, 0.55, 0.36), fbm(p.xz * 0.7));
 			terra *= 0.8 + 0.4 * fbm(p.xz * 6.0);
+			float ciuffi = smoothstep(0.55, 0.7, fbm(p.xz * 1.9 + 4.0));
+			if (primavera) {
+				// erba nuova, margherite e papaveri
+				terra = mix(terra, vec3(0.25, 0.42, 0.12) * (0.75 + 0.6 * n2(p.xz * 23.0)), smoothstep(0.38, 0.62, fbm(p.xz * 0.9)));
+				float fiore = step(0.8, n2(floor(p.xz * 11.0) * 7.31)) * (1.0 - smoothstep(0.15, 0.32, length(fract(p.xz * 11.0) - 0.5))) * ciuffi;
+				terra = mix(terra, h(floor(p.xz * 11.0)) > 0.45 ? vec3(0.85, 0.1, 0.06) : vec3(0.96, 0.92, 0.7), fiore);
+			} else if (inverno) {
+				terra = mix(terra * vec3(0.72, 0.72, 0.78), vec3(0.22, 0.3, 0.14), ciuffi * 0.7);
+			} else if (autunno) {
+				// foglie cadute, a chiazze rosse e gialle
+				vec2 fg = p.xz * 9.0 + vec2(n2(p.xz * 3.0), n2(p.xz * 3.0 + 9.0)) * 1.5;
+				float foglia = step(0.66, h(floor(fg))) * (1.0 - smoothstep(0.25, 0.45, length((fract(fg) - 0.5) * vec2(1.0, 1.7)))) * (0.4 + ciuffi);
+				terra = mix(terra * vec3(0.84, 0.82, 0.8), mix(vec3(0.45, 0.19, 0.08), vec3(0.72, 0.55, 0.2), h(floor(fg) + 3.0)), min(foglia, 1.0));
+			} else {
+				terra = mix(terra, vec3(0.72, 0.6, 0.24), ciuffi * 0.6);  // stoppie
+			}
 			// chianche davanti alla soglia
 			vec2 q = p.xz * 1.7; q.x += h(vec2(floor(q.y), 1.0));
 			float ch = smoothstep(0.02, 0.07, min(min(fract(q.x), 1.0 - fract(q.x)), min(fract(q.y), 1.0 - fract(q.y))));
 			float davanti = 1.0 - smoothstep(1.5, 2.6, p.z - mondo.z + abs(p.x) * 0.2);
 			terra = mix(terra, mix(vec3(0.35, 0.3, 0.22), vec3(0.78, 0.71, 0.58) * (0.85 + 0.3 * h(floor(q))), ch), davanti);
 			c = terra * luce;
-			c = mix(c, c * 0.55, piove);
+			c = mix(c, c * 0.72, piove);
+			if (piove > 0.0) {
+				// pozzanghere che rispecchiano il cielo, coi cerchi delle gocce
+				float pozza = smoothstep(0.52, 0.6, fbm(p.xz * 0.8 + 11.0));
+				c = mix(c, cielo(normalize(vec3(d.x, -d.y, d.z))) * 0.7, pozza * 0.45 * piove);
+				vec2 g = p.xz * 4.0;
+				vec2 cg = floor(g);
+				float fase = fract(tempo_mondo * 1.4 + h(cg));
+				float raggio = length(fract(g) - 0.3 - 0.4 * vec2(h(cg + 2.0), h(cg + 8.0)));
+				float cerchio = (1.0 - smoothstep(0.015, 0.05, abs(raggio - fase * 0.3))) * (1.0 - fase) * step(0.45, h(cg + 4.0));
+				c += vec3(0.4, 0.45, 0.52) * cerchio * luce * piove * (1.0 - smoothstep(4.0, 9.0, tg));
+			}
+			// di sera la luce di casa esce dalla porta e scalda le chianche davanti
+			c += terra * vec3(0.55, 0.3, 0.1) * max(ora_notte, ora_crepuscolo * 0.4) * (1.0 - smoothstep(0.3, 3.2, length(vec2(p.x, (p.z - mondo.z) * 0.8))));
 			c = mix(c, cielo(vec3(d.x, 0.02, dz)), smoothstep(6.0, 40.0, tg));
 		}
 	}
-	// pioggia che riga
+	// pioggia: tre cortine a distanze diverse (spostandosi scorrono l'una sull'altra) e le gocce dall'architrave
 	if (piove > 0.0) {
-		vec2 q = vec2((mondo.x + d.x * 2.0) * 22.0, (mondo.y + d.y * 2.0) * 2.5 + tempo_mondo * 9.0);
-		float riga = step(0.94, h(vec2(floor(q.x), floor(q.y + h(vec2(floor(q.x), 0.0)) * 7.0)))) * smoothstep(0.3, 0.0, abs(fract(q.x) - 0.5) - 0.05);
-		c += vec3(0.3, 0.35, 0.4) * riga * luce;
+		vec3 p1 = mondo + d * (1.2 / dz), p2 = mondo + d * (4.0 / dz), p3 = mondo + d * (9.0 / dz);
+		float acqua = gocce(p1.xy, 16.0, 11.0, 0.2) + gocce(p2.xy + 3.1, 10.0, 8.0, 0.3) * 0.6 + gocce(p3.xy + 7.7, 6.0, 6.0, 0.4) * 0.35;
+		c += vec3(0.55, 0.62, 0.72) * acqua * (luce * 0.8 + 0.04) * piove;
+		vec3 p0 = mondo + d * (0.12 / dz);
+		float colonna = floor(p0.x * 9.0);
+		float cade = fract(tempo_mondo * (0.7 + 0.5 * h(vec2(colonna, 1.0))) + h(vec2(colonna, 2.0)));
+		float alto = p0.y - quota_terra;
+		float y_goccia = 2.45 - cade * cade * 2.4;
+		float goccia = (1.0 - smoothstep(0.008, 0.02, abs(fract(p0.x * 9.0) - 0.5) / 9.0)) * (1.0 - smoothstep(0.02, 0.07, abs(alto - y_goccia)));
+		c += vec3(0.7, 0.8, 0.95) * goccia * step(0.55, h(vec2(colonna, 5.0))) * (luce * 0.8 + 0.06) * piove;
 	}
 	ALBEDO = c;
 }
