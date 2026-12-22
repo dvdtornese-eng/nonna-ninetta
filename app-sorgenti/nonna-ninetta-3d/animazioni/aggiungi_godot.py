@@ -63,10 +63,52 @@ def sfera(c, r, allunga=1.3, n=6, m=5):
             I += [u, v + n, u + n, u, v, v + n]
     return np.array(P), np.array(No), np.array(I)
 
+def legno_uv(punti, raggi, lati=7, rng=None, nodi=0.0):
+    """Ramo di legno storto: anelli irregolari (nodi e solchi), U attorno e V lungo (un giro ogni 0,5 m)."""
+    pt, rg = np.asarray(punti, float), np.asarray(raggi, float)
+    fitti, fr = [], []
+    for i in range(len(pt) - 1):                      # due anelli per tratto, spostati un poco: il fusto non è un cilindro
+        for k in (0.0, 0.5):
+            m = pt[i] * (1 - k) + pt[i + 1] * k
+            if rng is not None and k: m = m + rng.normal(size=3) * rg[i] * 0.35
+            fitti.append(m); fr.append(rg[i] * (1 - k) + rg[i + 1] * k)
+    fitti.append(pt[-1]); fr.append(rg[-1])
+    P, No, U, I, lungo = [], [], [], [], 0.0
+    for i, q in enumerate(fitti):
+        d = unita(fitti[min(i + 1, len(fitti) - 1)] - fitti[max(i - 1, 0)])
+        a = unita(np.cross(d, [0.3, 0.1, 1.0])); b = np.cross(d, a)
+        if i: lungo += float(np.linalg.norm(q - fitti[i - 1]))
+        for j in range(lati + 1):
+            f = 2 * np.pi * (j % lati) / lati; n = a * np.cos(f) + b * np.sin(f)
+            gonfio = 1.0 + nodi * (0.6 * np.sin(3 * f + i * 0.9) + 0.4 * np.sin(5 * f - i * 1.7))
+            P.append(q + n * fr[i] * gonfio); No.append(n); U.append((j / lati * max(1, round(fr[i] * 2 * np.pi / 0.3)) , lungo / 0.5))
+    r = lati + 1
+    for i in range(len(fitti) - 1):
+        for j in range(lati):
+            u, v = i * r + j, i * r + j + 1
+            I += [u, v, v + r, u, v + r, u + r]
+    return np.array(P), np.array(No), np.array(I), np.array(U)
+
+def rametti(basi, centro, rng, lato=(0.17, 0.25), olive=0.25):
+    """Carte di rametto (atlante del verde): picciolo sul punto, punta in fuori e un po' in su; normali verso l'esterno."""
+    P, No, U, I = [], [], [], []
+    for b in basi:
+        fuori = unita(b - centro + rng.normal(size=3) * 0.08)
+        su = unita(fuori + rng.normal(size=3) * 0.55 + (0, 0.25, 0)); di = unita(np.cross(su, rng.normal(size=3)))
+        h = rng.uniform(*lato); n = unita(fuori + (0, 0.35, 0))
+        i = 3 if rng.random() < olive else int(rng.integers(0, 3))
+        u0, u1 = i / 4 + 0.004, (i + 1) / 4 - 0.004
+        k = len(P)
+        P += [b - di * h / 2, b + di * h / 2, b + di * h / 2 + su * h, b - di * h / 2 + su * h]
+        U += [(u0, 0.25), (u1, 0.25), (u1, 0.002), (u0, 0.002)]; No += [n] * 4
+        I += [k, k + 1, k + 2, k, k + 2, k + 3]
+    return np.array(P), np.array(No), np.array(I), np.array(U)
+
 def unisci(*parti):
-    P, No, I, k = [], [], [], 0
-    for p, n, i in parti: P.append(p); No.append(n); I.append(i + k); k += len(p)
-    return np.vstack(P), np.vstack(No), np.concatenate(I)
+    P, No, I, U, k = [], [], [], [], 0
+    for p, n, i, *u in parti: P.append(p); No.append(n); I.append(i + k); k += len(p); U += u
+    out = (np.vstack(P), np.vstack(No), np.concatenate(I))
+    return out + (np.vstack(U),) if U else out
 
 def maglie_nuove(p):
     g = p.g; rng = np.random.default_rng(5)
@@ -75,33 +117,50 @@ def maglie_nuove(p):
         return len(g["materials"]) - 1
     def maglia(nome, pezzi):
         prim = []
-        for (P, No, I), m in pezzi:
-            prim.append(dict(attributes=dict(POSITION=p.accessor(P, "VEC3", minmax=True, target=34962), NORMAL=p.accessor(No, "VEC3", target=34962)),
+        for (P, No, I, *U), m in pezzi:
+            att = dict(POSITION=p.accessor(P, "VEC3", minmax=True, target=34962), NORMAL=p.accessor(No, "VEC3", target=34962))
+            if U: att["TEXCOORD_0"] = p.accessor(U[0], "VEC2", target=34962)
+            prim.append(dict(attributes=att,
                              indices=p.accessor(I.astype(np.uint16), "SCALAR", 5123, target=34963), material=m))
         g["meshes"].append(dict(name=nome, primitives=prim)); return len(g["meshes"]) - 1
-    legno = mat("ulivo_legno", (0.19, 0.155, 0.115)); verde = mat("ulivo_foglia", (0.10, 0.155, 0.065), 0.75, True)
-    argento = mat("ulivo_foglia_chiara", (0.19, 0.24, 0.15), 0.7, True); oliva = mat("oliva", (0.07, 0.085, 0.02), 0.35)
+    # i nomi sono quelli dei materiali in godot/materiali/nonna-ninetta/ (atlante e corteccia del reparto verde)
+    legno = mat("ulivo_corteccia", (0.19, 0.155, 0.115)); verde = mat("ulivo_foglie", (0.14, 0.19, 0.09), 0.75, True)
+    oliva = mat("oliva", (0.07, 0.085, 0.02), 0.35)
     out = {}
-    # il tronco contorto dietro il ramo e la sua chioma
+    # l'olivo dietro il ramo: piede largo con le radici, fusto avvitato, quattro branche, chioma a ciuffi
     T = N.NODO
-    tronco = [(0.40, -0.02, 1.16), (0.33, 0.35, 1.13), (0.37, 0.72, 1.07), (0.27, 1.05, 1.10), tuple(T), (0.30, 1.62, 1.12), (0.20, 1.92, 1.02)]
-    rami = [tubo(tronco, [0.13, 0.095, 0.085, 0.07, 0.06, 0.035, 0.012], 8),
-            tubo([(0.37, 0.72, 1.07), (0.62, 1.2, 1.05), (0.75, 1.62, 0.95)], [0.055, 0.03, 0.008]),
-            tubo([(0.27, 1.05, 1.10), (-0.05, 1.45, 1.18), (-0.3, 1.72, 1.12)], [0.045, 0.025, 0.007])]
-    chiome = [(0.20, 1.95, 1.02), (0.75, 1.68, 0.95), (-0.32, 1.76, 1.12), (0.3, 1.66, 1.15)]
-    punti = [np.array(c) + rng.normal(size=3) * (0.14, 0.11, 0.12) for c in chiome for _ in range(110)]
-    out["tronco"] = maglia("tronco", [(unisci(*rami), legno), (foglie(punti[::2], rng, 0.075, 0.017), verde), (foglie(punti[1::2], rng, 0.07, 0.015), argento)])
-    # il ramo basso: origine nel punto del tronco, capo dove la mano lo prende, qualche rametto carico
+    fusto = [(0.42, -0.04, 1.18), (0.40, 0.14, 1.17), (0.31, 0.40, 1.10), (0.40, 0.66, 1.05), (0.33, 0.90, 1.12), (0.26, 1.08, 1.11), tuple(T)]
+    pezzi = [legno_uv(fusto, [0.21, 0.135, 0.115, 0.125, 0.095, 0.085, 0.07], 11, rng, 0.17),
+             legno_uv([(0.47, 0.0, 1.10), (0.36, 0.30, 1.05), (0.30, 0.62, 1.14), (0.29, 0.96, 1.15)], [0.075, 0.065, 0.055, 0.035], 7, rng, 0.2)]
+    for dx, dz in ((0.24, 0.05), (-0.16, 0.17), (-0.07, -0.20), (0.11, 0.21)):      # radici che escono da terra
+        pezzi.append(legno_uv([(0.42, 0.13, 1.17), (0.42 + dx * 0.6, 0.03, 1.17 + dz * 0.6), (0.42 + dx, -0.04, 1.17 + dz)], [0.08, 0.05, 0.015], 6, rng, 0.15))
+    branche = [[tuple(T), (0.45, 1.52, 1.12), (0.66, 1.66, 0.99), (0.80, 1.88, 0.93)],
+               [tuple(T), (0.11, 1.52, 1.19), (-0.14, 1.66, 1.14), (-0.38, 1.86, 1.10)],
+               [tuple(T), (0.30, 1.60, 1.14), (0.19, 1.86, 1.05), (0.25, 2.12, 0.98)],
+               [(0.33, 0.90, 1.12), (0.55, 1.14, 1.18), (0.62, 1.34, 1.27), (0.72, 1.52, 1.30)]]
+    for br in branche:
+        pezzi.append(legno_uv(br, [0.055, 0.036, 0.022, 0.006], 7, rng, 0.1))
+    ciuffi = []                                                       # (centro, raggio, quanti rametti)
+    for br in branche:
+        ciuffi += [(np.array(br[3]), 0.20, 70), (np.array(br[2]) + (0, 0.08, 0), 0.17, 40)]
+    ciuffi += [(np.array((0.20, 1.90, 1.12)), 0.24, 80), (np.array((0.52, 2.02, 1.02)), 0.21, 55), (np.array((-0.08, 2.00, 1.08)), 0.21, 55)]
+    carte = []
+    for c, r, quanti in ciuffi:
+        d = rng.normal(size=(quanti, 3)); d /= np.linalg.norm(d, axis=1)[:, None]
+        basi = c + d * (r * rng.uniform(0.25, 1.0, quanti))[:, None] * (1.0, 0.75, 1.0)
+        carte.append(rametti(basi, c, rng))
+    out["tronco"] = maglia("tronco", [(unisci(*pezzi), legno), (unisci(*carte), verde)])
+    # il ramo basso che la nonna tira: origine nel punto del tronco, capo dove la mano lo prende, carico di olive
     c = N.CAPO - T
     asse = [np.zeros(3), c * 0.35 + (0, 0.07, 0), c * 0.7 + (0, 0.045, 0), c, c + (-0.09, -0.03, -0.035)]
-    legni = [tubo(asse, [0.026, 0.018, 0.013, 0.009, 0.004])]
-    pf = []
-    for u in (0.45, 0.62, 0.78, 0.9, 1.02):
-        base = c * u + (0, 0.07 * (1 - u), 0); fine = base + rng.normal(size=3) * (0.07, 0.035, 0.05) + (0, 0.035, 0)
-        legni.append(tubo([base, (base + fine) / 2 + (0, 0.015, 0), fine], [0.006, 0.0045, 0.002], 4))
-        pf += [base + (fine - base) * rng.uniform(0.2, 1.1) + rng.normal(size=3) * 0.012 for _ in range(22)]
-    ferme = unisci(*[sfera(c + rng.normal(size=3) * (0.09, 0.035, 0.05) + (0.02, -0.03, 0.03), 0.009) for _ in range(9)])
-    out["ramo"] = maglia("ramo", [(unisci(*legni), legno), (foglie(pf[::2], rng), verde), (foglie(pf[1::2], rng), argento), (ferme, oliva)])
+    legni = [legno_uv(asse, [0.026, 0.018, 0.013, 0.009, 0.004], 7)]
+    basi = []
+    for u in (0.3, 0.45, 0.62, 0.78, 0.9, 1.0, 1.08):
+        base = c * u + (0, 0.07 * max(0, 1 - u), 0); fine = base + rng.normal(size=3) * (0.07, 0.035, 0.05) + (0, 0.035, 0)
+        legni.append(legno_uv([base, (base + fine) / 2 + (0, 0.015, 0), fine], [0.006, 0.0045, 0.002], 4))
+        basi += [base + (fine - base) * rng.uniform(0.1, 1.0) for _ in range(6)]
+    ferme = unisci(*[sfera(c + rng.normal(size=3) * (0.09, 0.03, 0.05) + (0.02, -0.03, 0.02), 0.0105) for _ in range(12)])
+    out["ramo"] = maglia("ramo", [(unisci(*legni), legno), (rametti(np.array(basi), c * 0.6, rng, (0.10, 0.15), 0.5), verde), (ferme, oliva)])
     out["oliva"] = maglia("oliva", [(sfera((0, 0, 0), 0.0115), oliva)])
     out["mucchio"] = maglia("mucchio", [(unisci(*[sfera((rng.uniform(-0.12, 0.12), rng.uniform(-0.012, 0.012), rng.uniform(-0.12, 0.12)), 0.0125) for _ in range(90)]), oliva)])
     return out
