@@ -238,6 +238,9 @@ func _process(_delta: float) -> void:
 	var scrive := fuoco is LineEdit or fuoco is TextEdit
 	if not scrive and _tastiera == 0.0:
 		return
+	# premendo «Chiedi» il fuoco lascia il campo: finché il dito è giù il pannello non scende, sennò il tasto si perde
+	if not scrive and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
 	var alta := Misure.tastiera() if scrive else 0.0
 	if is_equal_approx(alta, _tastiera):
 		return

@@ -120,9 +120,9 @@ static func ingredienti_del_passo(r: Dictionary, testo: String) -> Array:
 	for k in ingredienti.size():
 		var nome := parole(str(ingredienti[k].get("nome", "")))
 		var nota: Variant = ingredienti[k].get("nota")
-		var sua := parole("" if nota == null else str(nota))
+		var sua := parole("" if nota == null else str(nota).get_slice(";", 0))
 		chi.append("" if nome.is_empty() else nome[0])
-		parte.append("" if sua.is_empty() else sua[0])
+		parte.append(sua[0] if sua.size() == 1 else "")  # «frolla» è una parte, «per il ripieno» no
 		if not nome.is_empty() and _nominato(nome[0], dette):
 			trovati.append(k)
 	# quanto il passo parla di ogni parte: il suo nome detto, più gli ingredienti che stanno solo lì
@@ -143,7 +143,7 @@ static func ingredienti_del_passo(r: Dictionary, testo: String) -> Array:
 
 ## «tuorli» e «albumi» sono le uova della scheda; il resto si riconosce dalla parola, al singolare o al plurale
 static func _nominato(prima: String, dette: PackedStringArray) -> bool:
-	if prima in UOVA and Array(dette).any(func(p: String) -> bool: return p in UOVA):
+	if prima in ["uova", "uovo"] and Array(dette).any(func(p: String) -> bool: return p in UOVA):
 		return true
 	var radice := prima.left(prima.length() - 1) if prima.length() > 3 else prima
 	for p in dette:

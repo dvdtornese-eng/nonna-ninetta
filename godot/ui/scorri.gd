@@ -87,7 +87,10 @@ func _segui_fuoco(c: Control) -> void:
 ## Scorre quanto basta a far vedere il comando della tastiera (o il campo in cui si scrive). Il fuoco preso col dito
 ## o col mouse non muove nulla: la lista si sposterebbe sotto il dito
 func porta_in_vista(c: Control) -> void:
-	if not is_instance_valid(c) or not c.has_focus(true) or not is_ancestor_of(c):
+	if not is_instance_valid(c) or not is_ancestor_of(c):
+		return
+	var si_scrive := (c is LineEdit or c is TextEdit) and c.has_focus()  # toccato col dito va in vista lo stesso
+	if not c.has_focus(true) and not si_scrive:
 		return
 	var area := get_global_rect()
 	var r := c.get_global_rect()

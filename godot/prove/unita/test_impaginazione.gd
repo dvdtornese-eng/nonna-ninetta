@@ -693,3 +693,21 @@ func test_l_ingresso_lascia_leggere_se_si_toglie_il_velo() -> void:
 	await wait_seconds(Ingresso.SFUMA + 0.3)
 	assert_false(is_instance_valid(i))
 	assert_eq(_ui.pannello.modulate.a, 1.0)
+
+
+func test_il_campo_toccato_col_dito_va_in_vista() -> void:
+	var s := Scorri.new()
+	s.size = Vector2(200, 100)
+	add_child_autofree(s)
+	var colonna := VBoxContainer.new()
+	colonna.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.add_child(colonna)
+	var sopra := Control.new()
+	sopra.custom_minimum_size.y = 300
+	colonna.add_child(sopra)
+	var campo := LineEdit.new()
+	colonna.add_child(campo)
+	await wait_process_frames(3)
+	campo.grab_focus(true)  # come col dito: fuoco senza anello
+	s.porta_in_vista(campo)
+	assert_gt(s.scroll_vertical, 0, "si vede dove si scrive")

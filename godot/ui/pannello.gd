@@ -344,6 +344,8 @@ func _applica(anima: bool) -> void:
 	if anima and not Preferenze.calmo() and _alta > 0.0 and is_inside_tree():
 		_tween = create_tween()
 		_tween.tween_method(_alza, _alta, alta, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		# intanto il fumetto può essere uscito dal pannello: a foglio arrivato l'altezza si rifà
+		_tween.finished.connect(_fai_posto, CONNECT_DEFERRED)
 	else:
 		_alza(alta)
 

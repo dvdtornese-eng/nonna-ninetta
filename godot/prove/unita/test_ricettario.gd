@@ -812,3 +812,12 @@ func test_l_indice_accende_la_sezione_che_si_legge() -> void:
 		var accese: Array = (v.get("_indice_dentro") as Control).find_children("*", "Button", true, false).filter(
 			func(b: Button) -> bool: return b.button_pressed).map(func(b: Button) -> String: return b.text.to_lower())
 		assert_eq(accese, [nome])
+
+
+func test_una_nota_di_piu_parole_non_e_una_parte_della_ricetta() -> void:
+	var r := {"ingredienti": [{"nome": "Zucchero", "nota": "per il ripieno; a velo"}, {"nome": "Zucchero", "nota": "per impastare"},
+		{"nome": "Albume", "nota": ""}, {"nome": "Uova", "nota": ""}]}
+	var trovati := Ricerca.ingredienti_del_passo(r, "Monta i tuorli con lo zucchero")
+	assert_true(0 in trovati and 1 in trovati, "«per» non è una parte: restano tutti e due gli zuccheri %s" % [trovati])
+	assert_true(3 in trovati, "i tuorli sono le uova")
+	assert_false(2 in trovati, "ma non l'albume")

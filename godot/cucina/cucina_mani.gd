@@ -66,6 +66,9 @@ var _giu_t := 0.0
 var _colpo := 0.0  ## quanto resta del movimento fatto da un tocco
 var _chiude := -1.0
 var _libero := Rect2()
+var _sicuri := Vector4.ZERO
+var _sicuri_di := Vector2.ZERO
+var _giri := 0
 var _sotto := -1.0  ## quanto il tasto sta su dal fondo
 var _inquadrato: Array = []  ## ciò per cui è stata fatta l'inquadratura: [parte libera, centro, raggio]
 var _campo := CAMPO
@@ -419,6 +422,8 @@ func _fai_strato() -> void:
 	_area.add_child(_esci)
 	_libero = Rect2()
 	_sotto = -1.0
+	_sicuri_di = Vector2.ZERO
+	_giri = 0
 	_disponi()
 
 
@@ -432,10 +437,17 @@ func _disponi() -> void:
 		r = Rect2(0, cima, l.size.x, l.size.y - cima)
 	var pannello: Control = Gioco.interfaccia.get(&"pannello") if is_instance_valid(Gioco.interfaccia) else null
 	var sul_foglio: bool = pannello != null and not pannello.largo() and pannello.coperto().has_area()
-	var sicuri := Misure.sicuri()
+	# nel web i margini si chiedono alla pagina: solo quando cambia la misura, non a ogni fotogramma
+	var schermo := get_viewport().get_visible_rect().size
+	if schermo != _sicuri_di:
+		_sicuri_di = schermo
+		_sicuri = Misure.sicuri()
+	var sicuri := _sicuri
 	var sotto := margine_sotto(sicuri, sul_foglio)
 	# col pannello riaperto il «Fai tu, nonna» è già lì: due insieme confondono
-	_esci.visible = not _gia_nel_pannello(pannello)
+	_giri += 1
+	if _giri % 6 == 1:  # cerca fra tutti i tasti del pannello: basta dieci volte al secondo
+		_esci.visible = not _gia_nel_pannello(pannello)
 	if r == _libero and sotto == _sotto:
 		return
 	_libero = r
