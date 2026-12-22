@@ -111,6 +111,13 @@ func _etichette() -> void:
 	_etichetta(&"Chiaro", _medio, 14, FOGLIO)
 	_etichetta(&"Sopra", _grasso, 12, FICO)  # il nome sopra il fumetto, le etichette delle sezioni
 	_etichetta(&"Forte", _grasso, 16, INCHIOSTRO)
+	_etichetta(&"Ingresso", _titolo, 46, FOGLIO, -6)
+	_etichetta(&"IngressoSotto", _mano, 22, FOGLIO)
+	for v: StringName in [&"Ingresso", &"IngressoSotto"]:
+		t.set_color(&"font_outline_color", v, Color(NOTTE, 0.55))
+		t.set_constant(&"outline_size", v, 10)
+		t.set_color(&"font_shadow_color", v, Color(NOTTE, 0.45))
+		t.set_constant(&"shadow_offset_y", v, 3)
 
 
 ## Un bottone con i suoi stati; `stati` = [normale, sopra, premuto] e colore del testo per normale e premuto
@@ -170,6 +177,13 @@ func _bottoni() -> void:
 	accesa.shadow_offset = Vector2(0, 1)
 	# voce di un elenco (menu «Dove va la nonna»)
 	_bottone(&"Voce", [Color.TRANSPARENT, PIETRA, Color("ddc98f")], [INCHIOSTRO, INCHIOSTRO], 10, Vector2(12, 8))
+	# le tessere dei luoghi: icona disegnata sopra, nome sotto
+	_bottone(&"Luogo", [FOGLIO, Color("ffffff"), PIETRA], [INCHIOSTRO, INCHIOSTRO], 14, Vector2(6, 6), 3, BORDO, 1)
+	t.set_font_size(&"font_size", &"Luogo", 13)
+	t.set_constant(&"h_separation", &"Luogo", 2)
+	t.set_constant(&"icon_max_width", &"Luogo", 26)
+	for c: StringName in [&"icon_normal_color", &"icon_hover_color", &"icon_focus_color"]:
+		t.set_color(c, &"Luogo", TERRA_SCURA)
 	# il tasto trasparente sopra una carta intera
 	_bottone(&"SopraCarta", [Color.TRANSPARENT, Color(1, 0.95, 0.8, 0.12), Color(0.3, 0.15, 0.02, 0.1)], [INCHIOSTRO, INCHIOSTRO], 16, Vector2.ZERO)
 	_bottone(&"Interruttore", [Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT], [INCHIOSTRO, INCHIOSTRO], 18, Vector2.ZERO)
@@ -191,6 +205,12 @@ func _campi() -> void:
 	t.set_stylebox(&"grabber_area_highlight", &"HSlider", pieno)
 	t.set_stylebox(&"focus", &"HSlider", _fuoco(8))
 	t.set_icon(&"grabber", &"HSlider", load("res://ui/icone/manopola.svg"))
+	t.set_stylebox(&"background", &"ProgressBar", _scatola(PIETRA, 6, Vector2(0, 0), BORDO, 1))
+	t.set_stylebox(&"fill", &"ProgressBar", _scatola(TERRA, 6, Vector2(0, 0)))
+	t.set_color(&"font_color", &"ProgressBar", INCHIOSTRO)
+	t.set_color(&"font_outline_color", &"ProgressBar", FOGLIO)
+	t.set_constant(&"outline_size", &"ProgressBar", 4)
+	t.set_font_size(&"font_size", &"ProgressBar", 12)
 	t.set_icon(&"grabber_highlight", &"HSlider", load("res://ui/icone/manopola-su.svg"))
 
 
@@ -205,6 +225,7 @@ func _riquadri() -> void:
 		&"Brindisi": _scatola(INCHIOSTRO, 22, Vector2(18, 10), Color.TRANSPARENT, 0, 10, 4),
 		&"Fumetto": _scatola(FOGLIO, 20, Vector2(16, 10), BORDO, 1, 12, 5),
 		&"Foglio": _scatola(CARTA, 24, Vector2.ZERO, Color("fdf6e4"), 1, 20, 2),
+		&"FumettoDentro": _scatola(FOGLIO, 16, Vector2(12, 6), BORDO, 1, 4, 2),
 		&"Segmenti": _scatola(PIETRA, 16, Vector2(3, 3)),
 		&"Etichetta": _scatola(PIETRA, 12, Vector2(9, 3)),
 	}
@@ -217,11 +238,11 @@ func _riquadri() -> void:
 
 func _scorrimento() -> void:
 	for tipo: StringName in [&"VScrollBar", &"HScrollBar"]:
-		var vuoto := _scatola(Color.TRANSPARENT, 3, Vector2(3, 3))
+		var vuoto := _scatola(Color.TRANSPARENT, 2, Vector2(2, 2))
 		t.set_stylebox(&"scroll", tipo, vuoto)
 		t.set_stylebox(&"scroll_focus", tipo, vuoto)
-		t.set_stylebox(&"grabber", tipo, _scatola(Color(PIETRA_SCURA, 0.45), 3, Vector2(3, 3)))
-		t.set_stylebox(&"grabber_highlight", tipo, _scatola(Color(PIETRA_SCURA, 0.75), 3, Vector2(3, 3)))
-		t.set_stylebox(&"grabber_pressed", tipo, _scatola(PIETRA_SCURA, 3, Vector2(3, 3)))
+		t.set_stylebox(&"grabber", tipo, _scatola(Color(PIETRA_SCURA, 0.35), 2, Vector2(2, 2)))
+		t.set_stylebox(&"grabber_highlight", tipo, _scatola(Color(PIETRA_SCURA, 0.75), 2, Vector2(2, 2)))
+		t.set_stylebox(&"grabber_pressed", tipo, _scatola(PIETRA_SCURA, 2, Vector2(2, 2)))
 	t.set_stylebox(&"panel", &"ScrollContainer", StyleBoxEmpty.new())
 	t.set_stylebox(&"focus", &"ScrollContainer", StyleBoxEmpty.new())

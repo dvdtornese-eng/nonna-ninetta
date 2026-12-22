@@ -5,9 +5,15 @@ extends VBoxContainer
 
 const LETTERE := 36.0  ## al secondo, come nel gioco di prima
 const SILENZIO := 7.0  ## secondi dopo cui sparisce se la nonna non parla
-const LARGO_MASSIMO := 340.0
+const LARGO_MASSIMO := 300.0
+const FERMA := 22.0  ## punti: la testa che dondola meno di così non sposta il fumetto
+const SEGNO_IA := "Risposta scritta dall'IA"  ## la stessa etichetta della chat (ui/chat)
 
 var _carta: PanelContainer
+var _corpo: BoxContainer
+var _piede: HBoxContainer
+var _ia: PanelContainer
+var _ancora := Vector2.INF  ## la testa su cui è appoggiato
 var _nome: Label
 var _pagina: Label
 var _testo: Label
@@ -34,20 +40,31 @@ func _init() -> void:
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override(&"separation", 0)
 	_carta.add_child(c)
+	var cima := HBoxContainer.new()
+	c.add_child(cima)
 	_nome = Pezzi.testo("Nonna Ninetta", &"Sopra")
-	c.add_child(_nome)
+	_nome.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cima.add_child(_nome)
+	_ia = Pezzi.etichetta("Risposta dell'IA")  # una risposta dell'IA è sempre segnata
+	_ia.visible = false
+	cima.add_child(_ia)
+	_corpo = BoxContainer.new()  # in colonna; in riga quando la frase è corta
+	_corpo.vertical = true
+	_corpo.add_theme_constant_override(&"separation", 0)
+	c.add_child(_corpo)
 	_testo = Pezzi.testo("", &"Mano")
 	_testo.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING  # le righe non si muovono mentre scrive
-	c.add_child(_testo)
-	var piede := HBoxContainer.new()
-	c.add_child(piede)
+	_corpo.add_child(_testo)
+	_piede = HBoxContainer.new()
+	_corpo.add_child(_piede)
 	_pagina = Pezzi.testo("", &"Piccolo")
+	_pagina.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_pagina.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	piede.add_child(_pagina)
+	_piede.add_child(_pagina)
 	_avanti = Pezzi.bottone("Avanti", avanti, &"Link", &"avanti")
 	_avanti.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_avanti.accessibility_name = "Avanti: la nonna continua a parlare"
-	piede.add_child(_avanti)
+	_piede.add_child(_avanti)
 	_coda = Coda.new()
 	add_child(_coda)
 	visible = false
@@ -56,6 +73,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	Eventi.battuta.connect(_battuta)
+	Eventi.discorso.connect(func(testo: String) -> void: _ia.visible = dall_ia(testo))
 	Eventi.pensa.connect(_pensiero)
 	Eventi.discorso_finito.connect(func() -> void: _muto = 0.0)
 
@@ -71,7 +89,7 @@ func testo_intero() -> String:
 func _battuta(testo: String, indice: int, totale: int) -> void:
 	_pensa = false
 	_testo.text = testo
-	_pagina.text = "%d/%d" % [indice + 1, totale] if totale > 1 else ""
+	_pagina.text = "%d/%d" % [indice, totale] if totale > 1 else ""  # la nonna conta le pagine da 1
 	_lettere = testo.length() if Preferenze.calmo() else 0.0
 	_scrive = not Preferenze.calmo()
 	_testo.visible_characters = -1 if Preferenze.calmo() else 0
@@ -80,7 +98,22 @@ func _battuta(testo: String, indice: int, totale: int) -> void:
 	Ponte.annuncia(testo)  # al lettore di schermo la frase intera, non le lettere
 
 
+## La chat scrive la risposta con la sua etichetta e poi la fa dire alla nonna: qui la si riconosce
+func dall_ia(testo: String) -> bool:
+	var ui: Variant = Gioco.interfaccia
+	if ui == null or ui.pannello.chat == null:
+		return false
+	for l: Label in (ui.pannello.chat as Control).find_children("*", "Label", true, false):
+		if l.text != testo:
+			continue
+		for altra: Label in l.get_parent().find_children("*", "Label", true, false):
+			if altra.text == SEGNO_IA:
+				return true
+	return false
+
+
 func _pensiero(testo: String) -> void:
+	_ia.visible = false
 	_pensa = true
 	_scrive = false
 	_testo.text = testo
@@ -98,11 +131,17 @@ func _mostra() -> void:
 	set_process(true)
 	_misura()
 	if not era:
+		_ancora = Vector2.INF
 		_posa(1.0)
 		modulate.a = 1.0
+		scale = Vector2.ONE
 		if not Preferenze.calmo():
 			modulate.a = 0.0
-			create_tween().tween_property(self, ^"modulate:a", 1.0, 0.16)
+			scale = Vector2(0.92, 0.92)
+			pivot_offset = Vector2(_coda.punta, size.y)  # sboccia dalla punta
+			var t := create_tween().set_parallel()
+			t.tween_property(self, ^"modulate:a", 1.0, 0.16)
+			t.tween_property(self, ^"scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func nascondi() -> void:
@@ -144,21 +183,37 @@ func metti_dentro(si: bool, posto: Control, scena: Control) -> void:
 	reparent(posto if si else scena, false)
 	_coda.visible = not si
 	_nome.visible = not si  # nel foglio lo spazio è prezioso: parla già da sola
+	_carta.theme_type_variation = &"FumettoDentro" if si else &"Fumetto"
+	scale = Vector2.ONE
 	if not si:
 		size_flags_horizontal = Control.SIZE_FILL
 	if visible:
 		_misura()
 
 
+## Frase corta: tutto su una riga, grande quanto serve. Frase lunga: in colonna, largo al più LARGO_MASSIMO
 func _misura() -> void:
+	var f := _testo.get_theme_font(&"font")
+	var una := f.get_string_size(_testo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _testo.get_theme_font_size(&"font_size")).x
+	var massimo := clampf(_limiti.size.x, 160.0, LARGO_MASSIMO)
+	var conta := 34.0 if _pagina.text != "" else 0.0
+	var in_riga := una + conta + 90.0 <= (_limiti.size.x if _dentro else massimo)
+	var stretto := in_riga or _dentro  # nel foglio «Avanti» sta di fianco al testo, per non rubare righe
+	_corpo.vertical = not stretto
+	_corpo.add_theme_constant_override(&"separation", 10 if stretto else 0)
+	_testo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_testo.autowrap_mode = TextServer.AUTOWRAP_OFF if in_riga else TextServer.AUTOWRAP_WORD_SMART
+	_testo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_avanti.text = "" if stretto else "Avanti"
+	_avanti.custom_minimum_size = Vector2(44, 44)
+	_avanti.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_piede.alignment = BoxContainer.ALIGNMENT_BEGIN if stretto else BoxContainer.ALIGNMENT_END
+	_pagina.visible = _pagina.text != ""
 	if _dentro:
 		_carta.custom_minimum_size.x = 0
+		custom_minimum_size.x = 0
 		return
-	var w := clampf(_limiti.size.x, 160.0, LARGO_MASSIMO)
-	# stretto attorno alle frasi corte
-	var f := _testo.get_theme_font(&"font")
-	var una := f.get_string_size(_testo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _testo.get_theme_font_size(&"font_size")).x + 34.0
-	w = clampf(ceilf(una), 200.0, w) if _limiti.size.x >= 200.0 else w
+	var w := massimo if not in_riga else 0.0
 	_carta.custom_minimum_size.x = w
 	custom_minimum_size.x = w
 	size = Vector2(w, 0)
@@ -167,31 +222,47 @@ func _misura() -> void:
 func _posa(peso: float) -> void:
 	if _dentro:
 		return
-	var h := get_combined_minimum_size().y
-	var w := maxf(size.x, custom_minimum_size.x)
+	var minimo := get_combined_minimum_size()
+	var w := maxf(custom_minimum_size.x, minimo.x)
+	var h := minimo.y
 	size = Vector2(w, h)
 	var testa := Gioco.camera.punto_fumetto() if Gioco.camera and Gioco.camera.is_inside_tree() else Vector2.INF
-	var vista := testa.is_finite() and testa.x > _limiti.position.x and testa.x < _limiti.end.x and testa.y > _limiti.position.y + h * 0.5 and testa.y < _limiti.end.y
-	var meta := posizione(_limiti, Vector2(w, h), testa if vista else Vector2.INF)
+	var vista := testa.is_finite() and testa.x > _limiti.position.x and testa.x < _limiti.end.x and testa.y > _limiti.position.y and testa.y < _limiti.end.y
+	if not vista:
+		_ancora = Vector2.INF
+	elif not _ancora.is_finite() or _ancora.distance_to(testa) > FERMA:
+		_ancora = testa
+	var meta := posizione(_limiti, Vector2(w, h), _ancora)
 	# segue la testa con morbidezza; i salti grandi vanno subito
 	if peso < 1.0 and position.distance_to(meta) < 160.0 and not Preferenze.calmo():
-		meta = position.lerp(meta, peso)
+		meta = position.lerp(meta, peso * 0.5)
 	position = meta
-	_coda.visible = vista and meta.y + h <= testa.y
-	_coda.punta = clampf(testa.x - meta.x, 24.0, w - 24.0) if vista else w / 2.0
+	_coda.visible = vista and meta.y + h <= _ancora.y + 2.0
+	_coda.punta = clampf(_ancora.x - meta.x, 24.0, maxf(24.0, w - 24.0)) if vista else w / 2.0
 	_coda.queue_redraw()
 
 
-## Sopra la testa se si vede, altrimenti in basso; sempre dentro i limiti
+## Il viso, sotto il punto dove si appoggia la punta del fumetto
+static func viso(testa: Vector2) -> Rect2:
+	return Rect2(testa.x - 26.0, testa.y + 6.0, 52.0, 56.0)
+
+
+## Sopra la testa se ci sta; se coprirebbe il viso, di lato o in basso; senza testa in basso. Sempre dentro i limiti
 static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2) -> Vector2:
-	var x := limiti_scena.get_center().x - misura.x / 2.0
-	var y := limiti_scena.end.y - misura.y
-	if testa.is_finite():
-		x = testa.x - misura.x / 2.0
-		y = testa.y - misura.y - 4.0
-	x = clampf(x, limiti_scena.position.x, maxf(limiti_scena.position.x, limiti_scena.end.x - misura.x))
-	y = clampf(y, limiti_scena.position.y, maxf(limiti_scena.position.y, limiti_scena.end.y - misura.y))
-	return Vector2(x, y).round()
+	var massimo := Vector2(maxf(limiti_scena.position.x, limiti_scena.end.x - misura.x), maxf(limiti_scena.position.y, limiti_scena.end.y - misura.y))
+	var basso := Vector2(limiti_scena.get_center().x - misura.x / 2.0, limiti_scena.end.y - misura.y)
+	if not testa.is_finite():
+		return basso.clamp(limiti_scena.position, massimo).round()
+	var sopra := Vector2(testa.x - misura.x / 2.0, testa.y - misura.y - 4.0).clamp(limiti_scena.position, massimo)
+	var faccia := viso(testa)
+	if not Rect2(sopra, misura).intersects(faccia):
+		return sopra.round()
+	for x: float in [faccia.end.x + 6.0, faccia.position.x - 6.0 - misura.x]:
+		var lato := Vector2(x, testa.y - misura.y * 0.5).clamp(limiti_scena.position, massimo)
+		if not Rect2(lato, misura).intersects(faccia):
+			return lato.round()
+	var sotto := basso.clamp(limiti_scena.position, massimo)
+	return (sotto if not Rect2(sotto, misura).intersects(faccia) else sopra).round()
 
 
 func _process(delta: float) -> void:

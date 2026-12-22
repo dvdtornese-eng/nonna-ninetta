@@ -8,12 +8,16 @@ const CANALI := [
 	["voce", "Voce della nonna", "Legge il fumetto ad alta voce. Senza, resta il fumetto."],
 ]
 const BRANI := [["auto", "Segue l'ora"], ["mare", "Seaside Village"], ["bossa", "Bossa Town"], ["villaggio", "Quiet Village"], ["casa", "A Place I Call Home"], ["calabrese", "Tarantella calabrese (1923)"], ["zampogna", "Tarantella con zampogna (1917)"]]
-const CREDITI := """Motore: Godot Engine (licenza MIT), prove con GUT (MIT).
-Caratteri: Gloock, Figtree, Kalam (SIL Open Font License 1.1).
-Modelli 3D low poly creati con Meshy.
-Musica: «Seaside Village» e «Bossa Town» di Karate Studios, «Quiet Village» di Holizna, «A Place I Call Home» di Tsorthan Grove, in pubblico dominio (CC0) da OpenGameArt.org; due tarantelle d'epoca, «Tarantella calabrese» (Alessandro Verrecchia e Frank Di Meo, 1923) e «Tarantella con zampogna» (Michele Lentine e Antonio Papariello, 1917), dischi Victor in pubblico dominio, dalla Library of Congress, National Jukebox.
-Le ricette vengono dalle fonti indicate in ogni scheda, le foto hanno autore e licenza sulla loro scheda."""
-
+## Che cosa usa il gioco e di chi è (dettagli in audio/CREDITI.md e nei CREDITS del gioco di prima)
+const CREDITI := [
+	["Motore", "Godot Engine (MIT). Ripiego di decompressione fflate (MIT). Prove con GUT (MIT)."],
+	["Voce della nonna", "Voce sintetica: Kokoro-82M (Apache 2.0), voce italiana «if_sara», con kokoro-onnx (MIT) ed eSpeak NG per generare i file. Non imita nessuna persona scelta da noi."],
+	["Musica", "«Seaside Village» e «Bossa Town» di Karate Studios, «Quiet Village» di Holizna, «A Place I Call Home» di Tsorthan Grove (CC0, OpenGameArt.org). «Tarantella calabrese» (Verrecchia e Di Meo, 1923) e «Tarantella con zampogna» (Lentine e Papariello, 1917), dischi Victor di pubblico dominio: Library of Congress, National Jukebox."],
+	["Suoni", "Ambiente ed effetti sintetizzati per questo gioco."],
+	["Modelli 3D", "Nonna, case, Ape, bici, galline e oggetti: creati con Meshy. Cane e gatto di Quaternius, gallo di CDmir (CC0). Mobili e superfici della casa: Poly Haven (CC0). Terreno, piante, muretti e asino fatti per il gioco."],
+	["Caratteri", "Gloock, Figtree e Kalam (SIL Open Font License 1.1)."],
+	["Ricette e foto", "Le ricette vengono dalle fonti indicate in ogni scheda; le foto hanno autore e licenza sulla loro scheda."],
+]
 
 func mostra(_argomento: String) -> void:
 	svuota()
@@ -24,6 +28,7 @@ func mostra(_argomento: String) -> void:
 	_grafica()
 	_movimento()
 	_masseria()
+	_prima()
 	_crediti()
 
 
@@ -96,9 +101,29 @@ func _masseria() -> void:
 
 func _crediti() -> void:
 	add_child(Pezzi.sezione("Crediti e licenze"))
-	add_child(Pezzi.testo(CREDITI, &"Muto"))
+	var q := Pezzi.riquadro()
+	var c := Pezzi.colonna(q)
+	c.add_theme_constant_override(&"separation", 2)
+	for voce: Array in CREDITI:
+		c.add_child(Pezzi.testo(voce[0], &"Sopra"))
+		c.add_child(Pezzi.testo(voce[1], &"Muto"))
+	add_child(q)
 	var licenza := Pezzi.testo(Engine.get_license_text(), &"Muto")
 	licenza.visible = false
-	var tasto := Pezzi.bottone("Leggi la licenza di Godot", func() -> void: licenza.visible = not licenza.visible, &"Link")
-	add_child(tasto)
+	add_child(Pezzi.bottone("Leggi la licenza di Godot", func() -> void: licenza.visible = not licenza.visible, &"Link"))
 	add_child(licenza)
+
+
+## Il gioco di prima resta online: si torna lì nella stessa scheda
+func _prima() -> void:
+	add_child(Pezzi.sezione("Il gioco di prima"))
+	add_child(Pezzi.largo(Pezzi.bottone("Torna alla versione di prima", func() -> void: vai(Rete.gioco("")), &"Velato", &"indietro")))
+	if not Rete.pubblico():
+		add_child(Pezzi.largo(Pezzi.bottone("Esci e torna a tornil", func() -> void: vai(Rete.sito("/dashboard")), &"Velato", &"casa")))
+
+
+static func vai(indirizzo: String) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.get_interface("location").href = indirizzo
+	else:
+		OS.shell_open(indirizzo)

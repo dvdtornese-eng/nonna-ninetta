@@ -7,6 +7,8 @@ const SOGLIA := 9.0  ## punti
 const ATTRITO := 3.8  ## quanto presto si ferma lo slancio
 const MINIMA := 24.0  ## punti al secondo sotto cui si ferma
 
+var orizzontale := false  ## la riga che scorre di lato (i luoghi nella Casa)
+
 var _giu := false
 var _preso := false
 var _partenza := Vector2.ZERO
@@ -22,6 +24,12 @@ func _init() -> void:
 	set_process(false)
 
 
+func _ready() -> void:
+	if orizzontale:
+		horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+		vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+
+
 func _input(evento: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
@@ -34,8 +42,8 @@ func _input(evento: InputEvent) -> void:
 			_giu = true
 			_preso = false
 			_partenza = bottone.position
-			_da = scroll_vertical
-			_passi = [Vector2(_ora(), bottone.position.y)]
+			_da = _scorso()
+			_passi = [Vector2(_ora(), _lungo(bottone.position))]
 			# un tocco su una lista in corsa la ferma e basta
 			if absf(_slancio) > 120.0:
 				_preso = true
@@ -44,23 +52,39 @@ func _input(evento: InputEvent) -> void:
 		elif _giu:
 			_giu = false
 			if _preso:
-				_lancia(bottone.position.y)
+				_lancia(_lungo(bottone.position))
 		return
 	if _giu and evento is InputEventMouseMotion:
 		var p: Vector2 = evento.position
 		var d := p - _partenza
-		if not _preso and absf(d.y) > SOGLIA and absf(d.y) > absf(d.x):
+		if not _preso and absf(_lungo(d)) > SOGLIA and absf(_lungo(d)) > absf(d.x + d.y - _lungo(d)):
 			_preso = true
 			propagate_notification(NOTIFICATION_SCROLL_BEGIN)
 		if _preso:
-			scroll_vertical = int(_da - d.y)
+			_scorri_a(int(_da - _lungo(d)))
 			var t := _ora()
-			_passi.append(Vector2(t, p.y))
+			_passi.append(Vector2(t, _lungo(p)))
 			while _passi.size() > 2 and t - _passi[0].x > 0.1:
 				_passi.pop_front()
 			get_viewport().set_input_as_handled()
 	elif _preso and evento is InputEventScreenDrag:
 		get_viewport().set_input_as_handled()
+
+
+## La coordinata che conta: la y, o la x se la riga scorre di lato
+func _lungo(p: Vector2) -> float:
+	return p.x if orizzontale else p.y
+
+
+func _scorso() -> int:
+	return scroll_horizontal if orizzontale else scroll_vertical
+
+
+func _scorri_a(px: int) -> void:
+	if orizzontale:
+		scroll_horizontal = px
+	else:
+		scroll_vertical = px
 
 
 func _ora() -> float:
@@ -70,7 +94,7 @@ func _ora() -> float:
 func _lancia(y: float) -> void:
 	var dt := maxf(0.016, _ora() - _passi[0].x)
 	_slancio = (_passi[0].y - y) / dt
-	_posto = scroll_vertical
+	_posto = _scorso()
 	set_process(absf(_slancio) > MINIMA and not Preferenze.calmo())
 
 
@@ -82,8 +106,8 @@ func _ferma() -> void:
 func _process(delta: float) -> void:
 	_posto += _slancio * delta
 	_slancio *= exp(-ATTRITO * delta)
-	var prima := scroll_vertical
-	scroll_vertical = int(_posto)
-	var fermo := scroll_vertical == prima and absf(_posto - prima) > 2.0  # arrivati in fondo
+	var prima := _scorso()
+	_scorri_a(int(_posto))
+	var fermo := _scorso() == prima and absf(_posto - prima) > 2.0  # arrivati in fondo
 	if absf(_slancio) < MINIMA or fermo:
 		_ferma()
