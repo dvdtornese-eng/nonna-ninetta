@@ -1,6 +1,6 @@
 extends GutTest
 ## Il movimento della nonna senza schermo: i piedi a terra (punta e tallone) lungo i percorsi peggiori, i salti di posa
-## quando cambia clip, il voltarsi senza scatti. I numeri sono quelli dello standard
+## quando cambia clip, il voltarsi senza scatti, il respiro che non sposta le mani. I numeri sono quelli dello standard
 ## (ARCHITETTURA.md §4): un piede appoggiato non striscia più di 3 cm.
 
 const Luoghi := preload("res://nonna/luoghi.gd")
@@ -148,3 +148,37 @@ func test_arrivando_le_mani_non_saltano() -> void:
 		var poi := _misura(120)
 		gut.p("    %s → %s: salto %.0f mm" % [t[0], t[1], maxf(m[1], poi[1]) * 1000.0])
 		assert_lte(maxf(m[1], poi[1]), 0.055, "%s → %s: nessuno scatto (il braccio che dondola fa 4 cm)" % t)
+
+
+func test_respira_senza_spostare_le_mani() -> void:
+	var r: RefCounted = nonna._respiro
+	var sk: Skeleton3D = nonna._scheletro
+	var ossa: Array[int] = []
+	ossa.assign(["Spine1", "Neck", "LeftShoulder", "RightShoulder", "LeftArm", "RightArm"].map(func(n: String) -> int: return sk.find_bone("mixamorig_" + n)))
+	var misure := func(libera: bool) -> Array[float]:
+		# la stessa posa, col petto vuoto e pieno: la differenza è solo il respiro
+		var fuori: Array[Vector3] = []
+		var petto := 0.0
+		var mano := 0.0
+		for pieno: int in 2:
+			nonna.forza_clip(&"Idle", 0.0)
+			r._fase = 0.5 * pieno
+			r._quanto = 1.0 if libera else 0.0
+			r.applica(0.0, libera)
+			var ora: Array[Vector3] = [_osso("Neck").origin, _osso("LeftHand").origin, _osso("RightHand").origin]
+			if pieno == 1:
+				petto = ora[0].distance_to(fuori[0])
+				mano = maxf(ora[1].distance_to(fuori[1]), ora[2].distance_to(fuori[2]))
+			fuori = ora
+		return [petto, mano] as Array[float]
+	var libera: Array[float] = misure.call(true)
+	var al_lavoro: Array[float] = misure.call(false)
+	gut.p("    respiro: petto %.1f mm, mani %.1f mm; al lavoro mani %.1f mm" % [libera[0] * 1000.0, libera[1] * 1000.0, al_lavoro[1] * 1000.0])
+	assert_between(libera[0], 0.004, 0.025, "il petto si muove, poco")
+	assert_lt(libera[1], 0.025)
+	assert_lt(al_lavoro[1], 0.01, "con le mani sugli oggetti restano lì")
+	# ogni osso che il respiro tocca viene riscritto dalle clip: sennò l'angolo si accumulerebbe
+	for o: int in ossa:
+		for nome: StringName in [&"Idle", &"Parla", &"Tocca"]:
+			var tracce: Array = nonna._anim._tracce.filter(func(t: Dictionary) -> bool: return t.osso == o and t.tipo == 1 and t.idx.has(nome))
+			assert_eq(tracce.size(), 1, "%s ha la traccia di %s" % [nome, sk.get_bone_name(o)])

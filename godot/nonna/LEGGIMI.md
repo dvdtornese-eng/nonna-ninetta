@@ -9,6 +9,7 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 | `animazioni.gd` `gesti.gd` `saluto.gd` | miscelatore delle clip, lavoro di ogni luogo, saluti (anche camminando) |
 | `viso.gd` `viso.gdshader` `viso_uv.png` | palpebre e bocca disegnate sul viso (mappa da `mappa_viso.py`) |
 | `sguardo.gd` `piedi.gd` `oggetti.gd` | collo e testa, piedi a terra, oggetti `og_*` e corda del pozzo |
+| `respiro.gd` | petto e spalle che si muovono piano (fermo col movimento ridotto) |
 | `piatto.gd` | fine ricetta: porta il piatto, lo posa in sala (o lo porge al belvedere) |
 | `parlato.gd` `giro.gd` | stati e fumetto a pagine, giro quotidiano |
 | `../camera/camera.gd` `ostacoli.gd` | inseguimento, dito e mouse, muri e muretti |
@@ -44,6 +45,7 @@ Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo
 - Un piede a terra resta dov'è, anche girato: punta e tallone si spostano al più di 3 cm (prima, ferma, tornavano al posto strisciando fino a 32 cm).
 - Se resta a più di 2,5 cm da dove lo vuole la posa, fa un passetto (0,26 s, 5 cm), uno alla volta, 0,2 s dopo l'arrivo.
 - Se la gamba non ci arriva il bacino scende (6 cm al massimo); il resto del giro all'arrivo si fa piano, senza scatto.
+- Il respiro muove `Spine1`, `Neck` e le spalle (il braccio resta orientato): le mani sugli oggetti si spostano meno di 1 cm.
 
 ## Da sapere
 - Dopo `strumenti/converti.mjs` va rilanciato `python3 nonna/sana_modello.py` (scale a zero che rompono l'importazione).

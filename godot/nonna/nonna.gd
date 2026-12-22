@@ -11,6 +11,7 @@ const Animazioni := preload("res://nonna/animazioni.gd")
 const Saluto := preload("res://nonna/saluto.gd")
 const Sguardo := preload("res://nonna/sguardo.gd")
 const Piedi := preload("res://nonna/piedi.gd")
+const Respiro := preload("res://nonna/respiro.gd")
 const Oggetti := preload("res://nonna/oggetti.gd")
 const Parlato := preload("res://nonna/parlato.gd")
 const Velo := preload("res://nonna/velo.gd")
@@ -51,6 +52,7 @@ var _anim := Animazioni.new()
 var _saluto := Saluto.new()
 var _sguardo := Sguardo.new()
 var _piedi := Piedi.new()
+var _respiro := Respiro.new()
 var _oggetti := Oggetti.new()
 var _parlato := Parlato.new()
 var gesti := Gesti.new()
@@ -123,6 +125,7 @@ func _monta_modello() -> void:
 	_anim.prepara(_modello, _scheletro)
 	_sguardo.prepara(_scheletro)
 	_piedi.prepara(_scheletro, SCALA)
+	_respiro.prepara(_scheletro)
 	_oggetti.prepara(_modello, SCALA)
 	_piatto.prepara(self, _scheletro, _anim, _oggetti)
 	_mano = _scheletro.find_bone("mixamorig_RightHand")
@@ -519,6 +522,8 @@ func _posa(dt: float) -> void:
 	_anim.applica()
 	_oggetti.riponi(_anim.peso(&"Forno"))
 	if _forzata.is_empty():
+		if not Preferenze.calmo():
+			_respiro.applica(dt, not _cammino.occupata() and gesti.qui() == &"")
 		_guarda(dt)
 		# con le mani sugli oggetti il bacino non scende quasi: resta tutto dove la scena l'ha messo
 		var cala := 0.015 if not _cammino.occupata() and gesti.qui() != &"" else 0.12
