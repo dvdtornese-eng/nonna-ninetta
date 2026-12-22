@@ -13,6 +13,7 @@ class ReteFinta:
 	var cadute := 0  ## quante delle prossime «tutte» non arrivano
 	var account := false
 	var rifiuta := 0  ## quante delle prossime scritture trovano il gettone scaduto
+	var no_ia: Array = []  ## le risposte storte alle prossime domande alla nonna
 	var richieste: Array = []
 	var dati: Dictionary = {}
 
@@ -27,6 +28,8 @@ class ReteFinta:
 		if rifiuta > 0 and corpo != null:
 			rifiuta -= 1
 			return {"rete": true, "codice": 403, "dati": {"ok": false}}
+		if corpo != null and url.ends_with("chiedi.php") and not no_ia.is_empty():
+			return no_ia.pop_front()
 		if url.ends_with("sessione.php"):
 			return {"rete": true, "codice": 200, "dati": {"ok": true, "csrf": "gettone", "utente": "prova"}}
 		if url.contains("azione=tutte"):
@@ -317,6 +320,56 @@ func test_proposta_senza_rete() -> void:
 	p = await Ricettario.proponi("xyz")
 	assert_false(p.trovate)
 	assert_eq(p.ricette.size(), 3)
+
+
+func test_proposta_senza_rete_capisce_veloce_dolce_stagione_e_festa() -> void:
+	_con_ricette()
+	finta.spenta = true
+	var casi := {
+		"qualcosa di veloce": func(r: Dictionary) -> bool: return Ricerca.veloce(r),
+		"un dolce": func(r: Dictionary) -> bool: return r.categoria == "dolci",
+		"per l'estate": func(r: Dictionary) -> bool: return (r.stagioni as Array).has("estate"),
+		"di stagione": func(r: Dictionary) -> bool: return (r.stagioni as Array).has(String(Ricettario.stagione)),
+		"per l'Immacolata": func(r: Dictionary) -> bool: return Ricerca.della_festa(r, "immacolata"),
+		"per una festa": func(r: Dictionary) -> bool: return not (r.festivita as Array).is_empty(),
+	}
+	for domanda: String in casi:
+		var p := await Ricettario.proponi(domanda)
+		assert_true(p.trovate, domanda)
+		assert_false(p.ricette.is_empty(), domanda)
+		for s: String in p.ricette:
+			assert_true(casi[domanda].call(Ricettario.ricetta(s)), "%s: %s" % [domanda, s])
+
+
+func test_al_429_si_dice_la_frase_del_server() -> void:
+	_con_ricette()
+	Ricettario.ia_attiva = true
+	finta.no_ia = [{"rete": true, "codice": 429, "dati": {"ok": false, "errore": "Riprova domani."}},
+		{"rete": true, "codice": 429, "dati": null}]
+	var e := await Ricettario.chiedi("ciao")
+	assert_false(e.ia)
+	assert_string_starts_with(e.testo, "Riprova domani. Ciao!")
+	e = await Ricettario.chiedi("ciao")
+	assert_string_starts_with(e.testo, "Piano piano, mi gira la testa! ")
+	assert_true(Ricettario.ia_attiva, "un limite non spegne l'IA")
+
+
+func test_ia_con_gettone_scaduto_lo_rinnova_una_volta() -> void:
+	_con_ricette()
+	Ricettario.ia_attiva = true
+	var scaduto := {"rete": true, "codice": 403, "dati": {"ok": false, "errore": "Sessione scaduta: ricarica la pagina."}}
+	finta.no_ia = [scaduto]
+	var e := await Ricettario.chiedi("ciao")
+	assert_true(e.ia)
+	assert_true(Ricettario.ia_attiva)
+	var giro := func() -> Array: return finta.richieste.map(func(x: Array) -> String: return str(x[0]).get_file())
+	assert_eq(giro.call(), ["chiedi.php", "sessione.php", "chiedi.php"])
+	finta.richieste.clear()
+	finta.no_ia = [scaduto, scaduto, scaduto]
+	e = await Ricettario.chiedi("ciao")
+	assert_false(e.ia)
+	assert_false(Ricettario.ia_attiva, "due no di fila: basta")
+	assert_eq(giro.call(), ["chiedi.php", "sessione.php", "chiedi.php"], "nessun giro infinito")
 
 
 func test_credito_delle_foto_per_intero() -> void:

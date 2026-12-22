@@ -6,6 +6,11 @@ const FILTRI := ["q", "categoria", "classificazione", "stagione", "festivita", "
 const ACCENTI := {"à": "a", "á": "a", "â": "a", "ä": "a", "è": "e", "é": "e", "ê": "e", "ë": "e",
 	"ì": "i", "í": "i", "î": "i", "ï": "i", "ò": "o", "ó": "o", "ô": "o", "ö": "o",
 	"ù": "u", "ú": "u", "û": "u", "ü": "u", "ç": "c", "ñ": "n"}
+## Parole di chi chiede, capite allo stesso modo da «Proponi» e dalla nonna senza IA
+const VELOCE := "\\b(veloce|veloci|fretta|presto|subito|rapid[oaie]|poco tempo)\\b"
+const STAGIONI := ["primavera", "estate", "autunno", "inverno"]
+const FESTE := ["natale", "immacolata", "martino", "giuseppe", "pasqua", "carnevale"]
+const DOLCE := ["dolce", "dolci", "colazione", "merenda"]
 const SEPARATORI := [" ", "\t", "\n", ",", ".", ";", ":", "!", "?", "'", "’", "(", ")", "«", "»", "\"", "/", "-"]
 
 
@@ -120,16 +125,55 @@ static func ingredienti_del_passo(r: Dictionary, testo: String) -> Array:
 	return trovati
 
 
-## «Nonna, cosa preparo?» senza rete: le tre ricette con più parole in comune, se no le prime tre
+## Pronta in mezz'ora, attese comprese: senza il tempo di lavoro non si promette
+static func veloce(r: Dictionary) -> bool:
+	return Formati.minuti(r) > 0 and Formati.minuti(r) + Formati.attesa(r) <= 30
+
+
+static func della_festa(r: Dictionary, festa: String) -> bool:
+	return (r.get("festivita", []) as Array).any(func(f: Dictionary) -> bool:
+		return piano("%s %s" % [f.get("nome", ""), f.get("chiave", "")]).contains(festa))
+
+
+## «Nonna, cosa preparo?» senza rete: le tre ricette che rispondono meglio (parole in comune, veloce, dolce,
+## stagione, festa; i pesi sono quelli di ricettario.php), se no le prime tre
 static func proponi(ricette: Array, richiesta: String) -> Dictionary:
 	var cercate := parole(richiesta)
+	var presto := RegEx.create_from_string(VELOCE).search(" ".join(cercate)) != null
+	var dolce := false
+	var festa := false  # «per una festa», senza dire quale
+	var stagioni: Array[String] = []
+	var feste: Array[String] = []
+	var resto: Array[String] = []  # le parole da cercare nelle schede
+	for p in cercate:
+		if p in DOLCE:
+			dolce = true
+		elif p in STAGIONI:
+			stagioni.append(p)
+		elif p == "stagione":
+			stagioni.append(String(Ricettario.stagione))
+		elif p in FESTE:
+			feste.append(p)
+		elif p in ["festa", "feste"]:
+			festa = true
+		elif p.length() > 3 and RegEx.create_from_string(VELOCE).search(p) == null:
+			resto.append(p)
 	var punti: Array = []
 	for i in ricette.size():
-		var h := paglia(ricette[i])
+		var r: Dictionary = ricette[i]
+		var h := paglia(r)
 		var n := 0
-		for p in cercate:
-			if p.length() > 3 and h.contains(p.left(maxi(4, p.length() - 2))):
-				n += 1
+		for p in resto:
+			if h.contains(p.left(maxi(4, p.length() - 2))):
+				n += 2
+		if presto and veloce(r):
+			n += 3
+		if dolce and r.get("categoria") == "dolci":
+			n += 3
+		if stagioni.any(func(s: String) -> bool: return (r.get("stagioni", []) as Array).has(s)):
+			n += 3
+		if feste.any(func(x: String) -> bool: return della_festa(r, x)) or (festa and not (r.get("festivita", []) as Array).is_empty()):
+			n += 3
 		punti.append([n, i])
 	punti.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] if a[0] != b[0] else a[1] < b[1])
 	var trovate := punti.filter(func(x: Array) -> bool: return x[0] > 0)

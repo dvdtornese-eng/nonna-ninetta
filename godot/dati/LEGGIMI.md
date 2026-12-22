@@ -13,6 +13,8 @@
 - Liste: `ElencoRicette` tiene solo le carte delle righe in vista; la carta è `Pezzi.scheda_ricetta`.
 - In cucina Indietro, «Lo faccio io» e Avanti stanno accanto al contenitore che scorre (non dentro), così restano in vista
   (`ViaRicette.in_colonna`: lo scorrimento è avvolto dalla sfumatura, i pezzi fermi vanno accanto a quella).
+- IA: al 429 si dice la frase del server; al 403 (gettone scaduto) si rinnova la sessione e si riprova una volta.
+  «Proponi» senza rete capisce veloce, dolce, stagione e festa (parole in `ricerca.gd`, le stesse della chat).
 - Rete: la scadenza si conta a fotogrammi (al più 0,5 s l'uno), le ricette si chiedono due volte prima di dire «Senza rete»,
   e mai sopra la schermata d'attesa. Il fumetto non ripete la nota già scritta nel passo.
 

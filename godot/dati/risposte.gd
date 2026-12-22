@@ -164,14 +164,14 @@ static func _proposta(q: String, parole: PackedStringArray, ricette: Array) -> D
 			scelte = scelte.filter(func(r: Dictionary) -> bool: return r.get("categoria") == TIPI[p])
 			filtri += 1
 			break
-	if _ha(q, "\\b(veloce|veloci|fretta|presto|subito|rapid[oaie]|poco tempo)\\b"):
-		scelte = scelte.filter(func(r: Dictionary) -> bool: return Formati.minuti(r) + Formati.attesa(r) <= 30 and Formati.minuti(r) > 0)
+	if _ha(q, Ricerca.VELOCE):
+		scelte = scelte.filter(Ricerca.veloce)
 		filtri += 1
 	if _ha(q, "\\b(facile|facili|semplice|semplici)\\b"):
 		scelte = scelte.filter(func(r: Dictionary) -> bool: return int(float(r.get("difficolta", 0))) == 1)
 		filtri += 1
 	var stagione := ""
-	for s: String in ["primavera", "estate", "autunno", "inverno"]:
+	for s: String in Ricerca.STAGIONI:
 		if parole.has(s):
 			stagione = s
 	if stagione == "" and parole.has("stagione"):
@@ -179,10 +179,9 @@ static func _proposta(q: String, parole: PackedStringArray, ricette: Array) -> D
 	if stagione != "":
 		scelte = scelte.filter(func(r: Dictionary) -> bool: return (r.get("stagioni", []) as Array).has(stagione))
 		filtri += 1
-	for festa: String in ["natale", "immacolata", "martino", "giuseppe", "pasqua", "carnevale"]:
+	for festa: String in Ricerca.FESTE:
 		if parole.has(festa):
-			scelte = scelte.filter(func(r: Dictionary) -> bool:
-				return (r.get("festivita", []) as Array).any(func(f: Dictionary) -> bool: return _piano(f.get("nome") + " " + f.get("chiave")).contains(festa)))
+			scelte = scelte.filter(func(r: Dictionary) -> bool: return Ricerca.della_festa(r, festa))
 			filtri += 1
 			break
 	# le parole che restano sono ingredienti («ho dei ceci»)
