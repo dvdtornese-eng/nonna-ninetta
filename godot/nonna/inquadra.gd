@@ -44,3 +44,54 @@ func dove() -> String:
 ## i piedi visti di fianco, da vicino
 func piedi(dist: float = 1.4, gira: float = 1.35, campo: float = 34.0) -> void:
 	_davanti(Gioco.nonna.global_position + Vector3(0, 0.25, 0), Gioco.nonna.direzione() + gira, dist, 0.35, campo)
+
+
+## un dito vero sull'animale (passa dalla coda degli eventi, come quello di chi gioca); «quale» = asino, cane, gatto…
+func tocca_animale(quale: String, n: int = 0) -> String:
+	var bestie: Array = get_tree().get_first_node_in_group(&"animali").get("bestie")
+	var scelte := bestie.filter(func(b: Bestia) -> bool: return b.specie == StringName(quale) and b.is_visible_in_tree())
+	if n >= scelte.size():
+		return "non c'è " + quale
+	var b: Bestia = scelte[n]
+	var p := Gioco.camera.unproject_position(b.global_position + Vector3.UP * b.altezza_corpo() * 0.7)
+	for giu: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = giu
+		e.position = get_tree().root.get_final_transform() * p
+		e.global_position = e.position
+		Input.parse_input_event(e)
+	return "%s a %s sullo schermo %s" % [quale, b.global_position.snappedf(0.01), p.snappedf(1.0)]
+
+
+## apre il primo piano su un animale anche se non è sullo schermo (per le foto); il tocco vero è tocca_animale
+func guarda_animale(quale: String, n: int = 0) -> String:
+	var bestie: Array = get_tree().get_first_node_in_group(&"animali").get("bestie")
+	var scelte := bestie.filter(func(b: Bestia) -> bool: return b.specie == StringName(quale) and b.is_visible_in_tree())
+	if n >= scelte.size():
+		return "non c'è " + quale
+	Gioco.camera.set("_toccando", true)
+	(scelte[n] as Bestia).reagisci()
+	Gioco.camera.set("_toccando", false)
+	# «call»: le funzioni del primo piano stanno in camera/, di un altro reparto
+	return "%s %s camera %s" % [quale, Gioco.camera.call("guarda_animale"), Gioco.camera.global_position.snappedf(0.01)]
+
+
+## manda avanti solo la camera di «s» secondi: senza scheda grafica i fotogrammi sono pochi e le sfumature lentissime
+func passa(s: float, anche_lei: bool = false) -> void:
+	for i in roundi(s * 30.0):
+		if anche_lei:
+			Gioco.nonna.passo_mondo(1.0 / 30.0)
+		Gioco.camera.call("passo_camera", 1.0 / 30.0)
+
+
+## un tocco in un punto, premuto e lasciato nello stesso fotogramma (con pochi fotogrammi il «tocca» del regista
+## dura più di un tocco vero)
+func tocca_punto(x: float, y: float) -> void:
+	for giu: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = giu
+		e.position = get_tree().root.get_final_transform() * Vector2(x, y)
+		e.global_position = e.position
+		Input.parse_input_event(e)

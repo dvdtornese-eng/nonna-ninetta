@@ -6,6 +6,7 @@ extends RefCounted
 const Animazioni := preload("res://nonna/animazioni.gd")
 
 const CLIP: Array[StringName] = [&"Dice1", &"Dice2", &"Dice3"]
+const SINISTRE: Array[StringName] = [&"DiceS1", &"DiceS2"]  ## quando la destra lavora
 const PESO := 0.9
 const ENTRA_S := 0.45
 const ESCE_S := 0.35
@@ -24,12 +25,13 @@ func pagina() -> void:
 
 
 ## Lo strato delle braccia: dopo il saluto (che riscrive gli strati) e prima di avanzare il miscelatore
-func strato(dt: float, anim: Animazioni, parla: bool) -> void:
+func strato(dt: float, anim: Animazioni, parla: bool, sola_sinistra: bool = false) -> void:
 	# il gesto cambia solo a mani giù: prima esce quello di prima, poi entra il nuovo
-	var cambia := _prossima != clip
+	var voluta := SINISTRE[_giro % SINISTRE.size()] if sola_sinistra else _prossima
+	var cambia := voluta != clip
 	peso = move_toward(peso, 1.0 if parla and not cambia else 0.0, dt / (ENTRA_S if parla and not cambia else ESCE_S))
 	if cambia and peso <= 0.0:
-		clip = _prossima
+		clip = voluta
 		_t = 0.0
 	if peso <= 0.0 or not anim.clip.has(clip):
 		return

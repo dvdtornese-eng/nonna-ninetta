@@ -20,6 +20,14 @@ const PRESE := [
 	[&"dispensa", &"touch", &"Dispensa", "og_coperchio", 4.2, 9.0],
 	[&"uliveto", &"pick", &"Uliveto", "og_ramo", 2.0, 10.8],
 	[&"focolare", &"wood", &"Legna", "og_legnetto", 2.3, 4.2],
+	[&"tavola", &"roll", &"Stendi", "og_mattarello", 2.0, 8.0],
+	[&"tavola", &"shape", &"Forma", "og_filone", 1.3, 4.3],
+	[&"tavola", &"sprinkle", &"Spargi", "og_ciotola_farina", 1.3, 7.7],
+	[&"tavola", &"stir", &"Ciotola", "og_cucchiaio", 1.7, 6.8],
+	[&"focolare", &"taste", &"Assaggia", "og_mestolo", 1.6, 7.4],
+	[&"focolare", &"fry", &"Friggi", "og_schiumarola", 2.0, 9.0],
+	[&"focolare", &"fry", &"Friggi", "og_piatto_fritto", 1.2, 10.0],
+	[&"focolare", &"pour", &"Aggiungi", "og_brocca_acqua", 1.3, 8.4],
 ]
 
 var nonna: Nonna

@@ -12,6 +12,18 @@ const Oggetti := preload("res://nonna/oggetti.gd")
 ## la velocità a cui la clip Walking (0,8 s) non fa scivolare i piedi a velocità 1, misurata sul modello scalato
 const PASSO_NATURALE := 1.735
 const GIRI := [&"GiraS45", &"GiraS90", &"GiraS135", &"GiraD45", &"GiraD90", &"GiraD135", &"Gira180"]
+## quando, nella clip, la sinistra è libera e può accompagnare le parole mentre la destra lavora (s)
+const SINISTRA := {&"Focolare": [[2.3, 6.4]], &"Dispensa": [[0.0, 3.0], [10.2, 12.0]], &"Uliveto": [[12.0, 14.0]]}
+## i momenti delle clip degli atti, da annunciare (`Eventi.gesto`): [istante s, nome, oggetto o «mano_d»]
+const MOMENTI := {
+	&"Stendi": [[2.4, &"impasta", "og_sfoglia"], [3.9, &"impasta", "og_sfoglia"], [5.4, &"impasta", "og_sfoglia"], [6.9, &"impasta", "og_sfoglia"]],
+	&"Forma": [[1.8, &"impasta", "og_filone"], [3.0, &"impasta", "og_filone"]],
+	&"Spargi": [[2.6, &"farina", "mano_d"], [3.0, &"farina", "mano_d"], [4.4, &"farina", "mano_d"], [4.8, &"farina", "mano_d"], [6.2, &"farina", "mano_d"], [6.6, &"farina", "mano_d"]],
+	&"Ciotola": [[2.0, &"mescola", "og_cucchiaio"], [3.9, &"mescola", "og_cucchiaio"], [5.8, &"mescola", "og_cucchiaio"]],
+	&"Assaggia": [[3.2, &"soffia", "og_mestolo"], [3.7, &"soffia", "og_mestolo"]],
+	&"Friggi": [[2.9, &"vapore", "og_schiumarola"], [4.7, &"posa", "og_piatto_fritto"], [6.3, &"vapore", "og_schiumarola"], [8.1, &"posa", "og_piatto_fritto"]],
+	&"Aggiungi": [[3.3, &"versa_acqua", "og_filo"], [6.8, &"versa_fine", "og_filo"]],
+}
 
 var _cammino: Cammino
 var _anim: Animazioni
@@ -25,6 +37,8 @@ var al_posto: StringName = &""
 
 const CONGEDO_S := 3.5  ## entro tanto lascia il lavoro quando la si manda altrove
 var _congedo_fino := -1.0  ## tempo entro cui avere le mani libere; −1 = nessuno la aspetta
+var _voce: Dictionary = {}  ## la voce di cui si stanno annunciando i momenti
+var _prima := 0.0
 
 
 func prepara(cammino: Cammino, anim: Animazioni, saluto: Saluto, oggetti: Oggetti) -> void:
@@ -38,6 +52,9 @@ func prepara(cammino: Cammino, anim: Animazioni, saluto: Saluto, oggetti: Oggett
 func qui() -> StringName:
 	if osserva or al_posto != &"":
 		return &""
+	var suo: StringName = Luoghi.GESTO_ATTO.get(_cammino.luogo, {}).get(_cammino.atto, &"")
+	if suo != &"" and _anim.clip.has(suo):
+		return suo
 	for tabella: Dictionary in [Luoghi.GESTO, Luoghi.GESTO_ALTRO]:
 		var g: Array = tabella.get(_cammino.luogo, [])
 		if not g.is_empty() and g[1].has(_cammino.atto) and _anim.clip.has(g[0]):
@@ -47,7 +64,69 @@ func qui() -> StringName:
 
 ## un dato scritto dalla scena del gesto di adesso (libera, testa, mira)
 func _dato(nome: String, altrimenti: Variant) -> Variant:
-	return _oggetti.dato(_cammino.luogo, Oggetti.chiave(_cammino.luogo, qui(), nome), altrimenti)
+	var g := qui()
+	var chiave := "%s_%s" % [nome, g] if _famiglia_di(g) != &"" else Oggetti.chiave(_cammino.luogo, g, nome)
+	return _oggetti.dato(_cammino.luogo, chiave, altrimenti)
+
+
+## la clip principale del luogo di cui «clip» è un atto in più («» = non lo è)
+func _famiglia_di(clip: StringName) -> StringName:
+	for l: StringName in Luoghi.GESTO_ATTO:
+		if (Luoghi.GESTO_ATTO[l] as Dictionary).values().has(clip):
+			return Luoghi.GESTO[l][0]
+	return &""
+
+
+# --- per «oggetti.resta», che conosce solo la clip principale di ogni luogo: le clip degli atti contano come lei
+
+func peso(clip: StringName) -> float:
+	var w := _anim.peso(clip)
+	for l: StringName in Luoghi.GESTO_ATTO:
+		if Luoghi.GESTO[l][0] == clip:
+			var visti: Array[StringName] = []
+			for atto: StringName in Luoghi.GESTO_ATTO[l]:
+				var c: StringName = Luoghi.GESTO_ATTO[l][atto]
+				if not visti.has(c):
+					visti.append(c)
+					w += _anim.peso(c)
+	return w
+
+
+## di un atto in più non si ricorda niente (istante fuori da ogni intervallo libero): andandosene, tutto torna a posto
+func voce() -> Dictionary:
+	var v := _anim.voce()
+	var principale := _famiglia_di(v.get("nome", &""))
+	return v if principale == &"" else {"nome": principale, "t": -10.0}
+
+
+## può parlare con la sola sinistra mentre lavora?
+func sinistra_libera() -> bool:
+	var g := qui()
+	if g == &"" or _cammino.occupata() or _anim.corrente() != g:
+		return false
+	for x: Array in SINISTRA.get(g, []):
+		if _anim.voce().t >= x[0] and _anim.voce().t <= x[1] - 0.3:
+			return true
+	return false
+
+
+## Annuncia i momenti attraversati dalla clip di un atto (le altre le annuncia «oggetti.gd»)
+func annuncia(v: Dictionary, mano: Vector3) -> void:
+	if v.is_empty():
+		return
+	if not is_same(v, _voce):
+		_voce = v
+		_prima = -0.001
+	var t: float = v.t
+	var da := _prima
+	_prima = t
+	if v.get("vel", 1.0) < 0.0 or v.quota < 0.5:
+		return
+	for m: Array in MOMENTI.get(v.nome, []):
+		var quando: float = m[0]
+		if (quando > da and quando <= t) if t >= da else (quando > da or quando <= t):
+			var n := _oggetti.nodo(m[2])
+			Eventi.gesto.emit(m[1], n.global_position if n else mano)
 
 
 ## il punto che la camera deve guardare durante il gesto (scritto nella scena), o null
@@ -129,6 +208,8 @@ func _sfuma(a: StringName, b: StringName) -> float:
 	if (a == &"Walking" and GIRI.has(b)) or (GIRI.has(a) and b == &"Walking"):
 		return 0.25
 	var gesti := (Luoghi.GESTO.values() + Luoghi.GESTO_ALTRO.values()).map(func(g: Array) -> StringName: return g[0])
+	for atti: Dictionary in Luoghi.GESTO_ATTO.values():
+		gesti.append_array(atti.values())
 	if gesti.has(b):
 		return 0.5
 	if gesti.has(a) and b == &"Walking":

@@ -55,7 +55,7 @@ const STANZE := [Vector2(-3.6, 3.6), Vector2(3.95, 9.4), Vector2(-8.6, -3.95)]
 
 ## che cosa fa la nonna quando ci arriva nel giro
 const ATTO_GIRO := {
-	&"tavola": &"sprinkle", &"tagliere": &"cut", &"focolare": &"stir", &"forno": &"oven", &"orto": &"pick", &"pozzo": &"water",
+	&"tavola": &"knead", &"tagliere": &"cut", &"focolare": &"stir", &"forno": &"oven", &"orto": &"pick", &"pozzo": &"water",
 	&"belvedere": &"wait", &"sala": &"plate", &"cantina": &"pour", &"uliveto": &"pick", &"dispensa": &"touch",
 }
 ## i luoghi con un gesto tutto loro: [clip, atti per cui la clip vale]
@@ -69,6 +69,17 @@ const GESTO := {
 }
 ## il secondo lavoro di un luogo: [clip, atti]; i suoi dati (libera, testa, mira) hanno il nome della clip in coda
 const GESTO_ALTRO := {&"focolare": [&"Legna", [&"wood"]], &"orto": [&"Semina", [&"sow"]]}
+## gli atti che in un luogo hanno una clip tutta loro, al posto di quella del luogo: impastare non è stendere,
+## mescolare non è assaggiare. I dati di scena portano il nome della clip in coda (libera_Stendi…).
+const GESTO_ATTO := {
+	&"tavola": {&"roll": &"Stendi", &"shape": &"Forma", &"sprinkle": &"Spargi", &"stir": &"Ciotola"},
+	&"focolare": {&"fry": &"Friggi", &"shape": &"Friggi", &"taste": &"Assaggia", &"pour": &"Aggiungi"},
+}
+## nel giro i lavori di un luogo si danno il cambio, uno per visita (altrove fa sempre quello di ATTO_GIRO)
+const GIRO_ATTI := {
+	&"tavola": [&"knead", &"sprinkle", &"roll", &"shape"], &"focolare": [&"stir", &"wood", &"taste", &"pour", &"fry"],
+	&"orto": [&"pick", &"sow"],
+}
 ## altrove, o per atti senza gesto proprio
 const CLIP_ATTO := {
 	&"wait": &"Idle", &"water": &"Versa", &"pick": &"Prendi", &"cut": &"Tocca", &"plate": &"Tocca", &"pour": &"Versa",

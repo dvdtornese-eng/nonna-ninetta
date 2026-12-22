@@ -11,6 +11,7 @@ from nucleo import *
 from gesti import cuoci
 from impacchetta import Pacco, tolleranze
 import scene_nuove as N
+import maglie_atti, scene_focolare, scene_pentola
 
 RADICE = os.path.normpath(os.path.join(QUI, "../../.."))
 ORIGINE = os.path.join(RADICE, "apps/nonna-ninetta/assets/models/nonna-ninetta.glb")
@@ -202,13 +203,19 @@ def main():
     p = Pacco(aperto); g = p.g
     esistenti = {m.get("name"): i for i, m in enumerate(g["meshes"])}
     esistenti.update(maglie_nuove(p))
+    esistenti.update(maglie_atti.monta(p, scene_focolare.ASSE0, scene_focolare.LUNGO / N.K, scene_pentola.ALTO_SGABELLO))
     for classe in N.SCENE:
         s = classe(rig)
-        for n in s.nodi():
+        nodi = s.nodi()
+        for n in nodi:
             mesh = esistenti[n["mesh"]] if n.get("mesh") else None
             p.aggiungi_nodo(n["nome"], n.get("padre"), n.get("pos"), n.get("rot"), n.get("scala"), mesh)
         cotta = cuoci(rig, s)
+        # il riposo lo dà il primo istante solo agli oggetti che la scena porta in proprio e sempre in vista: quelli
+        # degli altri (la pasta, il mestolo) restano com'erano, gli attrezzi nati nascosti restano nascosti
+        in_vista = {n["nome"] for n in nodi if max(n.get("scala", (1, 1, 1))) > 0.002}
         for nome, (po, ro, sc) in cotta["oggetti"].items():
+            if nome not in in_vista: continue
             nd = g["nodes"][p.nodo[nome]]
             nd["translation"] = [float(x) for x in po[0]]; nd["rotation"] = [float(x) for x in ro[0]]; nd["scale"] = [float(x) for x in sc[0]]
         p.aggiungi_clip(cotta, tol_rot=TOL, solo=s.ossa_solo)

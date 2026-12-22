@@ -98,6 +98,7 @@ func _ready() -> void:
 	_cammino.mani_libere = gesti.mani_libere
 	_cammino.casa_pronta = func() -> bool: return Pacchi.pronto(&"casa")
 	_cammino.riprova_salto = salta
+	_cammino.comparsa = _comparsa
 	gesti.prepara(_cammino, _anim, _saluto, _oggetti)
 	_giro.prepara(self)
 	for g: StringName in Gesti.GIRI:
@@ -164,7 +165,26 @@ func vai_a(dove: StringName, che_cosa: StringName = &"") -> void:
 	if Preferenze.calmo():
 		salta(dove, che_cosa)
 		return
-	_cammino.vai(dove, che_cosa)
+	# mentre si cucina chi gioca aspetta il passo: se è lontana non si fa tutta la strada a piedi
+	if Gioco.in_cucina and che_cosa != &"plate":
+		_cammino.sbrigati(dove, che_cosa)
+	else:
+		_cammino.vai(dove, che_cosa)
+
+
+## ricompare in dissolvenza a due passi dalla meta: si riparte puliti (ossa, piedi, cose in mano, camera)
+func _comparsa() -> void:
+	_oggetti.scorda()
+	mani.scorda()
+	_saluto.in_corso = {}
+	_anim.strati.clear()
+	_anim.pila.clear()
+	_anim.suona(gesti.clip_ora(false, tempo), 0.0)
+	_piedi.scorda()
+	position = _cammino.pos
+	rotation.y = _cammino.faccia
+	if Gioco.camera:
+		Gioco.camera.salta_dietro()
 
 
 ## Porta il piatto in sala (o al belvedere, «dove») e lo serve: è la fine di una ricetta
@@ -309,7 +329,7 @@ func tocco() -> void:
 			di(_caso(frasi), {"stato": &"Interazione"})
 			return
 	_tocco_t = tempo
-	var frase := _caso(dialoghi.tocco)
+	var frase := _caso(_giro.pioggia.frasi(&"tocco", dialoghi.tocco))
 	saluta(frase)
 	di(frase, {"stato": &"Interazione"})
 
@@ -381,13 +401,21 @@ func attivita() -> bool:
 	_fermo = 0.0
 	if riposava:
 		_sveglia_t = tempo
-		di(_caso(dialoghi.sveglia), {"stato": &"SalutoContestuale"})
+		di(_caso(_giro.pioggia.frasi(&"sveglia", dialoghi.sveglia)), {"stato": &"SalutoContestuale"})
 	return riposava
 
 
 ## Il giro della masseria acceso o spento
 func giro(si: bool) -> void:
 	_giro.attivo = si
+
+
+func giro_acceso() -> bool:
+	return _giro.attivo
+
+
+func scheletro() -> Skeleton3D:
+	return _scheletro
 
 
 ## Ferma la nonna su un istante di una clip (prove); nome vuoto la libera
@@ -513,7 +541,7 @@ func passo_mondo(dt: float) -> void:
 	_segui_cucina()
 	if _fermo > RIPOSO_DOPO and _parlato.stato == &"AttivitaQuotidiana" and not sta_parlando():
 		_fermo = 0.0
-		di(_caso(dialoghi.riposo), {"stato": &"Riposo"})
+		di(_caso(_giro.pioggia.frasi(&"riposo", dialoghi.riposo)), {"stato": &"Riposo"})
 	if gesti.osserva:
 		_approva(dt)
 	_saluto.avanza(dt, _anim)
@@ -522,7 +550,8 @@ func passo_mondo(dt: float) -> void:
 	_piatto.strato(dt)
 	# le parole vanno con le mani quando non ha niente da fare con loro: non lavora, non saluta, non porta il piatto
 	var lavora := gesti.qui() != &"" and _anim.corrente() == gesti.qui()
-	mani.strato(dt, _anim, sta_parlando() and not lavora and not _saluto.attivo() and _piatto.fase in [&"", &"servito", &"resta"])
+	var sinistra := lavora and gesti.sinistra_libera()
+	mani.strato(dt, _anim, sta_parlando() and (not lavora or sinistra) and not _saluto.attivo() and _piatto.fase in [&"", &"servito", &"resta"], sinistra)
 	_giro.avanza(dt)
 	# passi più corti quando va piano (curve, casa, partenza): un piede a terra gira meno intorno a lei
 	var meta_passo := lerpf(0.62, 1.0, clampf((_cammino.v - 0.45) / 0.85, 0.0, 1.0)) if _cammino.in_moto and _cammino.v > 0.0 else 1.0
@@ -539,7 +568,7 @@ func _posa(dt: float) -> void:
 	if not _cammino.in_moto and _saluto.attivo() and not _saluto.in_corso.giri.is_empty():
 		rotation.y = _saluto.direzione()
 	_anim.applica()
-	_oggetti.resta(_anim)
+	_oggetti.resta(gesti)
 	_oggetti.riponi(_anim.peso(&"Forno"))
 	_oggetti.sfoltisci()
 	if _forzata.is_empty():
@@ -556,6 +585,7 @@ func _posa(dt: float) -> void:
 	_piatto.segui(dt)
 	if dt > 0.0 and _forzata.is_empty():
 		_oggetti.annuncia(_anim.voce(), mano_destra())
+		gesti.annuncia(_anim.voce(), mano_destra())
 
 
 # --- lo sguardo
@@ -632,7 +662,7 @@ func _su_stato(da: StringName, a: StringName) -> void:
 		giro(true)
 	elif a == &"Riposo":
 		giro(false)
-		vai_a(&"belvedere", &"wait")
+		vai_a(_giro.pioggia.dove_riposa(), &"wait")
 	Eventi.stato_nonna.emit(da, a)
 
 
@@ -649,8 +679,14 @@ func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 	attivita()
 	var dove := StringName(str(passo.get("stazione", passo.get("luogo", ""))))
 	var che_cosa := StringName(str(passo.get("atto", passo.get("azione", "wait"))))
-	if dove != &"":
-		vai_a(dove, che_cosa)
+	if dove == &"":
+		return
+	if Preferenze.calmo():
+		salta(dove, che_cosa)
+		return
+	gesti.osserva = false
+	_posa_piatto()
+	_cammino.sbrigati(dove, che_cosa)
 
 
 func _su_ricetta_finita(slug: String) -> void:
