@@ -46,15 +46,21 @@ func _aggiungi(maglie: Array, via: String, nome: String, sposta: Vector3) -> voi
 	radice.free()
 
 
-## la camera voluta: tirata verso il bersaglio se in mezzo c'è un muro, alzata se un muretto le copre le gambe
+## la camera voluta, tirata verso il bersaglio se in mezzo c'è un muro
 func guarda_oltre(piedi: Vector3, voluta: Vector3) -> Vector3:
-	var out := libera(piedi + Vector3(0, 1.3, 0), voluta)
-	var ginocchia := piedi + Vector3(0, 0.45, 0)
-	for i in 4:
-		if not _colpisce(ginocchia, out):
-			break
-		out.y += 0.45
-	return out
+	return libera(piedi + Vector3(0, 1.3, 0), voluta)
+
+
+## di quanto va alzata la camera «da qui» perché un muretto non le copra le gambe né riempia il primo piano
+func alzata(piedi: Vector3, da_qui: Vector3) -> float:
+	var caviglie := piedi + Vector3(0, 0.2, 0)
+	for i in 7:
+		var c := da_qui + Vector3(0, i * 0.3, 0)
+		# sotto e davanti alla camera serve aria: un muro a un palmo copre mezzo schermo
+		var davanti := c.lerp(caviglie, 0.25)
+		if not _colpisce(caviglie, c) and not _colpisce(c, c + Vector3(0, -1.0, 0)) and not _colpisce(davanti, davanti + Vector3(0, -0.6, 0)):
+			return i * 0.3
+	return 1.8
 
 
 func _colpisce(da: Vector3, a: Vector3) -> bool:

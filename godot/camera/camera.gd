@@ -26,6 +26,7 @@ var zoom := 1.0
 
 var _pos := Vector3(7, 4.5, 12)
 var _sguarda := Vector3(0, 1.4, 0)
+var _alza := 0.0  ## quanto sta più in alto del solito per vederle le gambe oltre un muretto
 var _fissa := false
 var _entrata := 0.0
 var _da_saltare := false  ## passata la porta: si riposiziona al primo fotogramma, quando lei è già di là
@@ -143,6 +144,7 @@ func salta_dietro() -> void:
 	_entrata = 0.0
 	_sguarda = _mira()
 	_pos = _voluta()
+	_alza = _quanto_alzare()
 	_applica()
 
 
@@ -165,12 +167,23 @@ func passo_camera(dt: float) -> void:
 	var ks := 1.0 if calmo else 1.0 - exp(-dt * (2.0 if _entrata > 0.0 else (2.5 if mira else 4.0)))
 	_verso(_voluta(), k)
 	_sguarda = _sguarda.lerp(_mira(), ks)
+	# si controlla dove la camera è davvero, non dove vorrebbe: mentre insegue resta indietro
+	var serve := _quanto_alzare()
+	# sale in fretta e scende piano, così non saltella lungo un muretto
+	_alza = lerpf(_alza, serve, 1.0 if calmo else 1.0 - exp(-dt * (4.0 if serve > _alza else 1.2)))
 	_applica()
 
 
+func _quanto_alzare() -> float:
+	if Gioco.nonna.dentro or _entrata > 0.0:
+		return 0.0
+	return _ostacoli.alzata(Gioco.nonna.global_position, _pos)
+
+
 func _applica() -> void:
-	if _pos.distance_squared_to(_sguarda) > 0.01:
-		look_at_from_position(_pos, _sguarda)
+	var da := _pos + Vector3(0, _alza, 0)
+	if da.distance_squared_to(_sguarda) > 0.01:
+		look_at_from_position(da, _sguarda)
 
 
 ## dove guarda: la testa della nonna, o il punto scritto dalla scena del gesto (così mani e viso stanno insieme)
