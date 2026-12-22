@@ -5,17 +5,19 @@ extends Node
 ##   {"ora":0.42} {"ferma":true} {"salta":"pozzo"} {"vai":"orto"} {"clip":["Pozzo",4.2]} {"aspetta":1.5} {"fotogrammi":10}
 ##   {"camera":[[x,y,z],[mx,my,mz],fov]} {"camera":null} {"ambiente":["inverno","pioggia","natale"]}
 ##   {"vista":["ricetta","fave-e-cicorie"]} {"tocca":[x,y]} {"trascina":[[x,y],[x,y],durata]} {"scrivi":"testo"} {"tasto":"Escape"}
-##   {"chiama":["Gioco.nonna","saluta",[]]} {"foto":"/tmp/a.png"} {"misure":"nome"} {"attendi":"mondo_pronto"} {"esci":0}
+##   {"chiama":["Gioco.nonna","saluta",[]]} {"foto":"/tmp/a.png"} {"misure":"nome"} {"attendi":"mondo_pronto"} {"attendi":"tutto"} {"esci":0}
 ##   {"apri":"casa"} aspetta un pacco, {"mostra":"res://modelli/pozzo.glb"} aggiunge un modello alla scena (controllo dei pacchi)
 ##   {"campo":[x,y,l,a]} mette un campo di testo di prova (tastiera del telefono), {"leggi_campo":true} ne stampa il testo
 ## Le coordinate dello schermo sono in punti dell'interfaccia (come i px del CSS).
 
 var _pronto := false
+var _tutto := false
 var _campo: LineEdit
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	Eventi.tutto_pronto.connect(func() -> void: _tutto = true)
 	Eventi.mondo_pronto.connect(func() -> void:
 		_pronto = true
 		print("PROVA mondo"))
@@ -54,6 +56,9 @@ func _fai(p: Dictionary) -> void:
 			for i in int(v):
 				await get_tree().process_frame
 		"attendi":
+			if v == "tutto":
+				while not _tutto:
+					await get_tree().process_frame
 			if v == "mondo_pronto":
 				while not _pronto:
 					await get_tree().process_frame

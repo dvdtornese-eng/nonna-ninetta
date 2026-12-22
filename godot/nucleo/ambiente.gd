@@ -97,9 +97,11 @@ func ora_scritta() -> String:
 func _conti() -> void:
 	var ang := (ora - 0.25) * TAU
 	alto = sin(ang)
-	sole_dir = Vector3(-cos(ang), alto * 0.85, -0.55).normalized()
+	# Il sole sta a sud (+Z), dalla parte del mare: scalda le facciate verso chi guarda e luccica sull'acqua
+	sole_dir = Vector3(-cos(ang), alto * 0.85, 0.55).normalized()
 	luna_dir = -sole_dir
 	luna_dir.y = absf(sole_dir.y) * 0.9 + 0.12
+	luna_dir.z = 0.55
 	luna_dir = luna_dir.normalized()
 	giorno_k = smoothstep(-0.05, 0.35, alto)
 	crepuscolo_k = 1.0 - minf(1.0, absf(alto) / 0.3)

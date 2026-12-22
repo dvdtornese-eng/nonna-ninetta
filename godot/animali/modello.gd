@@ -97,7 +97,7 @@ static func _fondi_cane(m: MeshInstance3D) -> ArrayMesh:
 	arr[Mesh.ARRAY_INDEX] = I
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	mesh.surface_set_material(0, load("res://materiali/cane/pelo.tres"))
+	mesh.surface_set_material(0, load("res://materiali/cane/fuso.tres"))
 	return mesh
 
 

@@ -1,4 +1,4 @@
-class_name Griglia
+class_name GrigliaAnimali
 extends RefCounted
 ## Scritta da animali/strumenti/ostacoli.gd: non si tocca a mano.
 

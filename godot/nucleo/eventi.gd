@@ -6,6 +6,7 @@ extends Node
 signal fase_cambiata(fase: StringName)  ## alba, giorno, tramonto, notte
 signal ambiente_cambiato()  ## stagione, tempo o festa
 signal pacco_pronto(nome: StringName)
+signal tutto_pronto()  ## è arrivata anche l'ultima parte (casa, animali, piante)
 signal mondo_pronto()  ## la masseria si vede: si può togliere la schermata d'attesa
 
 # --- nonna

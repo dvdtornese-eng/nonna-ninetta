@@ -42,7 +42,7 @@ func _init() -> void:
 			bit[i >> 3] |= 1 << (i & 7)
 	var compresso := bit.compress(FileAccess.COMPRESSION_DEFLATE)
 	var f := FileAccess.open("res://animali/griglia.gd", FileAccess.WRITE)
-	f.store_string("class_name Griglia\nextends RefCounted\n## Scritta da animali/strumenti/ostacoli.gd: non si tocca a mano.\n\nconst PASSO := %s\nconst X0 := %s\nconst Z0 := %s\nconst NX := %d\nconst NZ := %d\nconst BYTE := %d\nconst DATI := \"%s\"\n" % [PASSO, X0, Z0, NX, NZ, bit.size(), Marshalls.raw_to_base64(compresso)])
+	f.store_string("class_name GrigliaAnimali\nextends RefCounted\n## Scritta da animali/strumenti/ostacoli.gd: non si tocca a mano.\n\nconst PASSO := %s\nconst X0 := %s\nconst Z0 := %s\nconst NX := %d\nconst NZ := %d\nconst BYTE := %d\nconst DATI := \"%s\"\n" % [PASSO, X0, Z0, NX, NZ, bit.size(), Marshalls.raw_to_base64(compresso)])
 	print("griglia: ", g.count(1), " caselle piene, ", compresso.size(), " byte")
 	quit()
 

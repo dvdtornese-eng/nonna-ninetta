@@ -1,6 +1,6 @@
 class_name Recinto
 extends RefCounted
-## Il recinto di un animale: un rettangolo di masseria con i muri, il pozzo e le cose dentro (`Griglia`), gonfiati
+## Il recinto di un animale: un rettangolo di masseria con i muri, il pozzo e le cose dentro (`GrigliaAnimali`), gonfiati
 ## del suo raggio. Dà percorsi che restano sempre sulle caselle libere.
 
 static var _bit := PackedByteArray()
@@ -15,19 +15,19 @@ var _libere: Array[Vector2i] = []
 
 static func ostacolo(x: float, z: float) -> bool:
 	if _bit.is_empty():
-		_bit = Marshalls.base64_to_raw(Griglia.DATI).decompress(Griglia.BYTE, FileAccess.COMPRESSION_DEFLATE)
-	var i := floori((x - Griglia.X0) / Griglia.PASSO)
-	var k := floori((z - Griglia.Z0) / Griglia.PASSO)
-	if i < 0 or k < 0 or i >= Griglia.NX or k >= Griglia.NZ:
+		_bit = Marshalls.base64_to_raw(GrigliaAnimali.DATI).decompress(GrigliaAnimali.BYTE, FileAccess.COMPRESSION_DEFLATE)
+	var i := floori((x - GrigliaAnimali.X0) / GrigliaAnimali.PASSO)
+	var k := floori((z - GrigliaAnimali.Z0) / GrigliaAnimali.PASSO)
+	if i < 0 or k < 0 or i >= GrigliaAnimali.NX or k >= GrigliaAnimali.NZ:
 		return true
-	var n := k * Griglia.NX + i
+	var n := k * GrigliaAnimali.NX + i
 	return _bit[n >> 3] & (1 << (n & 7)) != 0
 
 
 func _init(zona_: Rect2, raggio_: float) -> void:
 	zona = zona_
 	raggio = raggio_
-	var p := Griglia.PASSO
+	var p := GrigliaAnimali.PASSO
 	_o = Vector2i(floori(zona.position.x / p), floori(zona.position.y / p))
 	_n = Vector2i(ceili(zona.size.x / p), ceili(zona.size.y / p))
 	_a.region = Rect2i(Vector2i.ZERO, _n)
@@ -52,11 +52,11 @@ func _init(zona_: Rect2, raggio_: float) -> void:
 
 
 func _mondo(c: Vector2i) -> Vector2:
-	return (Vector2(_o + c) + Vector2(0.5, 0.5)) * Griglia.PASSO
+	return (Vector2(_o + c) + Vector2(0.5, 0.5)) * GrigliaAnimali.PASSO
 
 
 func _cella(p: Vector2) -> Vector2i:
-	return Vector2i((p / Griglia.PASSO).floor()) - _o
+	return Vector2i((p / GrigliaAnimali.PASSO).floor()) - _o
 
 
 func libero(p: Vector2) -> bool:
@@ -89,7 +89,7 @@ func a_caso(attorno: Vector2, r: float, minimo: float = 0.3) -> Vector2:
 
 ## In linea retta si passa?
 func dritto(a: Vector2, b: Vector2) -> bool:
-	var n := int(a.distance_to(b) / (Griglia.PASSO * 0.4)) + 1
+	var n := int(a.distance_to(b) / (GrigliaAnimali.PASSO * 0.4)) + 1
 	for i in n + 1:
 		if not libero(a.lerp(b, float(i) / n)):
 			return false

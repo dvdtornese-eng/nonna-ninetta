@@ -41,6 +41,7 @@ func _ready() -> void:
 			await get_tree().process_frame
 		if parte[0] == "res://nonna/nonna.tscn":
 			Eventi.mondo_pronto.emit()
+	Eventi.tutto_pronto.emit()
 
 
 func _dentro_fuori(dentro: bool) -> void:
