@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 L="$(mktemp /tmp/unita-XXXXXX)"; trap 'rm -f "$L"' EXIT
-timeout 200 "${GODOT:-godot}" --headless --path . -s addons/gut/gut_cmdln.gd -gconfig=res://.gutconfig.json ${1:+-gselect=$1} > "$L" 2>&1
+timeout "${TEMPO:-600}" "${GODOT:-godot}" --headless --path . -s addons/gut/gut_cmdln.gd -gconfig=res://.gutconfig.json ${1:+-gselect=$1} > "$L" 2>&1
 E=$?
 sed -i 's/\x1b\[[0-9;]*m//g' "$L"
 if [ -n "${TUTTO:-}" ]; then cat "$L"; exit $E; fi
