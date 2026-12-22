@@ -106,7 +106,7 @@ func _monta_fissi() -> void:
 	_unita(["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0"], _materiale("foglie", albero), true)
 	_unita(["orto_cicoria", "orto_fave", "geranio_pianta"], _materiale("foglie", basso), false)
 	_unita(["vite0_foglie", "vite1_foglie", "vite2_foglie", "vite0_uva", "vite1_uva", "vite2_uva"], _materiale("foglie_vite", {"unite": true}), false)
-	_unita(["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"], _materiale("corteccia_fico"), true)
+	_unita(["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"], _materiale("corteccia_fico"), false)
 	_unita(["vite0_tronco", "vite1_tronco", "vite2_tronco"], _materiale("corteccia"), false)
 	_unita(["melograno_frutti_0", "ficoindia0_frutti", "ficoindia1_frutti"], _materiale("frutti"), false)
 	for nome: String in ["agave", "geranio_vaso"]:
@@ -187,8 +187,10 @@ func _monta_erba() -> void:
 	# la campagna, in due metà (est e ovest): quella fuori vista non si disegna
 	var quarti: Array = [[], []]
 	for x in Campagna.erba(_leggera):
-		quarti[int(x.origin.x > 4.0)].append(x)
+		quarti[int(x.origin.x > 4.0 and not _leggera)].append(x)
 	for q: Array in quarti:
+		if q.is_empty():
+			continue
 		var dove: Array[Transform3D] = []
 		dove.assign(q)
 		_ciuffi(cartello, dove, 0.0, caso).name = "erba_campagna"
@@ -233,13 +235,15 @@ func _monta_lontano() -> void:
 	_lontani(Pezzi.filare_legno(_materiale("corteccia", {"tinta": Color(0.55, 0.45, 0.36), "cielo": 0.02})), filari, "paletti")
 
 
-## In due metà (est e ovest), così quella fuori vista non si disegna
+## In piena in due metà (est e ovest), così quella fuori vista non si disegna; in leggera una sola chiamata
 func _lontani(mesh: Mesh, dove: Array[Transform3D], nome: String) -> Array[MultiMeshInstance3D]:
 	var meta: Array = [[], []]
 	for x in dove:
-		meta[int(x.origin.x > 4.0)].append(x)
+		meta[int(x.origin.x > 4.0 and not _leggera and nome != "paletti")].append(x)
 	var fuori: Array[MultiMeshInstance3D] = []
 	for q: Array in meta:
+		if q.is_empty():
+			continue
 		var parte: Array[Transform3D] = []
 		parte.assign(q)
 		var n := MultiMeshInstance3D.new()

@@ -13,6 +13,7 @@ uniform bool quattro = true;
 uniform bool con_normali = true;
 uniform vec3 tinta : source_color = vec3(1.0);
 uniform float argento = 0.0;
+uniform float contrasto = 0.0; // luminanza media dell'atlante (ulivi); 0 = niente
 uniform float cielo = 0.04;
 uniform float ombra_tronco = 0.0; // gli ulivi: il tronco sotto la chioma resta in ombra
 uniform vec2 lod_entra = vec2(30.0, 34.0);
@@ -109,11 +110,13 @@ void fragment() {
 	// le mipmap smagriscono il ritaglio: lo riallargo col livello di dettaglio
 	vec2 px = (v_off * 0.5 + 0.5) * lato;
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
-	ALPHA = col.a * (1.0 + lod * 0.3);
+	ALPHA = col.a * (1.0 + lod * 0.2);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
-	vec3 c = col.rgb * tinta * 0.62;
+	vec3 c = col.rgb * tinta;
 	// un poco di contrasto: a distanza la chioma resta fatta di ciuffi e non diventa una nuvola liscia
-	c *= clamp(pow(dot(col.rgb, vec3(0.3, 0.55, 0.15)) / 0.09, 0.45), 0.65, 1.35);
+	if (contrasto > 0.0) {
+		c *= clamp(pow(dot(col.rgb, vec3(0.3, 0.55, 0.15)) / contrasto, 0.45), 0.65, 1.35);
+	}
 	float verde = smoothstep(0.85, 1.0, c.g / max(c.r, 0.001));
 	float luma = dot(c, vec3(0.3, 0.55, 0.15));
 	c = mix(c, vec3(luma) * vec3(1.42, 1.6, 1.38) + 0.018, argento * verde);

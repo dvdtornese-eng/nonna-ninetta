@@ -33,8 +33,10 @@ func _ready() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if Preferenze.leggera() else Viewport.MSAA_4X
 	_luce()
 	_terreno()
+	var prima := Time.get_ticks_msec()
 	var verde: Node = (load("res://mondo/verde/verde.tscn") as PackedScene).instantiate()
 	add_child(verde)
+	print("MISURE montaggio %d ms" % (Time.get_ticks_msec() - prima))
 	# per misurare quanto pesa ogni gruppo: --nascondi=unite,erba,Alberi  e --ombre=0
 	for n: Node in verde.get_children():
 		for pezzo in Avvio.parametro("nascondi").split(",", false):

@@ -69,6 +69,9 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 	mat.set_shader_parameter(&"raggio", raggio)
 	mat.set_shader_parameter(&"argento", 0.28 if ulivo else 0.0)
 	mat.set_shader_parameter(&"ombra_tronco", 1.0 if ulivo else 0.0)
+	# misurati sul confronto con le maglie nello stesso punto (l'atlante esce più chiaro della pianta vera)
+	mat.set_shader_parameter(&"tinta", Color(0.62, 0.62, 0.62) if ulivo else Color(0.4, 0.47, 0.42))
+	mat.set_shader_parameter(&"contrasto", 0.09 if ulivo else 0.0)
 	mat.set_shader_parameter(&"lod_entra", medio)
 	_materiali.append(mat)
 	q.material = mat
