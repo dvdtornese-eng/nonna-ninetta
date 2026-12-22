@@ -74,7 +74,7 @@ func _plastico(posti: Array, leggera: bool, dove: Array[Transform3D], dati: Pack
 			var fitto := smoothstep(-0.25, 0.3, n)
 			var voglia := s.x * (0.35 + 0.75 * fitto) + s.y * 0.25 * fitto
 			if giro > 0:
-				voglia = s.x * fitto * 0.7
+				voglia = s.x * fitto * 0.55
 			if _caso.randf() > voglia * (0.45 if leggera else 1.0):
 				continue
 			var alto := (0.17 + 0.27 * fitto * s.x + 0.08 * _caso.randf()) * _caso.randf_range(0.75, 1.3)

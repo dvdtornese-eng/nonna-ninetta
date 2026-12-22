@@ -56,7 +56,7 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 	if not ulivo:
 		var pale := _lista(dove.size(), medio.x, 1e9)
 		for p: Array in parti:
-			pale.nodi.append(_nodo(G.semplifica(p[0], 0.11), medio, Vector2(1e5, 1e5 + 1.0), pale.mm_n, false))
+			pale.nodi.append(_nodo(G.semplifica(p[0], 0.16), medio, Vector2(1e5, 1e5 + 1.0), pale.mm_n, false))
 		t.liste.append(pale)
 		_tipi.append(t)
 		return
@@ -66,7 +66,7 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 	q.size = Vector2.ONE
 	var mat := ShaderMaterial.new()
 	mat.shader = IMPOSTORE
-	var suffisso := "-imp-l" if leggera else "-imp"
+	var suffisso := "-imp-leggera" if leggera else "-imp"
 	mat.set_shader_parameter(&"atlante", load(IMP + tipo + suffisso + ".webp"))
 	var normali := not leggera
 	if normali:

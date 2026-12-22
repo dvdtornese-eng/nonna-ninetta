@@ -123,7 +123,7 @@ static func _pomodoro(verde: SurfaceTool, rossi: SurfaceTool, x: Transform3D, ca
 		var verso := Vector3(cos(a), caso.randf_range(-0.15, 0.6), sin(a))
 		var luce := caso.randf_range(0.75, 1.1)
 		_lama(verde, da, verso, (0.36 - 0.13 * h) * s, 0.25 * s, foglia, Color(luce, luce, luce))
-	for i in 7:
+	for i in 6:
 		var a := i * 2.1 + caso.randf()
 		var c := p + Vector3(cos(a) * 0.2, caso.randf_range(0.18, 0.62), sin(a) * 0.17) * s
 		_palla(rossi, c, caso.randf_range(0.038, 0.052) * s, 0.9, Color.WHITE, Vector3.UP)

@@ -7,8 +7,9 @@ extends RefCounted
 static func trasformazioni(mm: MultiMesh) -> Array[Transform3D]:
 	var fuori: Array[Transform3D] = []
 	var b := mm.buffer
+	var passo := 16 if mm.use_custom_data else 12
 	for i in mm.instance_count:
-		var k := i * 12
+		var k := i * passo
 		fuori.append(Transform3D(
 			Basis(Vector3(b[k], b[k + 4], b[k + 8]), Vector3(b[k + 1], b[k + 5], b[k + 9]), Vector3(b[k + 2], b[k + 6], b[k + 10])),
 			Vector3(b[k + 3], b[k + 7], b[k + 11])))

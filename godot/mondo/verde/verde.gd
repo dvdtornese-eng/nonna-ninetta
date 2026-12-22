@@ -118,7 +118,7 @@ func _monta_fissi() -> void:
 	_unita(["vite0_tronco", "vite1_tronco", "vite2_tronco"], _materiale("corteccia"), false)
 	_unita(["melograno_frutti_0", "ficoindia0_frutti", "ficoindia1_frutti", "orto_pomodori"], _materiale("frutti"), false)
 	for nome: String in ["agave", "geranio_vaso"]:
-		var mesh := (G.semplifica(_maglie[nome][0], 0.045) if nome == "agave" else (_maglie[nome][0] as Mesh).duplicate()) as Mesh
+		var mesh := (G.semplifica(_maglie[nome][0], 0.055) if nome == "agave" else (_maglie[nome][0] as Mesh).duplicate()) as Mesh
 		mesh.surface_set_material(0, _materiale("agave" if nome == "agave" else "vaso"))
 		var n := MultiMeshInstance3D.new()
 		n.name = nome
