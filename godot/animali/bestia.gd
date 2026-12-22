@@ -3,6 +3,11 @@ extends Node3D
 ## Un animale della masseria: sta nel suo recinto, va da un punto all'altro girando piano e senza attraversare niente,
 ## alterna stati con le loro durate, guarda la nonna. Il corpo (maglia e animazione) lo mette chi la estende.
 
+const DURATA_TOCCO := 6.5  ## s in cui chi è stato toccato resta fermo e si fa guardare
+
+## da quanto la nonna non si muove (s), uguale per tutti: la aggiorna `animali.gd`
+static var nonna_ferma_da := 0.0
+
 var specie: StringName = &""
 var recinto: Recinto
 var stato: StringName = &"ferma"
@@ -13,7 +18,9 @@ var vel_voluta := 0.4
 var giro_max := 2.5  ## rad/s
 var calmo := false
 var altri: Array = []  ## le altre bestie, per non pestarsi
-var fretta_tocco := 0.0
+var fermo_per := 0.0  ## s che restano dell'esibizione dopo un tocco
+var guarda_chi := Vector3.INF  ## dov'era la camera al tocco
+var largo := 0.3  ## spazio che lascia alla nonna
 
 var _resta := 0.0
 var _strada := PackedVector2Array()
@@ -29,6 +36,17 @@ func metti(x: float, z: float, yaw: float = 0.0) -> void:
 	_yaw = yaw
 	rotation.y = yaw
 	_strada.clear()
+	riposa_piedi()
+
+
+## Da estendere: dopo uno spostamento improvviso le zampe si rimettono giù dove si è
+func riposa_piedi() -> void:
+	pass
+
+
+## Da estendere: chi è sdraiato o seduto prima si alza, poi cammina
+func pronta_a_muovere() -> bool:
+	return true
 
 
 func piano() -> Vector2:
@@ -66,9 +84,36 @@ func scegli() -> void:
 	cambia(&"ferma", randf_range(2.0, 5.0))
 
 
-## Un tocco di chi gioca
+## Un tocco di chi gioca: si ferma dov'è per qualche secondo e fa la sua scena (la estende ognuno)
 func reagisci() -> void:
+	fermo_per = DURATA_TOCCO
+	fermati()
+	velocita = 0.0
+	var cam := get_viewport().get_camera_3d()
+	guarda_chi = cam.global_position if cam else global_position + global_basis.z * 3.0
 	Eventi.gesto.emit(specie, global_position + Vector3.UP * altezza_corpo())
+
+
+## Secondi passati dal tocco
+func da_tocco() -> float:
+	return DURATA_TOCCO - fermo_per
+
+
+## Si volta verso un punto; true quando è arrivato a «basta» radianti
+func volgi_a(p: Vector3, dt: float, basta: float = 0.15) -> bool:
+	var scarto := angle_difference(_yaw, atan2(p.x - position.x, p.z - position.z))
+	if absf(scarto) <= basta:
+		return true
+	_yaw += clampf(scarto, -minf(giro_max, 2.2) * dt, minf(giro_max, 2.2) * dt)
+	return false
+
+
+## Una spintarella (da un'altra bestia o dalla nonna), solo dove c'è posto
+func scosta(v: Vector2) -> void:
+	for p: Vector2 in [piano() + v, piano() + Vector2(v.x, 0), piano() + Vector2(0, v.y)]:
+		if recinto.libero(p):
+			position = Vector3(p.x, _quota(p.x, p.y), p.y)
+			return
 
 
 func altezza_corpo() -> float:
@@ -83,8 +128,12 @@ func anima(_dt: float) -> void:
 func aggiorna(dt: float) -> void:
 	_t += dt
 	_resta -= dt
-	fretta_tocco = maxf(0.0, fretta_tocco - dt)
-	if _resta <= 0.0 and not in_cammino():
+	if fermo_per > 0.0:
+		fermo_per = maxf(0.0, fermo_per - dt)
+		fermati()
+		if fermo_per <= 0.0:
+			scegli()
+	elif _resta <= 0.0 and not in_cammino():
 		scegli()
 	_muovi(dt)
 	anima(dt)
@@ -109,19 +158,15 @@ func _muovi(dt: float) -> void:
 			# l'ultimo tratto si fa frenando
 			if _strada.size() == 1:
 				voluta = minf(voluta, 0.08 + d.length() * 1.6)
+			if not pronta_a_muovere():
+				voluta = 0.0
+				_yaw -= clampf(scarto, -giro_max * dt, giro_max * dt)
 	velocita = move_toward(velocita, voluta, dt * maxf(vel_voluta, 0.3) * 2.5)
-	rotation.y = _yaw
 	if velocita > 0.001 and not _strada.is_empty():
 		var d := _strada[0] - piano()
 		var passo := d.normalized() * minf(velocita * dt, d.length())
 		# mentre gira da ferma quasi non si sposta di lato
 		var p := piano() + passo
-		for b: Bestia in altri:
-			if b != self and b.nel_mondo == nel_mondo:
-				var v: Vector2 = p - b.piano()
-				var minimo: float = (recinto.raggio + (b.recinto.raggio if b.recinto else 0.2)) * 0.8
-				if v.length() < minimo and v.length() > 0.001:
-					p += v.normalized() * (minimo - v.length()) * minf(1.0, dt * 6.0)
 		if recinto.libero(p):
 			position.x = p.x
 			position.z = p.y
@@ -131,28 +176,35 @@ func _muovi(dt: float) -> void:
 		else:
 			_strada.clear()
 			velocita = 0.0
+	rotation.y = _yaw
 	_fai_largo(dt)
 	position.y = _quota(position.x, position.z)
 
 
 ## La nonna non si attraversa: se lei arriva addosso (lei non schiva nessuno) l'animale si sposta, anche da fermo.
-## Il raggio è il suo più quello della bestia, a misura di quanto è lunga
+## Conta il centro (il suo spazio più la gonna) e tutta la capsula dalla coda al muso
 func _fai_largo(dt: float) -> void:
 	var n := dov_e_la_nonna()
 	if n == Vector3.INF or recinto == null:
 		return
-	var v := piano() - Vector2(n.x, n.z)
-	var minimo := 0.3 + recinto.raggio
-	var d := v.length()
-	if d >= minimo or d < 0.001:
+	var lei := Vector2(n.x, n.z)
+	var v := piano() - lei
+	if v.length() > 2.0:
 		return
-	var p := piano() + v / d * minf(minimo - d, 2.0 * dt)
-	if not recinto.libero(p):
-		# dietro ha un muro: scivola di lato
-		p = piano() + v.orthogonal() / d * 1.2 * dt
-	if recinto.libero(p):
-		position.x = p.x
-		position.z = p.y
+	var manca := 0.3 + largo - v.length()
+	var e := Ingombro.estremi(self)
+	var vicino := Geometry2D.get_closest_point_to_segment(lei, e[0], e[1])
+	var manca_corpo := 0.29 + Ingombro.raggio(self) - vicino.distance_to(lei)
+	if manca_corpo > maxf(manca, 0.0):
+		manca = manca_corpo
+		v = vicino - lei
+	if manca <= 0.0 or v.length() < 0.001:
+		return
+	var passo := v.normalized() * minf(manca, 2.0 * dt)
+	var prima := piano()
+	scosta(passo)
+	if piano().distance_to(prima) < passo.length() * 0.3:
+		scosta(v.orthogonal().normalized() * 1.2 * dt)  # dietro ha un muro: scivola di lato
 
 
 ## La nonna, se è all'aperto e si vede (altrimenti INF)
@@ -173,6 +225,9 @@ func angolo_verso(p: Vector3, limite: float = 1.2) -> float:
 	return clampf(angle_difference(_yaw, atan2(p.x - position.x, p.z - position.z)), -limite, limite)
 
 
-func guarda_verso(p: Vector2) -> void:
+## Si gira piano verso chi guarda, solo se è troppo di lato per il collo e solo se è in piedi
+func guarda_verso(p: Vector2, dt: float, oltre: float = 0.0) -> void:
 	var d := p - piano()
-	_yaw += clampf(angle_difference(_yaw, atan2(d.x, d.y)), -0.02, 0.02)
+	var scarto := angle_difference(_yaw, atan2(d.x, d.y))
+	if pronta_a_muovere() and absf(scarto) > oltre:
+		_yaw += clampf(scarto, -1.2 * dt, 1.2 * dt)

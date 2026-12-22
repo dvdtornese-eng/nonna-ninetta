@@ -2,14 +2,31 @@ extends RefCounted
 ## Il saluto quando la si tocca (mondo.js saluta()). Sceglie da sé: camminando o senza gesto alza il braccio dalla parte
 ## di chi gioca (SalutoD/S, sopra le gambe che continuano); nel gesto di un luogo a mani libere lascia il lavoro, si
 ## volta e saluta con tutto il corpo (SalutoT); con le mani occupate saluta col capo da sopra la spalla (Cenno).
+## Non saluta sempre allo stesso modo: a turno (o come suggerisce la frase) ride, si spaventa o fa «vieni».
 
 const Percorso := preload("res://nonna/percorso.gd")
 
 const PESO := 0.97
 const VOLTA_PASSI := 50.0 * PI / 180.0
+## a turno; «» è la mano alzata, che resta la più frequente
+const REAZIONI: Array[StringName] = [&"", &"Ride", &"", &"Vieni", &"", &"Spavento"]
+## i saluti di tutto il corpo (lascia il lavoro e si volta)
+const INTERI: Array[StringName] = [&"SalutoT", &"RideT", &"SpaventoT", &"VieniT"]
 
 ## {nome, t, dur, tutto, base (voce della pila fermata), h0, giri [{da, dur, ang}], fasi [{clip, da, a}]}
 var in_corso: Dictionary = {}
+var _volta := 0
+
+
+## Quale reazione adesso: se la frase ne chiede una quella, se no a turno
+func reazione(frase: String) -> StringName:
+	if frase.contains("spaventare"):
+		return &"Spavento"
+	if frase.begins_with("Mena") or frase.contains("Vieni"):
+		return &"Vieni"
+	var r := REAZIONI[_volta % REAZIONI.size()]
+	_volta += 1
+	return r
 
 
 func attivo() -> bool:
@@ -22,7 +39,7 @@ func liscio(x: float) -> float:
 
 
 func comincia(anim: RefCounted, piano: Percorso, nome: StringName, base: Dictionary) -> void:
-	in_corso = {"nome": nome, "t": 0.0, "dur": anim.durata(nome) - 0.04, "tutto": nome == &"SalutoT", "base": base, "giri": [],
+	in_corso = {"nome": nome, "t": 0.0, "dur": anim.durata(nome) - 0.04, "tutto": INTERI.has(nome), "base": base, "giri": [],
 		"fasi": [{"clip": nome, "da": 0.0, "a": anim.durata(nome)}], "h0": 0.0}
 
 

@@ -5,6 +5,6 @@
 [resource]
 resource_name = "pelo"
 shader = ExtResource("1")
-shader_parameter/bordo = 0.2
-shader_parameter/grana = 0.22
+shader_parameter/bordo = 0.14
+shader_parameter/grana = 0.18
 shader_parameter/ruvido = 0.7

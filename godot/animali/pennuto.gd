@@ -14,8 +14,17 @@ var _anim: AnimationPlayer
 var _modello: Node3D
 var _clip := ""
 var _salto := 0.0
-var _torna := Vector2.INF  ## dove stava prima di scappare da un tocco
 var _giu := 0.0
+var zampette: Zampette  ## gallina e gallo: piedi piantati sopra la clip
+var _sk: Skeleton3D
+var _testa := -1
+var _testa_riposo := Quaternion.IDENTITY
+var _guarda_t := 0.0
+var _gira_testa := Vector2.ZERO  ## (di lato, piegata) voluti
+var _testa_ora := Vector2.ZERO
+var _pausa_accorri := 4.0
+var _punto_accorri := Vector2.INF
+var _dove_guarda := Vector2.INF
 
 
 func prepara(che: StringName, modello: Node3D, s: float) -> void:
@@ -25,6 +34,15 @@ func prepara(che: StringName, modello: Node3D, s: float) -> void:
 	_modello.scale = Vector3.ONE * s
 	add_child(_modello)
 	_anim = _modello.find_child("AnimationPlayer", true, false)
+	# la clip avanza a mano: subito dopo si posano le zampe e si gira la testa
+	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_sk = _modello.find_children("*", "Skeleton3D", true, false)[0]
+	_testa = _sk.find_bone("testa")
+	_testa_riposo = _sk.get_bone_rest(_testa).basis.get_rotation_quaternion()
+	if che != &"pulcino":
+		zampette = Zampette.new()
+		zampette.prepara(self, _sk, che, s)
+		zampette.andatura.quota = func(x: float, z: float) -> float: return _quota(x, z)
 	for c in _anim.get_animation_list():
 		_anim.get_animation(c).loop_mode = Animation.LOOP_LINEAR
 	for m: MeshInstance3D in _modello.find_children("*", "MeshInstance3D", true, false):
@@ -33,6 +51,22 @@ func prepara(che: StringName, modello: Node3D, s: float) -> void:
 			m.visibility_range_end = 30.0  # da lontano è un punto: un disegno risparmiato
 	vel_voluta = 0.35 * s if che != &"pulcino" else 0.2
 	giro_max = 5.0
+
+
+func riposa_piedi() -> void:
+	if zampette:
+		zampette.andatura.pronta = false
+
+
+## Verso il becchime (o la nonna che si è fermata): arriva di corsa e si mette a becchettare lì attorno
+func accorri(dove: Vector2) -> void:
+	if calmo or recinto == null or fermo_per > 0.0 or stato == &"dorme":
+		return
+	_punto_accorri = dove
+	_pausa_accorri = 25.0
+	var posto_suo := dove + Vector2.from_angle(float(get_index()) * 1.7) * (0.75 + 0.08 * (get_index() % 3))
+	cambia(&"accorre", 6.0)
+	vai(recinto.vicino(posto_suo), 0.8 * scala)
 
 
 func altezza_corpo() -> float:
@@ -55,13 +89,12 @@ func accovaccia() -> void:
 
 
 func scegli() -> void:
+	if stato == &"accorre":
+		cambia(&"becca", randf_range(3.0, 5.0))
+		return
+	_dove_guarda = Vector2.INF
 	if chioccia:
 		cambia(&"segue", randf_range(1.0, 3.0))
-		return
-	if _torna != Vector2.INF and Ambiente.notte_k <= 0.5 and not calmo:
-		cambia(&"cammina", 0.5)
-		vai(_torna, 0.45 * scala)
-		_torna = Vector2.INF
 		return
 	if Ambiente.notte_k > 0.5:
 		if piano().distance_to(riparo) > 0.5 and not calmo:
@@ -82,31 +115,66 @@ func scegli() -> void:
 
 
 func entra() -> void:
-	if stato == &"dorme" or stato == &"becca" or stato == &"canta":
+	if stato == &"dorme" or stato == &"becca" or stato == &"canta" or stato == &"tocco":
 		fermati()
 
 
+## Toccata, non scappa: si volta, arruffa le piume, saltella, ti guarda di lato e becca; il gallo si impettisce e canta
 func reagisci() -> void:
 	super()
-	_salto = 0.55
-	if specie == &"gallo" and not calmo:
-		cambia(&"canta", 2.2)  # lui non scappa: si impettisce e canta
-	elif chioccia == null and not calmo:
-		_torna = piano()
-		cambia(&"scappa", 1.2)
-		var via := piano() + Vector2.from_angle(randf() * TAU) * 1.5
-		vai(recinto.a_caso(via, 1.0, 0.0), 1.1)
+	cambia(&"canta" if specie == &"gallo" else &"tocco", DURATA_TOCCO)
+	if not calmo:
+		_salto = 0.55
 
+
+func _scena(dt: float) -> void:
+	var t := da_tocco()
+	# il gallo si mette di tre quarti, per la coda
+	var di_lato := 0.8 if specie == &"gallo" else 0.0
+	var verso := guarda_chi - global_position
+	volgi_a(global_position + verso.rotated(Vector3.UP, di_lato), dt, 0.2)
+	rotation.y = _yaw
+	var a := angolo_verso(guarda_chi, 1.1)
+	var arruffa := (t > 0.7 and t < 1.6) or (t > 3.3 and t < 4.0)
+	_modello.rotation.z = sin(t * 34.0) * 0.16 if arruffa and not calmo else 0.0
+	var gonfio := 1.0 + (0.12 if arruffa else 0.0)
+	_modello.scale = _modello.scale.lerp(Vector3(gonfio, 1.0 + (gonfio - 1.0) * 0.5, gonfio) * scala, 1.0 - exp(-10.0 * dt))
+	if t > 1.7 and t - dt <= 1.7 and not calmo and specie != &"gallo":  # il gallo canta: fermo sulle zampe
+		_salto = 0.55
+	_gira_testa = Vector2(a, 0.0)
+	if specie == &"gallo":
+		stato = &"canta" if (t < 2.6 or (t > 4.1 and t < 5.6)) else &"tocco"
+	else:
+		# testa di lato, di qua e di là, poi torna a beccare
+		if t > 2.3 and t < 4.6:
+			_gira_testa = Vector2(a, 0.55 if fmod(t, 1.5) < 0.75 else -0.55)
+		stato = &"becca" if t > 4.8 else &"tocco"
 
 func anima(dt: float) -> void:
-	# la nonna passa: la gallina si scosta di corsa
 	var d := distanza_nonna()
-	if chioccia == null and d < 1.1 and stato != &"scappa" and not calmo:
+	_pausa_accorri = maxf(0.0, _pausa_accorri - dt)
+	if fermo_per > 0.0:
+		_scena(dt)
+	elif stato != &"tocco":
+		_modello.rotation.z = 0.0
+		_modello.scale = Vector3.ONE * scala
+	# la nonna si ferma: accorrono; lei passa: si scostano di corsa
+	if chioccia == null and fermo_per <= 0.0 and _pausa_accorri <= 0.0 and nonna_ferma_da > 1.2 and d > 1.1 and d < 4.5 and stato != &"dorme" and stato != &"scappa":
+		var n := dov_e_la_nonna()
+		accorri(Vector2(n.x, n.z))
+	if stato == &"accorre" and not in_cammino():
+		cambia(&"becca", randf_range(3.0, 5.0))
+	if _punto_accorri != Vector2.INF and not in_cammino() and fermo_per <= 0.0:
+		guarda_verso(_punto_accorri, dt, 0.3)
+		rotation.y = _yaw
+		if stato != &"becca" and stato != &"ferma":
+			_punto_accorri = Vector2.INF
+	if chioccia == null and fermo_per <= 0.0 and d < 1.0 and nonna_ferma_da < 0.4 and stato != &"scappa" and not calmo:
 		var n := dov_e_la_nonna()
 		var via := piano() + (piano() - Vector2(n.x, n.z)).normalized() * 1.6
 		cambia(&"scappa", 1.5)
 		vai(recinto.vicino(via), 1.0)
-	if chioccia:
+	if chioccia and fermo_per <= 0.0:
 		_segui()
 	if _salto > 0.0:
 		_salto -= dt
@@ -114,6 +182,7 @@ func anima(dt: float) -> void:
 	# accovacciata: il corpo scende fino a coprire le zampe; il saltino quando la si tocca
 	_modello.position.y = -_giu * (0.03 if specie == &"pulcino" else 0.11 * scala) + maxf(0.0, sin(PI * clampf(_salto / 0.55, 0.0, 1.0))) * (0.1 if specie == &"pulcino" else 0.28)
 	_modello.rotation.x = move_toward(_modello.rotation.x, -0.38 if stato == &"canta" else (-0.12 * sin(_t * 18.0) * clampf(_salto * 4.0, 0.0, 1.0)), dt * 2.0)
+	_sk.set_bone_pose_rotation(_testa, _testa_riposo)  # la clip non sempre la riscrive
 	if velocita > 0.03:
 		suona("cammina", clampf(velocita / (PASSO_CLIP[specie] * scala), 0.4, 2.6), 0.15)
 	elif stato == &"dorme":
@@ -122,6 +191,36 @@ func anima(dt: float) -> void:
 		suona("becca", 1.0)
 	else:
 		suona("ferma", 1.0)
+	_anim.advance(dt)
+	# accovacciata o a mezz'aria le zampe stanno col corpo
+	if zampette:
+		if _giu > 0.02 or _salto > 0.0:
+			zampette.andatura.pronta = false
+		else:
+			zampette.posa(dt, global_transform)
+	_occhiate(dt)
+
+
+## Mai statue: scatti di testa di lato, come fanno le galline; se la nonna è vicina la guardano
+func _occhiate(dt: float) -> void:
+	if fermo_per <= 0.0:
+		_guarda_t -= dt
+		if stato == &"dorme" or stato == &"becca" or calmo:
+			_gira_testa = Vector2.ZERO
+		elif _guarda_t <= 0.0:
+			_guarda_t = randf_range(0.5, 2.2)
+			var lei := dov_e_la_nonna()
+			if distanza_nonna() < 3.0 and randf() < 0.7:
+				_gira_testa = Vector2(angolo_verso(lei, 1.2), randf_range(-0.3, 0.3))
+			else:
+				_gira_testa = Vector2(randf_range(-0.9, 0.9), randf_range(-0.25, 0.25)) if randf() < 0.75 else Vector2.ZERO
+	_testa_ora = _testa_ora.lerp(_gira_testa, 1.0 - exp(-14.0 * dt))
+	if _testa_ora.length() < 0.01:
+		return
+	var padre := _sk.get_bone_global_pose(_sk.get_bone_parent(_testa)).basis.orthonormalized()
+	var testa := _sk.get_bone_global_pose(_testa).basis.orthonormalized()
+	testa = Basis(Vector3.UP, _testa_ora.x) * Basis(Vector3.BACK, _testa_ora.y) * testa
+	_sk.set_bone_pose_rotation(_testa, (padre.inverse() * testa).get_rotation_quaternion())
 
 
 ## Il pulcino sta al suo posto dietro la chioccia; corre se resta indietro, becca quando lei becca, sotto di lei di notte

@@ -67,6 +67,8 @@ const GESTO := {
 	&"cantina": [&"Cantina", [&"pour"]],
 	&"dispensa": [&"Dispensa", [&"touch", &"wait"]], &"uliveto": [&"Uliveto", [&"pick"]],
 }
+## il secondo lavoro di un luogo: [clip, atti]; i suoi dati (libera, testa, mira) hanno il nome della clip in coda
+const GESTO_ALTRO := {&"focolare": [&"Legna", [&"wood"]], &"orto": [&"Semina", [&"sow"]]}
 ## altrove, o per atti senza gesto proprio
 const CLIP_ATTO := {
 	&"wait": &"Idle", &"water": &"Versa", &"pick": &"Prendi", &"cut": &"Tocca", &"plate": &"Tocca", &"pour": &"Versa",

@@ -127,6 +127,28 @@ def maglie_nuove(p):
     legno = mat("ulivo_corteccia", (0.19, 0.155, 0.115)); verde = mat("ulivo_foglie", (0.14, 0.19, 0.09), 0.75, True)
     oliva = mat("oliva", (0.07, 0.085, 0.02), 0.35)
     out = {}
+    # la legna da ardere: rami corti di olivo, chiusi alle due teste (un materiale solo: una chiamata di disegno)
+    def ciocco(c, r, lungo, storto=0.0):
+        asse = [np.array((c[0] + storto * k, c[1], c[2] + lungo * (k - 0.5))) for k in (0.0, 0.5, 1.0)]
+        teste = []
+        for capo, verso in ((asse[0], -1.0), (asse[-1], 1.0)):
+            P = [capo] + [capo + np.array((np.cos(f), np.sin(f), 0.0)) * r for f in np.linspace(0, 2 * np.pi, 8)[:-1]]
+            I = [k for j in range(7) for k in ((0, 1 + j, 1 + (j + 1) % 7) if verso > 0 else (0, 1 + (j + 1) % 7, 1 + j))]
+            teste.append((np.array(P), np.tile((0.0, 0.0, verso), (8, 1)), np.array(I), np.array([(0.5 + 0.5 * p[0], 0.5 + 0.5 * p[1]) for p in P])))
+        return legno_uv(asse, [r, r * 0.96, r * 0.92], 7), unisci(*teste)
+    r, lungo = N.R_LEGNO, N.L_LEGNO
+    uno = ciocco((0.0, 0.0, 0.0), r, lungo)
+    out["legnetto"] = maglia("legnetto", [(unisci(*uno), legno)])
+    cima = float(N.IN_CIMA[1])                        # il ramo di sopra coincide con quello che lei prende
+    pila = [ciocco((0.0, cima, 0.0), r, lungo)]
+    piani = int(round((cima - r) / (r * 1.85)))
+    for piano in range(piani):
+        y = r + piano * (cima - r) / piani
+        quanti = 4 - (piano * 2) // piani
+        for k in range(quanti):
+            x = (k - (quanti - 1) / 2) * r * 2.15 + rng.uniform(-0.006, 0.006)
+            pila.append(ciocco((x, y, rng.uniform(-0.03, 0.03)), r * rng.uniform(0.9, 1.08), lungo * rng.uniform(0.86, 1.08), rng.uniform(-0.02, 0.02)))
+    out["catasta"] = maglia("catasta", [(unisci(*[x for c in pila for x in c]), legno)])
     # l'olivo dietro il ramo: piede largo con le radici, fusto avvitato, quattro branche, chioma a ciuffi
     T = N.NODO
     fusto = [(0.42, -0.04, 1.18), (0.40, 0.14, 1.17), (0.31, 0.40, 1.10), (0.40, 0.66, 1.05), (0.33, 0.90, 1.12), (0.26, 1.08, 1.11), tuple(T)]
