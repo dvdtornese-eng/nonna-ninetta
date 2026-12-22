@@ -425,6 +425,8 @@ func _voluta() -> Vector3:
 		return _in_casa(p, off)
 	var out := p + _girata(off, 1.0)
 	out.y = maxf(out.y, maxf(Quote.altezza(out.x, out.z) + 0.7, p.y + 0.4))
+	if nonna.in_cammino:
+		out = ostacoli.scansa_arco(p, nonna.testa(), out, _pos)
 	out = ostacoli.guarda_oltre(p, out)
 	out.y = maxf(out.y, Quote.altezza(out.x, out.z) + 0.5)
 	return ostacoli.scoperta(p, Gioco.nonna.testa(), out)

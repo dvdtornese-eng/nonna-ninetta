@@ -12,6 +12,7 @@ const VICINO := 1.2  ## m: più vicino di così alla nonna la camera non viene
 const ARIA := 0.14  ## m liberi intorno alla camera (il piano vicino è a 0,08)
 const GIRI_CHIOMA := [0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4]  ## rad provati se le foglie la coprono
 const CHIOMA_PIENA := 0.85  ## la scatola delle foglie ha gli angoli vuoti: l'ellissoide è un poco più stretto
+const ARCO_POZZO := AABB(Vector3(-0.65, 0.9, -0.25), Vector3(1.3, 1.95, 0.5))  ## il ferro, la corda e il secchio
 
 var _maglie: Array = []  ## [TriangleMesh, Transform3D, inversa]
 var _fatte := false
@@ -161,6 +162,24 @@ func scoperta(piedi: Vector3, testa: Vector3, voluta: Vector3) -> Vector3:
 		if guarda_oltre(piedi, q).is_equal_approx(q) and not in_chioma(q) and not chioma_in_mezzo(testa, q):
 			return q
 	return fuori_dalle_chiome(testa, voluta)
+
+
+## l'arco di ferro del pozzo le passerebbe davanti al viso o al busto
+func arco_in_mezzo(testa: Vector3, da: Vector3) -> bool:
+	return ARCO_POZZO.intersects_segment(testa, da) != null or ARCO_POZZO.intersects_segment(testa + Vector3.DOWN * 0.4, da) != null
+
+
+## mentre lei cammina dal pozzo la camera non va dall'altra parte del ferro, né ci passa per arrivarci girandole
+## intorno: si prende il posto pulito più vicino a quello voluto, se no si resta dov'è
+func scansa_arco(piedi: Vector3, testa: Vector3, voluta: Vector3, da: Vector3) -> Vector3:
+	var a := Vector2(da.x - piedi.x, da.z - piedi.z)
+	for giro: float in [0.0] + GIRI_CHIOMA:
+		var q := piedi + (voluta - piedi).rotated(Vector3.UP, giro)
+		var mezzo := a.angle_to(Vector2(q.x - piedi.x, q.z - piedi.z)) / 2.0
+		var via := piedi + Vector3(a.x, da.y - piedi.y, a.y).rotated(Vector3.UP, -mezzo)
+		if not arco_in_mezzo(testa, q) and not arco_in_mezzo(testa, via):
+			return q
+	return da
 
 
 ## l'asino e il cane sono alti: la camera passa loro accanto, non attraverso

@@ -496,3 +496,22 @@ func _rotella(dove: Vector2) -> void:
 	e.position = dove
 	e.global_position = dove
 	get_tree().root.push_input(e, true)
+
+
+## aprendo una ricetta al pozzo lei parte, e il ferro del pozzo non le passa sul viso (MAC-11)
+func test_partendo_dal_pozzo_l_arco_non_le_copre_il_viso() -> void:
+	get_tree().root.size = Vector2i(1440, 900)
+	libero = Rect2(0, 60, 860, 840)
+	camera.inquadra_libero(libero)
+	nonna.salta(&"pozzo", &"water")
+	camera.salta_dietro()
+	_avanti(1.0)
+	nonna.vai_a(&"tavola", &"knead")
+	var coperta := 0
+	for i in 3 * 30:
+		nonna.passo_mondo(DT)
+		camera.passo_camera(DT)
+		coperta += int(nonna.in_cammino and camera.ostacoli.arco_in_mezzo(nonna.testa(), camera.global_position))
+	get_tree().root.size = Vector2i(390, 844)
+	gut.p("    fotogrammi col ferro davanti: %d" % coperta)
+	assert_lt(coperta, 8, "al più un passaggio di un quarto di secondo")

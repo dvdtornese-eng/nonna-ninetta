@@ -8,10 +8,10 @@
 | `dito.gd` | un dito gira (scorre ancora dopo il distacco), due avvicinano (quello rimasto non gira), tocco e doppio tocco |
 | `primo_piano.gd` | toccando un animale: 5 s di tre quarti sul muso, lo segue, il dito gli gira intorno, tocco altrove = indietro |
 | `stanze.gd` | in casa: si cambia stanza solo per gli archi; camminando si sceglie da dove vederla |
-| `ostacoli.gd` | raggi contro muri, volte e muretti; chiome come ellissoidi; mobili come scatole |
+| `ostacoli.gd` | raggi contro muri, volte e muretti; chiome come ellissoidi; mobili come scatole; l'arco del pozzo mentre lei cammina |
 | `arrivo.gd` | discesa iniziale (lei non esce mai dall'inquadratura) e ripresa da ponente; dove la parte libera ha un lato sotto i 500 punti (telefono, iPad in piedi) si punta lei e si stringe |
 | `mani.gd` | inquadratura ravvicinata sulle mani (cucina); se di lei resterebbe in campo un pezzo senza testa, la toglie finché si cucina |
-| `veduta.gd` | la striscia del telefono (parte libera alta meno di 500 punti): quanti metri ci devono stare, testa al 45% per il fumetto sopra, camere diverse al pozzo (conca) e alla dispensa |
+| `veduta.gd` | la striscia del telefono (parte libera alta meno di 500 punti): quanti metri ci devono stare, testa al 45% per il fumetto sopra, camere diverse al pozzo (conca) e alla dispensa. La colonna dell'iPad in piedi: si allarga finché ci stanno 1,5 m in larghezza. `POSTO`: al focolare la camera è qui (lo stipite copriva la pentola) |
 
 Il fumetto (`ui/fumetto.gd`): sulla scena bassa sta in forma compatta (freccia di fianco al testo, pagina in cima), scansa
 il «?» di lato invece di scendere su di lei, e col primo piano su un animale si nasconde (il discorso va avanti).
