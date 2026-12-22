@@ -21,11 +21,21 @@ Per chi aggiunge file: metterli nella propria cartella; se `pubblica.sh` dice «
 (`await Pacchi.apri(&"casa")` poi `load()`), non con `preload` o da una scena. Gli script con `class_name` stanno in `base`,
 quindi non possono fare `preload` di risorse di altri pacchi. Le voci sciolte vanno in `godot/voci/` (.mp3, .ogg, .wav).
 
-## Qualità leggera: immagini a metà misura
+## Immagini
 
-`pacchi.cfg`: `@mezza fuori vita casa` toglie il primo livello di mipmap (`strumenti/mezza-misura.mjs`: `.ctex` e `.ktx2` ETC1S, lato da 256 px,
-senza ricomprimere) e mette l'originale nel pacco piena e la copia ridotta in quello leggera, con lo stesso percorso `res://`. La nonna e gli
-impostori (`@intera`) restano interi. Sul telefono 390×844 le foto a confronto non si distinguono; immagini in memoria da 72 a 43 MB.
+Le `.webp` di `modelli/tex` si importano come «Basis Universal» (`compress/mode=4`, `uastc_level=1`, `rdo_quality_loss=2`): restano compresse
+nella scheda video (BPTC, ASTC o ETC2 secondo il dispositivo). Un'immagine nuova in `modelli/tex` nasce «lossy»: va cambiato il suo `.import`.
+`strumenti/memoria.gd` (passo `{"memoria":30}`) dice che cosa è in scena, quanto pesa e chi lo usa; `strumenti/rami.gd` (`{"rami":true}`)
+divide chiamate di disegno e triangoli per ramo della scena.
+
+Qualità leggera: `pacchi.cfg`, `@mezza fuori vita casa` toglie il primo livello di mipmap (`strumenti/mezza-misura.mjs`: `.ctex` PNG/WebP e Basis,
+`.ktx2`, lato da 256 px, senza ricomprimere). La nonna e gli impostori (`@intera`) restano interi.
+
+## Qualità automatica (`nucleo/qualita_auto.gd`)
+
+Nel browser misura i fotogrammi veri (mediana su 4 s, due finestre lente di fila sotto 26 al secondo) e scende di un gradino: scala del solo 3D
+0,85, poi 0,70, poi ombre piccole e secche, poi senza ombre. Non risale mai. Dopo 60 s senza tocchi: 30 fotogrammi al secondo. A scheda nascosta
+il browser non disegna. `?auto=0` la spegne (lo fa `prova-web.mjs`), `--auto=1` la accende nelle prove native. Prove: `test_qualita_auto`.
 
 ## Ripresa
 
@@ -60,6 +70,8 @@ macchina carica): 7,2 s prima, 2,2 s dopo. Su un telefono vero è molto meno, ma
 
 - Telefono vero (iOS Safari e Android): tastiera, tacca, memoria, tempi. Su iOS un campo può non aprire la tastiera
   perché Godot gli dà il fuoco fuori dal gesto del dito: se succede serve un campo HTML sopra il LineEdit.
+- Motore ridotto: `gh workflow run godot-motore.yml --ref main`; il modello resta nella cache (scade dopo 7 giorni senza pubblicazioni, e si torna
+  da soli a quello ufficiale). Per tornare indietro: `gh cache delete godot-motore-4.8-<impronta>` e si rilancia `pubblica.yml`.
 - `godot-motore.yml` non è mai stato lanciato: la compilazione ridotta e il suo peso non sono provati. Controllato in locale solo che YAML,
   opzioni scons, moduli, classi del profilo e versione di Emscripten (6.0.12) coincidano coi sorgenti di Godot 4.8.
 - WebKit non è installato: la prova `--webkit` non è mai girata.

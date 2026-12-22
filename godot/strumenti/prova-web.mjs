@@ -4,7 +4,7 @@
    (prove/regista.gd, ?prova=1) e raccoglie foto, tempi, byte scaricati, memoria ed errori in console.
 
    Uso: node strumenti/prova-web.mjs [--dir esporta] [--foto CARTELLA] [--vista telefono|computer|tutte] [--passi file.json]
-                                     [--breve] [--tastiera] [--qualita piena|leggera] [--densita 2] [--webkit] [--guasti]
+                                     [--breve] [--tastiera] [--qualita piena|leggera] [--densita 2] [--auto 1] [--webkit] [--guasti]
    Dietro il cancello vero: --url https://…/apps/nonna-ninetta/godot/ --utente NOME (la password da NINETTA_PASSWORD)
    Link pubblico: --url http://…/p/<token>/godot/ (senza accesso; si controlla che il gioco legga soltanto)
    Playwright: quello installato, o PLAYWRIGHT=/cartella/di/node_modules/playwright. */
@@ -142,6 +142,8 @@ async function prova(browser, nome, indirizzo) {
   const u = new URL(indirizzo);
   u.searchParams.set('prova', '1');
   u.searchParams.set('qualita', arg('qualita') || qualita);
+  // la qualità automatica qui scenderebbe (nessuna scheda grafica) e le foto non si potrebbero confrontare: --auto 1 per provarla
+  u.searchParams.set('auto', arg('auto', '0'));
   t0 = Date.now();
   await pagina.goto(u.href);
 

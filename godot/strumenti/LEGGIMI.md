@@ -9,3 +9,4 @@
   `mezza-misura.mjs`, `impacchetta.gd`, `pesi.mjs`.
 - `shader.gd` — lo usa `controlla.sh`: disegna ogni shader e materiale una volta (serve `xvfb-run`).
 - `prova-web.mjs` — la prova nel browser. `ci-godot.sh` — Godot e modelli per GitHub Actions. `profilo-motore.mjs` — motore ridotto.
+- `memoria.gd`, `rami.gd` — passi del regista: immagini in memoria video; chiamate e triangoli per ramo (lento).
