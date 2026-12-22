@@ -225,6 +225,8 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 	http.download_file = destinazione
 	http.use_threads = false
 	http.accept_gzip = false
+	# senza thread ne legge un pezzo per fotogramma: con i 64 kB di partenza un pacco da 10 MB vorrebbe 160 fotogrammi
+	http.download_chunk_size = 2 * 1024 * 1024
 	add_child(http)
 	var riuscito := false
 	var tentativo := 0

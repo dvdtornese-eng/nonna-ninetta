@@ -50,7 +50,8 @@ console.log(`== ${BROWSER} ${argomenti.join(' ')} ${browser.version()}, qualità
 await pagina.goto(`http://127.0.0.1:${server.address().port}${BASE}?qualita=${QUALITA}`);
 const conto = () => pagina.evaluate(() => {
   const s = window.spia, giusto = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v)]));
-  const g = document.createElement('canvas').getContext('webgl2'), i = g?.getExtension('WEBGL_debug_renderer_info');
+  // uno solo per tutta la prova: con 16 aperti Chrome chiude il più vecchio, cioè quello del gioco
+  const g = window.spiaGrafica ||= document.createElement('canvas').getContext('webgl2'), i = g?.getExtension('WEBGL_debug_renderer_info');
   return {attesa: document.getElementById('attesa')?.innerText.split('\n').filter(Boolean)[1] || '', avviso: document.getElementById('guasto')?.hidden === false ? document.getElementById('guasto-titolo').textContent : '',
     programmi: s.programmi, shader: s.shader, kB: Math.round(s.testo / 1024), ms: giusto(s.ms), volte: s.volte, piuLungo: Math.round(s.piuLungo), fotogrammi: s.fotogrammi, scheda: g ? g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER) : 'niente WebGL2'};
 });
