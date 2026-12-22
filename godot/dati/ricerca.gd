@@ -1,0 +1,120 @@
+class_name Ricerca
+extends RefCounted
+## Ricerca e filtri del ricettario: senza accenti, per nome, dialetto, descrizione e ingredienti (come gioco.js).
+
+const FILTRI := ["q", "categoria", "classificazione", "stagione", "festivita", "tempo", "difficolta"]
+const ACCENTI := {"à": "a", "á": "a", "â": "a", "ä": "a", "è": "e", "é": "e", "ê": "e", "ë": "e",
+	"ì": "i", "í": "i", "î": "i", "ï": "i", "ò": "o", "ó": "o", "ô": "o", "ö": "o",
+	"ù": "u", "ú": "u", "û": "u", "ü": "u", "ç": "c", "ñ": "n"}
+const SEPARATORI := [" ", "\t", "\n", ",", ".", ";", ":", "!", "?", "'", "’", "(", ")", "«", "»", "\"", "/", "-"]
+
+
+static func filtri_vuoti() -> Dictionary:
+	var f := {}
+	for k: String in FILTRI:
+		f[k] = ""
+	return f
+
+
+## Minuscolo e senza accenti: «Cèci» e «ceci» per chi cerca sono la stessa cosa
+static func piano(testo: String) -> String:
+	var s := testo.to_lower()
+	for k: String in ACCENTI:
+		if s.contains(k):
+			s = s.replace(k, ACCENTI[k])
+	return s
+
+
+## Le parole di una frase, già senza accenti
+static func parole(testo: String) -> PackedStringArray:
+	var s := piano(testo)
+	for c: String in SEPARATORI:
+		s = s.replace(c, " ")
+	return s.split(" ", false)
+
+
+## Il testo in cui si cerca, calcolato una volta per ricetta e tenuto dentro la scheda
+static func paglia(r: Dictionary) -> String:
+	if not r.has("_paglia"):
+		var pezzi: Array[String] = []
+		for k: String in ["titolo", "titolo_dialetto", "descrizione"]:
+			if r.get(k) != null:
+				pezzi.append(str(r.get(k, "")))
+		for i: Dictionary in r.get("ingredienti", []):
+			pezzi.append(str(i.get("nome", "")))
+		r["_paglia"] = piano(" ".join(pezzi))
+	return r["_paglia"]
+
+
+static func filtra(ricette: Array, f: Dictionary) -> Array:
+	var cercate := parole(str(f.get("q", "")))
+	return ricette.filter(func(r: Dictionary) -> bool: return _passa(r, f, cercate))
+
+
+## Quanti filtri (oltre a ricerca e categoria) sono accesi: si scrive sul tasto «Filtri · 2»
+static func quanti_altri(f: Dictionary) -> int:
+	var n := 0
+	for k: String in ["classificazione", "stagione", "festivita", "tempo", "difficolta"]:
+		if str(f.get(k, "")) != "":
+			n += 1
+	return n
+
+
+static func _passa(r: Dictionary, f: Dictionary, cercate: PackedStringArray) -> bool:
+	if not cercate.is_empty():
+		var h := paglia(r)
+		for p in cercate:
+			if not h.contains(p):
+				return false
+	if f.get("categoria", "") != "" and r.get("categoria") != f.categoria:
+		return false
+	if f.get("classificazione", "") != "" and r.get("classificazione") != f.classificazione:
+		return false
+	if f.get("stagione", "") != "" and not (r.get("stagioni", []) as Array).has(f.stagione):
+		return false
+	if f.get("festivita", "") != "" and not (r.get("festivita", []) as Array).any(func(x: Dictionary) -> bool: return x.chiave == f.festivita):
+		return false
+	if f.get("difficolta", "") != "" and str(int(float(r.get("difficolta", 0)))) != str(f.difficolta):
+		return false
+	var t := str(f.get("tempo", ""))
+	if t != "":
+		var m := Formati.minuti(r) + Formati.attesa(r)
+		if (t == "30" and m > 30) or (t == "60" and m > 60) or (t == "lungo" and m <= 60):
+			return false
+	return true
+
+
+## Gli ingredienti nominati in un passo (solo quelli che la scheda elenca): il passo non li dichiara, si riconoscono
+## dal nome. Si confronta la radice della prima parola utile («ceci» vale «cece») per non confondere «olio» e «olive».
+static func ingredienti_del_passo(r: Dictionary, testo: String) -> Array:
+	var dette := parole(testo)
+	var trovati: Array = []
+	var ingredienti: Array = r.get("ingredienti", [])
+	for k in ingredienti.size():
+		var nome := parole(str(ingredienti[k].get("nome", "")))
+		if nome.is_empty():
+			continue
+		var prima := nome[0]
+		var radice := prima.left(prima.length() - 1) if prima.length() > 3 else prima
+		for p in dette:
+			if p == prima or (p.begins_with(radice) and p.length() == radice.length() + 1 and "aeiou".contains(p.right(1))):
+				trovati.append(k)
+				break
+	return trovati
+
+
+## «Nonna, cosa preparo?» senza rete: le tre ricette con più parole in comune, se no le prime tre
+static func proponi(ricette: Array, richiesta: String) -> Dictionary:
+	var cercate := parole(richiesta)
+	var punti: Array = []
+	for i in ricette.size():
+		var h := paglia(ricette[i])
+		var n := 0
+		for p in cercate:
+			if p.length() > 3 and h.contains(p.left(maxi(4, p.length() - 2))):
+				n += 1
+		punti.append([n, i])
+	punti.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] if a[0] != b[0] else a[1] < b[1])
+	var trovate := punti.filter(func(x: Array) -> bool: return x[0] > 0)
+	var scelte: Array = (trovate if not trovate.is_empty() else punti).slice(0, 3)
+	return {"trovate": not trovate.is_empty(), "ricette": scelte.map(func(x: Array) -> String: return str(ricette[x[1]].slug))}
