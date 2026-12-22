@@ -33,6 +33,12 @@ Dopo ogni riconversione della nonna si lancia `/home/claude/venv-bpy/v/bin/pytho
 lavora su una copia, il GLB del gioco three.js non cambia. In qualità piena le immagini vengono da `nonna-ninetta-hd` (2048).
 Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo ripercorre all'indietro (`gesti.gd`).
 
+## Camera e luoghi (terzo giro)
+- La testa ha un posto fisso nella parte libera (`TESTA_IN_FOGLIO`, `TESTA_IN_SCENA` in `camera.gd`); col foglio a metà il campo si allarga a 66°.
+- La vista di un luogo si cambia in `luoghi.gd` (`FUORI`, `CAMERA_GESTO`). Aprire una ricetta chiude la discesa iniziale.
+- `Gioco.nonna.nascondi_oggetti(si)` toglie o rimette gli `og_*` del luogo; `di(testo, {"ia": true})` segna la risposta (`risposta_ia`, `fumetto.segna_ia` se c'è).
+- L'olivo di `og_uliveto` usa `materiali/nonna-ninetta/ulivo_*.tres` (atlante e corteccia di `materiali/vegetazione/`).
+
 ## Da sapere
 - Dopo `strumenti/converti.mjs` va rilanciato `python3 nonna/sana_modello.py` (scale a zero che rompono l'importazione).
 - Il modello non ha forme del viso né ossa per le stoffe: niente occhi/bocca (annuisce) e niente SpringBone.
