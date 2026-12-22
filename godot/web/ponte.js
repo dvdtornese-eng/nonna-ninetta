@@ -62,6 +62,18 @@
     campo.click();
   }
 
+  /* Il link pubblico si apre spesso da un messaggio: un tocco porta a schermo intero (dove il browser lo permette) */
+  function veloIntero() {
+    const v = $("velo-intero"), r = document.documentElement;
+    const chiedi = r.requestFullscreen || r.webkitRequestFullscreen;
+    if (!v || !chiedi || location.pathname.indexOf("/p/") !== 0) return;
+    v.hidden = false;
+    v.focus();
+    const via = () => { v.remove(); $("canvas").focus(); };
+    v.addEventListener("click", () => { Promise.resolve(chiedi.call(r)).catch(() => {}); via(); });
+    v.addEventListener("keydown", e => { if (e.key === "Escape") via(); });
+  }
+
   window.NinettaPonte = {
     scegliCanzone,
     sveglia(ms, testo) { this.togliSveglia(); sveglino = setTimeout(() => suonaSveglia(testo), Math.max(0, ms)); },
@@ -161,7 +173,7 @@
     },
     attesa(quota, testo) {
       const a = $("attesa"); if (!a) return;
-      if (quota >= 1) { a.classList.add("via"); setTimeout(() => a.remove(), 700); return; }
+      if (quota >= 1) { a.classList.add("via"); setTimeout(() => a.remove(), 700); veloIntero(); return; }
       const b = $("attesa-barra"); if (b) b.style.transform = "scaleX(" + Math.max(0, Math.min(1, quota)) + ")";
       const t = $("attesa-testo"); if (t && testo) t.textContent = testo;
     }
