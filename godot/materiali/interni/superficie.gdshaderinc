@@ -27,6 +27,8 @@ uniform vec3 fuoco_pos = vec3(0.0, -199.5, -2.25);  // cima della brace, nel mon
 uniform float fuoco_k = 1.0;
 uniform vec3 aria_col : source_color = vec3(0.5, 0.4, 0.3);   // la luce diffusa della stanza
 uniform float taglio_k = 0.0;
+uniform vec4 pareti_k = vec4(0.0);     // muri aperti: est, ovest, sud, nord (la casa li muove in 0,2 s)
+uniform float volte_k = 0.0;
 uniform vec3 taglio_punto = vec3(0.0, -199.0, 0.0);
 uniform vec3 stanza_min = vec3(-100.0);
 uniform vec3 stanza_max = vec3(100.0);
@@ -52,34 +54,31 @@ float rumore3(vec3 x) {
 		mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
-// quanto aprire un muro: `fuori` = di quanto la camera è oltre il suo filo, `dentro_muro` = dove sta il punto rispetto al filo
-float parete(float fuori, float dentro_muro) {
-	return (dentro_muro > -0.03 && dentro_muro < 0.6) ? smoothstep(-0.05, 0.3, fuori) : 0.0;
+// il punto appartiene al muro di quel lato? (`d` = dove sta rispetto al filo del muro)
+float muro(float d) {
+	return (d > -0.03 && d < 0.6) ? 1.0 : 0.0;
 }
 
 void fragment() {
-	// --- il taglio: ciò che sta fra la camera e la nonna si apre con un retino fermo (niente sfarfallii)
+	// --- il taglio: ciò che sta fra la camera e la nonna sparisce del tutto, a bordo netto;
+	// il retino si vede solo mentre un muro si apre o si chiude (taglio_k, pareti_k, volte_k fra 0 e 1)
 	float alto = mondo.y - pavimento_y;
 	if (taglio_k > 0.001 && alto > 0.06) {
 		vec3 t = (VIEW_MATRIX * vec4(taglio_punto, 1.0)).xyz;
 		float dt = max(-t.z, 0.1);
 		float df = max(-VERTEX.z, 0.02);
 		float a = 0.0;
-		if (df < dt - 0.55) {
+		if (df < dt - 0.6) {
 			vec2 p = VERTEX.xy * (dt / df) - t.xy;   // sul piano della nonna
 			// verso il basso l'apertura è più corta: tavoli e ripiani bassi non si bucano
-			float e = length(p / vec2(0.52, p.y > 0.0 ? 0.62 : 0.38));
-			a = (1.0 - smoothstep(0.88, 1.12, e)) * smoothstep(0.0, 0.25, dt - 0.55 - df);
+			a = step(length(p / vec2(0.52, p.y > 0.0 ? 0.62 : 0.38)), 1.0);
 		}
-		vec3 cam = INV_VIEW_MATRIX[3].xyz;
-		// camera fuori dalla stanza della nonna: il muro dalla sua parte (e solo il suo spessore) si apre,
-		// sfumando man mano che la camera lo attraversa; da sopra si tolgono le volte
-		a = max(a, parete(cam.x - stanza_max.x, mondo.x - stanza_max.x));
-		a = max(a, parete(stanza_min.x - cam.x, stanza_min.x - mondo.x));
-		a = max(a, parete(cam.z - stanza_max.z, mondo.z - stanza_max.z));
-		a = max(a, parete(stanza_min.z - cam.z, stanza_min.z - mondo.z));
-		if (mondo.y - pavimento_y > 2.5) a = max(a, smoothstep(-0.05, 0.3, cam.y - stanza_max.y));
-		a = max(a, 1.0 - smoothstep(0.12, 0.35, df));
+		a = max(a, pareti_k.x * muro(mondo.x - stanza_max.x));
+		a = max(a, pareti_k.y * muro(stanza_min.x - mondo.x));
+		a = max(a, pareti_k.z * muro(mondo.z - stanza_max.z));
+		a = max(a, pareti_k.w * muro(stanza_min.z - mondo.z));
+		if (alto > 2.5) a = max(a, volte_k);
+		a = max(a, step(df, 0.22));
 		if (a * taglio_k > bayer4(FRAGCOORD.xy) + 0.001) discard;
 	}
 

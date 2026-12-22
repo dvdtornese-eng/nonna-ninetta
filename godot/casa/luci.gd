@@ -9,6 +9,7 @@ var porta: OmniLight3D
 var lampade: Dictionary = {}  ## stanza -> OmniLight3D
 var finestre: Dictionary = {}  ## stanza -> OmniLight3D
 var ambiente: Environment
+var viso: OmniLight3D  ## un chiarore davanti al volto della nonna, la sera
 var aria := Color(0.4, 0.3, 0.22)  ## la luce diffusa, per gli shader
 var giorno_col := Color.WHITE  ## la luce che entra da porta e finestre
 var giorno_forza := 1.0
@@ -26,6 +27,9 @@ func _init(env: Environment) -> void:
 	lampade[StanzeCasa.CANTINA] = _luce(Vector3(-6.3, 2.3, 0.0), Color(1.0, 0.62, 0.3), 5.5, 1.1)
 	finestre[StanzeCasa.SALA] = _luce(Vector3(6.7, 1.8, 2.1), Color.WHITE, 5.5, 1.2)
 	finestre[StanzeCasa.CANTINA] = _luce(Vector3(-6.3, 1.9, 2.1), Color.WHITE, 4.5, 1.2)
+	viso = _luce(Vector3.ZERO, Color(1.0, 0.82, 0.62), 1.7, 1.0)
+	viso.light_specular = 0.1
+	viso.visible = false
 
 
 func _luce(dove: Vector3, colore: Color, raggio: float, calo: float) -> OmniLight3D:
@@ -37,6 +41,15 @@ func _luce(dove: Vector3, colore: Color, raggio: float, calo: float) -> OmniLigh
 	l.light_specular = 0.35
 	add_child(l)
 	return l
+
+
+## Il chiarore segue la nonna: poco davanti e sopra il viso, forte solo quando le lampade sono accese
+func viso_su(nonna: Node3D) -> void:
+	viso.visible = nonna != null
+	if nonna == null:
+		return
+	viso.global_position = nonna.global_position + nonna.global_basis.z.normalized() * 0.7 + Vector3(0.0, 1.75, 0.0)
+	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.55
 
 
 ## `tremolio` è la fiamma (circa 0,8…1,15), `intensita` quanto è acceso il focolare (0…1)
