@@ -56,7 +56,7 @@ func _disegna() -> void:
 func _riga_ricerca() -> void:
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override(&"separation", 8)
-	_cerca = Pezzi.campo("Cerca per nome o ingrediente", Ricettario.filtri.q, func(t: String) -> void:
+	_cerca = Pezzi.campo("Nome o ingrediente", Ricettario.filtri.q, func(t: String) -> void:
 		Ricettario.filtri.q = t
 		_aggiorna())
 	_cerca.accessibility_name = "Cerca una ricetta per nome o per ingrediente"

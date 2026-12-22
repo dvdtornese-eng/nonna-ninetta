@@ -3,6 +3,7 @@ extends RefCounted
 ## I blocchi lunghi della scheda: ingredienti e passi, storia, fonti, immagini. Mostrano solo ciò che la scheda dice.
 
 const FOTO_PROPORZIONE := 0.66
+const FOTO_QUOTA_SCHERMO := 0.45  ## col telefono girato la foto non si mangia tutto il pannello
 
 
 static func foto_di(r: Dictionary) -> Dictionary:
@@ -41,7 +42,8 @@ static func _immagine(url: String, r: Dictionary, alt: String) -> FotoRete:
 	f.accessibility_name = alt
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.raggio_basso = 16.0
-	f.resized.connect(func() -> void: f.custom_minimum_size.y = floorf(f.size.x * FOTO_PROPORZIONE))
+	f.resized.connect(func() -> void:
+		f.custom_minimum_size.y = floorf(minf(f.size.x * FOTO_PROPORZIONE, f.get_viewport_rect().size.y * FOTO_QUOTA_SCHERMO)))
 	return f
 
 

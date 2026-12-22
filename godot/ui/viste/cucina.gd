@@ -3,6 +3,7 @@ extends Vista
 ## anche con le frecce e scorrendo col dito. Lo schermo resta acceso; il punto si ricorda (chiave nn-cucina-<slug>).
 
 const SCORRIMENTO_MINIMO := 60.0  ## punti di dito in orizzontale per cambiare passo
+const SCHERMO_BASSO := 500.0  ## sotto questa altezza Indietro e Avanti vanno in alto, sennò restano fuori vista
 
 var _slug := ""
 var _ricetta: Dictionary = {}
@@ -71,6 +72,9 @@ func _disegna() -> void:
 	Ricettario.passo_corrente = _passo
 	Gioco.in_cucina = true
 	_testa(p, passi.size())
+	var basso := get_viewport_rect().size.y < SCHERMO_BASSO
+	if basso:
+		_naviga(ultimo)
 	add_child(Pezzi.testo(str(p.testo), &"Sottotitolo"))
 	if str(p.get("nota", "")) != "":
 		add_child(Pezzi.testo(str(p.nota), &"Mano"))
@@ -78,11 +82,12 @@ func _disegna() -> void:
 	_timer = null
 	if p.get("timer") != null and int(p.timer) > 0:
 		_riquadro_timer(int(p.timer))
-	var aria := Control.new()
-	aria.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	aria.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(aria)
-	_naviga(ultimo)
+	if not basso:
+		var aria := Control.new()
+		aria.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		aria.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(aria)
+		_naviga(ultimo)
 	var dato := p.duplicate()
 	dato["stazione"] = str(p.get("luogo", ""))
 	Eventi.passo_ricetta.emit(_slug, _passo, dato)
@@ -160,7 +165,7 @@ func _riquadro_timer(secondi: int) -> void:
 
 
 func _mostra_timer() -> void:
-	_tempo.text = Formati.orologio(_timer.resta())
+	_tempo.text = "Tempo!" if _timer.stato == &"finito" else Formati.orologio(_timer.resta())
 	_tasto_timer.text = _timer.etichetta()
 	_tasto_timer.accessibility_name = "%s. %s" % [_timer.etichetta(), _timer.descrizione()]
 	_azzera.visible = _timer.stato != &"ferma"
@@ -173,11 +178,12 @@ func _process(_delta: float) -> void:
 		return
 	if _timer.scaduto():
 		_suona()
+	if _timer.stato == &"finito":
+		_mostra_timer()
+		return
 	var testo := Formati.orologio(_timer.resta())
 	if testo != _tempo.text:
 		_tempo.text = testo
-	if _timer.stato == &"finito":
-		_mostra_timer()
 
 
 func _suona() -> void:

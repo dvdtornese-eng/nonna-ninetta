@@ -39,10 +39,15 @@ func _ready() -> void:
 	_corpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for lato: String in ["left", "right", "top", "bottom"]:
 		_corpo.add_theme_constant_override("margin_" + lato, 14)
+	_corpo.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scorre.add_child(_corpo)
 	if ResourceLoader.exists("res://ui/chat/chat.tscn") and Avvio.parametro("chat", "1") == "1":
 		_chat = (load("res://ui/chat/chat.tscn") as PackedScene).instantiate()
-		colonna.add_child(_chat)
+		var bordo := MarginContainer.new()
+		for lato: String in ["left", "right", "bottom"]:
+			bordo.add_theme_constant_override("margin_" + lato, 14)
+		bordo.add_child(_chat)
+		colonna.add_child(bordo)
 	resized.connect(_disponi)
 	_disponi()
 	_metti_foto()
@@ -89,6 +94,13 @@ func libero() -> Rect2:
 ## Scorre il pannello (nelle prove: {"chiama":["Gioco.interfaccia","scorri",[600]]})
 func scorri(y: int) -> void:
 	_scorre.scroll_vertical = y
+
+
+## Fa finire subito il timer del passo (per fotografare «Tempo!»)
+func finisci_timer() -> void:
+	var v := _corpo.get_child(0)
+	var t: TimerCucina = v.get("_timer")
+	t.orologio = func() -> float: return Time.get_unix_time_from_system() + 1.0e6
 
 
 func stato() -> String:

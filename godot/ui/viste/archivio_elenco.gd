@@ -4,7 +4,7 @@ extends Control
 ## sotto), si creano scorrendo e le lontane si buttano; la foto la chiede la carta quando compare.
 
 const SPAZIO := 10.0
-const LARGHEZZA_MINIMA := 140.0  ## sotto questa misura si passa a una colonna in meno
+const LARGHEZZA_MINIMA := 130.0  ## sotto questa misura si passa a una colonna in meno
 const COLONNE_MASSIME := 4
 const RIGHE_DI_SCORTA := 1
 const ALTEZZA_PRIMA := 190.0  ## stima finché non si è misurata una carta
