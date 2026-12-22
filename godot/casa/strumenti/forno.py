@@ -356,7 +356,8 @@ tubo("forno_ferro", [a + (b - a) * 0.02, a + (b - a) * 0.075], 0.025, FERRO, 9)
 for nome, (v, f, c) in pezzi.items():
     me = bpy.data.meshes.new(nome)
     me.from_pydata(v, [], f)
-    me.materials.append(materiali[nome])
+    # pietra, calce, legno e ferro hanno la stessa resa: un materiale solo, un disegno solo
+    me.materials.append(materiali[nome if nome in ("forno_camera", "forno_brace") else "forno_pietra"])
     col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
     for i, x in enumerate(c):
         col.data[i].color = (x[0], x[1], x[2], 1.0)

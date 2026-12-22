@@ -62,7 +62,7 @@ pomodoro(C + Vector((0.0, 0.01, 0.116)), 0.045, (0.8, 0.04, 0.008))
 
 me = bpy.data.meshes.new("ciotola")
 me.from_pydata(verts, [], facce)
-for nome, ruvido in (("oggetti_smalto", 0.2), ("oggetti_frutta", 0.4)):
+for nome, ruvido in (("oggetti_smalto", 0.3),):
     mat = bpy.data.materials.new(nome)
     mat.use_nodes = True
     a = mat.node_tree.nodes.new("ShaderNodeVertexColor")
@@ -75,7 +75,7 @@ col = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
 for i, c in enumerate(colori):
     col.data[i].color = (*c, 1.0)
 for p, m in zip(me.polygons, quale):
-    p.material_index = m
+    p.material_index = 0
     p.use_smooth = True
 o = bpy.data.objects.new("ciotola", me)
 bpy.context.collection.objects.link(o)

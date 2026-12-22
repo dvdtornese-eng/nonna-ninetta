@@ -8,12 +8,14 @@ const VISTA := preload("res://materiali/interni/vista.gdshader")
 const DETTAGLIO := preload("res://materiali/interni/dettaglio.webp")
 ## il forno vecchio nel guscio (mattoni piatti): questi triangoli non si tengono, al loro posto c'è interni-forno.glb
 const VECCHIO_FORNO := AABB(Vector3(-3.575, 0.015, -2.77), Vector3(1.735, 1.71, 1.75))
+## ciò che in qualità leggera si disegna anche di una stanza vista solo da un arco (muri, botti, credenza)
+const GRANDI: Array[String] = ["interni_casa", "Baked.001", "wine_barrel_01", "vintage_wooden_drawer_01"]
 ## la grana vicina, per materiale: [canale R venature | B pietra, forza, metri di una ripetizione, farina]
 const GRANA := {"WoodenTable_01": [0, 0.3, 0.8, 0.25], "painted_wooden_table": [0, 0.25, 0.8, 0.0],
 	"carved_wooden_plate": [0, 0.55, 0.5, 0.35], "tagliere": [0, 0.6, 0.45, 0.4], "interni_casa": [1, 0.28, 1.1, 0.0]}
 
 ## quanto riflette ogni materiale (gli altri: 0)
-const LUCIDI := {"oggetti_smalto": 0.55, "oggetti_frutta": 0.25, "rame": 0.85, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass_pot_01": 0.75, "jug_01": 0.3,
+const LUCIDI := {"oggetti_smalto": 0.35, "rame": 0.85, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass_pot_01": 0.75, "jug_01": 0.3,
 	"antique_ceramic_vase_01": 0.35, "ceramic_pot": 0.22, "pot_enamel_01": 0.45, "Lantern_01_glass": 0.8, "interni_cotto": 0.1}
 
 var radice: Node3D
@@ -123,10 +125,6 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 				p["bagliore"] = 2.4
 			"forno_brace":
 				p["brace"] = true
-			"forno_ferro":
-				p["riflesso"] = 0.45
-				p["ruvido"] = 0.45
-				p["metallo"] = 0.15
 	if GRANA.has(nome):
 		_grana(p, GRANA[nome])
 	for k: String in p:
@@ -257,7 +255,7 @@ func unisci_arredi() -> void:
 		pezzo.mesh = (gruppi[k] as SurfaceTool).commit()
 		pezzo.set_surface_override_material(0, k[1])
 		radice.add_child(pezzo)
-		arredi.append({"nodo": pezzo, "stanza": k[0], "gruppo": k[2]})
+		arredi.append({"nodo": pezzo, "stanza": k[0], "gruppo": k[2], "grande": (k[1] as ShaderMaterial).resource_name in GRANDI})
 
 
 func _verso_radice(n: Node3D) -> Transform3D:

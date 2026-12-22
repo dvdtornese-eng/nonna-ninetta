@@ -35,6 +35,7 @@ var _taglio_k := 0.0
 var _pareti := Vector4.ZERO  ## quanto è aperto ogni muro (est, ovest, sud, nord)
 var _volte := 0.0
 var _dentro := false
+var _leggera := false
 var _tolti: Dictionary = {}  ## gruppo di oggetti -> true quando è tolto
 
 
@@ -50,6 +51,7 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	var leggera := Preferenze.leggera()
+	_leggera = leggera
 	ambiente = AMBIENTE.duplicate()
 	ambiente.glow_enabled = not leggera
 	_modello = ModelloCasa.new(leggera)
@@ -112,11 +114,11 @@ func scalda() -> void:
 ## Ombre di contatto sotto la nonna e sotto il gatto del focolare
 func _ombre() -> void:
 	if Gioco.nonna != null:
-		add_child(OmbraContatto.new(Gioco.nonna, 0.42, global_position.y))
+		add_child(OmbraContatto.new(Gioco.nonna, 0.48, global_position.y))
 	if Gioco.dentro != null:
 		for n in Gioco.dentro.find_children("*", "Node3D", true, false):
 			if n is Gatto:
-				add_child(OmbraContatto.new(n as Node3D, 0.3, global_position.y))
+				add_child(OmbraContatto.new(n as Node3D, 0.34, global_position.y))
 
 
 ## Quali muri devono aprirsi: quelli oltre i quali si trova la camera (coordinate globali)
@@ -300,7 +302,8 @@ func _bersaglio(cam: Camera3D) -> Vector3:
 
 
 func _aggiorna_stanze(cam: Camera3D, bersaglio: Vector3) -> void:
-	var viste: Array[StringName] = [stanza_di(cam.global_position)]
+	var qui := stanza_di(cam.global_position)
+	var viste: Array[StringName] = [qui]
 	var sua := stanza_di(bersaglio)
 	if not viste.has(sua):
 		viste.append(sua)
@@ -312,29 +315,29 @@ func _aggiorna_stanze(cam: Camera3D, bersaglio: Vector3) -> void:
 					viste.append(coppia[1])
 	_visibili = viste
 	for d in _modello.arredi:
-		(d.nodo as Node3D).visible = viste.has(d.stanza) and not _tolti.get(d.gruppo, false)
+		(d.nodo as Node3D).visible = viste.has(d.stanza) and not _tolti.get(d.gruppo, false) 			and (not _leggera or d.grande or d.stanza == qui or d.stanza == sua)
 	for stanza: StringName in _lampade.per_stanza:
 		(_lampade.per_stanza[stanza] as Node3D).visible = viste.has(stanza)
 	_fuoco.visible = viste.has(StanzeCasa.CUCINA)
 
 
+## L'arco è (anche in parte) dentro ciò che la camera inquadra: se no la stanza di là non si disegna
 func _arco_in_vista(cam: Camera3D, v: Dictionary) -> bool:
-	var schermo := cam.get_viewport().get_visible_rect()
-	var r := Rect2()
-	var quanti := 0
-	var dietro := 0
-	for z: float in [-v.mezzo, 0.0, v.mezzo]:
-		for y: float in [0.0, v.alto * 0.5, v.alto]:
-			var p: Vector3 = global_transform * Vector3(v.x, y, v.z + z)
-			if cam.is_position_behind(p):
-				dietro += 1
-				continue
-			var s := cam.unproject_position(p)
-			r = Rect2(s, Vector2.ZERO) if quanti == 0 else r.expand(s)
-			quanti += 1
-	if quanti == 0:
-		return false
-	return dietro > 0 or schermo.grow(40.0).intersects(r, true)
+	var vano := global_transform * AABB(Vector3(v.x - 0.2, 0.0, v.z - v.mezzo), Vector3(0.4, v.alto, v.mezzo * 2.0))
+	return scatola_in_vista(cam.get_frustum(), vano)
+
+
+## Vero se la scatola non sta tutta oltre uno dei piani (le normali dei piani guardano fuori)
+static func scatola_in_vista(piani: Array[Plane], scatola: AABB) -> bool:
+	for piano in piani:
+		var fuori := true
+		for i in 8:
+			if not piano.is_point_over(scatola.get_endpoint(i)):
+				fuori = false
+				break
+		if fuori:
+			return false
+	return true
 
 
 func _aggiorna_materiali(cam: Camera3D, bersaglio: Vector3, delta: float, k_fuoco: float) -> void:

@@ -46,3 +46,20 @@ func test_muri_aperti_solo_con_la_camera_oltre() -> void:
 	assert_eq(Casa.pareti_volute(Vector3(0, 1.6, 1.0), a, b), Vector4.ZERO, "dentro la stanza tutto chiuso")
 	assert_eq(Casa.pareti_volute(Vector3(0, 1.6, 3.5), a, b), Vector4(0, 0, 1, 0))
 	assert_eq(Casa.pareti_volute(Vector3(-5.0, 1.6, 0.0), a, b), Vector4(0, 1, 0, 0))
+
+
+func test_forno_nuovo_e_bocca_al_suo_posto() -> void:
+	var bocca := casa.to_local(casa.punto(&"TOCCO_forno_bocca"))
+	assert_almost_eq(bocca.distance_to(Vector3(-2.29, 0.95, -1.2)), 0.0, 0.05)
+	var nomi := casa._modello.materiali.map(func(m: ShaderMaterial) -> String: return m.resource_name)
+	for nome: String in ["forno_pietra", "forno_camera", "forno_brace", "oggetti_smalto"]:
+		assert_has(nomi, nome)
+	assert_gt(casa._modello.arredi.filter(func(d: Dictionary) -> bool: return d.gruppo == &"ciotola").size(), 0)
+
+
+func test_la_stanza_dietro_la_camera_non_si_disegna() -> void:
+	var cam := Camera3D.new()
+	add_child_autofree(cam)
+	cam.look_at_from_position(casa.global_position + Vector3(1.0, 1.6, 0.0), casa.global_position + Vector3(-3.0, 1.2, 0.0))
+	assert_true(casa._arco_in_vista(cam, StanzeCasa.VARCHI[0]), "l'arco della cantina è davanti")
+	assert_false(casa._arco_in_vista(cam, StanzeCasa.VARCHI[1]), "quello della sala è alle spalle")
