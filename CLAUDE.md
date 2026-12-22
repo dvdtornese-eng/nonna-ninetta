@@ -40,6 +40,8 @@ Il resto di questo file riguarda il gioco three.js.
 - Si riproduce il difetto sull'anteprima, si corregge la causa, si rilancia la prova che lo copre.
 - Quando cambia un file JS o CSS caricato da `index.html`, si alza il suo `?v=` in `index.html` (sennò i telefoni
   tengono la copia vecchia).
+- Se non si apre da chi gioca: le pagine annotano dove arrivano (`diario.js`, `diario.php`) e si legge con il flusso
+  «Leggi il diario» (`diario.yml`). Solo dati tecnici: il repository è pubblico e il registro pure.
 - I modelli si rifanno con gli script di `app-sorgenti/nonna-ninetta-3d/` (vedi il suo `LEGGIMI.md`), non a mano.
 
 ## Regole di verifica (VERIFY)

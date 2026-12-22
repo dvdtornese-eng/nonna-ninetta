@@ -1,0 +1,93 @@
+/* Il diario dell'apertura: la pagina annota sul sito dove è arrivata (diario.php), per capire perché il gioco non si
+   apre su un computer o un telefono che da qui non si vede. Solo dati tecnici: browser, scheda grafica, secondi, passo
+   e messaggi di errore. Niente nome, niente indirizzo IP, niente di ciò che si scrive nel gioco.
+   Vale per tutte e due le versioni (questa e godot/, dove pubblica.sh ne copia una). Non ferma mai niente: se non
+   riesce a scrivere, tace. */
+(function () {
+  "use strict";
+  const godot = location.pathname.indexOf("/godot/") >= 0;
+  const dove = new URL(godot ? "../diario.php" : "diario.php", location.href);
+  const giro = Math.random().toString(36).slice(2, 7); // per tenere insieme le righe della stessa apertura
+  const MASSIMO = 14;
+  let inviate = 0, aperto = false, bloccoMax = 0;
+
+  const pulito = t => String(t == null ? "" : t).replace(/\/p\/[^/\s]+/g, "/p/…").replace(/\?[^\s:)]*/g, "").replace(/\s+/g, " ").slice(0, 300);
+
+  function browser() {
+    const u = navigator.userAgent;
+    const n = /Edg(?:iOS|A)?\/(\d+)/.exec(u) || /OPR\/(\d+)/.exec(u) || /Firefox|FxiOS/.test(u) && /(?:Firefox|FxiOS)\/(\d+)/.exec(u) || /(?:Chrome|CriOS)\/(\d+)/.exec(u) || /Version\/(\d+)/.exec(u);
+    const nome = /Edg/.test(u) ? "Edge" : /OPR/.test(u) ? "Opera" : /Firefox|FxiOS/.test(u) ? "Firefox" : /Chrome|CriOS/.test(u) ? "Chrome" : /Safari/.test(u) ? "Safari" : "altro";
+    const sistema = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? "iPad" : /Android/.test(u) ? "Android" : /Mac OS X/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "altro";
+    return nome + " " + (n ? n[1] : "?") + " " + sistema + (window.top !== window ? " nel sito" : "");
+  }
+
+  function grafica() {
+    try {
+      const g = document.createElement("canvas").getContext("webgl2");
+      if (!g) return "senza WebGL2";
+      const i = g.getExtension("WEBGL_debug_renderer_info");
+      const nome = g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER);
+      const perso = g.getExtension("WEBGL_lose_context");
+      if (perso) perso.loseContext(); // non resta acceso un secondo disegno accanto a quello del gioco
+      return String(nome);
+    } catch (_) { return "?"; }
+  }
+
+  const chi = browser(), scheda = pulito(grafica());
+
+  function annota(evento, dettaglio) {
+    if (inviate >= MASSIMO) return;
+    inviate++;
+    try {
+      fetch(dove, {
+        method: "POST", credentials: "same-origin", keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ giro, pagina: godot ? "godot" : "prima", evento, secondi: Math.round(performance.now() / 100) / 10, dettaglio: pulito(dettaglio), browser: chi, grafica: scheda }),
+      }).catch(() => {});
+    } catch (_) { /* browser vecchio */ }
+  }
+
+  /* a che punto è la schermata d'attesa, nelle due versioni */
+  const velo = () => document.getElementById(godot ? "attesa" : "load");
+  const aperta = () => { const v = velo(); return !v || v.classList.contains(godot ? "via" : "gone"); };
+  const passo = () => { const v = velo(), t = godot ? document.getElementById("attesa-testo") : v; return t ? t.textContent : ""; };
+
+  annota("inizio", "");
+
+  let errori = 0;
+  const errore = testo => { if (errori++ < 4) annota("errore", testo); };
+  addEventListener("error", e => {
+    const t = e.target;
+    errore(t && t !== window ? "non caricato: " + (t.src || t.href || t.tagName) : e.message + " @ " + String(e.filename).split("/").pop() + ":" + e.lineno);
+  }, true);
+  addEventListener("unhandledrejection", e => errore("promessa: " + (e.reason && e.reason.message || e.reason)));
+  const scrivi = console.error.bind(console);
+  console.error = function (...x) { errore("console: " + x.map(y => y && y.message || y).join(" ")); scrivi(...x); };
+  document.addEventListener("webglcontextlost", () => annota("grafica persa", passo()), true);
+
+  /* il blocco più lungo: quanto la pagina è rimasta senza disegnare un fotogramma */
+  let prima = performance.now(), fotogrammi = 0;
+  (function conta() {
+    const ora = performance.now();
+    if (!document.hidden) bloccoMax = Math.max(bloccoMax, ora - prima);
+    prima = ora; fotogrammi++;
+    requestAnimationFrame(conta);
+  })();
+
+  let guasto = false;
+  const orologio = setInterval(() => {
+    const g = document.getElementById("guasto");
+    if (g && !g.hidden && !guasto) {
+      guasto = true;
+      annota("avviso", [document.getElementById("guasto-titolo"), document.getElementById("guasto-dettagli")].map(x => x ? x.textContent : "").join(" | "));
+    }
+    if (aperto || !aperta()) return;
+    aperto = true;
+    clearInterval(orologio);
+    annota("aperto", "blocco più lungo " + (bloccoMax / 1000).toFixed(1) + " s");
+    const f0 = fotogrammi;
+    setTimeout(() => annota("dopo 20 s", Math.round((fotogrammi - f0) / 20) + " fotogrammi al secondo, blocco più lungo " + (bloccoMax / 1000).toFixed(1) + " s"), 20000);
+  }, 500);
+  for (const s of [30, 90, 240]) setTimeout(() => { if (!aperto) annota("ancora in attesa", passo() + " · blocco più lungo " + (bloccoMax / 1000).toFixed(1) + " s"); }, s * 1000);
+  addEventListener("pagehide", () => { if (!aperto) annota("lasciato prima di aprirsi", passo()); });
+})();

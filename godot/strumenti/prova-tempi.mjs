@@ -17,17 +17,31 @@ const playwright = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'pla
 function spia() {
   const s = window.spia = {programmi: 0, shader: 0, testo: 0, ms: {}, volte: {}, piuLungo: 0, fotogrammi: 0};
   const P = WebGL2RenderingContext.prototype;
+  s.lente = [];
+  const testi = new WeakMap(), pezzi = new WeakMap();
+  const attacca = P.attachShader;
+  P.attachShader = function (p, sh) { pezzi.set(p, [...(pezzi.get(p) || []), sh]); return attacca.call(this, p, sh); };
+  // di uno shader di Godot si riconosce il tipo e le #define accese
+  const chiE = o => {
+    const sh = pezzi.get(o)?.[0] || o, t = testi.get(sh);
+    if (!t) return '';
+    const tipo = /SceneData|scene_data/.test(t) ? 'scena' : /sky_scene_data|AT_CUBEMAP_PASS|MODE_CUBEMAP/.test(t) ? 'cielo' : /canvas|MODE_COPY|USE_ATTRIBUTES/i.test(t) ? '2d' : 'altro';
+    const def = [...t.matchAll(/^#define ((?:MODE|USE|DISABLE|RENDER|ADDITIVE|BASE|SHADOW|LIGHT|APPLY)\w*)/gm)].map(m => m[1].replace('DISABLE_', '-')).join(' ');
+    return `${tipo} ${Math.round(t.length / 1024)}kB ${def.slice(0, 220)}`;
+  };
   const conta = (nome, gruppo) => {
     const vera = P[nome];
     P[nome] = function (...x) {
       const t = performance.now(), r = vera.apply(this, x), d = performance.now() - t;
       s.ms[gruppo] = (s.ms[gruppo] || 0) + d; s.volte[gruppo] = (s.volte[gruppo] || 0) + 1;
+      // le chiamate che da sole fermano la pagina: quale programma era
+      if (d > 250) s.lente.push(`${nome} ${Math.round(d)} ms ${chiE(x[0])}`);
       if (nome === 'linkProgram') s.programmi++;
       return r;
     };
   };
   const sorgente = P.shaderSource;
-  P.shaderSource = function (sh, t) { s.shader++; s.testo += t.length; return sorgente.call(this, sh, t); };
+  P.shaderSource = function (sh, t) { s.shader++; s.testo += t.length; testi.set(sh, t); return sorgente.call(this, sh, t); };
   for (const n of ['compileShader', 'linkProgram', 'getProgramParameter', 'getShaderParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getUniformLocation', 'getUniformBlockIndex', 'useProgram']) conta(n, 'shader');
   for (const n of ['texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'compressedTexImage2D', 'compressedTexSubImage2D', 'compressedTexSubImage3D', 'generateMipmap']) conta(n, 'immagini');
   for (const n of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) conta(n, 'disegno');
@@ -53,7 +67,7 @@ const conto = () => pagina.evaluate(() => {
   // uno solo per tutta la prova: con 16 aperti Chrome chiude il più vecchio, cioè quello del gioco
   const g = window.spiaGrafica ||= document.createElement('canvas').getContext('webgl2'), i = g?.getExtension('WEBGL_debug_renderer_info');
   return {attesa: document.getElementById('attesa')?.innerText.split('\n').filter(Boolean)[1] || '', avviso: document.getElementById('guasto')?.hidden === false ? document.getElementById('guasto-titolo').textContent : '',
-    programmi: s.programmi, shader: s.shader, kB: Math.round(s.testo / 1024), ms: giusto(s.ms), volte: s.volte, piuLungo: Math.round(s.piuLungo), fotogrammi: s.fotogrammi, scheda: g ? g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER) : 'niente WebGL2'};
+    programmi: s.programmi, shader: s.shader, kB: Math.round(s.testo / 1024), ms: giusto(s.ms), volte: s.volte, piuLungo: Math.round(s.piuLungo), fotogrammi: s.fotogrammi, lente: s.lente, scheda: g ? g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER) : 'niente WebGL2'};
 });
 let prima = '', ultimo = null, aperto = 0;
 while (Date.now() < t0 + ATTESA) {
@@ -67,7 +81,8 @@ while (Date.now() < t0 + ATTESA) {
   if (!ultimo.attesa && !aperto) aperto = Date.now();
   if (aperto && Date.now() > aperto + 25000) break; // il resto (casa, voci, animali) arriva a gioco aperto
 }
-console.log(`${secondi()}  in tutto ${JSON.stringify(ultimo)} · scaricati ${(servito.byte / 1048576).toFixed(1)} MB`);
+console.log(`${secondi()}  in tutto ${JSON.stringify({...ultimo, lente: undefined})} · scaricati ${(servito.byte / 1048576).toFixed(1)} MB`);
+for (const l of ultimo?.lente || []) console.log('  lenta: ' + l);
 if (arg('foto', '')) await pagina.screenshot({path: arg('foto'), timeout: 60000}).catch(e => console.log('  foto non riuscita: ' + e.message.split('\n')[0]));
 console.log(aperto ? `✓ si apre in ${((aperto - t0) / 1000).toFixed(1)} s` : '✗ non si apre');
 await browser.close();

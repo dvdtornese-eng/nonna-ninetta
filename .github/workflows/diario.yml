@@ -1,0 +1,23 @@
+# Stampa nel registro il diario dell'apertura del gioco (scritto da diario.php sul sito): righe di soli dati tecnici.
+# Si lancia a mano. Legge un solo file, non cambia niente sul server.
+name: Leggi il diario
+
+on:
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  diario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      FTP_SERVER: ${{ secrets.FTP_SERVER }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      FTP_CARTELLA: ${{ vars.FTP_CARTELLA || secrets.FTP_CARTELLA || '/www.tornil.it/' }}
+    steps:
+      - run: |
+          [ -n "$FTP_PASSWORD" ] || { echo "::warning::Mancano i Secrets FTP."; exit 0; }
+          URL="ftp://$FTP_SERVER${FTP_CARTELLA%/}/_privato/dati/nonna-diario.txt"
+          curl -sS --ssl-reqd -k --max-time 60 -u "$FTP_USERNAME:$FTP_PASSWORD" "$URL" || echo "(nessun diario ancora)"
