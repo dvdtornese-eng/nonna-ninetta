@@ -43,6 +43,7 @@ GODOT="$G" node "$QUI/strumenti/pacchi.mjs" "$LAVORO/web/index.pck" "$LAVORO/dip
 
 passo "motore e pagina"
 cp "$LAVORO/web/index.js" "$LAVORO/web"/index.audio*.js "$USCITA/"
+node "$QUI/strumenti/scarico-continuo.mjs" "$USCITA/index.js"  # lo scarico non va al passo dei fotogrammi
 gzip -9 -n -c "$LAVORO/web/index.wasm" > "$USCITA/index.wasm.gz"
 cp "$QUI/web/avvio.js" "$QUI/web/ponte.js" "$QUI/web/stile.css" "$QUI/web/nonna.webmanifest" "$QUI"/web/icona-*.png "$QUI"/web/leggi.{html,css,js} "$USCITA/"
 cp "$QUI/../apps/nonna-ninetta/diario.js" "$USCITA/"  # lo stesso diario del gioco di prima
