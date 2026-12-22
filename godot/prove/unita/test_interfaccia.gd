@@ -221,3 +221,139 @@ func test_durate() -> void:
 	assert_eq(Pezzi.durata(35), "35 min")
 	assert_eq(Pezzi.durata(165), "2 h 45")
 	assert_eq(Pezzi.durata(0), "")
+
+
+class NonnaFinta extends Nonna:
+	func luoghi() -> Array[StringName]:
+		return [&"tavola", &"focolare", &"forno", &"dispensa", &"sala", &"cantina", &"pozzo", &"orto", &"uliveto", &"belvedere"]
+
+
+func test_menu_dei_luoghi_e_conferma() -> void:
+	var prima := Gioco.nonna
+	var finta := NonnaFinta.new()
+	Gioco.nonna = finta
+	for m: Vector2i in [Vector2i(320, 640), Vector2i(844, 390), Vector2i(1280, 800)]:
+		await _apri_a(m)
+		assert_true(_ui.barra.luoghi.visible)
+		_controlla("barra con i luoghi")
+		_ui.barra.luoghi.pressed.emit()
+		await wait_process_frames(4)
+		var menu: MenuLuoghi = get_tree().get_first_node_in_group(&"sopra_tutto")
+		assert_lt(menu._carta.size.y, m.y - 8.0, "il menu non è più alto dello schermo %s" % m)
+		assert_lt(menu._carta.size.y, 360.0, "il menu è alto quanto serve %s" % m)
+		_controlla("menu dei luoghi")
+		menu.chiudi()
+		var c := Pezzi.conferma("Vuoi lasciare la ricetta a metà?", "Lascia", func() -> void: pass, "Resta")
+		await wait_process_frames(4)
+		assert_lt(c._carta.size.y, 220.0, "la conferma è alta quanto serve %s" % m)
+		_controlla("conferma")
+		c.chiudi()
+		_finestra.queue_free()
+		await wait_process_frames(2)
+	Gioco.nonna = prima
+	finta.free()
+
+
+# --- il dito
+
+func _evento_tasto(p: Vector2, giu: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = giu
+	e.position = p
+	e.global_position = p
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if giu else 0
+	_finestra.push_input(e, true)
+
+
+func _trascina(da: Vector2, a: Vector2, passi: int = 8) -> void:
+	_evento_tasto(da, true)
+	await wait_process_frames(1)
+	for i in passi:
+		var e := InputEventMouseMotion.new()
+		e.position = da.lerp(a, (i + 1.0) / passi)
+		e.global_position = e.position
+		e.relative = (a - da) / passi
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		_finestra.push_input(e, true)
+		await wait_process_frames(1)
+	_evento_tasto(a, false)
+	await wait_process_frames(2)
+
+
+func _prima_carta() -> Control:
+	for c in _tutti(_ui.nodo_vista(), []):
+		if c is PanelContainer and c.theme_type_variation == &"Carta":
+			return c
+	return null
+
+
+func test_la_lista_scorre_col_dito_senza_rubare_il_tocco() -> void:
+	var tocco := Preferenze.tocco
+	Preferenze.tocco = true
+	await _apri_a(Vector2i(390, 844))
+	_ui.pannello.metti_stato(&"pieno", true)
+	await wait_process_frames(4)
+	var carta := _prima_carta()
+	var scorri: Scorri = _ui.pannello.scorri
+	scorri.ensure_control_visible(carta)
+	await wait_process_frames(3)
+	var prima := scorri.scroll_vertical
+	var centro := carta.get_global_rect().get_center()
+	await _trascina(centro, centro - Vector2(0, 160))
+	assert_gt(scorri.scroll_vertical, prima + 100, "la lista segue il dito")
+	assert_eq(_ui.vista(), &"casa", "trascinare non apre la ricetta")
+	# un tocco fermo invece apre (dopo aver fermato lo slancio)
+	scorri._ferma()
+	scorri.ensure_control_visible(carta)
+	await wait_process_frames(3)
+	centro = carta.get_global_rect().get_center()
+	_evento_tasto(centro, true)
+	await wait_process_frames(1)
+	_evento_tasto(centro, false)
+	await wait_process_frames(3)
+	assert_eq(_ui.vista(), &"ricetta", "il tocco apre")
+	Preferenze.tocco = tocco
+
+
+func test_il_foglio_si_trascina_fra_le_altezze() -> void:
+	await _apri_a(Vector2i(390, 844))
+	var p: Pannello = _ui.pannello
+	var da := p.scheda(&"archivio").get_global_rect().get_center()
+	await _trascina(da, Vector2(da.x, 40))
+	assert_eq(p.stato, &"pieno")
+	assert_eq(_ui.vista(), &"casa", "trascinare da una scheda non la sceglie")
+	da = p.scheda(&"archivio").get_global_rect().get_center()
+	await _trascina(da, Vector2(da.x, 830), 6)
+	assert_eq(p.stato, &"linea")
+	# un tocco sulla lineetta riapre a metà
+	var m := p.maniglia.get_global_rect().get_center()
+	_evento_tasto(m, true)
+	await wait_process_frames(1)
+	_evento_tasto(m, false)
+	await wait_process_frames(3)
+	assert_eq(p.stato, &"ridotto")
+
+
+func test_larghezza_della_colonna_ricordata() -> void:
+	await _apri_a(Vector2i(1280, 800))
+	var p: Pannello = _ui.pannello
+	p.imposta_larghezza(520, true)
+	assert_eq(int(p.size.x), 520)
+	assert_eq(int(Memoria.leggi(Pannello.CHIAVE_LARGHEZZA, 0)), 520)
+	p.imposta_larghezza(5000, false)
+	assert_lte(p.size.x, 1280 * 0.65 + 1)
+	assert_eq(_ui.libero().size.x, p.position.x)
+
+
+func test_esc_chiude_il_pannello() -> void:
+	await _apri_a(Vector2i(1280, 800))
+	var e := InputEventKey.new()
+	e.keycode = KEY_ESCAPE
+	e.physical_keycode = KEY_ESCAPE
+	e.pressed = true
+	_finestra.push_input(e, true)
+	await wait_process_frames(2)
+	assert_eq(_ui.pannello.stato, &"linea")
+	assert_false(_ui.pannello.visible)
+	assert_eq(_ui.libero().size, Vector2(1280, 800))

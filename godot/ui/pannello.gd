@@ -134,6 +134,13 @@ func scheda(vista: StringName) -> Button:
 	return _schede.get(vista)
 
 
+## Il titolo della vista; girato il telefono si vede solo quando serve il tasto Indietro
+func metti_titolo(testo: String, con_indietro: bool) -> void:
+	testata.metti(testo, con_indietro)
+	if stato != &"linea" or largo():
+		testata.visible = con_indietro or not Misure.corto(_schermo)
+
+
 func largo() -> bool:
 	return Misure.largo(_schermo)
 
@@ -193,7 +200,7 @@ func _applica(anima: bool) -> void:
 	maniglia.visible = not colonna
 	_cima.visible = not colonna
 	var corpo := colonna or not chiuso
-	testata.visible = corpo
+	testata.visible = corpo and (testata.tasto.visible or not Misure.corto(_schermo))
 	scorri.visible = corpo
 	if chat:
 		# nel telefono si scrive solo a foglio pieno; girato, dietro il tasto «Chiedi»
@@ -235,6 +242,8 @@ func _alza(h: float) -> void:
 func _fine_misura() -> void:
 	maniglia.position = Vector2(position.x + size.x / 2.0 - 60.0, maxf(0.0, position.y - ALTO_MANIGLIA / 2.0))
 	maniglia.size = Vector2(120, ALTO_MANIGLIA)
+	maniglia.linea_y = position.y - maniglia.position.y + 10.0  # la lineetta sta appena dentro il foglio
+	maniglia.queue_redraw()
 	bordo.position = position + Vector2(-22, 24)
 	bordo.size = Vector2(44, maxf(0.0, size.y - 48))
 	bordo.valore = size.x

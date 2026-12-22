@@ -5,6 +5,7 @@ extends Control
 var _carta: PanelContainer
 var _no: Button
 var _prima: Control
+var _con_tastiera := false
 
 
 func prepara(domanda: String, si: String, azione: Callable, no: String) -> void:
@@ -44,16 +45,17 @@ func prepara(domanda: String, si: String, azione: Callable, no: String) -> void:
 
 func _ready() -> void:
 	_prima = get_viewport().gui_get_focus_owner()
+	_con_tastiera = _prima != null and _prima.has_focus(true)
 	resized.connect(_al_centro)
-	_carta.resized.connect(_al_centro)
+	_carta.minimum_size_changed.connect(_al_centro)
 	_al_centro()
-	_no.grab_focus.call_deferred()
+	_al_centro.call_deferred()
+	_no.grab_focus.call_deferred(not _con_tastiera)
 	Ponte.annuncia((Pezzi.colonna(_carta).get_child(0) as Label).text, true)
 
 
 func _al_centro() -> void:
-	_carta.size = Vector2(minf(360.0, size.x - 32.0), 0)
-	_carta.size.y = _carta.get_combined_minimum_size().y
+	_carta.size = Vector2(minf(360.0, size.x - 32.0), 0)  # 0: il riquadro prende la sua altezza minima
 	_carta.position = ((size - _carta.size) / 2.0).round()
 
 
@@ -66,5 +68,5 @@ func _input(evento: InputEvent) -> void:
 func chiudi() -> void:
 	remove_from_group(&"sopra_tutto")
 	if is_instance_valid(_prima) and _prima.is_inside_tree():
-		_prima.grab_focus()
+		_prima.grab_focus(not _con_tastiera)
 	queue_free()

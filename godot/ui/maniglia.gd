@@ -6,6 +6,8 @@ signal tocco()
 signal su()
 signal giu()
 
+var linea_y := 33.0  ## dove si disegna la lineetta, dentro il riquadro da toccare
+
 
 func _init() -> void:
 	custom_minimum_size = Vector2(120, 44)
@@ -32,7 +34,7 @@ func _notification(che: int) -> void:
 
 
 func _draw() -> void:
-	var c := Vector2(size.x / 2.0, size.y / 2.0 + 11.0)  # la lineetta sta appena dentro il foglio
+	var c := Vector2(size.x / 2.0, linea_y)
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color("c3a366")
 	s.set_corner_radius_all(3)

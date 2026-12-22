@@ -4,10 +4,12 @@ extends Control
 
 var _carta: PanelContainer
 var _da: Control
+var _con_tastiera := false  ## l'anello del fuoco si mostra solo a chi usa la tastiera
 
 
 func apri(da: Control) -> void:
 	_da = da
+	_con_tastiera = da.has_focus(true)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_to_group(&"sopra_tutto")
@@ -30,17 +32,22 @@ func apri(da: Control) -> void:
 
 
 func _ready() -> void:
-	var w := minf(300.0, size.x - 16.0)
-	_carta.size = Vector2(w, 0)
-	_carta.size.y = _carta.get_combined_minimum_size().y
-	var r := _da.get_global_rect()
-	_carta.position = Vector2(clampf(r.get_center().x - w / 2.0, 8.0, size.x - w - 8.0), minf(r.end.y + 6.0, size.y - _carta.size.y - 8.0)).round()
+	_carta.minimum_size_changed.connect(_posa)
+	_posa()
+	_posa.call_deferred()  # le scritte sanno la loro altezza solo dopo il primo giro
 	if not Preferenze.calmo():
 		_carta.modulate.a = 0.0
 		create_tween().tween_property(_carta, ^"modulate:a", 1.0, 0.14)
 	var primo := _carta.find_next_valid_focus()
 	if primo:
-		primo.grab_focus.call_deferred()
+		primo.grab_focus.call_deferred(not _con_tastiera)
+
+
+func _posa() -> void:
+	var w := minf(300.0, size.x - 16.0)
+	_carta.size = Vector2(w, 0)  # 0: il riquadro prende la sua altezza minima
+	var r := _da.get_global_rect()
+	_carta.position = Vector2(clampf(r.get_center().x - w / 2.0, 8.0, size.x - w - 8.0), maxf(8.0, minf(r.end.y + 6.0, size.y - _carta.size.y - 8.0))).round()
 
 
 func _gui_input(evento: InputEvent) -> void:
@@ -58,5 +65,5 @@ func _input(evento: InputEvent) -> void:
 func chiudi() -> void:
 	remove_from_group(&"sopra_tutto")
 	if is_instance_valid(_da) and _da.is_visible_in_tree():
-		_da.grab_focus()
+		_da.grab_focus(not _con_tastiera)
 	queue_free()

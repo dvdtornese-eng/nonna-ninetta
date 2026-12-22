@@ -234,7 +234,7 @@ func _mancante() -> Vista:
 
 
 func _titolo(testo: String) -> void:
-	pannello.testata.metti(testo, not _vista in RADICI)
+	pannello.metti_titolo(testo, not _vista in RADICI)
 
 
 ## Ridisegna le viste che dipendono dal ricettario quando arriva o cambia
