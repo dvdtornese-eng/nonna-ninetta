@@ -345,8 +345,12 @@ func _disponi() -> void:
 ## Il punto dello schermo portato sul piano di lavoro
 func _sul_piano(p: Vector2) -> Vector3:
 	var cam := get_viewport().get_camera_3d()
-	var da := gesto.to_local(cam.project_ray_origin(p))
-	var verso := gesto.global_basis.inverse() * cam.project_ray_normal(p)  # il lavoro in cucina è girato verso la camera
+	# non project_ray_normal: ignora la «lente spostata» della camera del gioco e il dito cadrebbe qualche centimetro più in là
+	var s := get_viewport().get_visible_rect().size
+	var q := cam.get_camera_projection().inverse() * Vector4(p.x / s.x * 2.0 - 1.0, 1.0 - p.y / s.y * 2.0, 0.0, 1.0)
+	var da := gesto.to_local(cam.global_position)
+	# il lavoro in cucina è girato verso la camera
+	var verso := gesto.global_basis.inverse() * (cam.global_basis * (Vector3(q.x, q.y, q.z) / q.w).normalized())
 	if absf(verso.y) < 0.01:
 		return gesto.dito
 	return da + verso * ((gesto.piano - da.y) / verso.y)
