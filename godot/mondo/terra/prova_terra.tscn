@@ -1,0 +1,42 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://mondo/terra/prova_terra.gd" id="1"]
+
+[sub_resource type="ProceduralSkyMaterial" id="cm"]
+sun_angle_max = 1.0
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("cm")
+radiance_size = 1
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.56, 0.66, 0.84, 1)
+ambient_light_energy = 0.9
+reflected_light_source = 2
+tonemap_mode = 2
+tonemap_white = 4.0
+fog_enabled = true
+fog_density = 0.0016
+fog_sky_affect = 0.0
+
+[node name="Banco" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Mondo" type="WorldEnvironment" parent="."]
+unique_name_in_owner = true
+environment = SubResource("env")
+
+[node name="Sole" type="DirectionalLight3D" parent="."]
+unique_name_in_owner = true
+shadow_enabled = true
+shadow_blur = 1.5
+directional_shadow_mode = 1
+directional_shadow_max_distance = 60.0
+
+[node name="Camera" type="Camera3D" parent="."]
+unique_name_in_owner = true
+far = 1500.0
+current = true

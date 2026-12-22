@@ -10,6 +10,7 @@ on:
     branches: [main]
     paths:
       - 'apps/nonna-ninetta/**'
+      - 'godot/**'
       - '.github/workflows/pubblica.yml'
   workflow_dispatch: {}
 
@@ -24,9 +25,74 @@ permissions:
 jobs:
   verifica:
     uses: ./.github/workflows/verifica.yml
+    with:
+      senza_godot: true
+
+  # La versione Godot si compila qui e non si salva nel repository. Se non riesce, il gioco attuale si pubblica
+  # lo stesso e la cartella godot/ già in linea resta com'è.
+  godot:
+    name: Compila la versione Godot
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT: ${{ github.workspace }}/.godot-motore/godot
+    steps:
+      - name: Scarica il codice
+        uses: actions/checkout@v5
+
+      - name: Prepara Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Cache di Godot e dei modelli di esportazione
+        uses: actions/cache@v5
+        with:
+          path: |
+            .godot-motore
+            ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-stable-web-v1
+
+      - name: Prepara Godot
+        run: godot/strumenti/ci-godot.sh .godot-motore
+
+      - name: Cerca il motore ridotto
+        id: profilo
+        run: |
+          node godot/strumenti/profilo-motore.mjs > "$RUNNER_TEMP/profilo.gdbuild"
+          echo "impronta=$(sha256sum "$RUNNER_TEMP/profilo.gdbuild" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # c'è solo se godot-motore.yml l'ha compilato per questo stesso profilo; sennò si usa quello ufficiale
+      - name: Riprendi il motore ridotto
+        uses: actions/cache/restore@v5
+        with:
+          path: .motore-ridotto
+          key: godot-motore-4.8-${{ steps.profilo.outputs.impronta }}
+
+      - name: Esporta per il web
+        run: |
+          if [ -f .motore-ridotto/web_nothreads_release.zip ]; then export MODELLO_WEB="$PWD/.motore-ridotto/web_nothreads_release.zip"; fi
+          # prova aperta: la qualità leggera supera ancora il suo tetto (21,8 MB su 18). Tolto lo sforamento, togliere anche --senza-tetti
+          godot/strumenti/pubblica.sh --senza-tetti
+
+      - name: Prova nel browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" node godot/strumenti/prova-web.mjs --breve --vista telefono --foto "$RUNNER_TEMP/foto" --attesa 600
+
+      - name: Passa l'esportazione alla pubblicazione
+        uses: actions/upload-artifact@v6
+        with:
+          name: godot-web
+          path: godot/esporta
+          if-no-files-found: error
+          retention-days: 3
 
   pubblica:
-    needs: verifica
+    needs: [verifica, godot]
+    # va avanti anche se la compilazione Godot è fallita
+    if: ${{ !cancelled() && needs.verifica.result == 'success' }}
     runs-on: ubuntu-latest
     # la prima volta carica tutto il gioco (circa 50 MB), poi solo i file cambiati
     timeout-minutes: 45
@@ -77,6 +143,12 @@ jobs:
           security: loose
           local-dir: ./apps/nonna-ninetta/
           server-dir: ${{ steps.dove.outputs.cartella }}
+          # godot/ si carica a parte (sotto): questo passo non la tocca e non la cancella
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            godot/**
 
       - name: Controlla che sul server ci sia questa versione
         if: steps.dove.outputs.pronto == 'si'
@@ -88,3 +160,37 @@ jobs:
           CODICE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 https://www.tornil.it/apps/nonna-ninetta/)
           echo "Versione sul server: $LETTA. Gioco senza sessione: HTTP $CODICE (atteso 302)."
           [ "$CODICE" = "302" ] || { echo "::error::Il gioco senza accesso risponde $CODICE invece di 302"; exit 1; }
+
+      - name: Riprendi la versione Godot
+        if: steps.dove.outputs.pronto == 'si' && needs.godot.result == 'success'
+        uses: actions/download-artifact@v7
+        with:
+          name: godot-web
+          path: godot-web
+
+      - name: Carica la versione Godot
+        if: steps.dove.outputs.pronto == 'si' && needs.godot.result == 'success'
+        run: echo "$GITHUB_SHA" > godot-web/versione.txt
+
+      # elenco dei file suo (.ftp-deploy-sync-state.json dentro godot/): cancella solo i vecchi file di Godot
+      - name: Carica la versione Godot su Aruba
+        if: steps.dove.outputs.pronto == 'si' && needs.godot.result == 'success'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOLLO || 'ftps' }}
+          security: loose
+          local-dir: ./godot-web/
+          server-dir: ${{ steps.dove.outputs.cartella }}godot/
+
+      - name: Controlla la versione Godot sul server
+        if: steps.dove.outputs.pronto == 'si' && needs.godot.result == 'success'
+        run: |
+          SSL=(); [ "$FTP_PROTOCOLLO" = "ftp" ] || SSL=(--ssl-reqd -k)
+          LETTA=$(curl -sS "${SSL[@]}" --max-time 60 -u "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$FTP_SERVER${{ steps.dove.outputs.cartella }}godot/versione.txt" | tr -d '\r\n ')
+          if [ "$LETTA" != "$GITHUB_SHA" ]; then echo "::error::Sul server la versione Godot è «$LETTA», attesa $GITHUB_SHA"; exit 1; fi
+          CODICE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 https://www.tornil.it/apps/nonna-ninetta/godot/)
+          echo "Versione Godot sul server: $LETTA. Senza sessione: HTTP $CODICE (atteso 302)."
+          [ "$CODICE" = "302" ] || { echo "::error::La versione Godot senza accesso risponde $CODICE invece di 302"; exit 1; }

@@ -1,0 +1,24 @@
+[gd_resource type="ShaderMaterial" load_steps=11 format=3]
+
+[ext_resource type="Shader" path="res://materiali/terreno/suolo_leggero.gdshader" id="s"]
+[ext_resource type="Texture2D" path="res://modelli/tex/suolo-l0.webp" id="t0"]
+[ext_resource type="Texture2D" path="res://modelli/tex/suolo-l1.webp" id="t1"]
+[ext_resource type="Texture2D" path="res://modelli/tex/suolo-l2.webp" id="t2"]
+[ext_resource type="Texture2D" path="res://modelli/tex/suolo-l3.webp" id="t3"]
+[ext_resource type="Texture2D" path="res://modelli/tex/suolo-miscela.webp" id="t4"]
+[ext_resource type="Texture2D" path="res://modelli/tex/suolo-colore.webp" id="t5"]
+[ext_resource type="Texture2D" path="res://materiali/terreno/mappa.png" id="t6"]
+[ext_resource type="Texture2D" path="res://materiali/terreno/altezza.png" id="t7"]
+[ext_resource type="Texture2D" path="res://materiali/terreno/rumore.png" id="t8"]
+
+[resource]
+shader = ExtResource("s")
+shader_parameter/s_terra = ExtResource("t0")
+shader_parameter/s_prato = ExtResource("t1")
+shader_parameter/s_chianche = ExtResource("t2")
+shader_parameter/s_sterrato = ExtResource("t3")
+shader_parameter/miscela = ExtResource("t4")
+shader_parameter/colore_alto = ExtResource("t5")
+shader_parameter/mappa = ExtResource("t6")
+shader_parameter/altezza_suolo = ExtResource("t7")
+shader_parameter/rumore = ExtResource("t8")

@@ -1,0 +1,17 @@
+[gd_resource type="StandardMaterial3D" load_steps=4 format=3]
+
+[ext_resource type="CompressedTexture2D" path="res://modelli/tex/Image_0-807e9c8a.ktx2" id="c"]
+[ext_resource type="Texture2D" path="res://modelli/tex/Image_2-55481595.webp" id="n"]
+[ext_resource type="CompressedTexture2D" path="res://modelli/tex/Image_1-1a8701dd.ktx2" id="o"]
+
+[resource]
+resource_name = "Material_0"
+albedo_texture = ExtResource("c")
+normal_enabled = true
+normal_texture = ExtResource("n")
+roughness = 1.0
+roughness_texture = ExtResource("o")
+roughness_texture_channel = 1
+metallic = 0.0
+metallic_specular = 0.4
+texture_filter = 3

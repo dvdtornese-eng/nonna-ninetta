@@ -1,0 +1,176 @@
+extends Node
+## Il regista delle prove: guida il gioco da un elenco di passi e fa le foto. Solo con --prova=<file.json> (nativo)
+## o ?prova=1 (web, dove i passi arrivano da window.passiProva come testo JSON e gli esiti vanno in console con «PROVA»).
+## Un passo è un dizionario con UNA di queste chiavi:
+##   {"ora":0.42} {"ferma":true} {"salta":"pozzo"} {"vai":"orto"} {"clip":["Pozzo",4.2]} {"aspetta":1.5} {"fotogrammi":10}
+##   {"camera":[[x,y,z],[mx,my,mz],fov]} {"camera":null} {"ambiente":["inverno","pioggia","natale"]}
+##   {"vista":["ricetta","fave-e-cicorie"]} {"tocca":[x,y]} {"trascina":[[x,y],[x,y],durata]} {"scrivi":"testo"} {"tasto":"Escape"}
+##   {"chiama":["Gioco.nonna","saluta",[]]} {"foto":"/tmp/a.png"} {"misure":"nome"} {"attendi":"mondo_pronto"} {"attendi":"tutto"} {"esci":0}
+##   {"apri":"casa"} aspetta un pacco, {"mostra":"res://modelli/pozzo.glb"} aggiunge un modello alla scena (controllo dei pacchi)
+##   {"campo":[x,y,l,a]} mette un campo di testo di prova (tastiera del telefono), {"leggi_campo":true} ne stampa il testo
+## Le coordinate dello schermo sono in punti dell'interfaccia (come i px del CSS).
+
+var _pronto := false
+var _tutto := false
+var _campo: LineEdit
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Eventi.tutto_pronto.connect(func() -> void: _tutto = true)
+	Eventi.mondo_pronto.connect(func() -> void:
+		_pronto = true
+		print("PROVA mondo"))
+	var testo: String
+	if OS.has_feature("web"):
+		var w := JavaScriptBridge.get_interface("window")
+		while w.passiProva == null:
+			await get_tree().process_frame
+		testo = str(w.passiProva)
+	else:
+		testo = FileAccess.get_file_as_string(Avvio.parametro("prova"))
+	var passi: Variant = JSON.parse_string(testo)
+	if not passi is Array:
+		push_error("PROVA: passi non leggibili")
+		get_tree().quit(2)
+		return
+	for p: Dictionary in passi:
+		await _fai(p)
+	print("PROVA fine")
+	if not OS.has_feature("web"):
+		get_tree().quit(0)
+
+
+func _fai(p: Dictionary) -> void:
+	var chiave: String = p.keys()[0]
+	var v: Variant = p[chiave]
+	match chiave:
+		"ora": Ambiente.imposta_ora(v)
+		"ferma": Ambiente.fermo = v
+		"ambiente": Ambiente.imposta(StringName(v[0]), StringName(v[1]), StringName(v[2]))
+		"salta": Gioco.nonna.salta(StringName(v))
+		"vai": Gioco.nonna.vai_a(StringName(v))
+		"clip": Gioco.nonna.forza_clip(StringName(v[0]), v[1])
+		"aspetta": await get_tree().create_timer(v).timeout
+		"fotogrammi":
+			for i in int(v):
+				await get_tree().process_frame
+		"attendi":
+			if v == "tutto":
+				while not _tutto:
+					await get_tree().process_frame
+			if v == "mondo_pronto":
+				while not _pronto:
+					await get_tree().process_frame
+		"camera":
+			if Gioco.camera:
+				Gioco.camera.fissa(v != null, _v3(v[0]) if v else Vector3.ZERO, _v3(v[1]) if v else Vector3.ZERO, float(v[2]) if v and v.size() > 2 else 0.0)
+		"vista": Gioco.interfaccia.apri(StringName(v[0]), v[1] if v.size() > 1 else "")
+		"tocca": await _tocca(Vector2(v[0], v[1]))
+		"trascina": await _trascina(Vector2(v[0][0], v[0][1]), Vector2(v[1][0], v[1][1]), v[2] if v.size() > 2 else 0.4)
+		"scrivi":
+			for c in str(v):
+				var k := InputEventKey.new()
+				k.unicode = c.unicode_at(0)
+				k.pressed = true
+				Input.parse_input_event(k)
+				await get_tree().process_frame
+		"tasto":
+			for giu: bool in [true, false]:
+				var k := InputEventKey.new()
+				k.keycode = OS.find_keycode_from_string(v)
+				k.physical_keycode = k.keycode
+				k.pressed = giu
+				Input.parse_input_event(k)
+				await get_tree().process_frame
+		"chiama":
+			var pezzi := str(v[0]).split(".")
+			var chi: Object = get_node("/root/" + pezzi[0])
+			for i in range(1, pezzi.size()):
+				chi = chi.get(pezzi[i])
+			print("PROVA ", v[0], ".", v[1], " → ", chi.callv(v[1], v[2] if v.size() > 2 else []))
+		"foto":
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			if OS.has_feature("web"):
+				# la foto la scatta la pagina (strumenti/prova-web.mjs): si aspetta che l'abbia presa
+				print("PROVA foto ", v)
+				var w := JavaScriptBridge.get_interface("window")
+				while str(w.provaFotoFatta) != str(v):
+					await get_tree().process_frame
+			else:
+				img.save_png(v)
+				print("PROVA foto ", v, " ", img.get_size())
+		"misure":
+			print("PROVA misure ", v, " ", JSON.stringify({"chiamate": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "triangoli": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), "immagini_mb": snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1), "video_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1), "fps": Engine.get_frames_per_second(), "nodi": Performance.get_monitor(Performance.OBJECT_NODE_COUNT)}))
+		"apri": print("PROVA pacco ", v, " ", await Pacchi.apri(StringName(v)))
+		"mostra":
+			# «%q» diventa «-leggera» con la qualità leggera, se quel modello esiste
+			var percorso := str(v).replace("%q", "-leggera" if Preferenze.leggera() else "")
+			var scena := load(percorso) as PackedScene
+			if scena == null:
+				push_error("PROVA: non si carica " + percorso)
+			else:
+				if get_tree().root.find_children("*", "DirectionalLight3D", true, false).is_empty():
+					var sole := DirectionalLight3D.new()
+					sole.rotation_degrees = Vector3(-42, 35, 0)
+					get_tree().current_scene.add_child(sole)
+					var aria := WorldEnvironment.new()
+					aria.environment = Environment.new()
+					aria.environment.background_mode = Environment.BG_COLOR
+					aria.environment.background_color = Color(0.55, 0.7, 0.85)
+					aria.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+					aria.environment.ambient_light_color = Color(0.55, 0.6, 0.7)
+					get_tree().current_scene.add_child(aria)
+				get_tree().current_scene.add_child(scena.instantiate())
+				print("PROVA mostrato ", percorso)
+		"campo":
+			var strato := CanvasLayer.new()
+			strato.layer = 100
+			_campo = LineEdit.new()
+			_campo.position = Vector2(v[0], v[1])
+			_campo.size = Vector2(v[2], v[3])
+			strato.add_child(_campo)
+			add_child(strato)
+		"leggi_campo": print("PROVA campo ", JSON.stringify(_campo.text))
+		"esci": get_tree().quit(int(v))
+		_: push_error("PROVA: passo sconosciuto " + chiave)
+
+
+func _v3(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
+
+
+## Le coordinate dell'interfaccia diventano quelle della finestra
+func _finestra(p: Vector2) -> Vector2:
+	return get_tree().root.get_final_transform() * p
+
+
+func _bottone(p: Vector2, giu: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = giu
+	e.position = _finestra(p)
+	e.global_position = e.position
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if giu else 0
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+
+
+func _tocca(p: Vector2) -> void:
+	await _bottone(p, true)
+	await _bottone(p, false)
+
+
+func _trascina(da: Vector2, a: Vector2, durata: float) -> void:
+	await _bottone(da, true)
+	var n := maxi(3, int(durata * 30.0))
+	for i in n:
+		var e := InputEventMouseMotion.new()
+		e.position = _finestra(da.lerp(a, (i + 1.0) / n))
+		e.global_position = e.position
+		e.relative = _finestra(da.lerp(a, (i + 1.0) / n)) - _finestra(da.lerp(a, float(i) / n))
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+	await _bottone(a, false)

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://dati/prova_rete.gd" id="1"]
+
+[node name="ProvaRete" type="Node"]
+script = ExtResource("1")

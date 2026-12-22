@@ -1,0 +1,187 @@
+#!/usr/bin/env node
+/* Divide l'esportazione di Godot nei pacchi di pacchi.cfg (lo chiama strumenti/pubblica.sh).
+   Uso: node strumenti/pacchi.mjs <tutto.pck> <dipendenze.json> <cartella di lavoro> <uscita>
+   Controlla che ogni file stia in un pacco solo e che ciò che un pacco usa arrivi prima di lui; scrive
+   i .pck, mette pacchi.json dentro index.pck (il pacco «base») e lascia in <uscita>/pacchi.json la stessa lista. */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const [PCK, DIP, LAVORO, USCITA] = process.argv.slice(2);
+const PROGETTO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const GODOT = process.env.GODOT || 'godot';
+const ORDINE = ['base', 'fuori', 'nonna', 'vita', 'casa', 'voci'];
+const PARTI = ['comune', 'piena', 'leggera'];
+const errori = [], note = [];
+
+/* ---- il pacco intero ---- */
+function leggiPck(file) {
+  const b = fs.readFileSync(file);
+  if (b.toString('latin1', 0, 4) !== 'GDPC' || b.readUInt32LE(4) < 3) throw new Error('pacco di un formato non previsto: ' + file);
+  const relativo = b.readUInt32LE(20) & 2, base = Number(b.readBigUInt64LE(24));
+  let p = Number(b.readBigUInt64LE(32));
+  const n = b.readUInt32LE(p); p += 4;
+  const voci = new Map();
+  for (let i = 0; i < n; i++) {
+    const l = b.readUInt32LE(p); p += 4;
+    const nome = b.toString('utf8', p, p + l).replace(/\0+$/, '').replace(/^res:\/\//, ''); p += l;
+    const da = Number(b.readBigUInt64LE(p)) + (relativo ? base : 0), lungo = Number(b.readBigUInt64LE(p + 8));
+    p += 36; // posizione, lunghezza, md5 e segni
+    voci.set(nome, b.subarray(da, da + lungo));
+  }
+  return voci;
+}
+
+/* ---- raggruppa: ogni sorgente con i file che l'esportazione ne ricava (.remap, .import, .uid, immagini importate) ---- */
+function raggruppa(voci) {
+  const gruppi = new Map(), presi = new Set();
+  const gruppo = nome => { if (!gruppi.has(nome)) gruppi.set(nome, new Set()); return gruppi.get(nome); };
+  for (const [nome, dati] of voci) {
+    const m = nome.match(/^(.*)\.(remap|import|uid)$/);
+    if (!m || nome.startsWith('.godot/')) continue;
+    const g = gruppo(m[1]);
+    g.add(nome); presi.add(nome);
+    if (m[2] === 'uid') continue;
+    for (const r of dati.toString('utf8').matchAll(/"res:\/\/([^"]+)"/g))
+      if (voci.has(r[1]) && r[1] !== m[1]) { g.add(r[1]); presi.add(r[1]); }
+  }
+  for (const nome of voci.keys()) if (!presi.has(nome)) { gruppo(nome).add(nome); }
+  return gruppi;
+}
+
+/* ---- le regole ---- */
+const comeEspressione = g => new RegExp('^' + g.split(/(\*\*\/|\*\*|\*)/).map(x =>
+  x === '**/' ? '(?:.*/)?' : x === '**' ? '.*' : x === '*' ? '[^/]*' : x.replace(/[.+^${}()|[\]\\?]/g, '\\$&')).join('') + '$');
+const regole = fs.readFileSync(path.join(PROGETTO, 'pacchi.cfg'), 'utf8').split('\n')
+  .map(r => r.replace(/#.*/, '').trim()).filter(Boolean).map(r => {
+    const [pacco, percorso, parte] = r.split(/\s+/);
+    if (!ORDINE.includes(pacco) || !percorso || (parte && !PARTI.includes(parte))) errori.push('pacchi.cfg, riga non valida: ' + r);
+    return {pacco, re: comeEspressione(percorso || ''), parte};
+  });
+
+const voci = leggiPck(PCK);
+const gruppi = raggruppa(voci);
+const {dipendenze, classi} = JSON.parse(fs.readFileSync(DIP, 'utf8'));
+
+/* archi «usa»: quelli veri (Godot, preload, extends, #include) si controllano; i nomi scritti in un testo
+   (load a richiesta) servono solo a decidere dove va un file non elencato */
+const veri = new Map(), deboli = new Map();
+const arco = (dove, da, a) => { if (da !== a && gruppi.has(a)) { if (!dove.has(da)) dove.set(da, new Set()); dove.get(da).add(a); } };
+for (const da of gruppi.keys()) {
+  for (const a of dipendenze[da] || []) arco(veri, da, a);
+  if (!/\.(gd|gdshader|gdshaderinc|tscn|tres)$/.test(da)) continue;
+  const testo = fs.readFileSync(path.join(PROGETTO, da), 'utf8');
+  for (const m of testo.matchAll(/(?:\bpreload\(\s*|^extends\s+|#include\s+)"(?:res:\/\/)?([^"]+)"/gm)) {
+    const a = gruppi.has(m[1]) ? m[1] : path.posix.join(path.posix.dirname(da), m[1]);
+    arco(veri, da, a);
+  }
+  for (const m of testo.matchAll(/res:\/\/([^"'%\s)]+)/g)) arco(deboli, da, m[1]);
+}
+if ([...gruppi.keys()].some(n => n.endsWith('.gd') && /modelli\/[^"']*\.json/.test(fs.readFileSync(path.join(PROGETTO, n), 'utf8')) && !n.startsWith('strumenti/')))
+  errori.push('uno script legge modelli/*.json durante il gioco: quei file non si esportano (export_presets.cfg)');
+
+/* ---- assegnazione ---- */
+const esiste = n => gruppi.has(n);
+function parteDalNome(nome) {
+  const senzaExt = nome.replace(/(\.[^./]+)$/, ''), ext = nome.slice(senzaExt.length);
+  if (senzaExt.endsWith('-leggera')) return 'leggera';
+  return esiste(senzaExt + '-leggera' + ext) ? 'piena' : 'comune';
+}
+const posto = new Map(); // sorgente → {pacco, parte}
+const liberi = [];
+for (const nome of gruppi.keys()) {
+  if (nome.startsWith('.godot/') || nome === 'project.binary') { posto.set(nome, {pacco: 'base', parte: 'comune'}); continue; }
+  const r = regole.find(x => x.re.test(nome));
+  if (classi.includes(nome)) posto.set(nome, {pacco: 'base', parte: 'comune'});
+  else if (r) posto.set(nome, {pacco: r.pacco, parte: r.parte || parteDalNome(nome)});
+  else liberi.push(nome);
+}
+const usatoDa = new Map();
+for (const archi of [veri, deboli]) for (const [da, insieme] of archi) for (const a of insieme) {
+  if (!usatoDa.has(a)) usatoDa.set(a, new Set());
+  usatoDa.get(a).add(da);
+}
+// i liberi seguono chi li usa: si ripete finché qualcosa si muove
+for (let mosso = true; mosso;) {
+  mosso = false;
+  for (const nome of liberi) {
+    const chi = [...(usatoDa.get(nome) || [])].map(n => posto.get(n)).filter(Boolean);
+    if (!chi.length) continue;
+    const pacco = ORDINE[Math.min(...chi.map(x => ORDINE.indexOf(x.pacco)))];
+    const parti = new Set(chi.map(x => x.parte));
+    const parte = parti.size === 1 ? [...parti][0] : 'comune';
+    const prima = posto.get(nome);
+    if (!prima || prima.pacco !== pacco || prima.parte !== parte) { posto.set(nome, {pacco, parte}); mosso = true; }
+  }
+}
+const scartati = [];
+const testiTex = [...gruppi.keys()].some(n => n.endsWith('.gd') && fs.readFileSync(path.join(PROGETTO, n), 'utf8').includes('modelli/tex'));
+for (const nome of liberi) {
+  if (posto.has(nome)) continue;
+  if (nome.startsWith('modelli/tex/') && !testiTex) { scartati.push(nome); continue; }
+  note.push(`${nome}: non lo elenca pacchi.cfg e non lo usa nessuno → base`);
+  posto.set(nome, {pacco: 'base', parte: 'comune'});
+}
+if (scartati.length) note.push(`${scartati.length} immagini di modelli/tex che nessun modello usa: lasciate fuori (${scartati.slice(0, 3).join(', ')}…)`);
+
+/* ---- controllo: ciò che si usa deve esserci già ---- */
+for (const [da, insieme] of veri) for (const a of insieme) {
+  const x = posto.get(da), y = posto.get(a);
+  if (!x || !y) continue;
+  if (ORDINE.indexOf(y.pacco) > ORDINE.indexOf(x.pacco)) errori.push(`${da} (${x.pacco}) usa ${a}, che arriva dopo (${y.pacco})`);
+  else if (y.parte !== 'comune' && y.parte !== x.parte) errori.push(`${da} (${x.pacco}, ${x.parte}) usa ${a}, che c'è solo nella qualità «${y.parte}»`);
+}
+
+/* ---- ogni file in un pacco solo ---- */
+const pacchi = new Map(), dove = new Map(); // "pacco/parte" → file del pck
+for (const [nome, file] of gruppi) {
+  const p = posto.get(nome);
+  if (!p) continue;
+  const chiave = p.pacco + '/' + p.parte;
+  if (!pacchi.has(chiave)) pacchi.set(chiave, []);
+  for (const f of file) {
+    if (dove.has(f) && dove.get(f) !== chiave) errori.push(`${f} finirebbe in due pacchi: ${dove.get(f)} e ${chiave}`);
+    if (!dove.has(f)) { dove.set(f, chiave); pacchi.get(chiave).push(f); }
+  }
+}
+for (const f of voci.keys()) if (!dove.has(f) && !scartati.some(s => gruppi.get(s).has(f))) errori.push(`${f}: rimasto fuori da ogni pacco`);
+if ([...pacchi.keys()].some(k => k.startsWith('base/') && k !== 'base/comune')) errori.push('il pacco base non può dipendere dalla qualità');
+
+for (const n of note) console.log('  nota: ' + n);
+if (errori.length) {
+  console.error('✗ pacchi:\n  ' + [...new Set(errori)].slice(0, 40).join('\n  '));
+  process.exit(1);
+}
+
+/* ---- scrittura ---- */
+const stanza = path.join(LAVORO, 'file');
+const sorgente = f => {
+  const d = path.join(stanza, f);
+  fs.mkdirSync(path.dirname(d), {recursive: true});
+  if (!fs.existsSync(d)) fs.writeFileSync(d, voci.get(f));
+  return d;
+};
+function scrivi(elenco) {
+  const file = path.join(LAVORO, 'elenco.json');
+  fs.writeFileSync(file, JSON.stringify(elenco));
+  execFileSync(GODOT, ['--headless', '--path', PROGETTO, '-s', 'res://strumenti/impacchetta.gd', '--', file, USCITA], {stdio: ['ignore', 'ignore', 'inherit']});
+}
+const coppie = chiave => pacchi.get(chiave).sort().map(f => ['res://' + f, sorgente(f)]);
+const altri = {};
+for (const chiave of [...pacchi.keys()].sort()) if (chiave !== 'base/comune') altri[chiave.replace('/', '-') + '.pck'] = coppie(chiave);
+scrivi(altri);
+
+const impronta = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 10);
+const lista = {};
+for (const pacco of ORDINE.slice(1)) for (const parte of PARTI) {
+  const nome = `${pacco}-${parte}.pck`;
+  if (!altri[nome]) continue;
+  const f = path.join(USCITA, nome);
+  ((lista[pacco] ||= {})[parte] ||= []).push({nome, versione: impronta(f), peso: fs.statSync(f).size});
+}
+const elencoFile = path.join(LAVORO, 'pacchi.json');
+fs.writeFileSync(elencoFile, JSON.stringify(lista));
+fs.copyFileSync(elencoFile, path.join(USCITA, 'pacchi.json'));
+scrivi({'index.pck': [...coppie('base/comune'), ['res://pacchi.json', elencoFile]]});

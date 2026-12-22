@@ -1,0 +1,52 @@
+/* La pagina della versione Godot: solo la schermata d'attesa, gli avvisi e il posto del disegno. Niente CDN, niente stili nell'HTML. */
+@font-face{font-family:"Gloock";font-weight:400;font-display:swap;src:url(font/gloock-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:600;font-display:swap;src:url(font/figtree-latin-600-normal.woff2) format("woff2")}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+
+/* niente scorrimento né zoom della pagina: trascinare e pizzicare sono del gioco */
+html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;background:#0f3646;color:#fbf4e3;font-family:"Figtree",system-ui,sans-serif;line-height:1.45;
+	touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#canvas{display:block;position:absolute;left:0;top:0;width:100%;height:100%;outline:none;touch-action:none}
+
+.solo-voce{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* serve solo a leggere i margini sicuri da ponte.js */
+.margini{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);visibility:hidden}
+
+/* ---- schermata d'attesa e avvisi ---- */
+.velo{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+	padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
+	text-align:center;overflow:auto;touch-action:pan-y;
+	background:radial-gradient(120% 90% at 50% 62%,#5a3a26 0%,#2b3b3d 38%,#0f3646 75%);
+	transition:opacity .6s ease,visibility .6s}
+.velo.via{opacity:0;visibility:hidden;pointer-events:none}
+.velo h1{margin:0;font:400 clamp(1.5rem,6vw,2.2rem)/1.2 "Gloock",Georgia,serif;text-wrap:balance}
+.velo p{margin:0;max-width:32em;text-wrap:balance}
+.nota{font-size:.875rem;color:#e6d2a0}
+
+.barra{width:min(280px,70vw);height:8px;border-radius:8px;background:rgba(251,244,227,.18);overflow:hidden}
+.barra span{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#f4c20d,#ffe066);transform:scaleX(.02);transform-origin:left;transition:transform .25s ease-out}
+
+.azioni{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:center}
+.azioni button,.azioni a{min-height:44px;display:inline-flex;align-items:center;font:600 .95rem "Figtree",system-ui,sans-serif}
+.azioni button{padding:0 20px;border:0;border-radius:999px;background:#f3e6c4;color:#2a2016;cursor:pointer}
+.azioni a{color:#f3e6c4;text-underline-offset:3px}
+.azioni button:focus-visible,.azioni a:focus-visible{outline:3px solid #ffe066;outline-offset:2px}
+
+/* ---- la pignata sul fuoco: solo forme e due animazioni leggere ---- */
+.scena{position:relative;width:132px;height:132px;flex:none}
+.scena span{position:absolute;display:block}
+.pignata{left:30px;top:54px;width:72px;height:48px;border-radius:14px 14px 34px 34px;background:linear-gradient(105deg,#c9774a,#8e4327 60%,#6e3220)}
+.coperchio{left:36px;top:46px;width:60px;height:12px;border-radius:30px 30px 4px 4px;background:#a85533}
+.fiamma{bottom:10px;width:20px;height:26px;border-radius:50% 0 50% 50%;background:radial-gradient(circle at 50% 70%,#ffe066,#f08a1d 55%,#c8102e);
+	rotate:-45deg;transform-origin:50% 50%;animation:guizzo 1.1s ease-in-out infinite alternate}
+.f1{left:38px}.f2{left:56px;bottom:12px;animation-delay:-.35s}.f3{left:74px;animation-delay:-.7s}
+.legna{left:22px;bottom:2px;width:88px;height:10px;border-radius:6px;background:linear-gradient(#6b4a2b,#3d2a18)}
+.vapore{top:16px;width:8px;height:26px;border-radius:8px;background:rgba(251,244,227,.5);filter:blur(3px);opacity:0;animation:sale 2.4s ease-out infinite}
+.v1{left:48px}.v2{left:64px;animation-delay:-.8s}.v3{left:80px;animation-delay:-1.6s}
+@keyframes guizzo{from{scale:.85}to{scale:1.08}}
+@keyframes sale{0%{opacity:0;translate:0 14px}35%{opacity:.8}100%{opacity:0;translate:4px -16px}}
+@media (prefers-reduced-motion:reduce){.fiamma,.vapore{animation:none}.vapore{opacity:.4}.velo,.barra span{transition:none}}
+@media (max-height:420px){.scena{display:none}.velo{gap:8px}}

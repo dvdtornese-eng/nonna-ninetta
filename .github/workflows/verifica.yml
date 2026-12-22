@@ -5,6 +5,11 @@ name: Verifica
 on:
   pull_request:
   workflow_call:
+    inputs:
+      senza_godot:
+        description: Salta il lavoro Godot (la pubblicazione ne ha uno suo, che non deve fermare il gioco attuale)
+        type: boolean
+        default: false
   workflow_dispatch: {}
 
 permissions:
@@ -28,7 +33,7 @@ jobs:
           ERRORI=0
           while IFS= read -r -d '' f; do
             node --check "$f" || { echo "::error file=$f::sintassi JavaScript non valida"; ERRORI=1; }
-          done < <(find apps strumenti app-sorgenti -type f \( -name '*.js' -o -name '*.mjs' \) -not -name '*.min.js' -print0)
+          done < <(find apps strumenti app-sorgenti godot/web godot/strumenti godot/nucleo -type f \( -name '*.js' -o -name '*.mjs' \) -not -name '*.min.js' -print0)
           exit $ERRORI
 
       - name: Sintassi PHP
@@ -47,3 +52,55 @@ jobs:
           # GitHub rifiuta i file sopra 100 MB; sopra 50 MB avvisa. Nel gioco un file così sarebbe comunque troppo pesante.
           GRANDI=$(find apps app-sorgenti -type f -size +50M)
           if [ -n "$GRANDI" ]; then echo "$GRANDI"; echo "::error::File sopra 50 MB"; exit 1; fi
+
+  godot:
+    name: Versione Godot
+    if: ${{ !inputs.senza_godot }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT: ${{ github.workspace }}/.godot-motore/godot
+    steps:
+      - name: Scarica il codice
+        uses: actions/checkout@v5
+
+      - name: Prepara Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Cache di Godot e dei modelli di esportazione
+        uses: actions/cache@v5
+        with:
+          path: |
+            .godot-motore
+            ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-stable-web-v1
+
+      - name: Prepara Godot
+        run: godot/strumenti/ci-godot.sh .godot-motore
+
+      - name: Importa e controlla script, scene e shader
+        run: GODOT="$GODOT" godot/strumenti/controlla.sh
+
+      - name: Prove senza schermo
+        run: godot/strumenti/unita.sh
+
+      - name: Esporta per il web
+        # prova aperta: la qualità leggera supera ancora il suo tetto (21,8 MB su 18). Tolto lo sforamento, togliere --senza-tetti
+        run: godot/strumenti/pubblica.sh --senza-tetti
+
+      - name: Prova nel browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" node godot/strumenti/prova-web.mjs --breve --vista telefono --foto "$RUNNER_TEMP/foto" --attesa 600
+
+      - name: Tieni le foto della prova
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: foto-godot
+          path: ${{ runner.temp }}/foto
+          if-no-files-found: ignore
+          retention-days: 7

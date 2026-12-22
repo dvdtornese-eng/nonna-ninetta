@@ -1,0 +1,83 @@
+shader_type spatial;
+// Fogliame a carte: ritaglio netto (alpha scissor), due facce con la stessa normale (quella piegata verso l'esterno della
+// chioma, così il retro non diventa nero), rovescio d'argento per l'ulivo, luce che attraversa, vento per specie.
+render_mode cull_disabled, specular_schlick_ggx;
+#include "comune.gdshaderinc"
+
+uniform sampler2D atlante : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float chioma = 0.04; // m
+uniform float ramo = 0.012;
+uniform float foglia = 0.006;
+uniform float h0 = 0.9; // m sopra il piede: sotto non si muove niente (lì c'è il tronco)
+uniform float h1 = 3.2;
+uniform bool unite = false; // maglia unica di tante piante: l'altezza sul piede è in UV2.x, la fase in UV2.y
+uniform float autunno = 0.0;
+uniform float primavera = 0.0;
+uniform vec3 tinta : source_color = vec3(1.0);
+uniform float argento = 1.0;
+uniform bool vigna = false; // le carte di vite (il fico usa le stesse celle ma ha il suo verde) // il rovescio delle foglie d'ulivo
+uniform float cielo = 0.05; // luce di cielo senza direzione: dentro la chioma arriva da ogni parte
+uniform vec2 lod_entra = vec2(-2.0, -1.0);
+uniform vec2 lod_esce = vec2(100000.0, 100001.0);
+uniform vec3 occhio = vec3(0.0);
+
+varying float v_in;
+varying float v_out;
+varying flat float v_tinta;
+varying float v_ciuffo; // chiari e scuri a ciuffi dentro la chioma
+
+void vertex() {
+	vec3 origine = MODEL_MATRIX[3].xyz;
+	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float h = unite ? UV2.x : VERTEX.y;
+	vec3 base = unite ? vec3(p.x - 0.0, p.y - UV2.x, UV2.y * 40.0) : origine;
+	float peso = clamp((h - h0) / max(h1 - h0, 0.01), 0.0, 1.0);
+	vec3 s = soffio(base, p, peso, chioma, ramo, foglia);
+	mat3 m = mat3(MODEL_MATRIX);
+	VERTEX += (transpose(m) * s) / max(dot(m[0], m[0]), 0.0001);
+	float d = distance(occhio, origine + vec3(0.0, 1.5, 0.0));
+	v_in = lod_entra.y > lod_entra.x && lod_entra.x >= 0.0 ? smoothstep(lod_entra.x, lod_entra.y, d) : 1.01;
+	v_out = smoothstep(lod_esce.x, lod_esce.y, d);
+	v_ciuffo = sin(dot(p, vec3(3.1, 2.3, 4.7))) * sin(dot(p, vec3(-4.3, 3.7, 2.9)));
+	v_tinta = fract(sin(dot(origine.xz + UV2.yy, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void fragment() {
+	float r = ign(FRAGCOORD.xy);
+	if (r >= v_in || r < v_out) {
+		discard;
+	}
+	vec4 t = texture(atlante, UV);
+	// le mipmap di un ritaglio perdono copertura e la chioma lontana si sfoltisce: la alzo col livello
+	vec2 px = UV * vec2(textureSize(atlante, 0));
+	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
+	ALPHA = t.a * (1.0 + lod * 0.28);
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	vec3 c = t.rgb * COLOR.rgb * tinta;
+	bool riga_ulivo = UV.y < 0.25;
+	bool riga_vite = vigna && UV.y >= 0.25 && UV.y < 0.5 && UV.x < 0.75;
+	float luma = dot(c, vec3(0.3, 0.55, 0.15));
+	if (riga_ulivo) {
+		// foglie d'ulivo: sopra grigioverde, sotto argento; il vento le rigira e il riflesso corre sulla chioma
+		float giro = 0.5 + 0.5 * sin(tempo_mondo * 1.6 + UV.x * 90.0 + UV.y * 130.0 + v_tinta * 6.3);
+		float a = argento * (FRONT_FACING ? 0.08 + 0.14 * giro * step(0.45, v_tinta + 0.2 * giro) : 0.3 + 0.24 * giro);
+		c = mix(c * vec3(1.05, 1.1, 1.0), vec3(luma) * vec3(1.35, 1.55, 1.45) + 0.03, a);
+	} else if (riga_vite) {
+		c *= vec3(0.64, 0.6, 0.64);
+		c = mix(c, luma * mix(vec3(1.55, 0.82, 0.22), vec3(1.4, 0.42, 0.16), step(0.62, v_tinta)), autunno * (0.55 + 0.45 * v_tinta));
+		c = mix(c, c * vec3(1.15, 1.25, 0.8), primavera);
+	} else {
+		c = mix(c, c * vec3(1.45, 1.05, 0.55), autunno * 0.5 * v_tinta);
+		c = mix(c, c * vec3(1.08, 1.18, 0.85), primavera * 0.6);
+	}
+	c *= (0.92 + 0.16 * v_tinta) * (1.0 + 0.28 * v_ciuffo);
+	ALBEDO = bagna_colore(c);
+	ROUGHNESS = mix(0.8, 0.55, bagnato);
+	SPECULAR = mix(0.16, 0.26, bagnato);
+	BACKLIGHT = ALBEDO * vec3(0.32, 0.36, 0.16);
+	// niente nero sotto la chioma: un poco di cielo senza direzione (si spegne di notte)
+	EMISSION = ALBEDO * cielo * ora_giorno;
+	if (!FRONT_FACING) {
+		NORMAL = -NORMAL;
+	}
+}
