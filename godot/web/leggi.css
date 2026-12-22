@@ -1,0 +1,63 @@
+/* Il ricettario da leggere: stessi colori e caratteri del pannello del gioco (ui/genera_tema.gd). */
+@font-face{font-family:"Gloock";font-weight:400;font-display:swap;src:url(font/gloock-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Figtree";font-weight:400;font-display:swap;src:url(font/figtree-latin-400-normal.woff2) format("woff2")}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:#f6ecd3;color:#2a2016;font:400 1.0625rem/1.55 "Figtree",system-ui,sans-serif;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;overflow-wrap:break-word}
+a{color:#1d5a73;text-underline-offset:3px}
+:focus-visible{outline:3px solid #a8492a;outline-offset:2px}
+.salta{position:absolute;left:-200vw}
+.salta:focus{left:8px;top:8px;z-index:2;background:#fffaec;padding:10px 14px;border-radius:12px}
+.testata{background:#0f3646;color:#fffaec;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));
+	display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between}
+.marchio{margin:0;font:400 1.25rem "Gloock",Georgia,serif}
+.testata nav{display:flex;flex-wrap:wrap;gap:0 18px}
+.testata a{color:#fffaec;min-height:44px;display:inline-flex;align-items:center;font-weight:600}
+main{max-width:46rem;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) 64px max(16px,env(safe-area-inset-left))}
+h1,h2{font-family:"Gloock",Georgia,serif;font-weight:400;line-height:1.2;text-wrap:balance}
+h1{font-size:2rem;margin:.4em 0}
+h2{font-size:1.5rem;margin:1.6em 0 .5em;border-bottom:2px solid #e0cc9a}
+h3{font-size:1.0625rem;margin:1em 0 .3em}
+input,select,button{font:inherit;color:inherit;min-height:44px;border:1px solid #a8854a;border-radius:14px;background:#fffaec;padding:8px 14px}
+button{cursor:pointer;font-weight:600}
+button.pieno{background:#a8492a;border-color:#8a3920;color:#fffaec}
+button:disabled{opacity:.7;cursor:default}
+#cerca{display:grid;gap:4px}
+label{font-weight:600}
+.muto{color:#62523a}
+.carte{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))}
+.carte a{display:block;height:100%;background:#fffaec;border:1px solid #e0cc9a;border-radius:16px;overflow:hidden;color:inherit;text-decoration:none}
+.carte img,.carte svg{display:block;width:100%;aspect-ratio:2/1;height:auto;object-fit:cover}
+.carte span{display:block;padding:2px 12px}
+.carte .nome{font:400 1.15rem "Gloock",Georgia,serif;padding-top:8px}
+.carte span:last-child{padding-bottom:10px}
+figure{margin:12px 0}
+figure img,figure svg{display:block;width:100%;height:auto;max-height:60vh;object-fit:cover;border-radius:16px}
+figcaption{font-size:.875rem;color:#62523a}
+.mano{font-style:italic;color:#62523a;margin:.3em 0}
+.riquadro{background:#fffaec;border:1px solid #e0cc9a;border-radius:16px;padding:10px 16px;margin:12px 0}
+.avviso{background:#fbe6dc;border-color:#e3b29c}
+mark{background:#fff0c2;color:inherit;border-bottom:2px dashed #a8492a;font-weight:700}
+.porzioni{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.porzioni button{min-width:44px}
+.ingredienti{list-style:none;padding:0}
+.ingredienti li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #e0cc9a}
+.ingredienti b{text-align:right;flex:none}
+.ingredienti small{display:block;color:#62523a}
+ol.passi li{margin-bottom:14px}
+.azioni{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+
+@media print{
+	html{background:#fff;color:#000;font-size:11pt}
+	.testata,.salta,#elenco,#stato,.azioni,.porzioni button{display:none!important}
+	main{max-width:none;padding:0}
+	a{color:#000}
+	/* sulla carta un collegamento senza indirizzo non serve a niente */
+	a[href^="http"]::after{content:" (" attr(href) ")";font-size:9pt;overflow-wrap:anywhere}
+	figure img,figure svg{max-height:7cm;width:auto;max-width:100%}
+	.riquadro{break-inside:avoid;border-color:#888;background:#fff}
+	li{break-inside:avoid}
+	h2,h3{break-after:avoid}
+}

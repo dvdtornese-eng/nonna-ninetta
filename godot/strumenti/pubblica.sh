@@ -44,10 +44,10 @@ GODOT="$G" node "$QUI/strumenti/pacchi.mjs" "$LAVORO/web/index.pck" "$LAVORO/dip
 passo "motore e pagina"
 cp "$LAVORO/web/index.js" "$LAVORO/web"/index.audio*.js "$USCITA/"
 gzip -9 -n -c "$LAVORO/web/index.wasm" > "$USCITA/index.wasm.gz"
-cp "$QUI/web/avvio.js" "$QUI/web/ponte.js" "$QUI/web/stile.css" "$QUI/web/nonna.webmanifest" "$QUI"/web/icona-*.png "$USCITA/"
+cp "$QUI/web/avvio.js" "$QUI/web/ponte.js" "$QUI/web/stile.css" "$QUI/web/nonna.webmanifest" "$QUI"/web/icona-*.png "$QUI"/web/leggi.{html,css,js} "$USCITA/"
 mkdir -p "$USCITA/terzi" "$USCITA/font"
 cp "$QUI"/web/terzi/* "$USCITA/terzi/"
-cp "$QUI"/ui/font/gloock-latin-400-normal.woff2 "$QUI"/ui/font/figtree-latin-600-normal.woff2 "$QUI"/ui/font/LICENZA-*.txt "$USCITA/font/"
+cp "$QUI"/ui/font/gloock-latin-400-normal.woff2 "$QUI"/ui/font/figtree-latin-600-normal.woff2 "$QUI"/ui/font/figtree-latin-400-normal.woff2 "$QUI"/ui/font/LICENZA-*.txt "$USCITA/font/"
 
 # le voci delle ricette restano file sciolti accanto alla pagina: solo ciò che il sito sa servire
 if [ -d "$QUI/voci" ]; then
@@ -68,7 +68,8 @@ sed -e "s/__PESO_WASM__/$(peso "$LAVORO/web/index.wasm")/" -e "s/__PESO_PCK__/$(
     -e "s/__V_MOTORE__/$(impronta "$USCITA/index.js")/" -e "s/__V_RIPIEGO__/$(impronta "$USCITA/terzi/fflate.js")/" \
     -e "s/__V_STILE__/$(impronta "$USCITA/stile.css")/" -e "s/__V_PONTE__/$(impronta "$USCITA/ponte.js")/" \
     -e "s/__V_AVVIO__/$(impronta "$USCITA/avvio.js")/" "$QUI/web/index.html" > "$USCITA/index.html"
-if grep -q '__[A-Z_]*__' "$USCITA/index.html"; then echo "✗ segnaposto rimasti in index.html"; exit 1; fi
+sed -i -e "s/__V_LEGGI_CSS__/$(impronta "$USCITA/leggi.css")/" -e "s/__V_LEGGI_JS__/$(impronta "$USCITA/leggi.js")/" "$USCITA/leggi.html"
+if grep -q '__[A-Z_]*__' "$USCITA/index.html" "$USCITA/leggi.html"; then echo "✗ segnaposto rimasti in index.html"; exit 1; fi
 
 passo "pesi"
 node "$QUI/strumenti/pesi.mjs" "$USCITA" "$TETTI"

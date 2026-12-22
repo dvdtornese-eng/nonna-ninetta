@@ -17,7 +17,7 @@
     $("guasto-testo").textContent = testo;
     $("guasto-ricarica").hidden = !conRicarica;
     $("guasto").hidden = false;
-    const primo = conRicarica ? $("guasto-ricarica") : $("guasto").querySelector("a");
+    const primo = conRicarica ? $("guasto-ricarica") : $("guasto-leggi");
     if (primo) primo.focus();
   }
   $("guasto-ricarica").addEventListener("click", () => location.reload());
@@ -34,7 +34,7 @@
     let ultima = 0;
     try { ultima = Number(sessionStorage.getItem("ninetta-ricarica")) || 0; } catch (_) { /* memoria negata */ }
     if (Date.now() - ultima < 60000) {
-      fallito("La grafica si è fermata", "Il dispositivo non riesce a tenere aperta la masseria. Chiudi qualche altra scheda e ricarica, oppure usa il gioco di prima.", true);
+      fallito("La grafica si è fermata", "Il dispositivo non riesce a tenere aperta la masseria. Chiudi qualche altra scheda e ricarica, oppure leggi le ricette senza 3D.", true);
       return;
     }
     try { sessionStorage.setItem("ninetta-ricarica", String(Date.now())); } catch (_) { /* memoria negata */ }
@@ -42,10 +42,22 @@
     setTimeout(() => location.reload(), 1800);
   });
 
+  /* ---- rete lenta o risparmio dati: si parte in leggera e lo si dice al gioco (?rete=lenta).
+     Una qualità scelta a mano, in pagina o nelle impostazioni, vince. ---- */
+  const rete = navigator.connection;
+  if (rete && (rete.saveData || /(^|-)[23]g$/.test(rete.effectiveType || ""))) {
+    const q = new URLSearchParams(location.search);
+    let scelta = "";
+    try { scelta = JSON.parse(localStorage.getItem("ninetta-pref") || "{}").qualita || ""; } catch (_) { /* memoria negata */ }
+    if (!q.has("qualita") && scelta !== "piena") q.set("qualita", "leggera");
+    q.set("rete", "lenta");
+    history.replaceState(null, "", location.pathname + "?" + q + location.hash);
+  }
+
   /* ---- serve WebGL2 ---- */
   if (!document.createElement("canvas").getContext("webgl2")) {
     $("attesa").remove();
-    fallito("Qui la masseria non si apre", "Questo browser non ha la grafica 3D che serve (WebGL2). Aggiornalo, oppure usa il gioco di prima: le ricette sono le stesse.", false);
+    fallito("Qui la masseria non si apre", "Questo browser non ha la grafica 3D che serve (WebGL2). Puoi aggiornarlo, oppure leggere le ricette senza 3D: sono le stesse.", false);
     return;
   }
 
@@ -113,6 +125,6 @@
     console.error(errore);
     fallito("La masseria non si è aperta", navigator.onLine === false
       ? "Sembra che manchi la connessione. Quando torna, ricarica la pagina."
-      : "Non sono riuscito a caricare il gioco. Controlla la connessione e ricarica; se non va, usa il gioco di prima.", true);
+      : "Non sono riuscito a caricare il gioco. Controlla la connessione e ricarica; se non va, leggi intanto le ricette.", true);
   });
 })();
