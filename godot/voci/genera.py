@@ -165,14 +165,14 @@ def main():
     for r in sorted(elenco, key=lambda r: (r.get("stato", "pubblicata") != "pubblicata", r["slug"])):   # prima ciò che si vede
         if arg.solo and r["slug"] != arg.solo:
             continue
-        if arg.pronte and r.get("stato", "pubblicata") != "pubblicata" and not all(
-                (CACHE / (impronta(t) + ".flac")).exists() for t in testi.frasi_ricetta(r, chiavi_fisse)):
-            saltate += 1
-            continue
         uscita = QUI / "ricette" / f"{r['slug']}.mp3"
         frasi = testi.frasi_ricetta(r, chiavi_fisse)
         nuove = gia_registrate(prima, frasi, uscita, r["slug"])
         if nuove is None:
+            if arg.pronte and r.get("stato", "pubblicata") != "pubblicata" and not all(
+                    (CACHE / (impronta(t) + ".flac")).exists() for t in frasi):
+                saltate += 1
+                continue
             nuove = impacca(frasi, uscita, r["slug"])
         # una frase uguale in due ricette resta registrata in tutte e due; l'indice ne tiene una per chiave
         for k, v in nuove.items():
