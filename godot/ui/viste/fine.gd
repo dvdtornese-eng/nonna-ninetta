@@ -22,19 +22,35 @@ func _disegna() -> void:
 		return
 	titolo = "In tavola"
 	var frase := str(r.get("frase_fine", "")) if r.get("frase_fine") else ViaRicette.frase("fine")
-	add_child(Pezzi.titolo("%s è pronta!" % r.titolo))
-	add_child(Pezzi.testo(frase, &"Mano"))
+	var piatto := ParteRicetta.foto_grande(r)
+	if not piatto:
+		# senza fotografia si vede il piatto disegnato con i colori della ricetta
+		piatto = ParteRicetta._immagine("", r, str(r.titolo))
+	add_child(piatto)
+	var saluto := Pezzi.titolo("%s è in tavola!" % r.titolo)
+	saluto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(saluto)
+	add_child(Pezzi.fregio())
+	var box := Pezzi.riquadro(&"Festa")
+	var parole := Pezzi.testo(frase, &"Mano")
+	parole.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Pezzi.colonna(box).add_child(parole)
+	add_child(box)
 	var appena := str(Ricettario.da_registrare.get("slug", "")) == _slug
 	if appena:
-		add_child(Pezzi.testo("L'ho segnata nel tuo quaderno%s." % ("" if Ricettario.account else " (su questo dispositivo)"), &"Muto"))
-	var altra := Pezzi.bottone("Un'altra ricetta", func() -> void: _lascia(&"archivio"), &"Pieno")
+		var segnata := Pezzi.testo("L'ho segnata nel tuo quaderno%s." % ("" if Ricettario.account else " (su questo dispositivo)"), &"Muto")
+		segnata.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(segnata)
+	var altra := Pezzi.bottone("Un'altra ricetta", func() -> void: _lascia(&"archivio"), &"Pieno", &"libro")
 	Pezzi.largo(altra)
 	add_child(altra)
-	add_child(Pezzi.riga([
-		Pezzi.bottone("Torna alla scheda", func() -> void: _lascia(&"ricetta", _slug)),
+	var riga := Pezzi.riga([
+		Pezzi.bottone("Il quaderno", func() -> void: _lascia(&"quaderno"), &"Velato", &"quaderno"),
 		Pezzi.bottone("Condividi", func() -> void: ViaRicette.condividi(r), &"Velato", &"condividi"),
-		Pezzi.bottone("Il quaderno", func() -> void: _lascia(&"quaderno"), &"Velato", &"libro"),
-	]))
+		Pezzi.bottone("Torna alla scheda", func() -> void: _lascia(&"ricetta", _slug), &"Link"),
+	])
+	riga.alignment = FlowContainer.ALIGNMENT_CENTER
+	add_child(riga)
 	if appena:
 		_registra(frase)
 
@@ -47,7 +63,7 @@ func _registra(frase: String) -> void:
 	Eventi.ricetta_finita.emit(_slug)
 	Suoni.effetto(&"festa")
 	ViaRicette.nonna_dice(frase, {"stato": &"Spiegazione", "perche": "ricetta finita"})
-	Ponte.annuncia("%s è pronta!" % Ricettario.ricetta(_slug).titolo)
+	Ponte.annuncia("%s è in tavola!" % Ricettario.ricetta(_slug).titolo)
 
 
 func _lascia(vista: StringName, slug: String = "") -> void:
