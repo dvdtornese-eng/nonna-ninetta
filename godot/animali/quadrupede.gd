@@ -1,0 +1,362 @@
+class_name Quadrupede
+extends Node3D
+## Un quadrupede animato tutto a codice: passo con gli zoccoli piantati a terra (non scivolano mai), gambe con
+## cinematica inversa, collo, testa, coda, orecchie, sdraiato e seduto. Serve asino, gatto e cane: cambia solo la
+## «ricetta» delle ossa. Il nodo si muove nel mondo (posizione e rotazione y), la posa sta nello spazio del nodo
+## (y in su, z in avanti).
+
+const PASSO_DURATA_APPOGGIO := 0.68  ## frazione del ciclo in cui il piede resta piantato
+
+## La posa che il comportamento chiede: ogni voce si raggiunge con dolcezza
+var voglio := {
+	"abbassa": 0.0,  ## quanto scende il corpo (m)
+	"beccheggio": 0.0,  ## il corpo si inclina: positivo = muso in su
+	"sdraiato": 0.0,
+	"seduto": 0.0,
+	"collo": 0.0,  ## positivo = testa giù (rad, spartito fra le ossa del collo)
+	"collo_gira": 0.0,
+	"testa": 0.0,  ## positivo = muso giù
+	"testa_gira": 0.0,
+	"coda_alza": 0.0,
+	"coda_gira": 0.0,
+	"coda_onda": 0.0,  ## ampiezza dello scodinzolio (rad)
+	"coda_ritmo": 3.0,  ## rad/s
+	"orecchie": 0.0,  ## positivo = indietro
+	"occhi": 1.0,  ## 1 aperti, 0 chiusi (solo chi ha le palpebre)
+	"inarca": 0.0,  ## stiracchiata: schiena giù davanti
+	"gratta": 0.0,  ## una zampa dietro gratta il fianco
+	"bruca": 0.0,  ## la bocca mastica
+}
+var morbido := 4.0  ## quanto in fretta si raggiunge la posa
+
+var scheletro: Skeleton3D
+var gambe: Array[Dictionary] = []
+var velocita := 0.0  ## m/s in avanti, la dà chi muove il nodo
+var quota := func(x: float, z: float) -> float: return Quote.altezza(x, z)
+var passo_lungo := 0.8  ## m percorsi in un ciclo
+var alza_piede := 0.1
+
+var _cfg: Dictionary
+var _xf := Transform3D.IDENTITY  ## dallo scheletro al nodo
+var _nomi: Dictionary[StringName, int] = {}
+var _rp: PackedVector3Array = []  ## posizione di riposo di ogni osso, nello spazio del nodo
+var _rq: Array[Basis] = []
+var _delta: Array[Basis] = []
+var _p: PackedVector3Array = []
+var _globale: Array[Basis] = []
+var _padre: PackedInt32Array = []
+var _adesso := {}
+var _fase := 0.0
+var _t := 0.0
+var _piantati := false
+var _abbassa_passo := 0.0
+var _ruolo: PackedInt32Array = []  ## 0 niente, 1 collo, 2 testa, 3 coda, 4 orecchio, 5 palpebra, 6 schiena, 7 bacino
+var _quanto: PackedInt32Array = []  ## posto nella catena
+var _lato: PackedFloat32Array = []
+
+enum { R_NIENTE, R_COLLO, R_TESTA, R_CODA, R_ORECCHIO, R_PALPEBRA, R_SCHIENA, R_BACINO }
+
+
+## ricetta: {collo:[...], testa:"", coda:[...], orecchie:[L,R], palpebre:[L,R], schiena:[...], bacino:"",
+##   gambe:[{ossa:[su,giu,(cannone),(piede)], punta:Vector3, polo:±1, fase:0..1, davanti:bool}]}
+func prepara(modello: Node3D, ricetta: Dictionary) -> void:
+	_cfg = ricetta
+	add_child(modello)
+	var anim := modello.find_child("AnimationPlayer", true, false)
+	if anim:
+		anim.free()
+	scheletro = modello.find_children("*", "Skeleton3D", true, false)[0]
+	var n: Node = scheletro
+	while n != self:
+		_xf = (n as Node3D).transform * _xf
+		n = n.get_parent()
+	var quante := scheletro.get_bone_count()
+	_rp.resize(quante)
+	_rq.resize(quante)
+	_delta.resize(quante)
+	_p.resize(quante)
+	_globale.resize(quante)
+	_padre.resize(quante)
+	_ruolo.resize(quante)
+	_quanto.resize(quante)
+	_lato.resize(quante)
+	for i in quante:
+		var r := _xf * scheletro.get_bone_global_rest(i)
+		_rp[i] = r.origin
+		_rq[i] = r.basis.orthonormalized()
+		_padre[i] = scheletro.get_bone_parent(i)
+		_nomi[StringName(scheletro.get_bone_name(i))] = i
+	for k: String in ["collo", "coda", "schiena"]:
+		var ruolo: int = {"collo": R_COLLO, "coda": R_CODA, "schiena": R_SCHIENA}[k]
+		var elenco: Array = ricetta.get(k, [])
+		for j in elenco.size():
+			_segna(elenco[j], ruolo, j, 0.0)
+	_segna(ricetta.get("testa", ""), R_TESTA, 0, 0.0)
+	_segna(ricetta.get("bacino", ""), R_BACINO, 0, 0.0)
+	for j in ricetta.get("orecchie", []).size():
+		_segna(ricetta.orecchie[j], R_ORECCHIO, 0, 1.0 if j == 0 else -1.0)
+	for j in ricetta.get("palpebre", []).size():
+		_segna(ricetta.palpebre[j], R_PALPEBRA, 0, 0.0)
+	for g: Dictionary in ricetta.gambe:
+		var ossa: Array[int] = []
+		for o: String in g.ossa:
+			ossa.append(_nomi[StringName(o)])
+		var tre: bool = g.get("tre", ossa.size() == 4)
+		var fine: Vector3 = g.get("punta", _rp[ossa[-1]])
+		var gamba := {"ossa": ossa, "tre": tre, "fine": fine, "polo": float(g.polo), "fase": float(g.fase), "davanti": bool(g.davanti),
+			"pianta": Vector3.ZERO, "da": Vector3.ZERO, "in_volo": false,
+			"l1": _rp[ossa[0]].distance_to(_rp[ossa[1]]), "l2": _rp[ossa[1]].distance_to(_rp[ossa[2]] if ossa.size() > 2 else fine)}
+		if ossa.size() == 2:
+			gamba.l2 = _rp[ossa[1]].distance_to(fine)
+		gambe.append(gamba)
+	_adesso = voglio.duplicate()
+	for m: MeshInstance3D in modello.find_children("*", "MeshInstance3D", true, false):
+		# la posa muove la maglia oltre il suo riquadro di riposo: allargo perché non sparisca al bordo dello schermo
+		m.extra_cull_margin = 0.5
+
+
+func _segna(nome: String, ruolo: int, posto: int, lato: float) -> void:
+	if nome != "" and _nomi.has(StringName(nome)):
+		var i := _nomi[StringName(nome)]
+		_ruolo[i] = ruolo
+		_quanto[i] = posto
+		_lato[i] = lato
+
+
+## Mette i piedi a terra dove si trova ora (dopo uno spostamento improvviso)
+func pianta() -> void:
+	for g in gambe:
+		g.pianta = _a_terra(g.fine, 0.0)
+		g.in_volo = false
+	_piantati = true
+
+
+func posizione_osso(nome: StringName) -> Vector3:
+	return global_transform * _p[_nomi[nome]]
+
+
+func ha_piedi_in_volo() -> bool:
+	for g in gambe:
+		if g.in_volo:
+			return true
+	return false
+
+
+## Dove cade a terra il punto del corpo «fine» (spazio del nodo), spostato in avanti di «avanti» metri
+func _a_terra(fine: Vector3, avanti: float) -> Vector3:
+	var w := global_transform * Vector3(fine.x, 0.0, fine.z + avanti)
+	w.y = quota.call(w.x, w.z)
+	return w
+
+
+func aggiorna(dt: float) -> void:
+	if not _piantati:
+		pianta()
+	_t += dt
+	# scende svelto (la gamba non si deve stirare), risale morbido
+	var serve := _quanto_scendere()
+	_abbassa_passo = lerpf(_abbassa_passo, serve, 1.0 - exp(-(40.0 if serve > _abbassa_passo else 8.0) * dt))
+	for k: String in voglio:
+		var r := morbido * (3.0 if k == "occhi" else 1.0)
+		_adesso[k] = lerpf(_adesso[k], voglio[k], 1.0 - exp(-r * dt))
+	_passi(dt)
+	_posa()
+
+
+## Camminando il corpo scende quanto basta perché le gambe (a riposo quasi tese) arrivino agli zoccoli piantati
+func _quanto_scendere() -> float:
+	if velocita < 0.01:
+		return 0.0
+	var meta_passo := velocita * clampf(passo_lungo / velocita, 0.55, 1.6) * PASSO_DURATA_APPOGGIO * 0.5
+	var giu := 0.0
+	var dentro := global_transform.affine_inverse()
+	for g in gambe:
+		var anca: Vector3 = _rp[g.ossa[0]]
+		var fine: Vector3 = g.fine
+		var lungo: float = float(g.l1) + float(g.l2)
+		if g.tre:
+			lungo += (fine - _rp[g.ossa[2]]).length() * 0.8
+		var alto := anca.y - fine.y
+		var lato := absf(anca.z - fine.z) + meta_passo
+		# al primo passo un piede parte da fermo e resta più indietro del solito: conta dove sta davvero
+		if _piantati and not g.in_volo:
+			lato = maxf(lato, absf(anca.z - (dentro * (g.pianta as Vector3)).z))
+		giu = maxf(giu, alto - sqrt(maxf(0.0, lungo * lungo * 0.99 - lato * lato)))
+	var h := float(_cfg.get("corpo_h", 0.5))
+	if giu > 0.0:
+		giu += h * 0.012  # il corpo nel passo dondola in su di altrettanto
+	return clampf(giu, 0.0, h * 0.15)
+
+
+## Avanza il ciclo del passo e decide dove sta ogni piede nel mondo
+func _passi(dt: float) -> void:
+	var fermo := velocita < 0.01
+	if fermo:
+		# da fermo si rimettono a posto solo i piedi lontani da casa (dopo una curva o un passo corto)
+		var serve := ha_piedi_in_volo()
+		for g in gambe:
+			var casa := _a_terra(g.fine, 0.0)
+			if Vector2(casa.x - g.pianta.x, casa.z - g.pianta.z).length() > passo_lungo * 0.14:
+				serve = true
+		if not serve:
+			return
+	var durata := clampf(passo_lungo / maxf(velocita, 0.001), 0.55, 1.6)  # secondi per ciclo
+	_fase = fposmod(_fase + dt / durata, 1.0)
+	for g in gambe:
+		var f := fposmod(_fase + float(g.fase), 1.0)
+		var in_volo := f >= PASSO_DURATA_APPOGGIO
+		var avanti := velocita * durata * PASSO_DURATA_APPOGGIO * 0.5
+		if in_volo:
+			if not g.in_volo:
+				g.in_volo = true
+				g.da = g.pianta
+			var s := (f - PASSO_DURATA_APPOGGIO) / (1.0 - PASSO_DURATA_APPOGGIO)
+			var meta := _a_terra(g.fine, avanti)
+			var e := s * s * (3.0 - 2.0 * s)
+			g.pianta = (g.da as Vector3).lerp(meta, e)
+			g.pianta.y += sin(PI * s) * alza_piede * (0.5 if fermo else 1.0)
+		elif g.in_volo:
+			g.in_volo = false
+			g.pianta = _a_terra(g.fine, avanti)
+
+
+func _posa() -> void:
+	var sdr: float = _adesso.sdraiato
+	var sed: float = _adesso.seduto
+	var respiro := sin(_t * (1.6 if sdr > 0.5 else 2.3))
+	var centro: Vector3 = _cfg.get("centro", Vector3(0, 0.5, 0))
+	var corpo_h: float = _cfg.get("corpo_h", centro.y)
+	# il corpo: scende, beccheggia; seduto si impenna sulle zampe davanti
+	var dondolio := 0.0
+	if velocita > 0.01:
+		dondolio = sin(_fase * TAU * 2.0) * corpo_h * 0.012
+	var giu: float = _adesso.abbassa + _abbassa_passo + sdr * corpo_h * _cfg.get("sdraio", 0.55) - dondolio - respiro * corpo_h * 0.004
+	var beccheggio: float = _adesso.beccheggio + sed * _cfg.get("seduta", 0.55)
+	var perno := Vector3(0, centro.y, _cfg.get("perno_z", 0.1))
+	var corpo := Basis(Vector3.RIGHT, -beccheggio)
+	var giu_vero: float = giu + sed * corpo_h * _cfg.get("seduta_giu", 0.12)
+	for i in _rp.size():
+		var p := _padre[i]
+		var locale := Basis.IDENTITY
+		match _ruolo[i]:
+			R_SCHIENA:
+				# inarcata (stiracchiata) e leggera ondulazione del passo
+				var k := 1.0 if _quanto[i] == 0 else -1.6
+				locale = Basis(Vector3.RIGHT, _adesso.inarca * 0.22 * k) * Basis(Vector3.UP, sin(_fase * TAU) * 0.035 * minf(velocita * 3.0, 1.0))
+				if _quanto[i] == 0:
+					locale = locale.scaled(Vector3(1.0 + respiro * 0.012, 1.0 + respiro * 0.008, 1.0))
+			R_COLLO:
+				var parti: float = 1.0 / _cfg.collo.size()
+				locale = Basis(Vector3.UP, _adesso.collo_gira * parti) * Basis(Vector3.RIGHT, _adesso.collo * parti
+					+ beccheggio * parti * 0.7 + (sin(_fase * TAU * 2.0 + 0.8) * 0.035 if velocita > 0.01 else 0.0))
+			R_TESTA:
+				var mastica: float = _adesso.bruca * sin(_t * 9.0) * 0.05 + _adesso.bruca * sin(_t * 2.1) * 0.08
+				var scuote: float = _adesso.gratta * sin(_t * 22.0) * 0.18
+				locale = Basis(Vector3.UP, _adesso.testa_gira) * Basis(Vector3.RIGHT, _adesso.testa + mastica) * Basis(Vector3.BACK, scuote)
+			R_CODA:
+				var j := _quanto[i]
+				var onda: float = sin(_t * _adesso.coda_ritmo - j * 0.9) * _adesso.coda_onda
+				locale = Basis(Vector3.UP, onda + _adesso.coda_gira) * Basis(Vector3.RIGHT, _adesso.coda_alza * (1.0 if j == 0 else 0.35))
+			R_ORECCHIO:
+				var scatto := maxf(0.0, sin(_t * 0.9 + _lato[i] * 2.0) - 0.96) * 14.0
+				locale = Basis(Vector3.RIGHT, -_adesso.orecchie - scatto * 0.25) * Basis(Vector3.BACK, -_lato[i] * (0.05 + absf(_adesso.orecchie) * 0.4))
+		if p < 0:
+			_delta[i] = corpo * locale
+			_p[i] = perno + corpo * (_rp[i] - perno) - Vector3(0, giu_vero, 0)
+		else:
+			_delta[i] = _delta[p] * locale
+			_p[i] = _p[p] + _delta[p] * (_rp[i] - _rp[p])
+	for g in gambe:
+		_gamba(g, sdr, sed)
+	_scrivi()
+
+
+## Cinematica inversa di una gamba: anca (dal corpo) → piede (dal passo, o ripiegato se sdraiato o seduto)
+func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
+	var ossa: Array[int] = g.ossa
+	var su := ossa[0]
+	var anca := _p[su]
+	var piede := global_transform.affine_inverse() * (g.pianta as Vector3)
+	piede.y += (g.fine as Vector3).y
+	var fine: Vector3 = g.fine
+	var davanti: bool = g.davanti
+	var lun: float = g.l1 + g.l2
+	# sdraiato: davanti piegate sotto il petto col ginocchio in avanti (asino) o stese (cane, gatto);
+	# dietro raccolte sotto il ventre
+	var steso := Vector3(fine.x * 1.15, fine.y * 0.7, fine.z + lun * (float(_cfg.get("zampe_avanti", 0.6)) if davanti else 0.55))
+	if sdr > 0.001:
+		piede = piede.lerp(steso, sdr)
+	if sed > 0.001 and not davanti:
+		piede = piede.lerp(Vector3(fine.x * 1.2, fine.y, fine.z + lun * 0.55), sed)
+	if sed > 0.001 and davanti:
+		piede = piede.lerp(Vector3(fine.x, fine.y, fine.z + 0.02), sed)
+	# una zampa dietro si gratta dietro l'orecchio
+	var gratta: float = _adesso.gratta
+	if gratta > 0.01 and not davanti and fine.x > 0.0:
+		var testa_p: Vector3 = _p[_nomi[StringName(_cfg.testa)]]
+		var bersaglio := testa_p + Vector3(fine.x * 1.2, -0.06 + sin(_t * 24.0) * 0.035, -0.04)
+		piede = piede.lerp(bersaglio, gratta * 0.85)
+	var meta := piede
+	var cannone := Vector3.ZERO
+	if g.tre:
+		var ca := ossa[2]
+		var riposo: Vector3 = (_rp[ossa[3]] if ossa.size() == 4 else fine) - _rp[ca]
+		# quando la gamba si ripiega il cannone si stende all'indietro (garretto a terra)
+		var piega: float = sdr * 1.35 + sed * 1.35 + (0.45 * sin(PI * clampf((fposmod(_fase + float(g.fase), 1.0) - PASSO_DURATA_APPOGGIO) / (1.0 - PASSO_DURATA_APPOGGIO), 0.0, 1.0)) if g.in_volo else 0.0)
+		if gratta > 0.01 and fine.x > 0.0:
+			piega = lerpf(piega, -1.3, gratta)
+		cannone = Basis(Vector3.RIGHT, piega) * riposo
+		meta = piede - cannone
+	var d := meta - anca
+	var l1: float = g.l1
+	var l2: float = g.l2
+	var dist := clampf(d.length(), absf(l1 - l2) + 0.001, l1 + l2 - 0.001)
+	var verso := d.normalized()
+	var polo := Vector3(0, 0, g.polo)
+	# sdraiato i gomiti e i ginocchi stanno per terra, non sottoterra
+	if sdr > 0.3:
+		polo = Vector3(signf(fine.x) * 0.25, float(_cfg.get("polo_giu", 0.2)), g.polo).normalized()
+	polo = (polo - verso * polo.dot(verso)).normalized()
+	var a := (dist * dist + l1 * l1 - l2 * l2) / (2.0 * dist)
+	var h := sqrt(maxf(0.0, l1 * l1 - a * a))
+	var ginocchio := anca + verso * a + polo * h
+	var estremo := anca + verso * dist
+	_punta(su, _rp[ossa[1]] - _rp[su], ginocchio - anca)
+	var giu := ossa[1]
+	_p[giu] = ginocchio
+	var fine_giu: Vector3 = _rp[ossa[2]] if ossa.size() > 2 else fine
+	_punta(giu, fine_giu - _rp[giu], estremo - ginocchio)
+	if g.tre:
+		var ca := ossa[2]
+		_p[ca] = estremo
+		var riposo: Vector3 = (_rp[ossa[3]] if ossa.size() == 4 else fine) - _rp[ca]
+		_punta(ca, riposo, cannone)
+		if ossa.size() == 4:
+			_p[ossa[3]] = estremo + cannone
+			_delta[ossa[3]] = Basis(Vector3.RIGHT, 0.5 if g.in_volo else 0.0)
+	elif ossa.size() == 3:
+		# lo zoccolo resta piano (un po' piegato mentre è in aria)
+		_p[ossa[2]] = estremo
+		_delta[ossa[2]] = Basis(Vector3.RIGHT, 0.55 if g.in_volo else 0.0)
+
+
+## Ruota un osso perché il suo segmento di riposo «da» guardi verso «a»
+func _punta(osso: int, da: Vector3, a: Vector3) -> void:
+	var p := _padre[osso]
+	var base := _delta[p] if p >= 0 else Basis.IDENTITY
+	var ora := (base * da).normalized()
+	_delta[osso] = Basis(Quaternion(ora, a.normalized())) * base
+
+
+func _scrivi() -> void:
+	var inv := _xf.basis.inverse()
+	var inv_t := _xf.affine_inverse()
+	for i in _rp.size():
+		_globale[i] = inv * (_delta[i] * _rq[i])
+		var p := _padre[i]
+		var locale := _globale[i] if p < 0 else _globale[p].inverse() * _globale[i]
+		if _ruolo[i] == R_PALPEBRA:
+			scheletro.set_bone_pose_scale(i, Vector3.ONE * clampf(1.0 - _adesso.occhi, 0.02, 1.0))
+		scheletro.set_bone_pose_rotation(i, locale.get_rotation_quaternion())
+		if p < 0:
+			scheletro.set_bone_pose_position(i, inv_t * _p[i])
