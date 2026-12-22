@@ -14,6 +14,37 @@ static func scena(nome: String) -> Node3D:
 	return (load(percorso) as PackedScene).instantiate() as Node3D
 
 
+static var _snelle := {}
+
+
+## Galline, gallo e pulcini sono piccoli a schermo: la loro maglia si alleggerisce una volta sola (stessi vertici,
+## meno triangoli) fino al massimo dato
+static func snellisci(n: Node3D, chiave: String, massimo: int) -> Node3D:
+	var m: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]
+	if not _snelle.has(chiave):
+		_snelle[chiave] = _con_meno_triangoli(m.mesh, massimo)
+	m.mesh = _snelle[chiave]
+	return n
+
+
+static func _con_meno_triangoli(mesh: Mesh, massimo: int) -> ArrayMesh:
+	var nuova := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var a := mesh.surface_get_arrays(s)
+		var mat := mesh.surface_get_material(s)
+		var im := ImporterMesh.new()
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, mat)
+		im.generate_lods(60.0, 25.0, [])
+		# il primo livello sotto il massimo (o il più rado che c'è)
+		for l in im.get_surface_lod_count(0):
+			if (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 <= massimo:
+				break
+			a[Mesh.ARRAY_INDEX] = im.get_surface_lod_indices(0, l)
+		nuova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		nuova.surface_set_material(s, mat)
+	return nuova
+
+
 static func cane() -> Node3D:
 	var n := scena("cane")
 	var vecchia: MeshInstance3D = n.find_children("*", "MeshInstance3D", true, false)[0]

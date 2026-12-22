@@ -11,6 +11,13 @@ const TOCCO_PUNTI := 34.0
 var bestie: Array[Bestia] = []
 var volanti: Node3D
 
+## larghezza e lunghezza della macchia d'ombra ai piedi
+const MACCHIE := {&"asino": Vector2(0.75, 1.5), &"cane": Vector2(0.5, 0.85), &"gatto": Vector2(0.34, 0.5),
+	&"gallina": Vector2(0.4, 0.5), &"gallo": Vector2(0.42, 0.55), &"pulcino": Vector2(0.16, 0.18)}
+
+var _macchie: MultiMeshInstance3D
+var _con_macchia: Array[Bestia] = []
+
 @onready var _fuori: Node3D = %Fuori
 @onready var _dentro: Node3D = %Dentro
 
@@ -62,7 +69,7 @@ func _popola() -> void:
 		var g := Pennuto.new()
 		_aggiungi(g, _fuori)
 		g.recinto = recinto
-		g.prepara(&"gallina", Modelli.gallina(manti[i][0], manti[i][1]), 0.95 + i * 0.03)
+		g.prepara(&"gallina", Modelli.snellisci(Modelli.gallina(manti[i][0], manti[i][1]), "gallina%d" % i, 1400), 0.95 + i * 0.03)
 		g.riparo = recinto.vicino(RIPARO + Vector2(-0.45 * i, 0.35 * (i % 2)))
 		g.metti(posti[i].x, posti[i].y, randf() * TAU)
 		g.scegli()
@@ -70,7 +77,7 @@ func _popola() -> void:
 	var gallo := Pennuto.new()
 	_aggiungi(gallo, _fuori)
 	gallo.recinto = recinto
-	gallo.prepara(&"gallo", Modelli.scena("gallo"), 0.88)
+	gallo.prepara(&"gallo", Modelli.snellisci(Modelli.scena("gallo"), "gallo", 1800), 0.88)
 	gallo.riparo = recinto.vicino(RIPARO + Vector2(0.4, -0.3))
 	gallo.metti(8.0, 1.0, 2.2)
 	gallo.scegli()
@@ -81,12 +88,13 @@ func _popola() -> void:
 		p.recinto = piccoli
 		p.chioccia = madre
 		p.posto = Vector2((i % 3 - 1) * 0.2, -0.3 - 0.1 * (i % 2))
-		p.prepara(&"pulcino", Modelli.scena("pulcino"), 1.0)
+		p.prepara(&"pulcino", Modelli.snellisci(Modelli.scena("pulcino"), "pulcino", 600), 1.0)
 		var dove := madre.piano() + p.posto
 		p.metti(dove.x, dove.y, madre.rotation.y)
 		p.scegli()
 	if Ambiente.notte_k > 0.5:
 		_subito_notte()
+	_ombre_tonde(leggera)
 	var tutte: Array = bestie.duplicate()
 	for b in bestie:
 		b.altri = tutte
@@ -107,6 +115,53 @@ func _subito_notte() -> void:
 			b.scegli()
 			for i in 50:
 				b.anima(0.1)
+
+
+## Le ombre vere costano un disegno in più per animale: restano ad asino, cane e gallo (in `leggera` a nessuno);
+## gli altri hanno una macchia morbida ai piedi, tutte in un disegno solo
+func _ombre_tonde(leggera: bool) -> void:
+	for b in bestie:
+		if b.nel_mondo and not (leggera or b is Gatto or (b is Pennuto and b.specie != &"gallo")):
+			continue
+		for m: GeometryInstance3D in b.find_children("*", "MeshInstance3D", true, false):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if b.nel_mondo:
+			_con_macchia.append(b)
+	var sfuma := Gradient.new()
+	sfuma.set_color(0, Color(0.07, 0.05, 0.03, 0.55))
+	sfuma.set_color(1, Color(0.07, 0.05, 0.03, 0.0))
+	var t := GradientTexture2D.new()
+	t.gradient = sfuma
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 32
+	t.height = 32
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = t
+	var piano := PlaneMesh.new()
+	piano.size = Vector2.ONE
+	piano.material = mat
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = piano
+	mm.instance_count = _con_macchia.size()
+	_macchie = MultiMeshInstance3D.new()
+	_macchie.multimesh = mm
+	_macchie.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_macchie.custom_aabb = AABB(Vector3(-40, -2, -55), Vector3(80, 12, 100))
+	_fuori.add_child(_macchie)
+	_posa_macchie()
+
+
+func _posa_macchie() -> void:
+	for i in _con_macchia.size():
+		var b := _con_macchia[i]
+		var misura: Vector2 = MACCHIE[b.specie]
+		var base := Basis(Vector3.UP, b.rotation.y) * Basis.from_scale(Vector3(misura.x, 1.0, misura.y))
+		_macchie.multimesh.set_instance_transform(i, Transform3D(base, b.position + Vector3(0, 0.015, 0)))
 
 
 func _aggiungi(b: Bestia, dove: Node3D) -> void:
@@ -146,6 +201,8 @@ func passo(dt: float) -> void:
 	for b in bestie:
 		if b.is_visible_in_tree():
 			b.aggiorna(dt)
+	if _macchie and _macchie.is_visible_in_tree():
+		_posa_macchie()
 
 
 ## Il tocco di chi gioca, in punti dell'interfaccia: true se c'era un animale

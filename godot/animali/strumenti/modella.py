@@ -105,6 +105,7 @@ class Animale:
     def __init__(s):
         s.ossa = []  # (nome, padre, posizione)
         s.parti = []  # (gruppo, [(prim, osso)], passo, k, materiale)
+        s.grana = 1.0  # più grande = maglia più rada (tetto dei triangoli di ARCHITETTURA)
     def osso(s, nome, padre, pos):
         s.ossa.append((nome, padre, np.array(pos, float)))
     def indice(s, nome):
@@ -114,7 +115,7 @@ class Animale:
     def costruisci(s, colora, sigma):
         fuori = {}
         for gruppo, prim, passo, k, mat in s.parti:
-            V, N, T = maglia([p[0] for p in prim], passo, k)
+            V, N, T = maglia([p[0] for p in prim], passo * s.grana, k)
             D = np.stack([p[0][0](V) for p in prim], 1)
             W = np.exp(-(D - D.min(1, keepdims=True)) / sigma)
             per_osso = np.zeros((len(V), len(s.ossa)))
@@ -191,6 +192,7 @@ def vicino(V, c, r, bordo=0.02, s=(1, 1, 1)):
 # ------------------------------------------------------------ asino di Martina Franca: morello, muso e ventre chiari
 def asino():
     a = Animale()
+    a.grana = 1.25
     a.osso("radice", None, (0, 0, 0))
     a.osso("anca", "radice", (0, 1.04, -0.36))
     a.osso("schiena", "anca", (0, 1.02, -0.02))
@@ -296,6 +298,7 @@ def asino():
 # ------------------------------------------------------------ gatto: tigrato; il colore vero lo dà il materiale
 def gatto():
     a = Animale()
+    a.grana = 1.4
     a.osso("radice", None, (0, 0, 0))
     a.osso("anca", "radice", (0, 0.215, -0.11))
     a.osso("schiena", "anca", (0, 0.22, 0.0))

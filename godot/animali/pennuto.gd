@@ -29,7 +29,7 @@ func prepara(che: StringName, modello: Node3D, s: float) -> void:
 	for m: MeshInstance3D in _modello.find_children("*", "MeshInstance3D", true, false):
 		m.extra_cull_margin = 0.3
 		if che == &"pulcino":
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.visibility_range_end = 30.0  # da lontano è un punto: un disegno risparmiato
 	vel_voluta = 0.35 * s if che != &"pulcino" else 0.2
 	giro_max = 5.0
 
