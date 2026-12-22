@@ -1,0 +1,206 @@
+class_name Forme
+extends RefCounted
+## Le forme e i materiali della cucina, fatti a codice: solidi di rotazione, tavole, legno, coccio, rame, pasta.
+## Tutto si crea una volta sola quando il gesto comincia; le tessiture restano in memoria per i gesti dopo.
+
+static var _tessiture: Dictionary = {}
+
+
+## Solido di rotazione attorno a Y: `profilo` è la sagoma (raggio, quota) dal basso in fuori.
+## `colore` (se dato) riceve (indice del punto, angolo) e colora i vertici.
+static func tornio(profilo: Array, spicchi: int = 40, colore: Callable = Callable()) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in profilo.size():
+		for j in spicchi:
+			var a := TAU * j / spicchi
+			var p: Vector2 = profilo[i]
+			if colore.is_valid():
+				st.set_color(colore.call(i, a))
+			st.add_vertex(Vector3(cos(a) * p.x, p.y, sin(a) * p.x))
+	for i in profilo.size() - 1:
+		for j in spicchi:
+			var a := i * spicchi + j
+			var b := i * spicchi + (j + 1) % spicchi
+			for k: int in [a, b, a + spicchi, b, b + spicchi, a + spicchi]:
+				st.add_index(k)
+	st.generate_normals()
+	return st.commit()
+
+
+## Sagoma di una palla schiacciata
+static func sagoma_palla(r: float, alto: float, punti: int = 16) -> Array:
+	var s: Array = []
+	for i in punti + 1:
+		var t := -PI / 2.0 + PI * i / punti
+		s.append(Vector2(maxf(cos(t) * r, 0.0005), sin(t) * alto))
+	return s
+
+
+## Lastra con gli angoli tondi e il bordo smussato (tagliere, spianatoia, lama)
+static func lastra(largo: float, fondo: float, alto: float, raggio: float, smusso: float = 0.004) -> ArrayMesh:
+	var contorno: Array[Vector2] = []
+	var centri := [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)]
+	for q in 4:
+		var c: Vector2 = centri[q] * Vector2(largo / 2.0 - raggio, fondo / 2.0 - raggio)
+		for i in 7:
+			var a := PI / 2.0 * (q + i / 6.0)
+			contorno.append(c + Vector2(cos(a), sin(a)) * raggio)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var n := contorno.size()
+	var anelli := [[-alto / 2.0, smusso], [-alto / 2.0 + smusso, 0.0], [alto / 2.0 - smusso, 0.0], [alto / 2.0, smusso]]
+	var punto := func(k: int, i: int) -> Vector3:
+		var p := contorno[i % n]
+		var dentro: float = anelli[k][1]
+		p -= p.normalized() * dentro
+		return Vector3(p.x, anelli[k][0], p.y)
+	for k in 3:
+		for i in n:
+			for v: Vector3 in [punto.call(k, i), punto.call(k, i + 1), punto.call(k + 1, i), punto.call(k + 1, i), punto.call(k, i + 1), punto.call(k + 1, i + 1)]:
+				st.add_vertex(v)
+	for i in n:
+		for v: Vector3 in [Vector3(0, alto / 2.0, 0), punto.call(3, i), punto.call(3, i + 1), Vector3(0, -alto / 2.0, 0), punto.call(0, i + 1), punto.call(0, i)]:
+			st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+
+## Tessitura a venature (legno) o a grana (coccio, pietra, farina) fra due colori
+static func tessitura(chiave: String, scuro: Color, chiaro: Color, stira: Vector2, frequenza: float) -> ImageTexture:
+	if _tessiture.has(chiave):
+		return _tessiture[chiave]
+	var rumore := FastNoiseLite.new()
+	rumore.seed = chiave.hash()
+	rumore.frequency = frequenza
+	rumore.fractal_octaves = 4
+	var lato := 256
+	var img := Image.create(lato, lato, false, Image.FORMAT_RGB8)
+	for y in lato:
+		for x in lato:
+			# campionata su un cerchio nei due versi: si ripete senza cuciture
+			var u := TAU * x / lato
+			var v := TAU * y / lato
+			var k := rumore.get_noise_3d(cos(u) * 40.0 * stira.x + sin(v) * 40.0 * stira.y, sin(u) * 40.0 * stira.x, cos(v) * 40.0 * stira.y)
+			img.set_pixel(x, y, scuro.lerp(chiaro, clampf(0.5 + k * 1.1, 0.0, 1.0)))
+	img.generate_mipmaps()
+	var t := ImageTexture.create_from_image(img)
+	_tessiture[chiave] = t
+	return t
+
+
+static func materiale(colore: Color, ruvido: float = 0.7, metallo: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = colore
+	m.roughness = ruvido
+	m.metallic = metallo
+	return m
+
+
+static func _con_tessitura(t: Texture2D, ruvido: float, scala: float) -> StandardMaterial3D:
+	var m := materiale(Color.WHITE, ruvido)
+	m.albedo_texture = t
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * scala
+	return m
+
+
+static func legno(chiaro: bool = true) -> StandardMaterial3D:
+	if chiaro:
+		return _con_tessitura(tessitura("ulivo", Color("8f6338"), Color("b98d58"), Vector2(0.12, 1.6), 0.09), 0.62, 2.6)
+	return _con_tessitura(tessitura("noce", Color("3c281a"), Color("593b27"), Vector2(0.12, 1.6), 0.09), 0.55, 2.0)
+
+
+static func coccio() -> StandardMaterial3D:
+	return _con_tessitura(tessitura("coccio", Color("8f4526"), Color("b8653a"), Vector2.ONE, 0.07), 0.45, 5.0)
+
+
+static func smalto() -> StandardMaterial3D:
+	var m := _con_tessitura(tessitura("smalto", Color("d9cdb4"), Color("efe7d3"), Vector2.ONE, 0.12), 0.22, 4.0)
+	return m
+
+
+static func farina() -> StandardMaterial3D:
+	return _con_tessitura(tessitura("farina", Color("d9ccb0"), Color("f6efdf"), Vector2.ONE, 0.2), 0.95, 6.0)
+
+
+static func acciaio() -> StandardMaterial3D:
+	return materiale(Color(0.78, 0.79, 0.8), 0.28, 0.85)
+
+
+## Mette un pezzo in scena
+static func pezzo(padre: Node3D, maglia: Mesh, mat: Material, dove: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = maglia
+	m.material_override = mat
+	m.position = dove
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(m)
+	return m
+
+
+## Ombra morbida di contatto: un disco sfumato appena sopra il piano
+static func ombra(padre: Node3D, largo: float, fondo: float, dove: Vector3, forza: float = 0.45) -> MeshInstance3D:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
+	g.colors = PackedColorArray([Color(0.08, 0.04, 0.02, forza), Color(0.08, 0.04, 0.02, forza * 0.7), Color(0.08, 0.04, 0.02, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = t
+	m.render_priority = -1
+	var q := PlaneMesh.new()
+	q.size = Vector2(largo, fondo)
+	return pezzo(padre, q, m, dove)
+
+
+## Granelli, gocce, vapore: pochi pezzi mossi dal processore (un disegno)
+static func nuvola(padre: Node3D, quanti: int, vita: float, lato: float, colore: Color, gravita: Vector3, velocita: float, apertura: float, sfumato: bool = false) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = quanti
+	p.lifetime = vita
+	p.emitting = false
+	p.local_coords = false
+	p.direction = Vector3.UP
+	p.spread = apertura
+	p.initial_velocity_min = velocita * 0.5
+	p.initial_velocity_max = velocita
+	p.gravity = gravita
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.3
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.012
+	var q := QuadMesh.new()
+	q.size = Vector2(lato, lato)
+	var m := materiale(colore, 1.0)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
+	m.vertex_color_use_as_albedo = true
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.3 if sfumato else 0.7, 1.0])
+	g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.55 if sfumato else 0.95), Color(1, 1, 1, 0)])
+	var t := GradientTexture2D.new()
+	t.width = 32
+	t.height = 32
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	m.albedo_texture = t
+	q.material = m
+	p.mesh = q
+	var sfuma := Gradient.new()
+	sfuma.offsets = PackedFloat32Array([0.0, 0.7, 1.0])
+	sfuma.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	p.color_ramp = sfuma
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(p)
+	return p
