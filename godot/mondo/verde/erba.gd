@@ -106,7 +106,7 @@ func _monta_fili(leggera: bool) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
-		mm.mesh = G.fili(mat, 40 + forma, (20 if leggera else 38) if forma == 0 else (18 if leggera else 32), forma)
+		mm.mesh = G.fili(mat, 40 + forma, (14 if leggera else 24) if forma == 0 else (12 if leggera else 20), forma)
 		mm.instance_count = _capienza
 		mm.visible_instance_count = 0
 		var n := MultiMeshInstance3D.new()
@@ -138,7 +138,9 @@ func riempi(p: Vector3, g: Vector3) -> void:
 	var piano := Vector2(p.x, p.z)
 	var avanti := Vector2(g.x, g.z).normalized()
 	var scelte: Array[Vector3] = [] # x, y = riquadro, z = distanza
-	var n := ceili(raggio / CELLA) + 1
+	# dall'alto i fili non si vedono: il raggio in piano si stringe con l'altezza della camera
+	var in_piano := sqrt(maxf(raggio * raggio - pow(maxf(p.y - 0.5, 0.0), 2.0), 0.0))
+	var n := ceili(in_piano / CELLA) + 1 if in_piano > 0.0 else -1
 	var mio := Vector2i(floori(p.x / CELLA), floori(p.z / CELLA))
 	for i in range(-n, n + 1):
 		for k in range(-n, n + 1):
@@ -148,7 +150,7 @@ func riempi(p: Vector3, g: Vector3) -> void:
 			var verso := (Vector2(c) + Vector2(0.5, 0.5)) * CELLA - piano
 			var d := verso.length()
 			# guardando quasi dritto in giù contano tutti i riquadri intorno
-			if d > raggio + CELLA or (d > CELLA * 1.6 and g.y > -0.8 and verso.dot(avanti) < d * 0.2):
+			if d > in_piano + CELLA * 0.7 or (d > CELLA * 1.6 and g.y > -0.8 and verso.dot(avanti) < d * 0.2):
 				continue
 			scelte.append(Vector3(c.x, c.y, d))
 	scelte.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.z < b.z)
@@ -216,8 +218,8 @@ func _papaveri(erba: ShaderMaterial, base: Array[Transform3D], leggera: bool) ->
 	for i in posti.size():
 		var x: Transform3D = posti[i]
 		var macchia := sin(x.origin.x * 0.21) * sin(x.origin.z * 0.17 + 1.3)
-		if macchia > 0.08 and i % (3 if leggera else 1) == 0:
-			var margherita := macchia < 0.3 or _caso.randf() < 0.2
+		if absf(macchia) > 0.1 and i % (4 if leggera else 3) == 0:
+			var margherita := macchia < 0.0 or _caso.randf() < 0.1 # a chiazze: bianche di qua, rosse di là
 			var alto := _caso.randf_range(0.22, 0.34) if margherita else _caso.randf_range(0.36, 0.54)
 			fiori.append(Transform3D(Basis.from_scale(Vector3.ONE * alto), x.origin + Vector3(_caso.randf_range(-0.3, 0.3), 0, _caso.randf_range(-0.3, 0.3))))
 			dati.append(Color(float(margherita), _caso.randf(), 1, 1))

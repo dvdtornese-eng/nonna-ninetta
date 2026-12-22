@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(GODOT, "..", "app-sorgenti", "nonna-ninetta-3d")
 import impostori
 
 TRIANGOLI_TRONCO = 2200
-CARTE = 780
+CARTE = 640
 
 
 def curva(punti, n):

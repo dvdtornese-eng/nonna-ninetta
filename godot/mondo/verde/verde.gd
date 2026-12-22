@@ -163,6 +163,13 @@ func _ritocca(nome: String) -> Mesh:
 ## In leggera: una vite ogni due, l'uva una ogni quattro, sei ortaggi su dieci
 func _posti(nome: String) -> Array:
 	var dove: Array = _maglie[nome][1]
+	# melograno e mandorlo da soli sono radi (si vedono in primo piano all'arrivo): una seconda chioma girata li riempie
+	if nome in ["melograno_foglie_0", "mandorlo_foglie"]:
+		var doppi: Array[Transform3D] = []
+		for x: Transform3D in dove:
+			doppi.append(x)
+			doppi.append(Transform3D(x.basis.rotated(Vector3.UP, 2.4).scaled(Vector3.ONE * 0.9), x.origin + Vector3(0, 0.15, 0)))
+		return doppi
 	if not _leggera:
 		return dove
 	if nome.begins_with("vite"):
