@@ -40,6 +40,16 @@ var _ultimo_tocco_ms := -1000
 var _pizzico := 0.0
 var _zoom_pizzico := 1.0
 
+## inquadratura ravvicinata sulle mani di chi gioca (cucina)
+var _mani := false
+var _mani_da := Transform3D.IDENTITY
+var _mani_a := Transform3D.IDENTITY
+var _mani_t := 1.0  ## s trascorsi
+var _mani_dur := 1.0
+var _campo_da := 0.0
+var _campo_ora := 0.0  ## campo visivo di adesso; 0 = quello normale
+var _campo_meta := 0.0
+
 
 func _enter_tree() -> void:
 	Gioco.camera = self
@@ -69,6 +79,7 @@ func _misura() -> void:
 
 ## Il centro della vista nella parte libera dello schermo: la «lente spostata», senza girare la camera
 func _proietta() -> void:
+	var campo := _campo_ora if _campo_ora > 0.0 else _campo
 	var s := get_viewport().get_visible_rect().size
 	var d := Vector2.ZERO
 	if _libero.has_area() and not _fissa:
@@ -77,9 +88,9 @@ func _proietta() -> void:
 		d.y = clampf(d.y, -s.y * 0.3, s.y * 0.3)
 	if d.length() < 1.0:
 		projection = PROJECTION_PERSPECTIVE
-		fov = _campo
+		fov = campo
 		return
-	var alto := 2.0 * near * tan(deg_to_rad(_campo) / 2.0)
+	var alto := 2.0 * near * tan(deg_to_rad(campo) / 2.0)
 	set_frustum(alto, Vector2(-d.x, d.y) * alto / s.y, near, far)
 
 
@@ -93,6 +104,47 @@ func _entra() -> void:
 
 
 # --- ciò che usano gli altri reparti
+
+## Porta la camera su un'inquadratura ravvicinata (le mani di chi cucina) in «durata» secondi e ferma l'orbita col
+## dito. «trasformazione» è nel mondo; «campo» in gradi (0 = quello normale). Si torna con lascia_mani().
+func mani(trasformazione: Transform3D, campo: float, durata: float) -> void:
+	_mani_da = global_transform
+	_mani_a = trasformazione.orthonormalized()
+	_campo_da = _campo_ora if _campo_ora > 0.0 else _campo
+	_campo_meta = campo if campo > 0.0 else _campo
+	_mani_dur = 0.01 if Preferenze.calmo() else maxf(0.01, durata)
+	_mani_t = 0.0
+	_mani = true
+	_entrata = 0.0
+	_tocchi.clear()
+
+
+## Lascia le mani: la camera torna a seguire la nonna, morbida, e la nonna torna al suo posto
+func lascia_mani() -> void:
+	if not _mani:
+		return
+	_mani = false
+	# riparte da dove sta, guardando dove sta guardando: niente scatti
+	_pos = global_position
+	_alza = 0.0
+	var lontano := _pos.distance_to(Gioco.nonna.testa()) if Gioco.nonna else 2.0
+	_sguarda = _pos - global_basis.z * maxf(0.5, lontano)
+	if Gioco.nonna:
+		Gioco.nonna.lascia_mani()
+
+
+func sulle_mani() -> bool:
+	return _mani
+
+
+func _passo_mani(dt: float) -> void:
+	_mani_t = minf(_mani_dur, _mani_t + dt)
+	var u := _mani_t / _mani_dur
+	u = u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
+	global_transform = _mani_da.interpolate_with(_mani_a, u)
+	_campo_ora = lerpf(_campo_da, _campo_meta, u)
+	_proietta()
+
 
 ## Ferma la camera in un punto (prove); fissa(false) la libera
 func fissa(si: bool, da: Vector3 = Vector3.ZERO, verso: Vector3 = Vector3.ZERO, campo: float = 0.0) -> void:
@@ -157,6 +209,14 @@ func _process(delta: float) -> void:
 func passo_camera(dt: float) -> void:
 	if _fissa or not Gioco.nonna:
 		return
+	if _mani:
+		_passo_mani(dt)
+		return
+	if _campo_ora > 0.0:  # tornando dalle mani il campo visivo si riapre piano
+		_campo_ora = lerpf(_campo_ora, _campo, 1.0 - exp(-dt * 4.0))
+		if absf(_campo_ora - _campo) < 0.05:
+			_campo_ora = 0.0
+		_proietta()
 	if _da_saltare:
 		salta_dietro()
 	_entrata = maxf(0.0, _entrata - dt)
@@ -269,6 +329,8 @@ func _verso(voluta: Vector3, k: float) -> void:
 # --- dito e mouse
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _mani:
+		return  # sulle mani comanda la cucina
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_giu(event.index, event.position)

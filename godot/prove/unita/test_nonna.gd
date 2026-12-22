@@ -263,3 +263,22 @@ func test_giro_quotidiano_e_riposo() -> void:
 	assert_gt(visti.size(), 2, "dopo il lavoro cambia posto da sé, almeno due volte in tre minuti")
 	assert_true(riposata, "dopo 180 s senza un tocco riposa")
 	assert_eq(nonna.luogo, &"belvedere")
+
+
+func test_guarda_mani_si_fa_di_lato_e_torna() -> void:
+	nonna.salta(&"tavola", &"knead")
+	var posto := nonna.position
+	var mani := posto + Vector3(0, 0.95, -0.45)
+	nonna.guarda_mani(mani)
+	for i in 300:
+		nonna.passo_mondo(DT)
+	var qui := Vector2(nonna.position.x, nonna.position.z)
+	assert_gt(qui.distance_to(Vector2(posto.x, posto.z)), 0.4, "si è fatta da parte")
+	assert_eq(nonna.clip_corrente() in [&"Idle", &"Parla"], true, "non lavora")
+	var avanti := Vector2(sin(nonna.direzione()), cos(nonna.direzione()))
+	assert_lt(absf(avanti.angle_to(Vector2(mani.x, mani.z) - qui)), 0.6, "è voltata verso le mani")
+	nonna.lascia_mani()
+	for i in 400:
+		nonna.passo_mondo(DT)
+	assert_almost_eq(nonna.position.distance_to(posto), 0.0, 0.05, "torna al posto")
+	assert_eq(nonna.clip_corrente(), &"Tavola", "riprende il lavoro")

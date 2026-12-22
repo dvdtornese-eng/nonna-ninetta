@@ -18,6 +18,9 @@ var _anim: Animazioni
 var _saluto: Saluto
 var _oggetti: Oggetti
 
+## sta guardando le mani di chi cucina: niente gesto del luogo
+var osserva := false
+
 
 func prepara(cammino: Cammino, anim: Animazioni, saluto: Saluto, oggetti: Oggetti) -> void:
 	_cammino = cammino
@@ -28,6 +31,8 @@ func prepara(cammino: Cammino, anim: Animazioni, saluto: Saluto, oggetti: Oggett
 
 ## il gesto del luogo dove sta, se l'atto di adesso lo prevede («» = nessuno)
 func qui() -> StringName:
+	if osserva:
+		return &""
 	var g: Array = Luoghi.GESTO.get(_cammino.luogo, [])
 	return g[0] if not g.is_empty() and g[1].has(_cammino.atto) and _anim.clip.has(g[0]) else &""
 
@@ -87,6 +92,8 @@ func clip_ora(parla: bool, tempo: float) -> StringName:
 	var g := qui()
 	if g != &"":
 		return g
+	if osserva:
+		return &"Parla" if parla else &"Idle"
 	if parla and (_cammino.atto == &"wait" or fmod(tempo, 6.0) / 6.0 < 0.62):
 		return &"Parla"
 	return Luoghi.CLIP_ATTO.get(_cammino.atto, &"Tocca")

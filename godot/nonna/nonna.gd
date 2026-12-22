@@ -62,6 +62,8 @@ var _sveglia_t := -10.0
 var _tocco_t := -999.0
 var _guarda_t := 0.0
 var _oltre_t := 0.0
+var _mani_punto := Vector3.ZERO  ## dove lavorano le mani di chi gioca
+var _cenno_t := 0.0  ## s al prossimo cenno di approvazione
 
 
 func _enter_tree() -> void:
@@ -117,6 +119,7 @@ func _monta_modello() -> void:
 
 ## Manda la nonna in un luogo a fare un atto (vuoto = quello del luogo). Se ha le mani occupate prima finisce.
 func vai_a(dove: StringName, che_cosa: StringName = &"") -> void:
+	gesti.osserva = false
 	if Preferenze.calmo():
 		salta(dove, che_cosa)
 		return
@@ -127,6 +130,7 @@ func vai_a(dove: StringName, che_cosa: StringName = &"") -> void:
 func salta(dove: StringName, che_cosa: StringName = &"") -> void:
 	if not Luoghi.stazioni().has(dove):
 		return
+	gesti.osserva = false
 	_saluto.in_corso = {}
 	_anim.strati.clear()
 	_forzata = {}
@@ -247,7 +251,7 @@ func saluta() -> StringName:
 
 ## Va in un altro luogo scelto da lei; rende quale (vuoto se non può)
 func cambia() -> StringName:
-	if _cammino.porta_attiva or not _pronta:
+	if _cammino.porta_attiva or not _pronta or gesti.osserva:
 		return &""
 	return _giro.cambia()
 
@@ -313,7 +317,7 @@ func pronta() -> bool:
 
 ## Non sta camminando, parlando né salutando: può pensare a dove andare
 func libera() -> bool:
-	return not _cammino.occupata() and _cammino.voluto.is_empty() and not sta_parlando() and not _saluto.attivo()
+	return not gesti.osserva and not _cammino.occupata() and _cammino.voluto.is_empty() and not sta_parlando() and not _saluto.attivo()
 
 
 func clip_corrente() -> StringName:
@@ -338,6 +342,51 @@ func velocita() -> float:
 	return _cammino.v
 
 
+## Sta accanto a chi cucina, guarda le mani al punto dato (nel mondo) e ogni tanto approva col capo. Se è proprio lì
+## davanti si fa di lato con due passi. La cucina la porta prima nel luogo (salta o vai_a), poi chiama questa.
+func guarda_mani(punto: Vector3) -> void:
+	_mani_punto = punto
+	_cenno_t = 2.5
+	if gesti.osserva:
+		return
+	gesti.osserva = true
+	_saluto.in_corso = {}
+	_anim.strati.clear()
+	if _cammino.occupata():
+		return
+	var qui := Vector2(position.x, position.z)
+	var mani := Vector2(punto.x, punto.z)
+	var dove := qui
+	var f: float = Luoghi.stazioni().get(_cammino.luogo, {}).get("faccia", rotation.y)
+	if qui.distance_to(mani) < 0.85:
+		# di lato lungo il mobile, dalla parte opposta alle mani
+		var destra := Vector2(-cos(f), sin(f))
+		var lato := -1.0 if destra.dot(mani - qui) > 0.0 else 1.0
+		dove = qui + destra * lato * 0.62
+		if dentro:
+			var r := Luoghi.stanza(position.x)
+			if dove.x < r.x + 0.35 or dove.x > r.y - 0.35:
+				dove = qui - destra * lato * 0.62
+	_cammino.accosta(dove, atan2(mani.x - dove.x, mani.y - dove.y))
+
+
+## Torna al suo posto e al suo lavoro
+func lascia_mani() -> void:
+	if not gesti.osserva:
+		return
+	gesti.osserva = false
+	if not is_nan(_cammino.faccia_fine):
+		var p: Vector3 = Luoghi.nodi()[_cammino.luogo].p
+		_cammino.accosta(Vector2(p.x, p.z), Luoghi.stazioni()[_cammino.luogo].faccia)
+
+
+func _approva(dt: float) -> void:
+	_cenno_t -= dt
+	if _cenno_t <= 0.0 and not _saluto.attivo() and not _cammino.occupata():
+		_cenno_t = randf_range(4.0, 6.0)
+		_saluto.comincia(_anim, _cammino.piano, &"Cenno", {})
+
+
 # --- il fotogramma
 
 func _process(delta: float) -> void:
@@ -356,6 +405,8 @@ func passo_mondo(dt: float) -> void:
 	if _fermo > RIPOSO_DOPO and _parlato.stato == &"AttivitaQuotidiana" and not sta_parlando():
 		_fermo = 0.0
 		di(_caso(dialoghi.riposo), {"stato": &"Riposo"})
+	if gesti.osserva:
+		_approva(dt)
 	_saluto.avanza(dt, _anim)
 	_cammino.avanza(dt)
 	_giro.avanza(dt)
@@ -398,6 +449,11 @@ func _guarda(dt: float) -> void:
 	var oltre := _oltre_t > 0.0
 	_oltre_t = maxf(0.0, _oltre_t - dt)
 	var occhio := _occhio()
+	if gesti.osserva and not parla and _guarda_t <= 0.0:
+		# guarda le mani; al momento del cenno alza gli occhi su chi gioca
+		guarda = true
+		if not _saluto.attivo():
+			occhio = _mani_punto
 	var loc := to_local(occhio)
 	var vuole := 0
 	if guarda:
