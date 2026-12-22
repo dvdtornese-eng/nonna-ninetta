@@ -21,6 +21,9 @@ const MOMENTI := {
 	&"Taglia": [[2.8, &"taglio", "og_coltello_cucina"], [3.8, &"taglio", "og_coltello_cucina"],
 		[4.8, &"taglio", "og_coltello_cucina"], [5.8, &"taglio", "og_coltello_cucina"]],
 	&"Cantina": [[3.75, &"versa_vino", "og_getto_vino"], [7.0, &"versa_fine", "og_getto_vino"]],
+	&"Dispensa": [[2.3, &"barattolo", "og_barattolo"], [10.55, &"posa", "og_barattolo"]],
+	&"Uliveto": [[4.4, &"olive", "og_cesta_u"], [6.4, &"olive", "og_cesta_u"], [8.4, &"olive", "og_cesta_u"], [10.4, &"olive", "og_cesta_u"]],
+	&"Serve": [[2.45, &"posa", "mano_d"]],
 }
 
 var gruppi: Dictionary = {}  ## luogo → Node3D
@@ -188,6 +191,8 @@ func annuncia(voce: Dictionary, mano: Vector3) -> void:
 	var t: float = voce.t
 	var da := _prima
 	_prima = t
+	if voce.get("vel", 1.0) < 0.0:
+		return  # il gesto che torna indietro non rifà i suoi momenti
 	if not MOMENTI.has(voce.nome) or voce.quota < 0.5:
 		return
 	for m: Array in MOMENTI[voce.nome]:
