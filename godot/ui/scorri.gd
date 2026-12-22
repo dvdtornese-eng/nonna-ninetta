@@ -21,6 +21,10 @@ var _posto := 0.0  ## scorrimento con i decimali
 func _init() -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	follow_focus = true
+	# il posto della barretta c'è anche quando non si vede: sennò comparendo stringe il contenuto, che stretto si accorcia
+	# (le foto seguono la larghezza), la barretta sparisce, si riallarga… senza fine nello stesso fotogramma, finché la
+	# coda dei messaggi è piena e il gioco muore
+	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	set_process(false)
 
 

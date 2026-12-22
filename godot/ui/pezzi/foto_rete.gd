@@ -42,6 +42,8 @@ func _ready() -> void:
 
 
 func _scarica() -> void:
+	if not is_inside_tree():
+		return  # la carta se n'è andata prima del giro dopo: la foto si chiederà se torna in vista
 	_chiesta = true
 	var http := HTTPRequest.new()
 	http.use_threads = false
