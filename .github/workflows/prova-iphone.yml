@@ -1,9 +1,16 @@
-# Apre il gioco Godot in Safari dentro il simulatore di iPhone e tiene le foto. Si lancia a mano (i Mac sono gratis nei repository pubblici).
-# Finisce sempre verde: è un controllo da guardare, non un cancello. L'esito sta nel riepilogo e nelle foto.
-name: Prova su iPhone simulato
+# Gioca la versione Godot col motore di Safari (WebKit). Si lancia a mano; finisce sempre verde: è un controllo da leggere nel registro.
+# Parte da sola la prova su Linux, che arriva in fondo. Quella nell'iPhone simulato si chiede a parte e per ora NON basta a
+# giudicare Godot: i Mac di GitHub hanno una scheda grafica virtuale (AppleParavirtGPU) che si chiude da sola quando il motore
+# disegna, mentre il gioco three.js lì si vede. Riprovarla quando cambiano i Mac o Godot; per ora serve un telefono vero.
+name: Prova col motore di Safari
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      iphone:
+        description: Anche nell'iPhone simulato (circa 15 minuti, vedi il limite scritto in cima al file)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -68,11 +75,8 @@ jobs:
 
   iphone:
     needs: esporta
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-26, macos-15]
-    runs-on: ${{ matrix.mac }}
+    if: inputs.iphone
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -110,7 +114,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: foto-iphone-${{ matrix.mac }}
+          name: foto-iphone
           path: ${{ runner.temp }}/foto
           if-no-files-found: ignore
           retention-days: 7
