@@ -31,6 +31,8 @@ static func posto(punto: Vector3, qui: Vector2, luogo: StringName, faccia: float
 		var r := Luoghi.stanza(qui.x)
 		if lati[0].x < r.x + 0.35 or lati[0].x > r.y - 0.35:
 			return lati[1]
+	elif lati[0].distance_to(Luoghi.BACINELLA) < Luoghi.BACINELLA_R + 0.3:
+		return lati[1]  # di là c'è la bacinella del pozzo
 	return lati[0]
 
 
