@@ -14,6 +14,7 @@ var _sopra := false
 func _init() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	mouse_default_cursor_shape = Control.CURSOR_HSIZE
 	accessibility_name = "Larghezza del pannello: trascina, o usa le frecce, Home e Fine"
 	mouse_entered.connect(func() -> void:

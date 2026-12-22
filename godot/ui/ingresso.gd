@@ -29,6 +29,7 @@ static func serve(calmo: bool, vista: StringName, prova: String, intro: String) 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	z_index = 40
 	add_to_group(&"sopra_tutto")
 	accessibility_name = "Nonna Ninetta. Tocca per entrare"

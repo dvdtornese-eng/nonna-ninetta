@@ -12,6 +12,7 @@ func apri(da: Control) -> void:
 	_con_tastiera = da.has_focus(true)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false  # la rotella sul menu non deve ingrandire la scena
 	add_to_group(&"sopra_tutto")
 	_carta = Pezzi.riquadro(&"Menu")
 	var c := Pezzi.colonna(_carta)
@@ -27,11 +28,29 @@ func apri(da: Control) -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.add_child(b)
+	_chiudi_il_giro(g)
 	c.add_child(g)
 	add_child(_carta)
 
 
+## Tab e frecce restano fra le voci: sotto il menu non si va
+func _chiudi_il_giro(g: GridContainer) -> void:
+	var voci := g.get_children()
+	var n := voci.size()
+	for i in n:
+		var b := voci[i] as Button
+		var dopo := b.get_path_to(voci[(i + 1) % n])
+		var prima := b.get_path_to(voci[(i - 1 + n) % n])
+		b.focus_next = dopo
+		b.focus_neighbor_right = dopo
+		b.focus_previous = prima
+		b.focus_neighbor_left = prima
+		b.focus_neighbor_bottom = b.get_path_to(voci[(i + g.columns) % n])
+		b.focus_neighbor_top = b.get_path_to(voci[(i - g.columns + n) % n])
+
+
 func _ready() -> void:
+	resized.connect(_posa)  # telefono girato col menu aperto
 	_carta.minimum_size_changed.connect(_posa)
 	_posa()
 	_posa.call_deferred()  # le scritte sanno la loro altezza solo dopo il primo giro

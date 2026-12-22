@@ -18,6 +18,7 @@ static func serve(prova: String, invito: String) -> bool:
 func _init() -> void:
 	theme_type_variation = &"Fumetto"
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	accessibility_name = "Vuoi sentire la voce della nonna?"
 	add_to_group(&"invito_voce")  # finché c'è, il fumetto aspetta: non si coprono
 	var c := VBoxContainer.new()

@@ -11,6 +11,7 @@ var _con_tastiera := false
 func prepara(domanda: String, si: String, azione: Callable, no: String) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	z_index = 20
 	add_to_group(&"sopra_tutto")
 	var velo := ColorRect.new()

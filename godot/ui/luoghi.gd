@@ -7,10 +7,15 @@ const NOMI := {&"tavola": "Tavola", &"focolare": "Focolare", &"forno": "Forno", 
 static var _frasi: Dictionary = {}
 
 
+## Quelli in cui si può mandare la nonna, nell'ordine di NOMI (come nel gioco di prima). Il tagliere non c'è: è al
+## tavolo, ci va da sola quando cucina
 static func disponibili() -> Array[StringName]:
 	var l: Array[StringName] = []
 	if Gioco.nonna:
-		l.assign(Gioco.nonna.luoghi())
+		var suoi := Gioco.nonna.luoghi()
+		for k: StringName in NOMI:
+			if k in suoi:
+				l.append(k)
 	return l
 
 
