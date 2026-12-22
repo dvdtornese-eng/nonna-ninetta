@@ -120,6 +120,8 @@ func test_tocco_sullo_schermo() -> void:
 
 
 func test_riserva_delle_particelle_ferma() -> void:
+	var tempo := Ambiente.tempo
+	Ambiente.tempo = &"sereno"  # sotto la pioggia cadono gocce di continuo, qui si contano solo i colpi
 	var fx: Node3D = (load("res://effetti/effetti.tscn") as PackedScene).instantiate()
 	add_child_autofree(fx)
 	var massimo: int = fx.particelle.massimo
@@ -134,6 +136,7 @@ func test_riserva_delle_particelle_ferma() -> void:
 		fx._process(PASSO)
 		fx.particelle._process(PASSO)
 	assert_eq(fx.particelle.vive, 0, "finiti i gesti non resta niente di acceso")
+	Ambiente.tempo = tempo
 
 
 func _bestia(specie: StringName) -> Bestia:

@@ -39,7 +39,7 @@ static func _crea() -> void:
 	_una(&"piuma", {"cella": 15, "vita": Vector2(1.6, 2.6), "misura": Vector2(0.07, 0.07), "colore": bianco, "colore2": Color(0.7, 0.45, 0.25), "gravita": 0.45, "freno": 2.4, "giro": 2.5, "esce": 0.7, "vento": 0.3, "sul_suolo": true})
 	# forno: caldo e bruno alla bocca, qualcuno già grigio
 	_una(&"fumo_forno", {"cella": 0, "fotogrammi": 8, "vita": Vector2(1.9, 2.8), "misura": Vector2(0.09, 0.56), "colore": Color(0.54, 0.43, 0.34), "colore2": Color(0.7, 0.67, 0.64), "alfa": 0.42, "gravita": -0.35, "freno": 1.2, "giro": 0.5, "entra": 0.2, "esce": 0.2})
-	_una(&"filo_vino", {"cella": 13, "vita": Vector2(0.1, 0.13), "misura": Vector2(0.026, 0.022), "colore": Color(0.5, 0.03, 0.09), "alfa": 0.95, "gravita": 9.8, "modo": 4, "entra": 0.01, "esce": 0.9})
-	_una(&"goccia_vino", {"cella": 8, "vita": Vector2(0.25, 0.45), "misura": Vector2(0.02, 0.016), "colore": Color(0.62, 0.05, 0.12), "colore2": Color(0.4, 0.0, 0.08), "gravita": 9.8, "modo": 4, "entra": 0.01, "esce": 0.8})
-	_una(&"oliva", {"cella": 13, "vita": Vector2(0.9, 1.3), "misura": Vector2(0.034, 0.034), "colore": Color(0.36, 0.4, 0.1), "colore2": Color(0.2, 0.08, 0.14), "gravita": 5.0, "freno": 0.8, "giro": 3.0, "esce": 0.8, "sul_suolo": true})
+	_una(&"filo_vino", {"cella": 13, "vita": Vector2(0.1, 0.13), "misura": Vector2(0.036, 0.03), "colore": Color(0.5, 0.03, 0.09), "alfa": 0.95, "gravita": 9.8, "modo": 4, "entra": 0.01, "esce": 0.9})
+	_una(&"goccia_vino", {"cella": 8, "vita": Vector2(0.25, 0.45), "misura": Vector2(0.028, 0.022), "colore": Color(0.62, 0.05, 0.12), "colore2": Color(0.4, 0.0, 0.08), "gravita": 9.8, "modo": 4, "entra": 0.01, "esce": 0.8})
+	_una(&"oliva", {"cella": 13, "vita": Vector2(0.9, 1.3), "misura": Vector2(0.046, 0.046), "colore": Color(0.36, 0.4, 0.1), "colore2": Color(0.2, 0.08, 0.14), "gravita": 5.0, "freno": 0.8, "giro": 3.0, "esce": 0.8, "sul_suolo": true})
 	_una(&"fogliolina", {"cella": 12, "vita": Vector2(1.8, 2.6), "misura": Vector2(0.05, 0.05), "colore": Color(0.38, 0.48, 0.24), "colore2": Color(0.62, 0.68, 0.5), "gravita": 0.9, "freno": 2.2, "giro": 3.0, "esce": 0.7, "vento": 0.25, "sul_suolo": true})

@@ -34,6 +34,7 @@ var _bocca := BOCCA
 var _allineata := false
 var _acc_brace := 0.0
 var _acc_scintille := 0.0
+var _acc_addosso := 0.0
 var _controllo := 0.0
 
 var _camini: MultiMeshInstance3D
@@ -174,6 +175,18 @@ func _process(delta: float) -> void:
 			particelle.nasci(Famiglie.di(g.tipo), g.da, v, g.terra)
 	if _in_casa:
 		_focolare(dt)
+	elif _pioggia.visible and Gioco.nonna != null:
+		_addosso(dt, Gioco.nonna.global_position)
+
+
+## La pioggia che batte su testa e spalle della nonna: sennò sembra che lei resti asciutta
+func _addosso(dt: float, piedi: Vector3) -> void:
+	_acc_addosso += dt * 14.0 * _q
+	while _acc_addosso >= 1.0:
+		_acc_addosso -= 1.0
+		var alta := randf_range(1.38, 1.62)  # fra le spalle e la cima della testa (m)
+		var p := piedi + Vector3(randf_range(-0.2, 0.2), alta, randf_range(-0.16, 0.16))
+		particelle.nasci(Famiglie.di(&"goccia"), p, Vector3(randf_range(-0.35, 0.35), randf_range(0.3, 0.8), randf_range(-0.35, 0.35)), p.y - 0.3, 0.6)
 
 
 ## Le scintille e le braci che salgono dal focolare, a colpetti

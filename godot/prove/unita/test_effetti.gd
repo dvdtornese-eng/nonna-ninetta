@@ -7,17 +7,21 @@ const IN_CASA := Vector3(0.0, -199.1, 0.4)
 
 var fx: Effetti
 var _movimento: String
+var _tempo: StringName
 
 
 func before_all() -> void:
+	_tempo = Ambiente.tempo
 	_movimento = Preferenze.scelte.movimento
 
 
 func after_all() -> void:
+	Ambiente.tempo = _tempo
 	Preferenze.scelte.movimento = _movimento
 
 
 func before_each() -> void:
+	Ambiente.tempo = &"sereno"  # la prova non dipende dal tempo che fa oggi
 	Preferenze.scelte.movimento = "auto"
 	fx = (load("res://effetti/effetti.tscn") as PackedScene).instantiate()
 	add_child_autofree(fx)
@@ -94,3 +98,20 @@ func test_movimento_ridotto_niente_effetti() -> void:
 		fx.gesto(nome, IN_CASA)
 	_passi(1.0)
 	assert_eq(fx.particelle.vive, 0)
+
+
+func test_un_getto_tace_se_la_clip_torna_indietro() -> void:
+	var aperto := [true]
+	fx._getto(&"filo_vino", IN_CASA, Vector3.DOWN, 0.0, 40.0, 3.0, IN_CASA.y - 0.06, func() -> bool: return aperto[0])
+	_passi(0.3)
+	assert_gt(fx.particelle.vive, 0)
+	aperto[0] = false
+	_passi(1.0)
+	assert_eq(fx.particelle.vive, 0, "richiuso, non nasce più niente")
+
+
+func test_sotto_la_pioggia_le_gocce_battono_su_di_lei() -> void:
+	fx._addosso(0.5, Vector3(2.0, 0.0, 2.0))
+	fx.particelle._process(PASSO)
+	assert_gt(fx.particelle.vive, 0)
+

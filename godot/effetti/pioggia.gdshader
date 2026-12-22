@@ -9,7 +9,8 @@ global uniform vec3 vento;
 uniform float lato = 18.0;
 uniform float alto = 11.0;
 uniform vec3 colore : source_color = vec3(0.82, 0.87, 0.95);
-uniform float alfa = 0.6;
+const vec3 CONTRO_CIELO = vec3(0.86, 0.88, 0.94);  // un filo più scura della luce: sul cielo coperto si stacca
+uniform float alfa = 0.75;
 
 varying float a_lungo;
 varying float traverso;
@@ -27,8 +28,8 @@ void vertex() {
 	float dist = length(verso);
 	vec3 fianco = normalize(cross(asse, verso));
 	// mai più sottile di circa un punto dello schermo
-	float largo = max(0.013, dist * 0.0029);
-	p += asse * VERTEX.y * (0.34 + d.w * 0.2) + fianco * VERTEX.x * largo;
+	float largo = max(0.015, dist * 0.0033);
+	p += asse * VERTEX.y * (0.5 + d.w * 0.3) + fianco * VERTEX.x * largo;
 	a_lungo = UV.y;
 	traverso = UV.x;
 	vicino = smoothstep(0.6, 2.2, dist) * (1.0 - smoothstep(lato * 0.3, lato * 0.5, length(verso.xz)));
@@ -36,6 +37,6 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = colore;
+	ALBEDO = colore * CONTRO_CIELO;
 	ALPHA = alfa * vicino * sin(a_lungo * 3.14159) * (1.0 - abs(traverso - 0.5) * 2.0);
 }

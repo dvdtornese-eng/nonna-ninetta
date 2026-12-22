@@ -272,3 +272,21 @@ func test_suono_continuo_entra_sfuma_e_si_ferma() -> void:
 	assert_eq(Suoni.effetti.quanto_continuo(&"versa"), 0.0)
 	Suoni.continuo(&"nome_che_non_esiste", 1.0)
 	Suoni.canali = prima
+
+
+func test_andare_via_chiude_cio_che_versa() -> void:
+	Suoni.sbloccato = true
+	Suoni.canali.effetti = {"on": true, "vol": 0.6}
+	Suoni.effetti.gesto(&"versa_vino", Vector3.ZERO)
+	await wait_seconds(0.3)
+	assert_gt(Suoni.effetti.quanto_continuo(&"versa"), 0.0)
+	Eventi.nonna_partita.emit(&"tavola")
+	await wait_seconds(0.6)
+	assert_eq(Suoni.effetti.quanto_continuo(&"versa"), 0.0)
+
+
+func test_l_ambiente_e_acceso_per_chi_gioca_la_prima_volta() -> void:
+	assert_true(Suoni.get_script().unisci({}).ambiente.on)
+	assert_false(Suoni.get_script().unisci({"ambiente": {"on": false}}).ambiente.on, "la scelta di chi gioca resta")
+	assert_false(Suoni.get_script().unisci({}).musica.on)
+

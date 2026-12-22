@@ -39,7 +39,7 @@ static func fai(fx: Effetti, nome: StringName, p: Vector3, terra: float) -> void
 		&"impasta":
 			# la farina scappa di lato sotto le mani e ricade sulla spianatoia
 			for lato: float in [-1.0, 1.0]:
-				fx._scoppio(&"nube_farina", p + Vector3(0.11 * lato, 0.03, 0.0), 2, Vector3(0.14 * lato, 0.06, 0.02), Vector3(0.05, 0.03, 0.08), -1.0e9, 0.03, 0.55)
+				fx._scoppio(&"nube_farina", p + Vector3(0.11 * lato, 0.03, 0.0), 2, Vector3(0.14 * lato, 0.06, 0.02), Vector3(0.05, 0.03, 0.08), -1.0e9, 0.03, 0.75)
 			fx._scoppio(&"farina", p + Vector3(0.0, 0.05, 0.0), 10, Vector3(0.0, 0.25, 0.0), Vector3(0.4, 0.2, 0.3), p.y + 0.004, 0.08, 0.7)
 		&"forno_apre":
 			var bocca := fx._dentro.position + fx._bocca

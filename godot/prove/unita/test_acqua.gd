@@ -144,9 +144,8 @@ func test_foglie_secondo_stagione_e_pioggia() -> void:
 	assert_lt(mat.albedo_color.v, asciutte)
 
 
-func test_leggera_ne_ha_la_meta() -> void:
-	var piene := foglie.multimesh.instance_count
+func test_leggera_senza_foglie_a_terra() -> void:
 	Preferenze.scelte.qualita = "leggera"
 	var poche := FoglieSecche.new()
 	add_child_autofree(poche)
-	assert_eq(poche.multimesh.instance_count, piene / 2)
+	assert_false(poche.visible, "un disegno in meno sul telefono debole")

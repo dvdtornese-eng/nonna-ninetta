@@ -5,19 +5,18 @@ extends MultiMeshInstance3D
 
 ## ulivi vicino ai sentieri: x, z, raggio della chioma (gli stessi di `Effetti.CHIOME` e di vegetazione.glb)
 const ULIVI := [[-1.6, 29.1, 1.3], [12.6, 28.5, 1.3], [21.0, 29.0, 1.1], [17.7, 6.0, 1.4], [-14.0, 29.5, 1.2]]
-const PER_ULIVO := 34  ## in autunno; la metà con la qualità leggera
+const PER_ULIVO := 34  ## in autunno (con la qualità leggera non si disegnano: un disegno in meno)
 const STAGIONI := {&"autunno": 1.0, &"inverno": 0.8, &"estate": 0.6, &"primavera": 0.45}
 const COLORI := [Color(0.66, 0.46, 0.21), Color(0.54, 0.33, 0.14), Color(0.6, 0.49, 0.24)]
 const BAGNATE := Color(0.62, 0.6, 0.6)
 
 
 func _ready() -> void:
-	var quante := PER_ULIVO / 2 if Preferenze.leggera() else PER_ULIVO
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = _foglia()
-	mm.instance_count = quante * ULIVI.size()
+	mm.instance_count = PER_ULIVO * ULIVI.size()
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 12
 	# a giro fra gli ulivi: togliendo le ultime (altre stagioni) si dirada dappertutto allo stesso modo
@@ -40,13 +39,14 @@ func _ready() -> void:
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Eventi.ambiente_cambiato.connect(aggiorna)
-	Eventi.dentro_fuori.connect(_dentro_fuori)
-	_dentro_fuori(Gioco.nonna != null and Gioco.nonna.dentro)
+	Eventi.dentro_fuori.connect(_mostra)
+	Preferenze.cambiate.connect(func() -> void: _mostra(Gioco.nonna != null and Gioco.nonna.dentro))
+	_mostra(Gioco.nonna != null and Gioco.nonna.dentro)
 	aggiorna()
 
 
-func _dentro_fuori(dentro: bool) -> void:
-	visible = not dentro
+func _mostra(dentro: bool) -> void:
+	visible = not dentro and not Preferenze.leggera()
 
 
 ## Quante se ne vedono e quanto sono scure, secondo stagione e tempo
