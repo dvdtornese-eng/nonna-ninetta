@@ -17,6 +17,7 @@ Per i testi senza registrazione si usa la voce del dispositivo di chi gioca.
 ## Ambiente ed effetti
 
 `audio/effetti/*.ogg`: tutti creati con la sintesi da `audio/sintesi.py` e `audio/sintesi_gesti.py` (opera di questo progetto, nessun campione altrui).
+Sono sintetici anche la porta, il secchio al pozzo, le rondini, la civetta e la pioggia sul tetto: imitazioni, non registrazioni.
 
 ## Musica
 

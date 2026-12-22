@@ -13,7 +13,8 @@ const PRIMA_DEL_MONDO: Array[StringName] = [&"fuori", &"nonna"]
 const QUOTA_MOTORE := 0.55  ## la parte di barra già riempita da web/avvio.js
 const QUOTA_PACCHI := 0.8  ## fin qui arrivano i pacchi; il resto è la grafica che si prepara
 const TENTATIVI := 3
-const FERMO_S := 20.0  ## se in questo tempo non arriva neanche un byte, si ricomincia il file
+const FERMO_S := 20.0  ## se in questo tempo di gioco che gira non arriva neanche un byte, si ricomincia il file
+const PASSO_MAX_MS := 500  ## quanto di una pausa fra due fotogrammi entra nel conto qui sopra
 const PREPARA_MAX_S := 45.0  ## oltre, si apre lo stesso: ciò che manca compare man mano
 
 var _elenco: Dictionary = {}
@@ -238,13 +239,15 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 			http.request_completed.disconnect(fatto)
 			break
 		var arrivati := 0
-		var ultimo := Time.get_ticks_msec()
+		var fermo_ms := 0
+		var prima := Time.get_ticks_msec()
 		while esito.is_empty():
 			var adesso := http.get_downloaded_bytes()
-			if adesso != arrivati:
-				arrivati = adesso
-				ultimo = Time.get_ticks_msec()
-			elif Time.get_ticks_msec() - ultimo > FERMO_S * 1000.0:
+			var ora := Time.get_ticks_msec()
+			fermo_ms = 0 if adesso != arrivati else conta_fermo(fermo_ms, ora - prima)
+			arrivati = adesso
+			prima = ora
+			if fermo_ms > FERMO_S * 1000.0:
 				# il server ha smesso di rispondere senza chiudere: HTTPRequest aspetterebbe per sempre
 				http.request_completed.disconnect(fatto)
 				http.cancel_request()
@@ -261,6 +264,8 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 				push_error("Pacco non leggibile: " + str(file.nome))
 			break
 		var perche: String = await _perche()
+		# si scrive anche il tentativo andato male (finisce nel diario dell'apertura): senza, un pacco che si ripete pare fermo
+		push_warning("Pacco %s non arrivato (%s): codice %s, %d byte su %d" % [file.nome, perche, esito, _peso(destinazione), int(file.peso)])
 		if perche in ["scaduto", "nuova", "link"]:
 			_fermo = perche
 			_avvisa(perche)
@@ -280,6 +285,13 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 		push_warning("Pacco non scaricato: " + str(file.nome))
 	http.queue_free()
 	return riuscito
+
+
+## Quanto tempo il file è rimasto fermo mentre il gioco girava. Un fotogramma che arriva dopo una pausa lunga (scheda
+## nascosta, pagina inchiodata da uno shader) conta al massimo PASSO_MAX_MS: in quella pausa nessuno leggeva la rete,
+## e senza questo al ritorno si buttava via un pacco quasi arrivato, fino a rinunciare dopo tre volte.
+static func conta_fermo(finora_ms: int, passati_ms: int) -> int:
+	return finora_ms + mini(passati_ms, PASSO_MAX_MS)
 
 
 ## Che cosa è successo, chiesto al browser (web/ponte.js); fuori dal web non si sa e si riprova

@@ -15,3 +15,10 @@ restava bloccata fino a 20 secondi di fila e ne servivano 50 per aprirsi. La mod
 Provarla in locale: sorgenti 4.8-stable, `patch -p1 < shader-in-sottofondo.patch`, Emscripten 6.0.12, `scons platform=web
 target=template_release threads=no production=yes optimize=size lto=none build_profile=…` (6 minuti con 4 processori), poi
 `MODELLO_WEB=….zip strumenti/pubblica.sh` e `strumenti/prova-tempi.mjs`.
+
+## Lo scarico dei pacchi (corretto dopo l'esportazione)
+
+`strumenti/scarico-continuo.mjs`, lanciato da `pubblica.sh`, cambia due punti di `index.js`. Il motore leggeva la rete
+un pezzo per fotogramma, e il browser gli dà pezzi di pochi KB: con i fotogrammi lenti i pacchi arrivavano piano, con
+la finestra coperta si fermavano (il «si blocca a metà» del 22/12). Ora la lettura continua da sé. Non serve ricompilare
+il motore; se `index.js` cambia e il testo da correggere non c'è più, la pubblicazione si ferma.

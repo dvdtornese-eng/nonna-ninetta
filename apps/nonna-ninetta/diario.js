@@ -8,7 +8,7 @@
   const godot = location.pathname.indexOf("/godot/") >= 0;
   const dove = new URL(godot ? "../diario.php" : "diario.php", location.href);
   const giro = Math.random().toString(36).slice(2, 7); // per tenere insieme le righe della stessa apertura
-  const MASSIMO = 14;
+  const MASSIMO = 45;
   let inviate = 0, aperto = false, bloccoMax = 0;
 
   const pulito = t => String(t == null ? "" : t).replace(/\/p\/[^/\s]+/g, "/p/…").replace(/\?[^\s:)]*/g, "").replace(/\s+/g, " ").slice(0, 300);
@@ -65,14 +65,38 @@
   console.error = function (...x) { errore("console: " + x.map(y => y && y.message || y).join(" ")); scrivi(...x); };
   document.addEventListener("webglcontextlost", () => annota("grafica persa", passo()), true);
 
-  /* il blocco più lungo: quanto la pagina è rimasta senza disegnare un fotogramma */
-  let prima = performance.now(), fotogrammi = 0;
+  /* il blocco più lungo: quanto la pagina è rimasta senza disegnare un fotogramma. Una scheda nascosta non disegna:
+     quel tempo non è un blocco, e si annota a parte, sennò non si capisce se il gioco era fermo o non lo si guardava */
+  /* quanto è piena la barra (versione Godot): dice se uno scaricamento avanza o è fermo */
+  const barra = () => {
+    const b = document.getElementById("attesa-barra"), m = b && /scaleX\(([\d.]+)\)/.exec(b.style.transform);
+    return m ? " · barra " + (100 * m[1]).toFixed(1) + "%" : "";
+  };
+  const punto = () => passo() + barra() + (globalThis.ninettaDaPreparare ? " · grafica da preparare " + globalThis.ninettaDaPreparare : "");
+  let prima = performance.now(), fotogrammi = 0, nascosta = document.hidden;
+  document.addEventListener("visibilitychange", () => {
+    nascosta = nascosta || document.hidden;
+    if (!aperto) annota(document.hidden ? "scheda nascosta" : "scheda di nuovo in vista", punto());
+  });
   (function conta() {
-    const ora = performance.now();
-    if (!document.hidden) bloccoMax = Math.max(bloccoMax, ora - prima);
+    const ora = performance.now(), fermo = ora - prima;
+    if (!document.hidden && !nascosta) {
+      bloccoMax = Math.max(bloccoMax, fermo);
+      // ogni blocco lungo si annota subito, col passo in cui è successo
+      if (!aperto && fermo > 3000) annota("fermo", (fermo / 1000).toFixed(1) + " s · " + punto());
+    }
+    nascosta = document.hidden;
     prima = ora; fotogrammi++;
     requestAnimationFrame(conta);
   })();
+
+  /* ogni passo nuovo della schermata d'attesa: se si ferma, l'ultima riga dice dove */
+  let ultimoPasso = "", cambi = 0;
+  setInterval(() => {
+    if (aperto || document.hidden) return;
+    const p = passo().replace(/ *\d+%/, "");
+    if (p && p !== ultimoPasso && cambi < 10) { ultimoPasso = p; cambi++; annota("passo", punto()); }
+  }, 1000);
 
   let guasto = false;
   const orologio = setInterval(() => {
@@ -88,6 +112,25 @@
     const f0 = fotogrammi;
     setTimeout(() => annota("dopo 20 s", Math.round((fotogrammi - f0) / 20) + " fotogrammi al secondo, blocco più lungo " + (bloccoMax / 1000).toFixed(1) + " s"), 20000);
   }, 500);
-  for (const s of [30, 90, 240]) setTimeout(() => { if (!aperto) annota("ancora in attesa", passo() + " · blocco più lungo " + (bloccoMax / 1000).toFixed(1) + " s"); }, s * 1000);
+  let visti = 0, quando = performance.now();
+  for (const s of [15, 30, 60, 90, 150, 240]) setTimeout(() => {
+    if (aperto) return;
+    const ora = performance.now(), fps = Math.round((fotogrammi - visti) / ((ora - quando) / 1000));
+    visti = fotogrammi; quando = ora;
+    annota("ancora in attesa", punto() + " · " + fps + " fotogrammi/s" + (document.hidden ? " · scheda nascosta" : "") + " · blocco più lungo " + (bloccoMax / 1000).toFixed(1) + " s");
+  }, s * 1000);
+
+  /* i file grossi man mano che arrivano: quanto pesano e in quanto tempo, cioè quanto va la rete di chi gioca */
+  let scaricati = 0;
+  try {
+    new PerformanceObserver(elenco => {
+      for (const r of elenco.getEntries()) {
+        const file = r.name.split("?")[0].split("/").pop();
+        if (!/\.(pck|wasm\.gz)$/.test(file) || scaricati >= 10) continue;
+        scaricati++;
+        annota("scaricato", file + " · " + (r.decodedBodySize / 1e6).toFixed(1) + " MB in " + (r.duration / 1000).toFixed(1) + " s" + (r.transferSize ? "" : " (dalla memoria del browser)"));
+      }
+    }).observe({ type: "resource", buffered: true });
+  } catch (_) { /* browser vecchio */ }
   addEventListener("pagehide", () => { if (!aperto) annota("lasciato prima di aprirsi", passo()); });
 })();

@@ -9,7 +9,7 @@ signal cambiati()
 const CHIAVE := "ninetta-audio"  ## la stessa memoria (e lo stesso formato) del gioco three.js
 const BASE := {
 	"musica": {"on": false, "vol": 0.45, "modo": "auto"},
-	"ambiente": {"on": false, "vol": 0.5},
+	"ambiente": {"on": true, "vol": 0.5},
 	"effetti": {"on": true, "vol": 0.6},
 	"voce": {"on": false, "vol": 1.0, "fornitore": "browser", "velocita": 0.95},
 }
