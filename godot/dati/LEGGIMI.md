@@ -4,6 +4,8 @@
 - `ricettario.gd` (autoload `Ricettario`): stato e regole. `rete_ricettario.gd` HTTP; `stato_personale.gd` preferite, quaderno,
   migrazione; `ricerca.gd` ricerca, filtri, ingredienti di un passo; `risposte.gd` la nonna senza IA; `formati.gd`;
   `cucina_salvata.gd` (chiave `nn-cucina-<slug>`, 2 giorni); `timer_cucina.gd` (conta con l'orologio);
+  `timer_in_corso.gd` (`Ricettario.timer`: i timer avviati continuano cambiando passo o vista, suonano ovunque,
+  si salvano nella voce `timer` della cucina e si ritrovano dopo una ricarica);
   `sveglia.gd` (a scheda nascosta avvisa `web/ponte.js`: `sveglia(ms, testo)` e `togliSveglia()`: titolo che lampeggia,
   notifica solo se il permesso c'è già; il suono lo fa il gioco al ritorno).
 - Memoria: `ninetta-cache`, `ninetta-locale`, `ninetta` e `nn-cucina-*` hanno lo stesso formato del gioco three.js.
@@ -32,6 +34,14 @@ riprendi la cucina: `CucinaSalvata.in_sospeso(Ricettario.ricette)` e poi `apri("
   e usa `si_puo(passo)`, `comincia(passo, finito)`, `lascia()`. Mettete `add_to_group(&"cucina_mani")` in `_enter_tree` e la
   scena `cucina/cucina.tscn` nel gioco (`CucinaMani` deve essere un nodo vivo).
 
+## Quantità e ricerca (più del gioco di prima)
+- Senza numero si legge l'unità della scheda («un pizzico»); singolari e plurali seguono le porzioni; ¼ ½ ¾, 1/3 2/3.
+- Il filtro del tempo lascia fuori le ricette senza tempo di lavoro e cottura (81 su 150 nell'anteprima).
+- Nella ricerca viene prima chi ha la parola nel nome; se non esce niente si riprova senza l'ultima vocale.
+
 ## Che cosa manca
 - Nel browser provato solo in Chromium senza schermo: su un telefono vero no (tastiera, vibrazione, voce, schermo acceso, notifica).
+- `ricettario.php` taglia l'unità a 20 caratteri: nel gioco le frasi monche non si mostrano («q.b.» o la parte intera).
+  La correzione vera è in `apps/nonna-ninetta/lib/ricettario.php` (e nei dati già seminati).
+- Col telefono girato restano circa 135 punti per il passo: servirebbe nascondere le schede del pannello in cucina.
 - Android non permette la notifica senza service worker: lì resta il titolo che lampeggia.

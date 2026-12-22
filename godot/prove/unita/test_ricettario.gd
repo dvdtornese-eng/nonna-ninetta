@@ -76,10 +76,12 @@ func before_each() -> void:
 	Ricettario.filtri = Ricerca.filtri_vuoti()
 	Ricettario.storia_chat = []
 	Ricettario.ia_attiva = false
+	Ricettario.timer.svuota()
 
 
 func after_each() -> void:
 	Ricettario.http = _vera
+	Ricettario.timer.svuota()
 
 
 func _con_ricette() -> Array:
@@ -137,7 +139,8 @@ func test_porzioni() -> void:
 	assert_eq(Formati.quantita(1.0, "", 1.5), "1½")
 	assert_eq(Formati.quantita(2.0, "foglie", 1.0), "2 foglie")
 	assert_eq(Formati.quantita(null, "", 2.0), "q.b.")
-	assert_eq(Formati.quantita(1.0, "spicchio", 0.2), "½ spicchio", "mai «0 spicchio»")
+	assert_eq(Formati.quantita(1.0, "spicchio", 0.2), "¼ spicchio", "mai «0 spicchio»")
+	assert_eq(Formati.quantita(1.0, "spicchio", 0.05), "¼ spicchio")
 	assert_eq(Formati.quantita(1.0, "l", 0.25), "0,25 l")
 	assert_eq(Formati.quantita(1.0, "kg", 1.5), "1,5 kg")
 
@@ -395,10 +398,6 @@ func test_lo_faccio_io_e_sveglia_del_timer() -> void:
 	tasto.pressed.emit()
 	v.call("avanti")
 	assert_eq(mani.lasciate, 2, "cambiando passo si lascia")
-	Sveglia.metti(90.0, "Tempo!")
-	assert_eq(Sveglia.chiesta.ms, 90000)
-	v.call("indietro")
-	assert_eq(Sveglia.chiesta, {}, "cambiando passo la sveglia si toglie")
 
 
 func test_archivio_con_150_ricette() -> void:
@@ -534,3 +533,134 @@ func test_gettone_scaduto_si_rinnova() -> void:
 	var giro := finta.richieste.map(func(x: Array) -> String: return str(x[0]).get_file().get_slice("azione=", 1))
 	assert_eq(giro, ["stato", "sessione.php", "stato"])
 	assert_null(Memoria.leggi("ninetta-coda"))
+
+
+func test_quantita_scritte_a_parole_e_accordate() -> void:
+	assert_eq(Formati.quantita(null, "un pizzico", 2.0), "un pizzico", "ciò che dice la scheda non si perde")
+	assert_eq(Formati.quantita(null, "q.b.", 1.0), "q.b.")
+	assert_eq(Formati.quantita(null, "facoltativo, per il ", 1.0), "q.b.", "una frase tagliata a metà non si mostra")
+	assert_eq(Formati.quantita(null, "1", 3.0), "3")
+	assert_eq(Formati.quantita(null, "mezza", 2.0), "1")
+	assert_eq(Formati.quantita(2.0, "spicchi", 0.5), "1 spicchio")
+	assert_eq(Formati.quantita(1.0, "bicchiere", 2.0), "2 bicchieri")
+	assert_eq(Formati.quantita(1.0, "uovo e 1 tuorlo", 2.0), "2 uova e 2 tuorli")
+	assert_eq(Formati.quantita(0.25, "litro", 1.0), "¼ litro", "non diventa mezzo litro")
+	assert_eq(Formati.quantita(2.0, "bicchieri", 1.0 / 3.0), "2/3 bicchiere")
+	assert_eq(Formati.quantita(1.0, "", 4.0 / 3.0), "1 1/3")
+	assert_eq(Formati.quantita(175.0, "g fuso", 1.5), "265 g fuso", "i grammi si arrotondano da grammi")
+	assert_eq(Formati.quantita(1.0, "pezzo grosso come un", 1.0), "1 pezzo grosso")
+	assert_eq(Formati.quantita(30.0, "g, più altri 30 g a ", 2.0), "60 g")
+	assert_eq(Formati.porzioni(1, "persone"), "1 persona")
+	assert_eq(Formati.porzioni(1, "pezzi"), "1 pezzo")
+	assert_eq(Formati.porzioni(6, null), "6 persone")
+
+
+func test_tempi_che_la_scheda_non_dice() -> void:
+	var muta := {"slug": "muta", "titolo": "Muta", "tempo_preparazione": null, "tempo_cottura": null, "tempo_attesa": null}
+	var lenta := {"slug": "lenta", "titolo": "Lenta", "tempo_attesa": 2880}
+	assert_eq(Formati.tempi(muta), "")
+	assert_eq(Formati.tempi(lenta), "48 h di attesa")
+	var f := Ricerca.filtri_vuoti()
+	f.tempo = "30"
+	assert_eq(Ricerca.filtra([muta, lenta], f), [], "senza tempo scritto non si promette mezz'ora")
+	f.tempo = "lungo"
+	assert_eq(Ricerca.filtra([muta, lenta], f).map(func(r: Dictionary) -> String: return r.slug), ["lenta"])
+
+
+func test_prima_chi_ha_la_parola_nel_nome_e_il_singolare_trova() -> void:
+	var ricette := [
+		{"slug": "a", "titolo": "Agnello", "ingredienti": [{"nome": "Ceci"}]},
+		{"slug": "b", "titolo": "Zuppa di ceci", "ingredienti": []},
+	]
+	var f := Ricerca.filtri_vuoti()
+	f.q = "ceci"
+	assert_eq(Ricerca.filtra(ricette, f).map(func(r: Dictionary) -> String: return r.slug), ["b", "a"])
+	f.q = "cece"
+	assert_eq(Ricerca.filtra(ricette, f).size(), 2)
+
+
+func _vista(nome: String, slug: String) -> Vista:
+	var v: Vista = (load("res://ui/viste/%s.tscn" % nome) as PackedScene).instantiate()
+	add_child_autofree(v)
+	v.mostra(slug)
+	return v
+
+
+func test_il_timer_continua_cambiando_passo_e_si_ritrova() -> void:
+	_con_ricette()
+	Ricettario.rete = &"ok"
+	CucinaSalvata.scrivi("pasticciotto", {"cucina": true, "passo": 0})
+	var v := _vista("cucina", "pasticciotto")
+	(v.get("_tasto_timer") as Button).pressed.emit()
+	assert_almost_eq(float(Sveglia.chiesta.ms), 3600000.0, 5000.0)
+	v.call("avanti")
+	assert_almost_eq(float(Sveglia.chiesta.ms), 3600000.0, 5000.0, "cambiando passo il timer corre ancora")
+	var altri: Dictionary = v.get("_altri_tasti")
+	assert_eq(altri.keys(), [0])
+	assert_string_starts_with((altri[0][0] as Button).text, "Passo 1 · ")
+	(altri[0][0] as Button).pressed.emit()
+	await wait_process_frames(2)
+	assert_eq(v.get("_passo"), 0, "il richiamo riporta al suo passo")
+	assert_eq((v.get("_tasto_timer") as Button).text, "Pausa")
+	# come dopo una ricarica: la memoria è la stessa, i timer in corso no
+	Ricettario.timer.svuota()
+	assert_eq(Ricettario.timer.di("pasticciotto"), [])
+	Ricettario.timer.riprendi(Ricettario.ricette)
+	var ripresi := Ricettario.timer.di("pasticciotto")
+	assert_eq(ripresi.size(), 1)
+	assert_eq(ripresi[0].t.stato, &"corre")
+	assert_almost_eq(ripresi[0].t.resta(), 3600.0, 5.0)
+
+
+func test_il_timer_suona_anche_fuori_dalla_cucina() -> void:
+	_con_ricette()
+	CucinaSalvata.scrivi("frisa", {"cucina": true, "passo": 0})
+	var avvisi: Array = []
+	var ascolta := func(t: String) -> void: avvisi.append(t)
+	Eventi.avviso.connect(ascolta)
+	var t := Ricettario.timer.timer("frisa", 0, 45.0)
+	var ora := [1000.0]
+	t.orologio = func() -> float: return ora[0]
+	Ricettario.timer.tocco("frisa", 0, t)
+	ora[0] += 50.0
+	Ricettario.timer.controlla()
+	Ricettario.timer.controlla()
+	assert_eq(avvisi, ["Tempo! Frisa salentina, passo 1."], "una volta sola")
+	assert_eq(t.stato, &"finito")
+	Ricettario.timer.togli("frisa")
+	assert_eq(Ricettario.timer.di("frisa"), [])
+	Eventi.avviso.disconnect(ascolta)
+
+
+func _bottoni(da: Node) -> Array:
+	return da.find_children("*", "Button", true, false).map(func(b: Button) -> String: return b.text)
+
+
+func test_dalla_scheda_si_riprende_dal_passo_giusto() -> void:
+	_con_ricette()
+	Ricettario.rete = &"ok"
+	var colonna := VBoxContainer.new()  # come nel pannello: i tasti fermi stanno accanto a ciò che scorre
+	var scorre := ScrollContainer.new()
+	add_child_autofree(colonna)
+	colonna.add_child(scorre)
+	CucinaSalvata.scrivi("frisa", {"cucina": true, "passo": 2})
+	var v: Vista = (load("res://ui/viste/ricetta.tscn") as PackedScene).instantiate()
+	scorre.add_child(v)
+	v.mostra("frisa")
+	assert_has(_bottoni(colonna), "Riprendi dal passo 3")
+	assert_has(_bottoni(colonna), "Da capo")
+	assert_does_not_have(_bottoni(colonna), "Cuciniamola insieme")
+
+
+func test_tutta_la_riga_dell_ingrediente_si_spunta() -> void:
+	_con_ricette()
+	Ricettario.rete = &"ok"
+	var v := _vista("ricetta", "pasticciotto")
+	v.size = Vector2(358, 2000)
+	await wait_process_frames(3)
+	var riga: RigaIngrediente = v.get("_quantita")[0]
+	assert_eq(riga.quantita.text, "300 g")
+	assert_true(riga.get_global_rect().encloses(riga.quantita.get_global_rect()), "la dose è dentro il tasto")
+	assert_gte(riga.size.y, Pezzi.BERSAGLIO)
+	riga.button_pressed = true
+	assert_true(CucinaSalvata.leggi("pasticciotto").got["0"])
