@@ -1,0 +1,120 @@
+extends GutTest
+## Scelto un luogo risponde subito (IP-N5: aspettava anche 3 s): entro mezzo secondo parte o si volta, da qualunque
+## istante di ogni lavoro, senza scatti delle mani. E non taglia mai a mani vuote.
+
+const Luoghi := preload("res://nonna/luoghi.gd")
+const DT := 1.0 / 60.0
+const SUBITO_S := 0.5
+const SALTO_M := 0.06  ## spostamento di una mano in un fotogramma (o quanto fa la clip da sola, se è di più)
+
+var nonna: Nonna
+
+
+func before_each() -> void:
+	seed(7)
+	Gioco.in_cucina = false
+	nonna = (load("res://nonna/nonna.tscn") as PackedScene).instantiate()
+	add_child(nonna)
+	nonna.set_process(false)
+	nonna.giro(false)
+
+
+func after_each() -> void:
+	nonna.free()
+
+
+func _mani() -> Array[Vector3]:
+	var sk: Skeleton3D = nonna._scheletro
+	var out: Array[Vector3] = []
+	for n: String in ["mixamorig_LeftHand", "mixamorig_RightHand"]:
+		out.append(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin - nonna.position)
+	return out
+
+
+## il passo più lungo di una mano mentre la clip va da sé, senza che nessuno la chiami
+func _da_sola(luogo: StringName, clip: StringName) -> float:
+	nonna.salta(luogo)
+	var prima := _mani()
+	var peggio := 0.0
+	for i in int(nonna._anim.durata(clip) / DT):
+		nonna.passo_mondo(DT)
+		var ora := _mani()
+		for k in 2:
+			peggio = maxf(peggio, ora[k].distance_to(prima[k]))
+		prima = ora
+	return peggio
+
+
+func test_da_ogni_lavoro_risponde_entro_mezzo_secondo() -> void:
+	var lenta := 0.0
+	var salto := -1.0  ## m oltre il lecito
+	var dove := ""
+	for luogo: StringName in Luoghi.GESTO:
+		var clip: StringName = Luoghi.GESTO[luogo][0]
+		var meta: StringName = &"cantina" if luogo == &"sala" else &"sala"
+		var lecito := maxf(SALTO_M, _da_sola(luogo, clip) * 1.05)
+		var t := 1.0
+		while t < nonna._anim.durata(clip) - 0.5:
+			nonna.salta(luogo)
+			for i in int(t / DT):
+				nonna.passo_mondo(DT)
+			nonna.vai_a(meta)
+			var prima := _mani()
+			var passato := 0.0
+			var risposta := 9.0
+			for i in int(1.6 / DT):
+				nonna.passo_mondo(DT)
+				passato += DT
+				if risposta > 8.0 and (nonna.in_cammino or nonna.clip_corrente() != clip):
+					risposta = passato
+				var ora := _mani()
+				for k in 2:
+					var s := ora[k].distance_to(prima[k])
+					if s - lecito > salto:
+						salto = s - lecito
+						dove = "%s a %.1f s: %.0f mm, la clip da sola %.0f" % [clip, t, s * 1000.0, lecito * 1000.0]
+				prima = ora
+			lenta = maxf(lenta, risposta)
+			t += 0.7
+	gut.p("    risposta più lenta %.2f s; %s" % [lenta, dove])
+	assert_lte(lenta, SUBITO_S, "parte o si volta entro mezzo secondo")
+	assert_lte(salto, 0.0, "senza scatti: " + dove)
+
+
+## Il saluto a tutto corpo invece finisce (tagliarlo farebbe uno scatto): poi va
+func test_il_saluto_intero_non_si_taglia() -> void:
+	nonna.salta(&"belvedere")
+	nonna._saluto.comincia(nonna._anim, nonna._cammino.piano, &"SalutoT", {})
+	nonna.passo_mondo(DT)
+	nonna.vai_a(&"pozzo")
+	for i in int(1.0 / DT):
+		nonna.passo_mondo(DT)
+	assert_eq(nonna.luogo, &"belvedere", "sta ancora salutando")
+	for i in int(6.0 / DT):
+		nonna.passo_mondo(DT)
+	assert_eq(nonna.luogo, &"pozzo")
+
+
+## MAC-27: col movimento ridotto compariva alla tavola e tagliava senza coltello
+func test_a_tagliare_compare_al_tagliere() -> void:
+	nonna.salta(&"tavola", &"cut")
+	assert_eq(nonna.luogo, &"tagliere")
+	for i in int(3.0 / DT):
+		nonna.passo_mondo(DT)
+	assert_eq(nonna.clip_corrente(), &"Taglia", "col coltello")
+
+
+## IP-N3: al pozzo una sola acqua (quella degli effetti); senza effetti resta il filo del modello, sottile
+func test_al_pozzo_un_acqua_sola() -> void:
+	var getto := nonna._oggetti.nodo("og_getto") as MeshInstance3D
+	var scatola := getto.mesh.get_aabb()
+	assert_lt(maxf(scatola.size.x, scatola.size.z), 0.025, "un filo, non una stecca")
+	nonna.salta(&"pozzo")
+	for i in int(14.0 / DT):
+		nonna.passo_mondo(DT)
+	assert_true(getto.visible, "senza effetti si vede il getto del modello")
+	var fx: Node = (load("res://effetti/effetti.tscn") as PackedScene).instantiate()
+	add_child_autofree(fx)
+	fx.set_process(false)
+	nonna.passo_mondo(DT)
+	assert_false(getto.visible, "con gli effetti c'è solo la loro")

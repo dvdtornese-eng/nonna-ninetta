@@ -6,6 +6,7 @@ const Luoghi := preload("res://nonna/luoghi.gd")
 const Percorso := preload("res://nonna/percorso.gd")
 
 const BUIO_S := 0.36  ## quanto ci mette il velo a chiudersi
+const ATTESA_MANI_S := 0.35  ## s: chi sceglie un luogo vede la risposta subito; oltre, lascia il gesto anche a mani piene
 const ATTESA_CASA_S := 25.0  ## oltre, se gli interni non arrivano, si torna al pozzo
 const GIRO_PRONTO := 5.0  ## 1/s
 const GIRO_MAX := 1.6  ## rad/s
@@ -28,6 +29,8 @@ var piano := Percorso.new()
 
 ## rende true se può lasciare adesso il gesto che sta facendo
 var mani_libere: Callable = func() -> bool: return true
+## rende true se non va interrotta neppure quando l'attesa è finita (un saluto a tutto corpo, che finisce da sé)
+var trattenuta: Callable = func() -> bool: return false
 ## rende true se gli interni ci sono
 var casa_pronta: Callable = func() -> bool: return true
 var velo: CanvasLayer
@@ -41,6 +44,7 @@ var faccia_fine := NAN
 var porta_attiva := false
 var _gira_v := 0.0  ## rad/s: voltandosi da ferma parte e si ferma piano
 var _attesa_casa := 0.0  ## secondi passati davanti alla porta ad aspettare gli interni
+var _attesa_mani := 0.0  ## secondi che la meta voluta aspetta le mani libere
 var _fuori_strada := false  ## parte da un punto fuori dai sentieri (si era fatta da parte)
 var _salto_dopo: Dictionary = {}  ## {luogo, atto}: dove comparire appena la casa arriva
 var _porta_fase := &""
@@ -56,9 +60,14 @@ func occupata() -> bool:
 	return in_moto or porta_attiva
 
 
-func vai(nome: StringName, a: StringName) -> void:
-	if nome == &"tavola" and a == &"cut":
-		nome = &"tagliere"  # a tagliare si sposta al tagliere
+## a tagliare si sposta al tagliere: alla tavola il coltello non c'è e farebbe il gesto a mani vuote
+static func posto(nome: StringName, a: StringName) -> StringName:
+	return &"tagliere" if nome == &"tavola" and a == &"cut" else nome
+
+
+## «subito» = non aspetta le mani libere (l'attesa è già finita)
+func vai(nome: StringName, a: StringName, subito: bool = false) -> void:
+	nome = posto(nome, a)
 	var stazioni := Luoghi.stazioni()
 	if not stazioni.has(nome):
 		return
@@ -74,7 +83,9 @@ func vai(nome: StringName, a: StringName) -> void:
 		pezzi = []
 		in_moto = false
 		p = {}
-	if (not in_moto and not mani_libere.call()) or (in_moto and not p.is_empty() and p.tipo != &"via") or porta_attiva:
+	if (not in_moto and not subito and not mani_libere.call()) or (in_moto and not p.is_empty() and p.tipo != &"via") or porta_attiva:
+		if voluto.is_empty():
+			_attesa_mani = 0.0
 		voluto = {"luogo": nome, "atto": a}
 		return
 	voluto = {}
@@ -100,8 +111,7 @@ func vai(nome: StringName, a: StringName) -> void:
 ## Come «vai», ma chi aspetta ha fretta (un passo di ricetta): se è lontana si spegne e ricompare a due passi dalla
 ## meta, che raggiunge camminando. Mai correndo: i piedi scivolerebbero.
 func sbrigati(nome: StringName, a: StringName) -> void:
-	if nome == &"tavola" and a == &"cut":
-		nome = &"tagliere"
+	nome = posto(nome, a)
 	if porta_attiva and _porta_fase == &"svelta":
 		_dirigi(nome, a)  # ha già cominciato a spegnersi: cambia solo dove ricompare
 		return
@@ -178,6 +188,7 @@ func _ricompari() -> void:
 ## Compare subito in un luogo
 func salta(nome: StringName, a: StringName) -> void:
 	_gira_v = 0.0
+	nome = posto(nome, a)
 	var stazioni := Luoghi.stazioni()
 	if not stazioni.has(nome):
 		return
@@ -345,10 +356,14 @@ func avanza(dt: float) -> void:
 	if not voluto.is_empty() and not porta_attiva:
 		var p0 := pezzo()
 		var si: bool = (not p0.is_empty() and p0.tipo == &"via") if in_moto else mani_libere.call()
-		if si:
+		var subito := false
+		if not in_moto and not si:
+			_attesa_mani += dt
+			subito = _attesa_mani >= ATTESA_MANI_S and not trattenuta.call()
+		if si or subito:
 			var w := voluto
 			voluto = {}
-			vai(w.luogo, w.atto)
+			vai(w.luogo, w.atto, subito)
 	if in_moto and not pezzi.is_empty():
 		_muovi(dt)
 	else:

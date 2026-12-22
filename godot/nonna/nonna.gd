@@ -31,6 +31,7 @@ const CURIOSA_GIRO_S := 10.0  ## s: ogni tanto…
 const CURIOSA_DURA_S := 4.0  ## s: …per tanto
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
 const SECONDO_TOCCO := 40.0  ## s entro cui un altro tocco vale «vai da un'altra parte»
+const LASCIA_S := 0.65  ## s di dissolvenza, almeno, dal lavoro alla strada
 
 ## la pagina del fumetto è tutta «detta» (per chi la scrive lettera per lettera: vedi caratteri_mostrati)
 signal pagina_completata()
@@ -100,6 +101,7 @@ func _ready() -> void:
 	add_child(_velo)
 	_cammino.velo = _velo
 	_cammino.mani_libere = gesti.mani_libere
+	_cammino.trattenuta = func() -> bool: return _saluto.attivo() and _saluto.in_corso.tutto
 	_cammino.casa_pronta = func() -> bool: return Pacchi.pronto(&"casa")
 	_cammino.riprova_salto = salta
 	_cammino.comparsa = _comparsa
@@ -568,7 +570,13 @@ func passo_mondo(dt: float) -> void:
 	# passi più corti quando va piano (curve, casa, partenza): un piede a terra gira meno intorno a lei
 	var meta_passo := lerpf(0.62, 1.0, clampf((_cammino.v - 0.45) / 0.85, 0.0, 1.0)) if _cammino.in_moto and _cammino.v > 0.0 else 1.0
 	_passo = move_toward(_passo, meta_passo, dt * 0.7)
+	var lavoro := _anim.corrente()
 	gesti.scegli(sta_parlando(), tempo, _passo)
+	# dal lavoro alla strada: braccia, schiena e ciò che ha in mano tornano su senza scatti (chinata nell'orto
+	# andavano a 5 m/s)
+	var ora := _anim.corrente()
+	if ora != lavoro and (ora == &"Walking" or ora in Gesti.GIRI) and not (lavoro in [&"Walking", &"Idle"] or lavoro in Gesti.GIRI):
+		_anim.voce().fusione = maxf(_anim.voce().fusione, LASCIA_S)
 	_anim.avanza(dt)
 	_posa(dt)
 
