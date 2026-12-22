@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -106,6 +107,29 @@ def impacca(frasi: list, destinazione: Path, nome: str) -> dict:
     return voci
 
 
+def leggi_indice() -> dict:
+    """Le voci già scritte in indice_voce.gd: {chiave: [ricetta, primo byte, byte, inizio, fine, bocca]}."""
+    f = AUDIO / "indice_voce.gd"
+    if not f.exists():
+        return {}
+    righe = re.findall(r'^\t"([0-9a-f]+(?:@[a-z0-9-]+)?)": (\[.*\]),$', f.read_text(), re.M)
+    return {k: json.loads(v) for k, v in righe}
+
+
+def gia_registrate(prima: dict, frasi: list, file: Path, nome: str):
+    """Le voci di un file già registrato, se l'indice le ha tutte; altrimenti None (il file si rifà intero)."""
+    if not prima or not file.exists():
+        return None
+    esito = {}
+    for testo in frasi:
+        k = testi.chiave(testo)
+        v = next((prima[c] for c in (k, f"{k}@{nome}") if c in prima and prima[c][0] == nome), None)
+        if v is None or v[1] + v[2] > file.stat().st_size:
+            return None
+        esito[k] = v
+    return esito
+
+
 def scrivi_indice(voci: dict, versioni: dict):
     righe = ["extends RefCounted",
              "## Generato da voci/genera.py: non si modifica a mano.",
@@ -125,23 +149,31 @@ def main():
     a.add_argument("--pronte", action="store_true",
                    help="scrive l'indice con ciò che c'è già: registra solo le ricette pubblicate mancanti, le altre solo se tutte in cache/")
     a.add_argument("--solo", default="", help="slug di una sola ricetta (l'indice delle altre si perde)")
+    a.add_argument("--solo-mancanti", action="store_true",
+                   help="tiene le registrazioni già nell'indice (anche senza cache/) e registra solo ciò che manca")
     arg = a.parse_args()
     CACHE.mkdir(exist_ok=True)
     elenco = testi.ricette(arg.ricette)
     fisse = testi.frasi_fisse(elenco)
-    voci = impacca(fisse, AUDIO / "voci_fisse.mp3", "")
+    prima = leggi_indice() if arg.solo_mancanti else {}
+    voci = gia_registrate(prima, fisse, AUDIO / "voci_fisse.mp3", "")
+    if voci is None:
+        voci = impacca(fisse, AUDIO / "voci_fisse.mp3", "")
     chiavi_fisse = set(voci)
     versioni = {"": hashlib.md5((AUDIO / "voci_fisse.mp3").read_bytes()).hexdigest()[:8]}
     saltate = 0
     for r in sorted(elenco, key=lambda r: (r.get("stato", "pubblicata") != "pubblicata", r["slug"])):   # prima ciò che si vede
         if arg.solo and r["slug"] != arg.solo:
             continue
-        if arg.pronte and r.get("stato", "pubblicata") != "pubblicata" and not all(
-                (CACHE / (impronta(t) + ".flac")).exists() for t in testi.frasi_ricetta(r, chiavi_fisse)):
-            saltate += 1
-            continue
         uscita = QUI / "ricette" / f"{r['slug']}.mp3"
-        nuove = impacca(testi.frasi_ricetta(r, chiavi_fisse), uscita, r["slug"])
+        frasi = testi.frasi_ricetta(r, chiavi_fisse)
+        nuove = gia_registrate(prima, frasi, uscita, r["slug"])
+        if nuove is None:
+            if arg.pronte and r.get("stato", "pubblicata") != "pubblicata" and not all(
+                    (CACHE / (impronta(t) + ".flac")).exists() for t in frasi):
+                saltate += 1
+                continue
+            nuove = impacca(frasi, uscita, r["slug"])
         # una frase uguale in due ricette resta registrata in tutte e due; l'indice ne tiene una per chiave
         for k, v in nuove.items():
             voci.setdefault(k if k not in voci else f"{k}@{r['slug']}", v)

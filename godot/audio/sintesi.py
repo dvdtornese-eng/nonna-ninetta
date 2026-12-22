@@ -181,6 +181,82 @@ def fusa():
     return banda(rosa(s), 70, 700) * battito * curva(s, [(0, 0), (0.2, 1), (0.45, 0.4), (0.7, 1), (1, 0)])
 
 
+# ---------- porta, secchio del pozzo, voci del cielo, tetto ----------
+def porta(v):
+    """La porta di casa: il saliscendi di ferro, l'anta che smuove l'aria, poi il legno che si richiude."""
+    x = np.zeros(int(1.6 * FREQ))
+    ferro = modi(0.12, [(2100 + 140 * v, 1, 0.012), (3400 + 100 * v, 0.55, 0.008), (880, 0.5, 0.018)])
+    ferro = ferro + banda(rumore(0.12), 2000, 8000) * colpo(0.12, 0.0005, 0.004) * 0.6
+    metti(x, ferro, 0.02, 0.45)
+    metti(x, ferro, 0.085 + 0.01 * v, 0.25)
+    d = 0.55
+    metti(x, banda(rumore(d), 90, 700) * curva(d, [(0, 0), (0.45, 1), (1, 0)]) * (0.6 + 0.4 * lento(d, 18)), 0.12, 0.35)
+    q = 0.82 + 0.08 * v
+    legno = modi(0.5, [(92 + 8 * v, 1, 0.08), (215 + 15 * v, 0.7, 0.05), (505, 0.35, 0.025), (1230, 0.12, 0.012)])
+    metti(x, legno + banda(rumore(0.5), 150, 2200) * colpo(0.5, 0.002, 0.018) * 0.9, q, 1.0)
+    metti(x, ferro, q + 0.09, 0.3)
+    return x
+
+
+def secchiata():
+    """Ciclo: il secchio che si svuota, più grosso del filo di vino: scroscio, gorgoglio e schizzi."""
+    s = 3.0
+    x = ciclo(banda(rumore(s + 0.3), 350, 3200, 1), 0.3) * (0.16 + 0.09 * lento(s, 11))
+    x += ciclo(banda(rosa(s + 0.3), 110, 600), 0.3) * (0.07 + 0.11 * lento(s, 8))
+    for _ in range(int(s * 120)):
+        metti(x, goccia(), rng.uniform(0, s), rng.uniform(0.03, 0.2), giro=True)
+    for _ in range(int(s * 6)):  # i «glu» dell'acqua che esce a ondate
+        d = rng.uniform(0.04, 0.09)
+        f = rng.uniform(220, 420)
+        metti(x, tono(curva(d, [(0, f), (1, f * 1.9)]), d) * np.sin(np.pi * t(d) / d), rng.uniform(0, s), rng.uniform(0.08, 0.2), giro=True)
+    return x
+
+
+def rondine(v):
+    """Il garrito: pochi «vit» acuti e svelti, a volte chiusi da un trillo secco."""
+    x = np.zeros(int(1.6 * FREQ))
+    q = 0.02
+    for _ in range([3, 5, 2][v]):
+        d = rng.uniform(0.045, 0.07)
+        f = curva(d, [(0, 3600), (0.45, 5600), (1, 4200)]) * rng.uniform(0.93, 1.07)
+        metti(x, tono(f, d, (1, 0.22, 0.06)) * np.sin(np.pi * t(d) / d) ** 1.4, q, rng.uniform(0.6, 1.0))
+        q += d + rng.uniform(0.05, 0.14)
+    if v != 2:
+        d = 0.18
+        trillo = np.clip(np.sin(2 * np.pi * (48 + 8 * v) * t(d)), 0, 1) ** 2
+        metti(x, tono(curva(d, [(0, 4700), (1, 4100)]), d, (1, 0.3)) * trillo * np.sin(np.pi * t(d) / d), q, 0.5)
+        q += d
+    return x[:int((q + 0.05) * FREQ)]
+
+
+def civetta(v):
+    """La civetta degli ulivi: un «chiù» che sale e scende, quasi puro; la seconda variante lo ripete."""
+    x = np.zeros(int(2.4 * FREQ))
+    d = 0.42
+    q = 0.03
+    for i in range(1 + v):
+        f = curva(d, [(0, 760), (0.3, 1080), (0.55, 1040), (1, 820)]) * (1.0 - 0.02 * i)
+        nota = tono(f, d, (1, 0.14, 0.05)) + banda(rumore(d), 700, 1600) * 0.03
+        metti(x, nota * curva(d, [(0, 0), (0.18, 0.7), (0.4, 1), (0.75, 0.6), (1, 0)]), q, 1.0 - 0.12 * i)
+        q += 1.25
+    return x[:int((q - 1.25 + d + 0.08) * FREQ)]
+
+
+def tetto():
+    """La pioggia sentita da dentro: ovattata, con il battere sordo sui coppi e la grondaia che gocciola."""
+    s = 9.0
+    x = ciclo(banda(rosa(s + 1), 90, 750), 1.0) * (0.11 + 0.03 * lento(s, 1.5))
+    for _ in range(int(s * 45)):
+        d = rng.uniform(0.012, 0.03)
+        g = banda(rumore(d), rng.uniform(180, 450), rng.uniform(800, 1500)) * colpo(d, 0.001, d / 4)
+        metti(x, g, rng.uniform(0, s), rng.uniform(0.03, 0.2) * rng.random(), giro=True)
+    q = 0.3
+    while q < s - 0.2:  # la goccia della grondaia, a tempo suo
+        metti(x, banda(goccia(), None, 1400), q, rng.uniform(0.25, 0.45), giro=True)
+        q += rng.uniform(0.7, 1.5)
+    return banda(x, None, 2000)
+
+
 # ---------- scrittura ----------
 def scrivi(nome, fn, picco_db, giro=False, filtro=40):
     rng.bit_generator.state = np.random.default_rng(zlib.crc32(nome.encode())).bit_generator.state
@@ -194,9 +270,14 @@ def scrivi(nome, fn, picco_db, giro=False, filtro=40):
         x[-giu:] *= np.linspace(1, 0, giu) ** 2
     x = x / (np.abs(x).max() + 1e-9) * 10 ** (picco_db / 20)
     wav = QUI / "_t.wav"
-    sf.write(wav, x, FREQ, subtype="FLOAT")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "2" if giro else "3",
-                    "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", str(QUI / f"{nome}.ogg")], check=True)
+    ogg = QUI / f"{nome}.ogg"
+    for muto in (0.0, 0.004):
+        sf.write(wav, np.concatenate([np.zeros(int(muto * FREQ)), x]), FREQ, subtype="FLOAT")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "2" if giro else "3",
+                        "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", str(ogg)], check=True)
+        # la compressione può «spargere» l'attacco fin sul primo campione (un clic): allora un filo di silenzio davanti
+        if giro or abs(sf.read(ogg)[0][0]) < 0.01:
+            break
     wav.unlink()
 
 
@@ -232,6 +313,13 @@ def main():
         for v in range(quante):
             scrivi(f"{fn.__name__}_{v + 1}", lambda: fn(v), picco)
     scrivi("bravo_1", bravo, -8, filtro=100)
+    for v in range(2):
+        scrivi(f"porta_{v + 1}", lambda: porta(v), -7)
+        scrivi(f"civetta_{v + 1}", lambda: civetta(v), -6, filtro=300)
+    for v in range(3):
+        scrivi(f"rondine_{v + 1}", lambda: rondine(v), -8, filtro=1500)
+    scrivi("secchiata_1", secchiata, -8, giro=True, filtro=90)
+    scrivi("amb_tetto", tetto, -6, giro=True, filtro=60)
     scrivi("mestolo_1", mestolo, -10, giro=True, filtro=120)
     scrivi("versa_1", versa, -11, giro=True, filtro=150)
     scrivi("friggere_1", friggere, -11, giro=True, filtro=800)

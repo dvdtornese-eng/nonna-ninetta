@@ -2,11 +2,14 @@
 
 `effetti.tscn` ascolta `Eventi.gesto(nome, posizione)` e `Eventi.passo_nonna`.
 
-- A colpi (una sola riserva, `particelle.gd`; ricette in `famiglie.gd`): `farina taglio secchio_giu secchio_su versa_acqua
-  legna mescola vapore zappa semina soffia passo_ghiaia`, più piume e polvere quando reagiscono gli animali.
-- Continui, un disegno ciascuno: fumo dei camini col vento, vapore della pentola e del forno, pioggia, schizzi a terra,
+- A colpi (una sola riserva, `particelle.gd`; ricette in `famiglie.gd`): `farina taglio 
+  legna mescola vapore zappa semina soffia passo_ghiaia`; in `gesti_casa.gd`: `impasta forno_apre forno_chiude olive versa_vino versa_fine`
+  (il forno fuma solo a sportello aperto: un getto di particelle, non più un disegno continuo); più piume e polvere quando reagiscono gli animali.
+- Continui, un disegno ciascuno: fumo dei camini col vento, vapore della pentola, pioggia, schizzi a terra,
   gocce dai cornicioni, polvere al sole, foglie d'autunno.
 - `leggera`: quantità ridotte. `calmo`: tutto fermo e spento.
+- `acqua_pozzo.gd`: al pozzo, fra `versa_acqua` e `versa_fine`, nastro d'acqua, cerchi, chiazza che si asciuga e gocce dal secchio.
+- `foglie_secche.gd`: foglie ferme sotto gli ulivi (posizioni scritte a mano in `ULIVI`).
 - `lanterne.gd`: lanterna a olio al pozzo (con l'unica luce vera, senza ombre, raggio 6 m) e accanto alla porta
   (solo vetro e fiamma: la luce lì è quella di `mondo/cielo/luci_festa.gd`). Si accendono con `Ambiente.lampade_k`;
   tremolio lieve, fermo con `calmo`. Tre disegni in tutto (ferro, vetro, fiamma).

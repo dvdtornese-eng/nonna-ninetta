@@ -3,6 +3,7 @@ extends GutTest
 ## ai file, le preferenze del gioco di prima si leggono, la musica si abbassa quando parla la nonna.
 
 const INDICE := preload("res://audio/indice_voce.gd")
+const Oggetti := preload("res://nonna/oggetti.gd")
 
 
 func _stringhe(x: Variant, dentro: Array) -> Array:
@@ -83,7 +84,7 @@ func test_pesi() -> void:
 
 func test_ogni_gesto_e_ogni_nome_ha_il_suo_suono() -> void:
 	var e: EffettiSonori = Suoni.effetti
-	for nome: StringName in EffettiSonori.GESTI + EffettiSonori.ANIMALI + EffettiSonori.INTERFACCIA:
+	for nome: StringName in EffettiSonori.GESTI + EffettiSonori.ANIMALI + EffettiSonori.INTERFACCIA + EffettiSonori.CASA:
 		assert_gt(e.quante(nome), 0, "senza suono: " + nome)
 	for suolo: StringName in EffettiSonori.SUOLI:
 		assert_gte(e.quante(StringName("passo_" + suolo)), 3, "passi: " + suolo)
@@ -91,6 +92,52 @@ func test_ogni_gesto_e_ogni_nome_ha_il_suo_suono() -> void:
 		assert_gt(e.quante(nome), 0, "senza ciclo: " + nome)
 	for nome: StringName in AmbienteSonoro.CICLI:
 		assert_true(ResourceLoader.exists("res://audio/effetti/amb_%s.ogg" % nome), "ciclo: " + nome)
+	for nome: StringName in AmbienteSonoro.SPARSE:
+		for n in range(1, AmbienteSonoro.SPARSE[nome][0] + 1):
+			assert_true(ResourceLoader.exists("res://audio/effetti/%s_%d.ogg" % [nome, n]), "voce sparsa: %s %d" % [nome, n])
+
+
+func test_ogni_momento_delle_clip_ha_il_suo_suono() -> void:
+	var e: EffettiSonori = Suoni.effetti
+	for clip: StringName in Oggetti.MOMENTI:
+		for m: Array in Oggetti.MOMENTI[clip]:
+			var nome: StringName = m[1]
+			if EffettiSonori.VERSATE.has(nome):
+				assert_has(EffettiSonori.CONTINUI, EffettiSonori.VERSATE[nome][0], "%s: %s" % [clip, nome])
+			else:
+				assert_gt(e.quante(EffettiSonori.ALTRI_NOMI.get(nome, nome)), 0, "%s: %s senza suono" % [clip, nome])
+
+
+func test_il_secchio_suona_per_tutta_la_versata() -> void:
+	var quando := {}
+	for m: Array in Oggetti.MOMENTI[&"Pozzo"]:
+		quando[m[1]] = m[0]
+	var durata: float = quando[&"versa_fine"] - quando[&"versa_acqua"]
+	assert_gt(EffettiSonori.VERSATE[&"versa_acqua"][2], durata, "non si chiude da solo prima della fine")
+	var prima: Dictionary = Suoni.canali.duplicate(true)
+	Suoni.canali.effetti = {"on": true, "vol": 0.6}
+	Suoni.sbloccato = true
+	Eventi.gesto.emit(&"versa_acqua", Vector3.ZERO)
+	await wait_seconds(durata - 0.1)
+	assert_gt(Suoni.effetti.quanto_continuo(&"secchiata"), 0.8, "a fine versata si sente ancora")
+	Eventi.gesto.emit(&"versa_fine", Vector3.ZERO)
+	await wait_seconds(0.6)
+	assert_eq(Suoni.effetti.quanto_continuo(&"secchiata"), 0.0)
+	Suoni.canali = prima
+
+
+func test_la_porta_quando_entra_ed_esce() -> void:
+	var e: EffettiSonori = Suoni.effetti
+	var prima: Dictionary = Suoni.canali.duplicate(true)
+	var era_dentro: bool = Suoni.dentro
+	Suoni.canali.effetti = {"on": true, "vol": 0.6}
+	Suoni.sbloccato = true
+	for dentro: bool in [true, false]:
+		e._quando.erase(&"porta")
+		Eventi.dentro_fuori.emit(dentro)
+		assert_has(e._quando, &"porta", "entra" if dentro else "esce")
+	Eventi.dentro_fuori.emit(era_dentro)
+	Suoni.canali = prima
 
 
 func test_suolo_dei_passi() -> void:
@@ -147,7 +194,29 @@ func test_ambiente_per_ora_tempo_e_casa() -> void:
 	var casa := AmbienteSonoro.livelli(&"giorno", &"inverno", &"pioggia", 0.5, true)
 	assert_eq(casa.fuoco, 1.0)
 	assert_lt(casa.mare, giorno.mare * 0.3)
-	assert_gt(casa.pioggia, 0.0)
+	assert_eq(casa.pioggia, 0.0, "in casa la pioggia è quella ovattata del tetto")
+	assert_eq(casa.tetto, 1.0)
+	var fuori := AmbienteSonoro.livelli(&"giorno", &"inverno", &"pioggia", 0.5, false)
+	assert_eq(fuori.pioggia, 1.0)
+	assert_eq(fuori.tetto, 0.0)
+
+
+func test_voci_del_cielo_secondo_ora_stagione_e_tempo() -> void:
+	var canta := func(nome: StringName, fase: StringName, stagione: StringName, tempo: StringName = &"sereno") -> bool:
+		var giorno_k := 0.0 if fase == &"notte" else 1.0
+		return AmbienteSonoro.puo_cantare(nome, fase, stagione, tempo, giorno_k)
+	assert_true(canta.call(&"rondine", &"giorno", &"primavera"))
+	assert_true(canta.call(&"rondine", &"giorno", &"estate"))
+	assert_false(canta.call(&"rondine", &"giorno", &"inverno"))
+	assert_false(canta.call(&"rondine", &"notte", &"estate"))
+	assert_true(canta.call(&"civetta", &"notte", &"inverno"))
+	assert_false(canta.call(&"civetta", &"giorno", &"estate"))
+	assert_true(canta.call(&"gallo", &"alba", &"autunno"))
+	assert_false(canta.call(&"gallo", &"giorno", &"autunno"))
+	assert_false(canta.call(&"uccello", &"notte", &"estate"))
+	for nome: StringName in AmbienteSonoro.SPARSE:
+		for fase: StringName in [&"alba", &"giorno", &"notte"]:
+			assert_false(canta.call(nome, fase, &"estate", &"pioggia"), "con la pioggia tace %s" % nome)
 
 
 func test_voce_parla_con_bocca_e_si_zittisce() -> void:
@@ -203,3 +272,21 @@ func test_suono_continuo_entra_sfuma_e_si_ferma() -> void:
 	assert_eq(Suoni.effetti.quanto_continuo(&"versa"), 0.0)
 	Suoni.continuo(&"nome_che_non_esiste", 1.0)
 	Suoni.canali = prima
+
+
+func test_andare_via_chiude_cio_che_versa() -> void:
+	Suoni.sbloccato = true
+	Suoni.canali.effetti = {"on": true, "vol": 0.6}
+	Suoni.effetti.gesto(&"versa_vino", Vector3.ZERO)
+	await wait_seconds(0.3)
+	assert_gt(Suoni.effetti.quanto_continuo(&"versa"), 0.0)
+	Eventi.nonna_partita.emit(&"tavola")
+	await wait_seconds(0.6)
+	assert_eq(Suoni.effetti.quanto_continuo(&"versa"), 0.0)
+
+
+func test_l_ambiente_e_acceso_per_chi_gioca_la_prima_volta() -> void:
+	assert_true(Suoni.get_script().unisci({}).ambiente.on)
+	assert_false(Suoni.get_script().unisci({"ambiente": {"on": false}}).ambiente.on, "la scelta di chi gioca resta")
+	assert_false(Suoni.get_script().unisci({}).musica.on)
+
