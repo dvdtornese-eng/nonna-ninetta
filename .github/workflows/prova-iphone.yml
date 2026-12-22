@@ -60,8 +60,14 @@ jobs:
         continue-on-error: true
         run: |
           for q in leggera piena; do
-            node godot/strumenti/prova-iphone.mjs --qualita $q --foto "$RUNNER_TEMP/foto" --attesa 300 2>&1 | tee -a "$RUNNER_TEMP/esito.txt" || true
+            node godot/strumenti/prova-iphone.mjs --qualita $q --foto "$RUNNER_TEMP/foto" --attesa 200 2>&1 | tee -a "$RUNNER_TEMP/esito.txt" || true
           done
+          # se il gioco si ferma, che cosa dice il telefono della pagina
+          if grep -q '✗' "$RUNNER_TEMP/esito.txt"; then
+            xcrun simctl spawn booted log show --last 8m --style compact --predicate 'process CONTAINS "WebContent" OR process CONTAINS "WebKit.GPU"' 2>/dev/null \
+              | grep -iE 'error|fault|crash|jetsam|memory|exceeded|terminat|unrespons' | cut -c1-260 | tail -40 || true
+            ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
+          fi
           { echo '```'; cat "$RUNNER_TEMP/esito.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           cp "$RUNNER_TEMP/esito.txt" "$RUNNER_TEMP/foto/"
       - uses: actions/upload-artifact@v6
