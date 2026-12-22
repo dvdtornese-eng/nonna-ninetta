@@ -4,7 +4,7 @@ extends RefCounted
 ## `o` è la maglia opaca, `l` quella lucida (smalto, vetro, buccia): ogni funzione disegna nella sua.
 
 const F := preload("res://casa/forme.gd")
-const COTTO_COL := Color(0.84, 0.58, 0.42)
+const COTTO_COL := Color(0.83, 0.66, 0.51)  ## terracotta chiara: quella satura veniva rossa sotto la luce calda
 const SMALTO := Color(0.92, 0.88, 0.76)
 const RAMINA := Color(0.36, 0.6, 0.4)  ## lo smalto verde degli orci pugliesi
 const VIMINE := Color(0.74, 0.55, 0.32)

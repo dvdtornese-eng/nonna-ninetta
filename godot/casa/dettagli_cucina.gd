@@ -19,7 +19,7 @@ static func costruisci(o: F, l: F) -> void:
 	_sacco(o, Vector3(-3.33, 0.0, 2.55))
 	o.appoggia(0.0, 0.2)
 	C.orcio(o, l, Vector3(-3.38, 0.0, 2.1), 0.17, 0.42, C.SMALTO)
-	C.orcio(o, l, Vector3(3.18, 0.0, 2.42), 0.27, 0.74, C.RAMINA)
+	C.orcio(o, l, Vector3(3.18, 0.0, 2.42), 0.27, 0.74, C.SMALTO)
 	C.capasa(o, l, Vector3(-1.45, 0.0, -2.42), 0.95, C.SMALTO)
 	_ripiani(o, l)
 	o.appoggia(-1000.0)
