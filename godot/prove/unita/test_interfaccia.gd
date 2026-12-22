@@ -741,3 +741,63 @@ func test_impostazioni_ha_come_si_gioca_anche_col_dito() -> void:
 	var trovati := _ui.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Come si gioca")
 	assert_eq(trovati.size(), 1, "il tasto c'è anche sul telefono")
 	Preferenze.tocco = tocco
+
+
+# --- il piatto disegnato delle schede senza foto
+
+func _ricette_complete() -> Array:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://prove/dati/ricettario.json")).ricette
+
+
+func test_ogni_ricetta_ha_il_suo_disegno() -> void:
+	var viste := {}
+	for r: Dictionary in _ricette_complete():
+		var cose := DisegnoCose.di(r)
+		var firma := "%s %s" % [DisegnoPiatto.genere(r), cose]
+		# le pittule sono solo farina e acqua: le riconosce il cesto di palline fritte
+		assert_true(not cose.is_empty() or DisegnoPiatto.genere(r) == &"fritto", "%s: senza ingredienti da disegnare" % r.slug)
+		assert_false(viste.has(firma), "%s si disegna come %s: %s" % [r.slug, viste.get(firma, ""), firma])
+		viste[firma] = r.slug
+
+
+func test_il_disegno_viene_dagli_ingredienti_e_dal_nome() -> void:
+	var per_slug := {}
+	for r: Dictionary in _ricette_complete():
+		per_slug[r.slug] = r
+	assert_eq(DisegnoPiatto.genere(per_slug["frisa"]), &"frisa")
+	assert_eq(DisegnoPiatto.genere(per_slug["fave-e-cicorie"]), &"pure")
+	assert_eq(DisegnoCose.di(per_slug["fave-e-cicorie"]).slice(0, 2), [&"fave", &"verdura"] as Array[StringName])
+	assert_false(DisegnoCose.di(per_slug["sagne-ncannulate"]).has(&"olive"), "l'olio d'oliva non è un'oliva")
+	for caso: Array in [["Pignata di piselli secchi con pane fritto", &"zuppa", &"piselli"], ["Frittata di zucchine", &"frittata", &"zucchina"],
+			["Cozze arraganate", &"teglia", &"cozze"], ["Polpo alla pignata", &"zuppa", &"polpo"], ["Alici marinate", &"pesce", &"pesce"],
+			["Orecchiette alle cime di rapa", &"pasta", &"verdura"], ["Peperonata", &"verdura", &"peperone"], ["Marmellata di fichi", &"conserva", &"fico"],
+			["Conserva di peperoncini", &"conserva", &"peperoncino"], ["Zeppole di san Giuseppe", &"dolce", &""], ["Pitta di patate", &"pitta", &"patata"]]:
+		var r := {"titolo": caso[0]}
+		assert_eq(DisegnoPiatto.genere(r), caso[1], caso[0])
+		if caso[2] != &"":
+			assert_true(DisegnoCose.di(r).has(caso[2]), "%s: %s" % [caso[0], DisegnoCose.di(r)])
+	assert_false(DisegnoCose.di({"titolo": "Gnocchi"}).has(&"noce"), "«gnocchi» non sono noci")
+
+
+## Ogni ingrediente conosciuto e ogni forma di piatto si disegnano senza maglie rotte, anche nella misura più piccola
+func test_la_maglia_del_disegno_e_sana() -> void:
+	var titoli: Array[String] = ["Frisa", "Marmellata", "Frittata", "Pasticciotto", "Purceddhruzzi", "Cartellate", "Mustaccioli",
+		"Zeppole", "Cotognata", "Torta", "Pitta", "Puccia", "Pittule", "Fave e cicorie", "Zuppa", "Ciceri e tria", "Orecchiette",
+		"Gnocchi", "Sagne", "Teglia al forno", "Alici", "Cozze", "Polpo", "Seppie", "Gamberi", "Piatto"]
+	for voce: Array in DisegnoCose.PAROLE:
+		titoli.append(str(voce[1][0]))
+	for titolo in titoli:
+		for misura: Vector2 in [Vector2(116, 92), Vector2(356, 235)]:
+			var d := DisegnoPiatto.new()
+			var bordo := PackedVector2Array([Vector2.ZERO, Vector2(misura.x, 0), misura, Vector2(0, misura.y)])
+			d.componi(misura, bordo, {"titolo": titolo, "slug": titolo}, [])
+			assert_eq(d.facce.size() % 3, 0, titolo)
+			assert_eq(d.punti.size(), d.tinte.size(), titolo)
+			var massimo := 0
+			var finiti := true
+			for i in d.facce:
+				massimo = maxi(massimo, i)
+			for p in d.punti:
+				finiti = finiti and p.is_finite()
+			assert_lt(massimo, d.punti.size(), titolo)
+			assert_true(finiti, "%s: punti non finiti" % titolo)
