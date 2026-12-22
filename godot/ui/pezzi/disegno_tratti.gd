@@ -8,7 +8,7 @@ const CREMA := Color("f7f1e2")
 const COCCIO := Color("a85a32")
 ## le lettere di «DISEGNO» a tratti, in una griglia 3×5
 const LETTERE := {
-	"D": [[0, 0, 0, 5, 2, 5, 3, 4, 3, 1, 2, 0, 0, 0]], "I": [[1.5, 0, 1.5, 5]],
+	"D": [[0, 0, 0, 5, 2, 5, 3, 4, 3, 1, 2, 0, 0, 0]], "I": [[0, 0, 0, 5]],
 	"S": [[3, 0, 0, 0, 0, 2.5, 3, 2.5, 3, 5, 0, 5]], "E": [[3, 0, 0, 0, 0, 5, 3, 5], [0, 2.5, 2, 2.5]],
 	"G": [[3, 0, 0, 0, 0, 5, 3, 5, 3, 2.8, 1.6, 2.8]], "N": [[0, 5, 0, 0, 3, 5, 3, 0]], "O": [[0, 0, 3, 0, 3, 5, 0, 5, 0, 0]],
 }
@@ -117,15 +117,28 @@ func foglia(c: Vector2, lunga: float, angolo: float, colore: Color) -> void:
 
 
 ## La targhetta «DISEGNO» nell'angolo, a tratti dentro la stessa maglia
+## Quanti quadretti occupa una lettera, spazio compreso: la I è un'asta sola, col passo delle altre si leggeva «DI SEGNO»
+static func avanzo(lettera: String) -> float:
+	var larga := 0.0
+	for tratto: Array in LETTERE.get(lettera, []):
+		for k in range(0, tratto.size(), 2):
+			larga = maxf(larga, float(tratto[k]))
+	return larga + 1.6
+
+
 func _firma(misura: Vector2) -> void:
 	var u := 1.5  # punti per quadretto
 	var parola := "DISEGNO"
-	var lunga := parola.length() * 4.6 * u
+	var lunga := 0.0
+	for c in parola:
+		lunga += avanzo(c) * u
 	var da := Vector2(misura.x - lunga - 10.0, misura.y - 5.0 * u - 9.0)
 	forma(PackedVector2Array([da + Vector2(-5, -4), da + Vector2(lunga + 2, -4), da + Vector2(lunga + 2, 5.0 * u + 4), da + Vector2(-5, 5.0 * u + 4)]), Color(CREMA, 0.93), 0.0)
+	var x := 0.0
 	for n in parola.length():
 		for tratto: Array in LETTERE[parola[n]]:
 			var p: Array = []
 			for k in range(0, tratto.size(), 2):
-				p.append(da + Vector2(n * 4.6 + float(tratto[k]), float(tratto[k + 1])) * u)
+				p.append(da + Vector2(x + float(tratto[k]), float(tratto[k + 1])) * u)
 			linea(p, 1.2, INCHIOSTRO)
+		x += avanzo(parola[n])

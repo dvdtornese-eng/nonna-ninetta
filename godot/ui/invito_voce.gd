@@ -58,6 +58,7 @@ func rispondi(si: bool) -> void:
 		Suoni.imposta("ambiente", "on", true)
 		Suoni.imposta("musica", "vol", MUSICA_BASSA)
 		Suoni.imposta("musica", "on", true)
+		remove_from_group(&"invito_voce")  # sennò il fumetto aspetta ancora l'invito e tace
 		if Gioco.nonna:
 			Gioco.nonna.di("Eccomi, ora mi senti?")
 		var ui: Variant = Gioco.interfaccia
