@@ -2,7 +2,7 @@ extends Vista
 ## La scheda di una ricetta (Indietro e titolo stanno nella testata del pannello): in alto ciò che serve per decidere e il tasto per cucinare, sotto un indice che porta a
 ## Ingredienti, Procedimento, Storia, Fonti. Porzioni, spunte, preferita e salvata cambiano sul posto.
 
-const PORZIONI_MASSIME := 40
+const PORZIONI_MASSIME := 40  ## o il triplo della dose della ricetta, se è di più (i mustaccioli ne fanno 40)
 const DUE_COLONNE := 580.0  ## da questa larghezza ingredienti e procedimento stanno affiancati
 const ALTO_PER_INDICE := 500.0  ## con lo schermo più basso (telefono girato) l'indice fermo toglierebbe troppo alla lettura
 
@@ -14,6 +14,9 @@ var _quantita: Array[RigaIngrediente] = []
 var _conta: Label
 var _preferita: Button
 var _salvata: Button
+var _meno: Button
+var _piu: Button
+var _voce_scelta := ""  ## la sezione toccata nell'indice
 var _sezioni: Dictionary = {}  ## nome → il titolo della sezione
 var _vista_segnata := false
 var _indice_fisso: Control  ## l'indice che resta in cima quando quello della scheda è passato
@@ -175,9 +178,41 @@ func _tasti_cucina() -> Control:
 	return riga
 
 
+## La sezione che si legge: l'ultima il cui titolo è passato nel terzo alto dello schermo; in fondo, l'ultima.
+## Se quella toccata sta alla stessa altezza (due colonne) o non può salire (fine pagina) vale lei
+func sezione_in_vista() -> String:
+	var s := ViaRicette.scorrimento(self)
+	if not s:
+		return ""
+	var barra := s.get_v_scroll_bar()
+	var in_fondo := s.scroll_vertical > 0 and s.scroll_vertical + barra.page >= barra.max_value - 2.0
+	var soglia := s.scroll_vertical + s.size.y / 3.0
+	var qui := ""
+	var quota := -INF
+	for nome: String in _sezioni:
+		var y: float = (_sezioni[nome] as Control).global_position.y - global_position.y
+		if (in_fondo or y <= soglia) and y > quota:
+			qui = nome
+			quota = y
+	if _sezioni.has(_voce_scelta) and qui != "":
+		var y: float = (_sezioni[_voce_scelta] as Control).global_position.y - global_position.y
+		if is_equal_approx(y, quota) or (in_fondo and y >= s.scroll_vertical):
+			return _voce_scelta
+	return qui
+
+
+func _accendi_indice() -> void:
+	var qui := sezione_in_vista()
+	for indice: Variant in [_indice_dentro, _indice_fisso]:
+		if is_instance_valid(indice):
+			for voce: Button in (indice as Control).find_children("*", "Button", true, false):
+				voce.set_pressed_no_signal(str(voce.get_meta(&"sezione", "")) == qui)
+
+
 ## Quando l'indice della scheda esce dall'alto ne compare uno uguale fermo in cima; lo scorrimento si sposta di
 ## quanto è alto, così ciò che si sta leggendo non salta
 func _segui_indice(_v: float = 0.0) -> void:
+	_accendi_indice()
 	var s := ViaRicette.scorrimento(self)
 	if not s or not is_instance_valid(_indice_fisso) or not is_instance_valid(_indice_dentro):
 		return
@@ -219,7 +254,10 @@ func _indice() -> Control:
 		var chiave: String = coppia[0]
 		if chiave == "storia" and not ParteRicetta.ha_storia(_ricetta):
 			continue
-		voci.append(Pezzi.bottone(coppia[1], func() -> void: vai_a_sezione(chiave), &"Link"))
+		var voce := Pezzi.bottone(coppia[1], func() -> void: vai_a_sezione(chiave), &"Link")
+		voce.toggle_mode = true  # acceso = la sezione che si sta leggendo
+		voce.set_meta(&"sezione", chiave)
+		voci.append(voce)
 	return Pezzi.riga(voci)
 
 
@@ -227,6 +265,8 @@ func vai_a_sezione(nome: String) -> void:
 	var s := ViaRicette.scorrimento(self)
 	if not s or not _sezioni.has(nome):
 		return
+	_voce_scelta = nome
+	_accendi_indice.call_deferred()  # dopo che il tasto toccato ha cambiato stato
 	var y := int(s.scroll_vertical + (_sezioni[nome] as Control).global_position.y - s.global_position.y)
 	if Preferenze.calmo():
 		s.scroll_vertical = y
@@ -273,14 +313,14 @@ func _sezione_ingredienti(dove: Control) -> void:
 	var porzioni := HBoxContainer.new()
 	porzioni.add_theme_constant_override(&"separation", 12)
 	porzioni.alignment = BoxContainer.ALIGNMENT_CENTER
-	var meno := Pezzi.bottone_icona(&"meno", "Meno porzioni", func() -> void: _cambia_porzioni(-1), &"Velato")
+	_meno = Pezzi.bottone_icona(&"meno", "Meno porzioni", func() -> void: _cambia_porzioni(-1), &"Velato")
 	_conta = Pezzi.testo("", &"Numero")
 	_conta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_conta.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var piu := Pezzi.bottone_icona(&"piu", "Più porzioni", func() -> void: _cambia_porzioni(1), &"Velato")
-	porzioni.add_child(meno)
+	_piu = Pezzi.bottone_icona(&"piu", "Più porzioni", func() -> void: _cambia_porzioni(1), &"Velato")
+	porzioni.add_child(_meno)
 	porzioni.add_child(_conta)
-	porzioni.add_child(piu)
+	porzioni.add_child(_piu)
 	Pezzi.colonna(box).add_child(porzioni)
 	_torna = Pezzi.bottone("", func() -> void: _cambia_porzioni(_porzioni_scheda() - _porzioni), &"Link")
 	_torna.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -324,14 +364,20 @@ func _scrivi_presi() -> void:
 
 
 func _cambia_porzioni(di: int) -> void:
-	_porzioni = clampi(_porzioni + di, 1, PORZIONI_MASSIME)
+	_porzioni = clampi(_porzioni + di, 1, _massime())
 	_scrivi_quantita()
 	_ricorda()
+
+
+func _massime() -> int:
+	return maxi(PORZIONI_MASSIME, _porzioni_scheda() * 3)
 
 
 func _scrivi_quantita() -> void:
 	var f := float(_porzioni) / maxf(1.0, float(_ricetta.get("porzioni") if _ricetta.get("porzioni") else 1))
 	_conta.text = Formati.porzioni(_porzioni, _ricetta.get("unita_porzioni"))
+	_meno.disabled = _porzioni <= 1
+	_piu.disabled = _porzioni >= _massime()
 	_torna.visible = _porzioni != _porzioni_scheda()
 	_torna.text = "Torna alla dose della ricetta (%d)" % _porzioni_scheda()
 	var ingredienti: Array = _ricetta.get("ingredienti", [])

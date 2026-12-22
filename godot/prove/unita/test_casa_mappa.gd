@@ -268,3 +268,73 @@ func test_scegliere_un_brano_accende_la_musica() -> void:
 			accesa = (n as BaseButton).button_pressed
 	assert_true(accesa, "anche l'interruttore lo mostra")
 	Suoni.imposta("musica", "on", false)
+
+
+func test_di_stagione_si_vedono_tutte_nel_ricettario() -> void:
+	var prima := Ricettario.ricette
+	var molte: Array = []
+	for i in 9:  # più di quante ne mostra la Casa
+		var r: Dictionary = _ricette[0].duplicate(true)
+		r.slug = "stagione-%d" % i
+		r.stagioni = [String(Casa.stagione_di(Ambiente.data))]
+		molte.append(r)
+	Ricettario.ricette = molte
+	var falsa := FintaInterfaccia.new()
+	var vera := Gioco.interfaccia
+	Gioco.interfaccia = falsa
+	var v := await _vista("casa", 354)
+	var tasto := _bottone(v, "Vedi tutte le 9 di stagione")
+	assert_not_null(tasto)
+	tasto.pressed.emit()
+	assert_eq(falsa.aperta, &"archivio")
+	assert_eq(Ricettario.filtri.stagione, String(Casa.stagione_di(Ambiente.data)))
+	assert_eq(Ricerca.filtra(molte, Ricettario.filtri).size(), 9)
+	Gioco.interfaccia = vera
+	falsa.free()
+	Ricettario.filtri = Ricerca.filtri_vuoti()
+	Ricettario.filtri_aperti = false
+	Ricettario.ricette = prima
+
+
+class FintaInterfaccia:
+	extends Control
+	var aperta := &""
+
+	func apri(nome: StringName, _slug: String = "") -> void:
+		aperta = nome
+
+
+func test_dopo_il_si_la_nonna_si_presenta_nel_fumetto() -> void:
+	_metti_nonna()
+	var invito := InvitoVoce.new()
+	add_child_autofree(invito)
+	var c_era: Array = []  # c'era ancora l'invito quando ha parlato? (il fumetto allora tace)
+	var ascolta := func(testo: String, _i: int, _n: int) -> void: c_era.append([testo, get_tree().has_group(&"invito_voce")])
+	Eventi.battuta.connect(ascolta)
+	var ricordo: Variant = Memoria.leggi(InvitoVoce.CHIAVE)
+	invito.rispondi(true)
+	await wait_process_frames(3)
+	Eventi.battuta.disconnect(ascolta)
+	Memoria.scrivi(InvitoVoce.CHIAVE, ricordo) if ricordo != null else Memoria.togli(InvitoVoce.CHIAVE)
+	assert_eq(c_era.slice(0, 1), [["Eccomi, ora mi senti?", false]])
+
+
+func test_il_nome_lungo_sta_intero_nella_carta() -> void:
+	var r: Dictionary = _ricette[0].duplicate(true)
+	r.titolo = "Gnocchi di patate alla maniera salentina"
+	var carta := Pezzi.scheda_ricetta(r, func() -> void: pass)
+	var tavola := Control.new()
+	tavola.theme = load("res://ui/tema.tres")
+	add_child_autofree(tavola)
+	tavola.add_child(carta)
+	carta.size = Vector2(140, 400)
+	await wait_process_frames(4)
+	for l: Label in carta.find_children("*", "Label", true, false):
+		if l.text == r.titolo:
+			assert_lte(l.get_line_count(), l.max_lines_visible, "nessuna riga tagliata")
+			return
+	fail_test("il nome non c'è")
+
+
+func test_nella_scritta_disegno_la_i_non_apre_un_buco() -> void:
+	assert_lt(DisegnoTratti.avanzo("I"), DisegnoTratti.avanzo("E") * 0.5)

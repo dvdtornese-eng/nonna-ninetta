@@ -21,6 +21,8 @@ var mio := StatoPersonale.vuoto()
 var festa := {}  ## la festa di oggi: {chiave, nome, ricette: [{slug, titolo}]} oppure {}
 var stagione: StringName = &"estate"
 var caricando := false
+var ritenta_ogni := 10.0  ## secondi fra un tentativo e l'altro quando non c'è nessuna ricetta da mostrare
+var _in_attesa := false
 
 # stato delle viste che deve restare passando da una all'altra
 var filtri := Ricerca.filtri_vuoti()
@@ -63,13 +65,15 @@ func assicura() -> void:
 
 
 ## Ricette, poi le cose di chi gioca, poi l'IA. «Riprova» richiama questa
-func carica() -> void:
+func carica(pronta: Dictionary = {}) -> void:
 	if caricando:
 		return
 	caricando = true
 	await _sessione()
-	await _carica_ricette()
+	await _carica_ricette(pronta)
 	caricando = false
+	if rete == &"errore":
+		_ritenta_fra_poco()
 	_applica_mondo()
 	# il quaderno di questo dispositivo PRIMA di annunciare le ricette: le viste ci scrivono subito (le scoperte), e
 	# scrivendo su un quaderno ancora vuoto cancellerebbero preferite e preparate
@@ -199,9 +203,32 @@ func _sessione() -> void:
 			_chi = str(r.dati.utente).sha256_text().left(16)
 
 
-func _carica_ricette() -> void:
+## Senza ricette si riprova da soli: quando torna la rete la scheda d'errore se ne va senza toccare niente.
+## La domanda è muta: le viste si ridisegnano solo se è arrivata la risposta
+func _ritenta_fra_poco() -> void:
+	if _in_attesa or not is_inside_tree():
+		return
+	_in_attesa = true
+	await get_tree().create_timer(ritenta_ogni).timeout
+	_in_attesa = false
+	await ritenta()
+
+
+func ritenta() -> void:
+	if rete != &"errore" or caricando:
+		return
+	var r := await http.richiesta(Rete.gioco("ricettario.php?azione=tutte"))
+	if rete != &"errore" or caricando:
+		return
+	if _va_bene(r):
+		await carica(r)
+	else:
+		_ritenta_fra_poco()
+
+
+func _carica_ricette(pronta: Dictionary = {}) -> void:
 	var indirizzo := Rete.gioco("ricettario.php?azione=tutte")
-	var r := await http.richiesta(indirizzo)
+	var r := pronta if not pronta.is_empty() else await http.richiesta(indirizzo)
 	if not _va_bene(r):
 		r = await http.richiesta(indirizzo)  # un secondo tentativo in silenzio: l'avviso solo dopo due no veri
 	var dati := {}

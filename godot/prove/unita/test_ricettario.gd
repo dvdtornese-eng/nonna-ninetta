@@ -732,3 +732,83 @@ func test_tutta_la_riga_dell_ingrediente_si_spunta() -> void:
 	assert_gte(riga.size.y, Pezzi.BERSAGLIO)
 	riga.button_pressed = true
 	assert_true(CucinaSalvata.leggi("pasticciotto").got["0"])
+
+
+func _nomi_del_passo(slug: String, passo: int) -> Array:
+	var r := Ricettario.ricetta(slug)
+	return Ricerca.ingredienti_del_passo(r, r.passi[passo].testo).map(func(k: int) -> String:
+		var i: Dictionary = r.ingredienti[k]
+		var nota := str(i.get("nota") if i.get("nota") else "").get_slice(";", 0)
+		return ("%s (%s)" % [i.nome, nota]) if nota != "" else str(i.nome))
+
+
+func test_in_questo_passo_la_parte_giusta_del_dolce() -> void:
+	_con_ricette()
+	assert_eq(_nomi_del_passo("pasticciotto", 0),
+		["Farina (frolla)", "Burro (frolla)", "Zucchero (frolla)", "Uova (frolla)", "Limone"])
+	assert_eq(_nomi_del_passo("pasticciotto", 1),
+		["Latte intero (crema)", "Panna fresca (crema)", "Uova (crema)", "Amido di mais (crema)", "Zucchero (crema)", "Vaniglia (crema)"])
+	# senza niente che dica di quale parte, restano tutte e due
+	var due := {"ingredienti": [{"nome": "Zucchero", "nota": "frolla"}, {"nome": "Zucchero", "nota": "crema"}]}
+	assert_eq(Ricerca.ingredienti_del_passo(due, "Aggiungi lo zucchero."), [0, 1])
+	assert_eq(Ricerca.ingredienti_del_passo(due, "Per la crema, sbatti lo zucchero."), [1])
+
+
+func test_senza_rete_la_scheda_d_errore_se_ne_va_da_sola() -> void:
+	var cache: Variant = Memoria.leggi(Ricettario.CACHE)
+	Memoria.togli(Ricettario.CACHE)
+	var prima := Ricettario.ritenta_ogni
+	Ricettario.ritenta_ogni = 0.05
+	Ricettario.set("_in_attesa", false)  # i tentativi lasciati in coda dalle prove di prima
+	finta.spenta = true
+	await Ricettario.carica()
+	assert_eq(Ricettario.rete, &"errore")
+	finta.spenta = false
+	await wait_seconds(0.4)
+	assert_eq(Ricettario.rete, &"ok")
+	assert_eq(Ricettario.ricette.size(), dati.ricette.size())
+	Ricettario.ritenta_ogni = prima
+	Memoria.scrivi(Ricettario.CACHE, cache) if cache != null else Memoria.togli(Ricettario.CACHE)
+
+
+func test_le_porzioni_si_aumentano_anche_quando_sono_gia_quaranta() -> void:
+	_con_ricette()
+	Ricettario.rete = &"ok"
+	var v := _vista("ricetta", "frisa")
+	var scheda := Ricettario.ricetta("frisa")
+	var di_prima: Variant = scheda.porzioni
+	for giro: Array in [[4, 40], [40, 120]]:  # dose della scheda, massimo
+		scheda.porzioni = giro[0]
+		v.call("_cambia_porzioni", 1000)
+		assert_eq(v.get("_porzioni"), giro[1])
+		assert_true((v.get("_piu") as Button).disabled, "in cima «+» si spegne")
+		assert_false((v.get("_meno") as Button).disabled)
+	v.call("_cambia_porzioni", -1000)
+	assert_true((v.get("_meno") as Button).disabled)
+	assert_false((v.get("_piu") as Button).disabled)
+	scheda.porzioni = di_prima
+
+
+func test_l_indice_accende_la_sezione_che_si_legge() -> void:
+	_con_ricette()
+	Ricettario.rete = &"ok"
+	var colonna := VBoxContainer.new()  # come nel pannello
+	colonna.size = Vector2(360, 420)
+	add_child_autofree(colonna)
+	var scorre := ScrollContainer.new()
+	scorre.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scorre.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	colonna.add_child(scorre)
+	var v: Vista = (load("res://ui/viste/ricetta.tscn") as PackedScene).instantiate()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scorre.add_child(v)
+	v.mostra("pasticciotto")
+	await wait_process_frames(4)
+	assert_eq(v.call("sezione_in_vista"), "", "in cima si legge la presentazione")
+	for nome: String in ["ingredienti", "procedimento", "storia", "fonti"]:
+		v.call("vai_a_sezione", nome)
+		await wait_seconds(0.35)  # lo scorrimento è animato
+		assert_eq(v.call("sezione_in_vista"), nome)
+		var accese: Array = (v.get("_indice_dentro") as Control).find_children("*", "Button", true, false).filter(
+			func(b: Button) -> bool: return b.button_pressed).map(func(b: Button) -> String: return b.text.to_lower())
+		assert_eq(accese, [nome])

@@ -11,6 +11,7 @@ const VELOCE := "\\b(veloce|veloci|fretta|presto|subito|rapid[oaie]|poco tempo)\
 const STAGIONI := ["primavera", "estate", "autunno", "inverno"]
 const FESTE := ["natale", "immacolata", "martino", "giuseppe", "pasqua", "carnevale"]
 const DOLCE := ["dolce", "dolci", "colazione", "merenda"]
+const UOVA := ["uovo", "uova", "tuorlo", "tuorli", "albume", "albumi"]
 const SEPARATORI := [" ", "\t", "\n", ",", ".", ";", ":", "!", "?", "'", "’", "(", ")", "«", "»", "\"", "/", "-"]
 
 
@@ -108,21 +109,47 @@ static func _passa(r: Dictionary, f: Dictionary, cercate: PackedStringArray) -> 
 
 ## Gli ingredienti nominati in un passo (solo quelli che la scheda elenca): il passo non li dichiara, si riconoscono
 ## dal nome. Si confronta la radice della prima parola utile («ceci» vale «cece») per non confondere «olio» e «olive».
+## Se la scheda ha due volte la stessa cosa (lo zucchero della frolla e quello della crema) resta quella della parte
+## di cui parla il passo: la parte è la prima parola della nota, e la dicono gli altri ingredienti nominati.
 static func ingredienti_del_passo(r: Dictionary, testo: String) -> Array:
 	var dette := parole(testo)
-	var trovati: Array = []
 	var ingredienti: Array = r.get("ingredienti", [])
+	var trovati: Array = []
+	var chi: Array[String] = []  ## prima parola del nome di ognuno
+	var parte: Array[String] = []  ## «frolla», «crema»… o ""
 	for k in ingredienti.size():
 		var nome := parole(str(ingredienti[k].get("nome", "")))
-		if nome.is_empty():
-			continue
-		var prima := nome[0]
-		var radice := prima.left(prima.length() - 1) if prima.length() > 3 else prima
-		for p in dette:
-			if p == prima or (p.begins_with(radice) and p.length() == radice.length() + 1 and "aeiou".contains(p.right(1))):
-				trovati.append(k)
-				break
-	return trovati
+		var nota: Variant = ingredienti[k].get("nota")
+		var sua := parole("" if nota == null else str(nota))
+		chi.append("" if nome.is_empty() else nome[0])
+		parte.append("" if sua.is_empty() else sua[0])
+		if not nome.is_empty() and _nominato(nome[0], dette):
+			trovati.append(k)
+	# quanto il passo parla di ogni parte: il suo nome detto, più gli ingredienti che stanno solo lì
+	var voti := {}
+	for k in parte.size():
+		if parte[k] != "" and not voti.has(parte[k]):
+			voti[parte[k]] = 1 if parte[k] in dette else 0
+	for k: int in trovati:
+		if parte[k] != "" and chi.count(chi[k]) == 1:
+			voti[parte[k]] += 1
+	return trovati.filter(func(k: int) -> bool:
+		var meglio := 0
+		for altro: int in trovati:
+			if chi[altro] == chi[k]:
+				meglio = maxi(meglio, int(voti.get(parte[altro], 0)))
+		return meglio == 0 or int(voti.get(parte[k], 0)) == meglio)
+
+
+## «tuorli» e «albumi» sono le uova della scheda; il resto si riconosce dalla parola, al singolare o al plurale
+static func _nominato(prima: String, dette: PackedStringArray) -> bool:
+	if prima in UOVA and Array(dette).any(func(p: String) -> bool: return p in UOVA):
+		return true
+	var radice := prima.left(prima.length() - 1) if prima.length() > 3 else prima
+	for p in dette:
+		if p == prima or (p.begins_with(radice) and p.length() == radice.length() + 1 and "aeiou".contains(p.right(1))):
+			return true
+	return false
 
 
 ## Pronta in mezz'ora, attese comprese: senza il tempo di lavoro non si promette
