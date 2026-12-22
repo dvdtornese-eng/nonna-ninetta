@@ -16,6 +16,7 @@ func mostra(_argomento: String) -> void:
 func _disegna() -> void:
 	svuota()
 	var mio := Ricettario.mio
+	add_child(Pezzi.testo("Qui metto le ricette che ti sono care e le cose che abbiamo fatto insieme.", &"Mano"))
 	var rete := ViaRicette.box_rete()
 	if rete:
 		add_child(rete)
@@ -24,39 +25,68 @@ func _disegna() -> void:
 	_lista("Preferite", mio.preferite, "Tocca «Preferita» in una ricetta per ritrovarla qui.")
 	_lista("Salvate per dopo", mio.salvate, "Nessuna ricetta salvata.")
 	_cronologia(mio.cronologia)
-	_collezione("Luoghi che hai conosciuto", "territorio", "Aprendo le ricette conosci i posti da cui vengono.")
-	_collezione("Feste che hai incontrato", "festa", "Alcune ricette sono legate a una festa: le trovi qui.")
+	_collezione("Luoghi conosciuti", "territorio", "Aprendo le ricette conosci i posti da cui vengono.")
+	_collezione("Feste incontrate", "festa", "Alcune ricette sono legate a una festa: le trovi qui.")
 
 
 func _lista(nome: String, slug: Array, vuoto: String) -> void:
 	add_child(Pezzi.sezione(nome))
 	var ricette: Array = Ricettario.ricette.filter(func(r: Dictionary) -> bool: return slug.has(r.slug))
 	if ricette.is_empty():
-		add_child(Pezzi.testo(vuoto, &"Muto"))
+		add_child(_pagina_bianca(&"cuore" if nome == "Preferite" else &"segnalibro", vuoto))
 		return
 	var e := ElencoRicette.new()
 	add_child(e)
 	e.imposta(ricette)
 
 
+## Una pagina ancora da scrivere: l'icona e una frase
+func _pagina_bianca(icona: StringName, frase: String) -> Control:
+	var box := Pezzi.riquadro()
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override(&"separation", 12)
+	h.add_child(Pezzi.figura(icona, 26.0))
+	h.add_child(Pezzi.testo(frase, &"Muto"))
+	Pezzi.colonna(box).add_child(h)
+	return box
+
+
+## Le ricette fatte, come un diario: la più recente in cima
 func _cronologia(voci: Array) -> void:
 	add_child(Pezzi.sezione("Fatte con la nonna"))
 	if voci.is_empty():
-		add_child(Pezzi.testo("Quando finisci una ricetta la trovi qui.", &"Muto"))
+		add_child(_pagina_bianca(&"pentola", "Quando finisci una ricetta la trovi qui."))
 		return
+	var box := Pezzi.riquadro()
+	var col := Pezzi.colonna(box)
+	col.add_theme_constant_override(&"separation", 2)
 	for v: Dictionary in voci.slice(0, CRONOLOGIA_IN_VISTA):
-		var c := VBoxContainer.new()
-		c.add_theme_constant_override(&"separation", 0)
 		var slug := str(v.slug)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override(&"separation", 10)
+		var r := Ricettario.ricetta(slug)
+		var foto := FotoRete.new()
+		var m := ParteRicetta.foto_di(r)
+		foto.imposta("" if m.is_empty() else ParteRicetta.url_foto(m, true), r.get("colori", []))
+		foto.custom_minimum_size = Vector2(52, 52)
+		foto.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		foto.raggio_alto = 12.0
+		foto.raggio_basso = 12.0
+		h.add_child(foto)
+		var c := VBoxContainer.new()
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_constant_override(&"separation", 0)
 		var b := Pezzi.bottone(str(v.titolo), func() -> void: ViaRicette.apri(&"ricetta", slug), &"Link")
 		Pezzi.largo(b)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		c.add_child(b)
 		var meta := ParteRicetta._data(str(v.get("quando", "")))
 		if v.get("porzioni"):
-			meta += " · %d porzioni" % int(v.porzioni)
-		c.add_child(Pezzi.testo(meta, &"Piccolo"))
-		add_child(c)
+			meta += " · per %d" % int(v.porzioni)
+		c.add_child(Pezzi.testo("  " + meta, &"Piccolo"))
+		h.add_child(c)
+		col.add_child(h)
+	add_child(box)
 
 
 ## Luoghi e feste hanno il nome che c'è nelle schede
@@ -67,7 +97,7 @@ func _collezione(nome: String, tipo: String, vuoto: String) -> void:
 	for k: String in chiavi:
 		targhette.append(Pezzi.etichetta(_nome_di(tipo, k)))
 	if targhette.is_empty():
-		add_child(Pezzi.testo(vuoto, &"Muto"))
+		add_child(_pagina_bianca(&"luoghi" if tipo == "territorio" else &"sole", vuoto))
 	else:
 		add_child(Pezzi.riga(targhette))
 
