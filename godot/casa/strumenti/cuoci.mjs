@@ -146,3 +146,4 @@ for (const [nome, k] of [['interni', 1], ['interni-leggera', 0.65]]) {
   console.log(nome, (fs.statSync(glb).size / 1e6).toFixed(2), 'MB; atlante', (fs.statSync(`modelli/tex/${tex}`).size / 1e3) | 0, 'KB');
 }
 fs.rmSync(tmp, { recursive: true, force: true });
+execFileSync(process.execPath, ['casa/strumenti/snellisci.mjs'], { stdio: 'inherit' });
