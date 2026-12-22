@@ -246,3 +246,19 @@ func test_camera_tocco_pannello_e_limiti() -> void:
 		camera._unhandled_input(rotella)
 	assert_almost_eq(camera.zoom, CameraNonna.ZOOM.y, 0.001)
 	camera.free()
+
+
+func test_giro_quotidiano_e_riposo() -> void:
+	nonna.giro(true)
+	Eventi.mondo_pronto.emit()
+	var visti: Array[StringName] = []
+	var riposata := false
+	for i in int(230.0 / (DT * 3.0)):
+		nonna.passo_mondo(DT * 3.0)
+		if not visti.has(nonna.luogo):
+			visti.append(nonna.luogo)
+		riposata = riposata or nonna.stato == &"Riposo"
+	gut.p("    giro: %s" % [visti])
+	assert_gt(visti.size(), 3, "dopo il lavoro cambia posto da sé")
+	assert_true(riposata, "dopo 180 s senza un tocco riposa")
+	assert_eq(nonna.luogo, &"belvedere")
