@@ -32,10 +32,12 @@ var _schermo := Vector2(390, 844)
 var _sicuri := Vector4.ZERO
 var _tastiera := 0.0  ## punti coperti in basso dalla tastiera del telefono
 var _alta := 0.0  ## altezza del foglio sul telefono, anche mentre si trascina
+var _colonna_voluta := Vector2.ZERO  ## misura della colonna
 var _tween: Tween
 var _colonna: VBoxContainer
 var _margini: MarginContainer
 var _segmenti: PanelContainer
+var _riga_schede: HBoxContainer
 var _schede: Dictionary = {}
 var _in_cucina := false
 var _chiedi: Button
@@ -145,6 +147,7 @@ func _crea_schede() -> void:
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override(&"separation", 6)
 	_colonna.add_child(riga)
+	_riga_schede = riga
 	_segmenti = PanelContainer.new()
 	_segmenti.theme_type_variation = &"Segmenti"
 	_segmenti.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -196,12 +199,24 @@ func scheda(vista: StringName) -> Button:
 ## Il titolo della vista; girato il telefono si vede solo quando serve il tasto Indietro
 func metti_titolo(testo: String, con_indietro: bool) -> void:
 	testata.metti(testo, con_indietro)
+	_posa_chiedi()
 	if stato != &"linea" or largo():
 		testata.visible = _serve_testata()
 
 
 func _serve_testata() -> bool:
-	return not _stretto_per_scrivere() and (testata.tasto.visible or _chiedi.visible or not Misure.corto(_schermo))
+	var chiedi_qui := _chiedi.visible and _chiedi.get_parent() == testata
+	return not _stretto_per_scrivere() and (testata.tasto.visible or chiedi_qui or not Misure.corto(_schermo))
+
+
+## Girato il telefono l'altezza è poca: nelle pagine delle schede il tasto «Chiedi» sta di fianco a loro, e la riga
+## del titolo (che ripete la scheda accesa) lascia il posto alla lista
+func _posa_chiedi() -> void:
+	# col testo ingrandito i quattro nomi non avrebbero posto anche per lui
+	var fra_le_schede := Misure.corto(_schermo) and not testata.tasto.visible and not _in_cucina and Grandezza.fattore() == 1.0
+	var padre: Node = _riga_schede if fra_le_schede else testata
+	if _chiedi.get_parent() != padre:
+		_chiedi.reparent(padre, false)
 
 
 func largo() -> bool:
@@ -213,11 +228,16 @@ func coperto() -> Rect2:
 	return Rect2(position, size) if visible else Rect2()
 
 
-## Ciò che sta fermo nel pannello è cresciuto o calato: a metà foglio l'altezza si rifà
+## Ciò che sta fermo nel pannello è cresciuto o calato. Un Control che per un attimo ha chiesto troppo (un titolo non
+## ancora largo quanto il pannello) resta grande anche dopo: qui torna alla misura giusta. A metà foglio l'altezza si rifà
 func _fai_posto() -> void:
-	if largo() or stato != &"ridotto" or _dito.giu or (_tween and _tween.is_running()):
+	if _dito.giu or (_tween and _tween.is_running()) or not visible:
 		return
-	if not is_equal_approx(altezza_di(stato), _alta):
+	if largo():
+		if not size.is_equal_approx(_colonna_voluta):
+			size = _colonna_voluta
+			_fine_misura()
+	elif stato == &"ridotto" and not is_equal_approx(altezza_di(stato), size.y):
 		_alza(altezza_di(stato))
 
 
@@ -302,6 +322,7 @@ func _applica(anima: bool) -> void:
 	_margini.add_theme_constant_override(&"margin_right", int(lati + (0.0 if colonna else _sicuri.z)))
 	_margini.add_theme_constant_override(&"margin_top", int(10.0 if colonna else 2.0 + (_sicuri.y if pieno else 0.0)))
 	_margini.add_theme_constant_override(&"margin_bottom", int(10.0 if colonna else 6.0 + _sicuri.w))
+	_posa_chiedi()
 	testata.visible = corpo and _serve_testata()
 	_nomi_schede()
 	_mostra_schede()
@@ -315,7 +336,8 @@ func _applica(anima: bool) -> void:
 			cima = _sicuri.y + 8.0  # sopra la barra: finché si scrive serve tutto
 		var fondo := _tastiera + _sicuri.w + (8.0 if Misure.corto(_schermo) else MARGINE)
 		position = Vector2(_schermo.x - _sicuri.z - w - (8.0 if Misure.corto(_schermo) else MARGINE), cima)
-		size = Vector2(w, _schermo.y - cima - fondo)
+		_colonna_voluta = Vector2(w, _schermo.y - cima - fondo)
+		size = _colonna_voluta
 		_fine_misura()
 		return
 	var alta := altezza_di(stato)
