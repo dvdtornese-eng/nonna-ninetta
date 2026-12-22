@@ -105,3 +105,18 @@ func test_ogni_passo_vero_si_compie() -> void:
 			fatti += 1
 			await get_tree().process_frame
 	assert_gt(fatti, 60, "passi provati")
+
+
+## Telefono sdraiato: scritta e tasto ai lati, il lavoro in mezzo resta libero
+func test_sdraiato_i_comandi_stanno_ai_lati() -> void:
+	assert_true(CucinaMani.di_lato(Vector2(844, 390)))
+	for misura: Vector2 in [Vector2(390, 700), Vector2(1280, 750), Vector2(820, 1100)]:
+		assert_false(CucinaMani.di_lato(misura), str(misura))
+
+
+## Il fumetto si riaccende con un'animazione: la si zittisce anche subito prima di disegnare, solo durante il gesto
+func test_il_fumetto_zittito_solo_durante_il_gesto() -> void:
+	_mani.comincia({"azione": "stir", "testo": "Gira"}, Callable())
+	assert_true(RenderingServer.frame_pre_draw.is_connected(_mani._zittisci_disegno))
+	_mani.lascia()
+	assert_false(RenderingServer.frame_pre_draw.is_connected(_mani._zittisci_disegno))

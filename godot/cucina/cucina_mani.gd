@@ -158,6 +158,8 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	_fai_strato()
 	_abbassa_pannello()
 	_mostra_fumetto(false)
+	if not RenderingServer.frame_pre_draw.is_connected(_zittisci_disegno):
+		RenderingServer.frame_pre_draw.connect(_zittisci_disegno)
 	_inquadra(gesto.in_casa)
 	if gesto.in_casa:
 		_nascondi_casa(true)
@@ -224,6 +226,8 @@ func lascia() -> void:
 		if is_instance_valid(n):
 			n.visible = true
 	_spenti.clear()
+	if RenderingServer.frame_pre_draw.is_connected(_zittisci_disegno):
+		RenderingServer.frame_pre_draw.disconnect(_zittisci_disegno)
 	_mostra_fumetto(true)
 	if _stato_pannello != &"" and is_instance_valid(Gioco.interfaccia):
 		Gioco.interfaccia.pannello.metti_stato(_stato_pannello)
@@ -261,6 +265,13 @@ func _nascondi_casa(si: bool) -> void:
 
 
 ## Durante il gesto il fumetto coprirebbe il lavoro e il tasto
+## (l'apparizione del fumetto anima la sua trasparenza dopo i nostri passi: la si rimette a zero
+## subito prima di disegnare, finché il gesto è aperto)
+func _zittisci_disegno() -> void:
+	if gesto:
+		_mostra_fumetto(false)
+
+
 func _mostra_fumetto(si: bool) -> void:
 	if is_instance_valid(Gioco.interfaccia) and Gioco.interfaccia.get(&"fumetto"):
 		(Gioco.interfaccia.get(&"fumetto") as Control).modulate.a = 1.0 if si else 0.0
@@ -363,11 +374,25 @@ func _disponi() -> void:
 	_area.size = r.size
 	_ombra_dito.size = r.size
 	_scritta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_esci.custom_minimum_size = Vector2(180, 48)
+	if di_lato(r.size):
+		# telefono sdraiato: scritta e anello in una colonna a sinistra, il tasto in basso a destra;
+		# in mezzo resta solo il lavoro, che così si vede grande
+		var colonna := minf(230.0, r.size.x * 0.27)
+		_scritta.position = Vector2(14, 64)
+		_scritta.size = Vector2(colonna - 14, 0)
+		_anello.position = Vector2(colonna / 2.0 - 24, 8)
+		_esci.position = Vector2(r.size.x - 192, r.size.y - 60)
+		return
 	_scritta.position = Vector2(16, 64)
 	_scritta.size = Vector2(r.size.x - 32, 0)
 	_anello.position = Vector2(r.size.x / 2.0 - 24, 8)
 	_esci.position = Vector2((r.size.x - 180) / 2.0, r.size.y - 64)
 
+
+## Schermo basso e largo: i comandi vanno ai lati, non sopra e sotto il lavoro
+static func di_lato(misura: Vector2) -> bool:
+	return misura.y < 520.0 and misura.x > misura.y * 1.5
 
 
 ## Il punto dello schermo portato sul piano di lavoro
