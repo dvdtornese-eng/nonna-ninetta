@@ -306,7 +306,7 @@ func _disponi() -> void:
 func _sul_piano(p: Vector2) -> Vector3:
 	var cam := get_viewport().get_camera_3d()
 	var da := gesto.to_local(cam.project_ray_origin(p))
-	var verso := cam.project_ray_normal(p)
+	var verso := gesto.global_basis.inverse() * cam.project_ray_normal(p)  # il lavoro in cucina è girato verso la camera
 	if absf(verso.y) < 0.01:
 		return gesto.dito
 	return da + verso * ((gesto.piano - da.y) / verso.y)
