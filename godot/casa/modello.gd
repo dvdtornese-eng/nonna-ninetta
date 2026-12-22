@@ -5,7 +5,7 @@ extends RefCounted
 const SUPERFICIE := preload("res://materiali/interni/superficie.gdshader")
 const SUPERFICIE_DUE := preload("res://materiali/interni/superficie_due.gdshader")
 const VISTA := preload("res://materiali/interni/vista.gdshader")
-const DETTAGLIO := preload("res://materiali/interni/dettaglio.webp")
+const DETTAGLIO := "res://materiali/interni/dettaglio.webp"  ## si apre con load: lo script sta nella base, l'immagine nel pacco casa
 ## il forno vecchio nel guscio (mattoni piatti): questi triangoli non si tengono, al loro posto c'è interni-forno.glb
 const VECCHIO_FORNO := AABB(Vector3(-3.575, 0.015, -2.77), Vector3(1.735, 1.71, 1.75))
 ## ciò che in qualità leggera si disegna anche di una stanza vista solo da un arco (muri, botti, credenza)
@@ -117,7 +117,7 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 			p["emis_col"] = Color(1.0, 0.8, 0.6)
 			p["emis_k"] = 0.1
 	if nome.begins_with("forno_"):
-		p["albedo_tex"] = DETTAGLIO
+		p["albedo_tex"] = load(DETTAGLIO)
 		p["solo_grana"] = true
 		p["rimbalzo"] = 0.6
 		match nome:
@@ -135,7 +135,7 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 
 
 static func _grana(p: Dictionary, g: Array) -> void:
-	p["grana_tex"] = DETTAGLIO
+	p["grana_tex"] = load(DETTAGLIO)
 	p["grana_pietra"] = float(g[0])
 	p["grana_k"] = g[1]
 	p["grana_passo"] = g[2]
