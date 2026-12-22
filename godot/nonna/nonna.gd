@@ -329,7 +329,7 @@ func tocco() -> void:
 			di(_caso(frasi), {"stato": &"Interazione"})
 			return
 	_tocco_t = tempo
-	var frase := _caso(dialoghi.tocco)
+	var frase := _caso(_giro.pioggia.frasi(&"tocco", dialoghi.tocco))
 	saluta(frase)
 	di(frase, {"stato": &"Interazione"})
 
@@ -401,13 +401,21 @@ func attivita() -> bool:
 	_fermo = 0.0
 	if riposava:
 		_sveglia_t = tempo
-		di(_caso(dialoghi.sveglia), {"stato": &"SalutoContestuale"})
+		di(_caso(_giro.pioggia.frasi(&"sveglia", dialoghi.sveglia)), {"stato": &"SalutoContestuale"})
 	return riposava
 
 
 ## Il giro della masseria acceso o spento
 func giro(si: bool) -> void:
 	_giro.attivo = si
+
+
+func giro_acceso() -> bool:
+	return _giro.attivo
+
+
+func scheletro() -> Skeleton3D:
+	return _scheletro
 
 
 ## Ferma la nonna su un istante di una clip (prove); nome vuoto la libera
@@ -533,7 +541,7 @@ func passo_mondo(dt: float) -> void:
 	_segui_cucina()
 	if _fermo > RIPOSO_DOPO and _parlato.stato == &"AttivitaQuotidiana" and not sta_parlando():
 		_fermo = 0.0
-		di(_caso(dialoghi.riposo), {"stato": &"Riposo"})
+		di(_caso(_giro.pioggia.frasi(&"riposo", dialoghi.riposo)), {"stato": &"Riposo"})
 	if gesti.osserva:
 		_approva(dt)
 	_saluto.avanza(dt, _anim)
@@ -654,7 +662,7 @@ func _su_stato(da: StringName, a: StringName) -> void:
 		giro(true)
 	elif a == &"Riposo":
 		giro(false)
-		vai_a(&"belvedere", &"wait")
+		vai_a(_giro.pioggia.dove_riposa(), &"wait")
 	Eventi.stato_nonna.emit(da, a)
 
 

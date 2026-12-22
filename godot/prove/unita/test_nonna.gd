@@ -9,8 +9,18 @@ const DT := 1.0 / 60.0
 var nonna: Nonna
 
 
+var _tempo_prima: StringName
+
+
 func before_all() -> void:
 	seed(7)
+	# il tempo viene dalla data e con la pioggia la nonna fa altro (test_nonna_pioggia.gd): qui col sereno
+	_tempo_prima = Ambiente.tempo
+	Ambiente.imposta(Ambiente.stagione, &"sereno", Ambiente.festa)
+
+
+func after_all() -> void:
+	Ambiente.imposta(Ambiente.stagione, _tempo_prima, Ambiente.festa)
 
 
 func before_each() -> void:

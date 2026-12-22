@@ -43,6 +43,8 @@ func prepara(gruppo: Node3D, secchio: Node3D, mano_a: Node3D, mano_b: Node3D, pa
 	canapa.metallic_specular = 0.15
 	canapa.cull_mode = BaseMaterial3D.CULL_DISABLED
 	maglia.material_override = canapa
+	if Preferenze.leggera():  # come gli altri oggetti: un disegno d'ombra in meno
+		maglia.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gruppo.add_child(maglia)
 	if matassa:
 		var avvolta := canapa.duplicate() as StandardMaterial3D

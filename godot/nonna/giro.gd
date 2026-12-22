@@ -1,10 +1,13 @@
 extends RefCounted
 ## Il giro quotidiano: quando ha finito il lavoro di un posto ne sceglie un altro, e ogni tanto racconta dove va.
-## Dipende da: luoghi e la nonna (nonna.gd).
+## Sotto la pioggia i posti all'aperto non sono nel giro (vedi pioggia.gd).
+## Dipende da: luoghi, pioggia e la nonna (nonna.gd).
 
 const Luoghi := preload("res://nonna/luoghi.gd")
+const Pioggia := preload("res://nonna/pioggia.gd")
 
 var attivo := true
+var pioggia := Pioggia.new()
 
 var _n: Nonna
 var _resto_t := 8.0  ## s prima di ripartire, dove non c'è un gesto
@@ -17,9 +20,11 @@ var _visite: Dictionary = {}  ## luogo → quante volte ci è andata: dove i lav
 
 func prepara(nonna: Nonna) -> void:
 	_n = nonna
+	pioggia.prepara(nonna)
 
 
 func avanza(dt: float) -> void:
+	pioggia.avanza(dt)
 	_cammina(dt)
 	_racconta(dt)
 
@@ -90,7 +95,7 @@ func _prossimo_luogo() -> StringName:
 	var qui: Dictionary = nodi.get(_n.luogo, {})
 	var tutte: Array[StringName] = []
 	for k: StringName in Luoghi.GESTO:
-		if k == _n.luogo or (nodi[k].dentro and not Pacchi.pronto(&"casa")):
+		if k == _n.luogo or (nodi[k].dentro and not Pacchi.pronto(&"casa")) or (not nodi[k].dentro and Pioggia.piove()):
 			continue
 		if not qui.is_empty() and (nodi[k].p as Vector3).distance_to(qui.p) < 1.0:
 			continue
