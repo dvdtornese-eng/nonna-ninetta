@@ -60,7 +60,7 @@ async function apri(browser, qualita) {
     const r = await fetch('/api/accesso.php', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ utente: u, password: pw, csrf: s.csrf }) });
     return r.status }, [UTENTE, PASSWORD]);
   if (stato !== 200) throw new Error('accesso rifiutato (' + stato + ')');
-  await p.goto(OPZ.base + '/apps/nonna-ninetta/prima.html?prova=1&qualita=' + qualita);
+  await p.goto(OPZ.base + '/apps/nonna-ninetta/?prova=1&qualita=' + qualita);
   await p.waitForFunction(() => window.__mondo && __mondo.stato().MAS && __mondo.stato().INTERNI && __mondo.stato().G.pronta, null, { timeout: 300000, polling: 1000 });
   // solo il mondo: via fumetto, pannello e contatore, per vedere gli effetti su tutta la tela
   await p.addStyleTag({ content: 'body>*:not(canvas){visibility:hidden!important}' });

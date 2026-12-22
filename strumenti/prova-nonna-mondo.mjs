@@ -114,7 +114,7 @@ async function apri(browser, viewport, qualita) {
     return r.status }, [UTENTE, PASSWORD]);
   if (stato !== 200) throw new Error('accesso rifiutato (' + stato + '): controlla TORNIL_UTENTE e TORNIL_PASSWORD');
   const t0 = Date.now();
-  await p.goto(OPZ.base + '/apps/nonna-ninetta/prima.html?prova=1&qualita=' + qualita);
+  await p.goto(OPZ.base + '/apps/nonna-ninetta/?prova=1&qualita=' + qualita);
   await p.waitForFunction(() => window.__mondo && __mondo.stato().MAS && __mondo.stato().INTERNI && __mondo.stato().G.pronta, null, { timeout: 300000, polling: 1000 });
   log(qui, 'pronto in', ((Date.now() - t0) / 1000).toFixed(0), 's');
   return { c, p };
