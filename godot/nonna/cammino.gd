@@ -310,6 +310,16 @@ func accosta(dove: Vector2, verso: float) -> void:
 		_avvia()
 
 
+## Dopo «accosta», quando si è appena comparsi: è già lì, voltata
+func arriva_subito(dove: Vector2) -> void:
+	pos.x = dove.x
+	pos.z = dove.y
+	faccia = faccia_fine
+	pezzi = []
+	in_moto = false
+	v = 0.0
+
+
 func _chiudi_porta() -> void:
 	porta_attiva = true
 	_porta_fase = &"buio"

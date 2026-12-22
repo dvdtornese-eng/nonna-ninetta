@@ -6,6 +6,7 @@ extends Node3D
 ## Dipende da: Quote, Ambiente, Eventi, Preferenze, Gioco, Suoni, Pacchi.
 
 const Luoghi := preload("res://nonna/luoghi.gd")
+const Accanto := preload("res://nonna/accanto.gd")
 const Cammino := preload("res://nonna/cammino.gd")
 const Animazioni := preload("res://nonna/animazioni.gd")
 const Saluto := preload("res://nonna/saluto.gd")
@@ -72,6 +73,7 @@ var _passo := 1.0  ## lunghezza del passo (1 = quella della clip Walking)
 var _pronta := false  ## la masseria si vede
 var _fermo := 0.0  ## s dall'ultimo tocco
 var _sveglia_t := -10.0
+var _salto_t := -1.0  ## quando è comparsa l'ultima volta
 var _tocco_t := -999.0
 var _guarda_t := 0.0
 var _sosta_t := 0.0  ## s che è ferma con chi gioca vicino
@@ -230,6 +232,7 @@ func salta(dove: StringName, che_cosa: StringName = &"") -> void:
 	_anim.strati.clear()
 	_forzata = {}
 	_cammino.salta(dove, che_cosa)
+	_salto_t = tempo
 	_anim.pila.clear()
 	_anim.suona(gesti.clip_ora(false, tempo), 0.0)
 	_piedi.scorda()
@@ -490,19 +493,13 @@ func guarda_mani(punto: Vector3) -> void:
 	if _cammino.occupata():
 		return
 	var qui := Vector2(position.x, position.z)
-	var mani := Vector2(punto.x, punto.z)
-	var dove := qui
-	var f: float = Luoghi.stazioni().get(_cammino.luogo, {}).get("faccia", rotation.y)
-	if qui.distance_to(mani) < 0.85:
-		# di lato lungo il mobile, dalla parte opposta alle mani
-		var destra := Vector2(-cos(f), sin(f))
-		var lato := -1.0 if destra.dot(mani - qui) > 0.0 else 1.0
-		dove = qui + destra * lato * 0.62
-		if dentro:
-			var r := Luoghi.stanza(position.x)
-			if dove.x < r.x + 0.35 or dove.x > r.y - 0.35:
-				dove = qui - destra * lato * 0.62
-	_cammino.accosta(dove, atan2(mani.x - dove.x, mani.y - dove.y))
+	var dove: Vector2 = Accanto.posto(punto, qui, _cammino.luogo, rotation.y, dentro)
+	var verso := atan2(punto.x - dove.x, punto.z - dove.y)
+	_cammino.accosta(dove, verso)
+	if tempo == _salto_t:  # ci è appena comparsa: non attraversa l'inquadratura camminando
+		_cammino.arriva_subito(dove)
+		_piedi.scorda()
+		_posa(0.0)
 
 
 ## Torna al suo posto e al suo lavoro
