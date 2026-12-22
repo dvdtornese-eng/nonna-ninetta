@@ -17,6 +17,7 @@ const Velo := preload("res://nonna/velo.gd")
 const Gesti := preload("res://nonna/gesti.gd")
 const Giro := preload("res://nonna/giro.gd")
 const MODELLO := "res://modelli/nonna-ninetta.glb"
+const MODELLO_HD := "res://modelli/nonna-ninetta-hd.glb"  ## solo le immagini grandi, per la qualità piena
 
 const SCALA := 0.95
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
@@ -107,12 +108,33 @@ func _monta_modello() -> void:
 	for m: MeshInstance3D in _scheletro.find_children("*", "MeshInstance3D", true, false):
 		# la scatola della maglia resta quella della posa di riposo: allargata, non sparisce quando si china o si allunga
 		m.custom_aabb = m.mesh.get_aabb().grow(0.8)
+	_veste_hd()
 	_anim.prepara(_modello, _scheletro)
 	_sguardo.prepara(_scheletro)
 	_piedi.prepara(_scheletro, SCALA)
 	_oggetti.prepara(_modello, SCALA)
 	_mano = _scheletro.find_bone("mixamorig_RightHand")
 	_testa = _scheletro.find_bone("mixamorig_Head")
+
+
+## In qualità piena il viso e il grembiule prendono le immagini grandi (2048 il colore, 1024 le normali)
+func _veste_hd() -> void:
+	if Preferenze.leggera() or not ResourceLoader.exists(MODELLO_HD):
+		return
+	var hd := (load(MODELLO_HD) as PackedScene).instantiate()
+	var fonte := hd.find_child("nonna_hd", true, false) as MeshInstance3D
+	var grande := fonte.mesh.surface_get_material(0) as BaseMaterial3D if fonte else null
+	hd.free()
+	if not grande:
+		return
+	for m: MeshInstance3D in _scheletro.find_children("*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count():
+			var sua := m.mesh.surface_get_material(i) as BaseMaterial3D
+			if sua and sua.resource_name == grande.resource_name:
+				var nuova := sua.duplicate() as BaseMaterial3D
+				nuova.albedo_texture = grande.albedo_texture
+				nuova.normal_texture = grande.normal_texture
+				m.set_surface_override_material(i, nuova)
 
 
 # --- ciò che usano gli altri reparti
