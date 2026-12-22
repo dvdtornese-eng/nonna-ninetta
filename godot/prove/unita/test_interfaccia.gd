@@ -71,7 +71,9 @@ func _controlla(dove: String) -> void:
 			continue
 		var r := c.get_global_rect()
 		var scorri := _scorrimento_di(c)
-		if scorri:
+		if scorri is Scorri and scorri.orizzontale:
+			pass  # la riga dei luoghi scorre di lato: ciò che sta fuori si raggiunge col dito
+		elif scorri:
 			var s := scorri.get_global_rect()
 			if r.position.x < s.position.x - 0.5 or r.end.x > s.end.x + 0.5:
 				fuori.append(_nome(c))

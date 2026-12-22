@@ -23,7 +23,7 @@ func apri(da: Control) -> void:
 	for l in Luoghi.disponibili():
 		var b := Pezzi.bottone(Luoghi.nome(l), func() -> void:
 			chiudi()
-			Luoghi.vai(l), &"Voce", &"luoghi")
+			Luoghi.vai(l), &"Voce", Luoghi.icona(l))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		g.add_child(b)
