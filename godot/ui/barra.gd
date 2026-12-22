@@ -1,0 +1,132 @@
+class_name Barra
+extends Control
+## La barra in alto, su una riga anche a 320 punti: torna a tornil, ora e fase (tocco: passa il tempo),
+## stagione e tempo (se c'è posto), Solo nonna / Ricette, Dove va la nonna, audio, schermo intero.
+
+signal solo_nonna_chiesto()
+signal audio_chiesto()
+
+const ICONE_FASE := {&"alba": &"alba", &"giorno": &"sole", &"tramonto": &"tramonto", &"notte": &"luna"}
+const ICONE_TEMPO := {&"sereno": &"sole", &"nuvoloso": &"nuvola", &"pioggia": &"pioggia"}
+
+var casa: Button
+var ora: Button
+var meteo: Button
+var nonna: Button
+var luoghi: Button
+var audio: Button
+var schermo: Button
+
+var _riga: HBoxContainer
+var _schermo := Vector2(390, 844)
+var _sicuri := Vector4.ZERO
+var _chiuso := false
+var _orologio := 0.0
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_riga = HBoxContainer.new()
+	_riga.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_riga)
+	casa = _pillola(&"indietro", "Torna a tornil", _torna_al_sito)
+	casa.visible = OS.has_feature("web") and not Rete.pubblico()
+	ora = _pillola(&"sole", "Fai passare il tempo", func() -> void: Ambiente.avanza_fase())
+	meteo = _pillola(&"sole", "Il tempo della masseria", func() -> void:
+		Eventi.avviso.emit("Il tempo della masseria è inventato dal gioco: non è il meteo vero."))
+	var molla := Control.new()
+	molla.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	molla.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_riga.add_child(molla)
+	nonna = _pillola(&"occhio", "Solo nonna: chiudi il pannello e guarda la nonna", func() -> void: solo_nonna_chiesto.emit())
+	luoghi = _pillola(&"luoghi", "Dove va la nonna", _menu)
+	audio = _pillola(&"suono", "Suoni e voce", func() -> void: audio_chiesto.emit())
+	schermo = _pillola(&"espandi", "Schermo intero (F)", func() -> void: Ponte.schermo_intero())
+	Eventi.fase_cambiata.connect(func(_f: StringName) -> void: aggiorna())
+	Eventi.ambiente_cambiato.connect(aggiorna)
+	Eventi.mondo_pronto.connect(aggiorna)
+	Suoni.cambiati.connect(aggiorna)
+
+
+func _pillola(icona: StringName, nome: String, azione: Callable) -> Button:
+	var b := Pezzi.bottone("", azione, &"Barra", icona)
+	b.accessibility_name = nome
+	b.tooltip_text = nome
+	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	_riga.add_child(b)
+	return b
+
+
+func disponi(dimensioni: Vector2, sicuri: Vector4, pannello_chiuso: bool) -> void:
+	_schermo = dimensioni
+	_sicuri = sicuri
+	_chiuso = pannello_chiuso
+	aggiorna()
+
+
+## Quanto è alta (serve a fumetto, avvisi e inquadratura)
+func fondo() -> float:
+	return _sicuri.y + 8.0 + 44.0
+
+
+func aggiorna() -> void:
+	if not is_node_ready():
+		return
+	var largo := Misure.largo(_schermo)
+	var stretto := _schermo.x < 370.0
+	var variante := &"BarraStretta" if stretto else &"Barra"
+	for b: Button in [casa, ora, meteo, nonna, luoghi, audio, schermo]:
+		b.theme_type_variation = variante
+	_riga.add_theme_constant_override(&"separation", 4 if _schermo.x < 420.0 else 8)
+	var ora_testo := Ambiente.ora_scritta()
+	var fase: String = Ambiente.NOMI_FASE[Ambiente.fase]
+	ora.icon = Pezzi.icona(ICONE_FASE[Ambiente.fase])
+	ora.text = "%s · %s · %s" % [fase, ora_testo, Ambiente.vento_nome] if _schermo.x >= 1100.0 else ("%s · %s" % [fase, ora_testo] if _schermo.x >= 390.0 else ora_testo)
+	var descrizione := "%s, %s. Fai passare il tempo. %s, %s." % [fase, ora_testo, Calendario.NOMI_STAGIONE[String(Ambiente.stagione)], Ambiente.tempo]
+	ora.accessibility_name = descrizione
+	ora.tooltip_text = descrizione
+	# il tempo: scritto nel largo, sola icona dove c'è un po' di posto, assente nel telefono stretto
+	meteo.visible = _schermo.x >= 430.0
+	meteo.icon = Pezzi.icona(ICONE_TEMPO.get(Ambiente.tempo, &"sole"))
+	meteo.text = "%s · %s" % [Calendario.NOMI_STAGIONE[String(Ambiente.stagione)], Ambiente.tempo] if _schermo.x >= 1000.0 else ""
+	meteo.accessibility_name = "%s, %s" % [Calendario.NOMI_STAGIONE[String(Ambiente.stagione)], Ambiente.tempo]
+	nonna.icon = Pezzi.icona(&"libro" if _chiuso else &"occhio")
+	var nome_nonna := "Apri ricette" if _chiuso else "Solo nonna"
+	nonna.text = nome_nonna if largo and _schermo.x >= 900.0 else ""
+	nonna.accessibility_name = nome_nonna
+	nonna.tooltip_text = nome_nonna
+	luoghi.visible = not Luoghi.disponibili().is_empty()
+	var accesi := 0
+	for k: String in Suoni.canali:
+		if k != "effetti" and Suoni.canali[k].on:
+			accesi += 1
+	audio.icon = Pezzi.icona(&"suono" if accesi > 0 or Suoni.canali.effetti.on else &"muto")
+	audio.text = ("Suoni" if accesi > 0 else "Silenzio") if _schermo.x >= 900.0 else ""
+	var intero := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	schermo.icon = Pezzi.icona(&"riduci" if intero else &"espandi")
+	for b: Button in [casa, ora, meteo, nonna, luoghi, audio, schermo]:
+		b.custom_minimum_size.x = 44.0
+		# l'icona sta al centro solo quando è da sola, sennò copre la scritta
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if b.text == "" else HORIZONTAL_ALIGNMENT_LEFT
+	_riga.position = Vector2(8.0 + _sicuri.x, 8.0 + _sicuri.y)
+	_riga.size = Vector2(_schermo.x - 16.0 - _sicuri.x - _sicuri.z, 44.0)
+
+
+## L'ora scorre: si riscrive solo il testo, due volte al secondo
+func _process(delta: float) -> void:
+	_orologio += delta
+	if _orologio < 0.5:
+		return
+	_orologio = 0.0
+	if ora and not ora.text.ends_with(Ambiente.ora_scritta()):
+		aggiorna()
+
+
+func _menu() -> void:
+	var m := MenuLuoghi.new()
+	m.apri(luoghi)
+	get_parent().add_child(m)
+
+
+func _torna_al_sito() -> void:
+	JavaScriptBridge.get_interface("location").href = Rete.sito("/dashboard")
