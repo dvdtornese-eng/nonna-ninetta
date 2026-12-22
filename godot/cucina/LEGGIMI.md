@@ -12,19 +12,29 @@
   Il dito arriva come punti sul piano: la tastiera usa `guida(t)`.
 - Il cibo (`cibo.gd`): riconosce le parole (da inizio parola) nel passo, poi nel titolo, poi negli ingredienti della
   ricetta (`GestoMani.cibo`), e ne fa le forme: legumi, ortaggi, carne, paste, pittule, pasticciotti, frisa… Nel tegame,
-  nella terrina, in teglia, nell'olio e nel piatto ci va quello della ricetta; i piatti stanno in `impiatta.PIATTI`,
-  i colori del sugo in `mescola.COLORI`. Se una parola manca, forma generica.
+  nella terrina, in teglia, nell'olio e nel piatto ci va quello della ricetta; i colori del sugo in `mescola.COLORI`, i piatti in `portata.PIATTI`. Se una parola manca, forma generica.
+- Niente pezzi clonati: `Cibo.misura/tinta/caso` danno a ognuno misura e colore suoi (sempre uguali fra una prova e
+  l'altra), `Cibo.maglia(nome, variante)` un'altra foglia.
 - Telefono sdraiato (basso e largo): scritta e anello a sinistra, tasto a destra (`di_lato`), in mezzo solo il lavoro.
-- Traccia del dito (`ombra_dito.gd`): fa vedere il movimento e lo ripete finché non si tocca; torna dopo 6 s fermi.
-  Nei versamenti (`tieni_fermo`) è un cerchio che dice «tieni premuto». `accenno(t)` non deve cambiare niente.
+- La mano che fa vedere (`ombra_dito.gd`): un dito che percorre la strada tratteggiata (freccia sola se
+  `sola_andata`, due se avanti e indietro, in tondo) finché non si tocca; torna dopo 6 s fermi. Strada corta = onde di
+  «premi qui»; `tieni_fermo` = cerchio che si riempie; spargendo cadono i granelli. `accenno(t)` non cambia niente.
+- Quanto manca: un filo che si riempie (`anello.gd`), non un cerchio (sembrava un tasto spento).
 - Senza trascinare: dito o mouse fermo (entro 18 punti, anche se trema) per 0,6 s = come tenere spazio; un tocco = 0,7 s
   di movimento. Se il dito poi si muove, torna a chi gioca.
 - Riuscita: la nonna dice una riga fissa, suono `bravo`, faville dorate, spunta nel cerchio. Niente punti.
-- La nonna si toglie i suoi oggetti (`nascondi_oggetti`) e la casa i suoi: niente doppioni.
+- Durante il gesto la nonna non si vede (da vicino restavano un corpo tagliato e il braccio dentro il tavolo): torna
+  appena finito. Si tolgono anche i suoi oggetti (`nascondi_oggetti`) e quelli della casa: niente doppioni.
 - Quantità: ogni gesto chiede circa 2–3 m di dito (i versamenti 9 s di tasto): 10–15 secondi di movimento normale.
-- Il forno si fa sulla soglia della bocca vera (`TOCCO_forno_bocca`); la nonna si fa da parte.
+- Il forno si fa sulla soglia della bocca vera (`TOCCO_forno_bocca`).
 - Se la casa c'è: la nonna va al posto (`ManiCasa.POSTI`), guarda le mani, camera `mani()`. Se non c'è: banco di ripiego a y = −400.
 - Il pannello va a `linea` durante il gesto e torna com'era.
+
+## Fine ricetta e «Fammi vedere»
+- `piatto_finale.gd` (usato da `ui/viste/fine.gd`): il piatto in 3D in un `SubViewport`, con `portata.gd` (lo stesso di
+  «impiatta»): maiolica o coccio, cibo, condimento, vapore. Appena finita: faville e il piatto che si presenta per 6 s,
+  poi si ferma (`UPDATE_ONCE`). Chiama `Gioco.nonna.festeggia()` se c'è.
+- «Fammi vedere» (`ui/viste/cucina.gd`): rifà il gesto, chiama `Gioco.nonna.sprona()` se c'è e fa lo sbuffo di farina.
 
 ## Suoni usati (`Suoni.effetto` / `continuo`)
 `impasto coltello mattarello orecchietta spolvera piatto bravo soffia posa tonfo bicchiere pala forno_apre forno_chiude`,

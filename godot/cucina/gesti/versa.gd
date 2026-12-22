@@ -24,7 +24,7 @@ func prepara() -> void:
 	piano = 0.05
 	elevazione = 46.0
 	centro = Vector3(0, 0.09, 0)
-	istruzione = "Tieni premuto e muovi: la pioggia segue il dito" if modo == &"sprinkle" else "Tieni premuto per versare"
+	istruzione = "Tieni il dito giù e gira: spargi dappertutto" if modo == &"sprinkle" else "Tieni premuto per versare"
 	var colore := Color("d6a520")
 	if modo == &"water" or ha_parola(["acqua"]):
 		colore = Color(0.62, 0.8, 0.86)
@@ -60,7 +60,12 @@ func prepara() -> void:
 	if modo == &"sprinkle":
 		var ciotola := [Vector2(0.001, -0.02), Vector2(0.03, -0.018), Vector2(0.046, 0.012), Vector2(0.049, 0.018), Vector2(0.043, 0.017), Vector2(0.028, -0.008), Vector2(0.001, -0.01)]
 		Forme.pezzo(_brocca, Forme.tornio(ciotola, 28), Forme.coccio())
-		Forme.pezzo(_brocca, Forme.tornio(Forme.sagoma_palla(0.032, 0.012, 8), 20), Forme.materiale(polvere, 0.95), Vector3(0, -0.004, 0))
+		# nella ciotolina un mucchietto granuloso, non un disco liscio
+		var mucchietto := Forme.materiale(Color.WHITE, 0.95)
+		mucchietto.albedo_texture = Forme.tessitura("polvere" + polvere.to_html(), polvere.darkened(0.2), polvere, Vector2.ONE, 0.3)
+		mucchietto.uv1_triplanar = true
+		mucchietto.uv1_scale = Vector3.ONE * 12.0
+		Forme.pezzo(_brocca, Forme.grumi(Forme.tornio(Forme.sagoma_palla(0.036, 0.019, 12), 28), 0.008), mucchietto, Vector3(0, -0.006, 0))
 		_pioggia = Forme.nuvola(self, 60, 0.42, 0.006, polvere, Vector3(0, -1.2, 0), 0.05, 180.0)
 		_pioggia.emission_sphere_radius = 0.022
 		var mm := MultiMesh.new()
@@ -141,6 +146,13 @@ func _riempi() -> void:
 
 func guida(t: float) -> Vector3:
 	return Vector3(cos(t * 1.8) * 0.045, piano, sin(t * 2.6) * 0.04)
+
+
+## Spargendo la mano fa un giro largo sopra la terrina; versando sta ferma e preme
+func accenno(_t: float) -> Vector3:
+	if modo != &"sprinkle":
+		return guida(0.0)
+	return Vector3(cos(_t * 4.6) * 0.07, piano, sin(_t * 4.6) * 0.055)
 
 
 func _process(delta: float) -> void:

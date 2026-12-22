@@ -22,6 +22,7 @@ var elevazione := 52.0  ## gradi della camera sopra il piano
 var istruzione := ""
 var frase_fine := ""  ## se vuota, la nonna ne dice una delle solite
 var tieni_fermo := false  ## il gesto è tenere premuto: un dito fermo non va sostituito
+var sola_andata := false  ## la mano che fa vedere va da qui a lì (freccia sola), non avanti e indietro
 var _suonato: Dictionary = {}
 
 

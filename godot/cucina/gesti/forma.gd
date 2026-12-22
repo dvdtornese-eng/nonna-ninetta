@@ -46,7 +46,9 @@ func prepara() -> void:
 	ombre.instance_count = PEZZI
 	for i in PEZZI:
 		ombre.set_instance_transform(i, Transform3D(Basis.IDENTITY, posto(i) + Vector3(0, 0.001, 0)))
-		_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, randf_range(-0.3, 0.3)), posto(i)))
+		# tagliati a mano dal cordone: nessuno ha la misura del vicino
+		var base := Basis(Vector3.UP, 0.55 * Cibo.caso(i, 15)).scaled_local(Cibo.misura(i))
+		_mm.set_instance_transform(i, Transform3D(base, posto(i)))
 		_mm.set_instance_custom_data(i, Color(0, 0, 0, i * 3.7))
 	var strato := MultiMeshInstance3D.new()
 	strato.multimesh = ombre
@@ -65,15 +67,41 @@ func prepara() -> void:
 	var pol := Forme.ombra(self, 0.05, 0.065, Vector3(0, 0.04, 0), 0.4)
 	pol.visible = false
 	_pollice = pol
+	_infarina()
 
 
+## Dove sta il pezzo `i`: in file, ma posati a mano
 func posto(i: int) -> Vector3:
+	var a_mano := Vector3(Cibo.caso(i, 16), 0.0, Cibo.caso(i, 17))
 	match tipo:
 		&"sagne":
-			return Vector3((i % 2 - 0.5) * 0.15, 0.0, (i / 2 - 1) * 0.082)
+			return Vector3((i % 2 - 0.5) * 0.15, 0.0, (i / 2 - 1) * 0.082) + a_mano * 0.006
 		&"gnocchi":
-			return Vector3((i % 4 - 1.5) * 0.092, 0.0, (i / 4 - 0.5) * 0.13 - 0.02)
-	return Vector3((i % 4 - 1.5) * 0.088, 0.0, (i / 4 - 1) * 0.09)
+			return Vector3((i % 4 - 1.5) * 0.092, 0.0, (i / 4 - 0.5) * 0.13 - 0.02) + a_mano * 0.011
+	return Vector3((i % 4 - 1.5) * 0.088, 0.0, (i / 4 - 1) * 0.09) + a_mano * 0.01
+
+
+## La semola sparsa sulla spianatoia: granelli di ogni misura, in un disegno solo
+func _infarina() -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var grano := SphereMesh.new()
+	grano.radius = 0.5
+	grano.height = 1.0
+	grano.radial_segments = 5
+	grano.rings = 2
+	mm.mesh = grano
+	mm.instance_count = 260
+	for i in mm.instance_count:
+		var dove := Vector3(Cibo.caso(i, 18) * 0.23, 0.0006, Cibo.caso(i, 19) * 0.165)
+		var largo := 0.0018 + 0.004 * pow(absf(Cibo.caso(i, 20)), 3.0)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(largo, largo * 0.35, largo)), dove))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = Forme.materiale(Color("f3e7c8"), 0.95)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-0.25, 0, -0.18), Vector3(0.5, 0.02, 0.36))
+	add_child(n)
 
 
 func _prepara_pezzi() -> void:
@@ -87,17 +115,18 @@ func _prepara_pezzi() -> void:
 		_fai_forchetta()
 	for i in PEZZI:
 		Forme.ombra(self, 0.14 if tipo == &"sagne" else 0.065, 0.045 if tipo == &"sagne" else 0.055, posto(i) + Vector3(0, 0.001, 0), 0.5)
-		var m := Forme.pezzo(self, _maglia_pezzo(0.0), Cibo.materiale(0.75), posto(i) + Vector3(0, 0.0 if tipo == &"sagne" else 0.012, 0))
-		m.rotation.y = sin(i * 7.7) * 0.18 if tipo == &"sagne" else PI / 2.0 + sin(i * 7.7) * 0.25
-		m.scale = Vector3.ONE * (1.12 if tipo == &"sagne" else 1.55)
+		var m := Forme.pezzo(self, _maglia_pezzo(0.0, i), Cibo.materiale(0.75), posto(i) + Vector3(0, 0.0 if tipo == &"sagne" else 0.012, 0))
+		m.rotation.y = sin(i * 7.7) * 0.18 if tipo == &"sagne" else PI / 2.0 + Cibo.caso(i, 15) * 0.55
+		m.scale = Cibo.misura(i, 0.8) * (1.12 if tipo == &"sagne" else 1.55)
 		_nodi.append(m)
 	var pol := Forme.ombra(self, 0.05, 0.065, Vector3(0, 0.04, 0), 0.4)
 	pol.visible = false
 	_pollice = pol
+	_infarina()
 
 
-func _maglia_pezzo(k: float) -> ArrayMesh:
-	return Cibo.sagna(k * 3.0) if tipo == &"sagne" else Cibo.gnocco(k)
+func _maglia_pezzo(k: float, i: int) -> ArrayMesh:
+	return Cibo.sagna(k * 3.0, i + 1) if tipo == &"sagne" else Cibo.gnocco(k, i + 1)
 
 
 ## Quattro rebbi e il manico, sotto lo gnocco da rigare
@@ -174,7 +203,7 @@ func _segna(i: int, verso: Vector2) -> void:
 		var passo_k := int(_fatti[i] * 10.0)
 		if passo_k != _a_che_punto[i]:
 			_a_che_punto[i] = passo_k
-			_nodi[i].mesh = _maglia_pezzo(passo_k / 10.0)
+			_nodi[i].mesh = _maglia_pezzo(passo_k / 10.0, i)
 		return
 	_mm.set_instance_custom_data(i, Color(_fatti[i], verso.x, verso.y, i * 3.7))
 
