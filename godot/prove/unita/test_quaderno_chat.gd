@@ -251,6 +251,7 @@ func test_chat_risposta_lunga_si_legge_dall_inizio() -> void:
 	for q: String in ["ingredienti della zuppa di ceci alla salentina", "che ingredienti servono per l'agnello con patate al forno e che storia ha"]:
 		c._campo.text = q
 		await c.chiedi()
+	c._mostra_storico(true)
 	await wait_physics_frames(6)
 	var domande: Array = c._messaggi.get_children().filter(func(n: Node) -> bool: return n is Label)
 	var ultima: Label = domande[-1]
@@ -262,7 +263,10 @@ func test_chat_scelta_una_ricetta_lo_storico_si_chiude() -> void:
 	var c := _chat()
 	c._campo.text = "che ricette hai con i ceci?"
 	await c.chiedi()
-	assert_true(c._riquadro.visible, "la risposta si vede nello storico")
+	assert_false(c._riquadro.visible, "la risposta la dice la nonna: lo storico non si apre da sé")
+	assert_true(c._proposte.visible, "le ricette nominate si aprono da un tasto")
+	c._mostra_storico(true)
+	assert_false(c._proposte.visible, "con lo storico aperto non si ripetono")
 	var tasto: Button = null
 	for b: Button in c._messaggi.find_children("*", "Button", true, false):
 		tasto = b
@@ -270,6 +274,24 @@ func test_chat_scelta_una_ricetta_lo_storico_si_chiude() -> void:
 	assert_not_null(tasto, "la risposta propone una ricetta")
 	tasto.pressed.emit()
 	assert_false(c._riquadro.visible, "aperta la ricetta, lo storico non la copre")
+
+
+## La scheda della conversazione non resta sopra le altre viste, e finché c'è il fumetto non ripete la stessa frase
+func test_chat_cambiando_pagina_si_chiude() -> void:
+	_con_ricette()
+	var c := _chat()
+	c._campo.text = "che ricette hai con i ceci?"
+	await c.chiedi()
+	Eventi.vista_cambiata.emit(&"quaderno", "")
+	assert_false(c._proposte.visible, "le proposte di prima se ne vanno")
+	c._mostra_storico(true)
+	assert_true(get_tree().has_group(c.FUMETTO_ASPETTA), "con lo storico aperto il fumetto aspetta")
+	Eventi.vista_cambiata.emit(&"casa", "")
+	assert_false(c._riquadro.visible)
+	assert_false(get_tree().has_group(c.FUMETTO_ASPETTA), "e poi torna a parlare")
+	c._mostra_storico(true)
+	c.visible = false
+	assert_false(c._riquadro.visible, "abbassato il foglio, lo storico non resta aperto")
 
 
 ## Telefono girato e tastiera che stringe la pagina: il campo non deve mai uscire dallo schermo
@@ -304,7 +326,10 @@ func test_chat_il_campo_resta_sullo_schermo() -> void:
 			assert_false(chat._riquadro.visible, "girato non c'è posto per lo storico")
 			assert_false(chat._apri_storico.visible)
 		else:
-			assert_true(chat._riquadro.visible, "%s: lo storico si vede" % misura)
+			assert_false(chat._riquadro.visible, "%s: lo storico non si apre da sé" % misura)
+			chat._mostra_storico(true)
+			await wait_physics_frames(4)
+			assert_true(chat._riquadro.visible, "%s: lo storico si vede a richiesta" % misura)
 			assert_gt(chat._scorre.size.y, 40.0, "%s" % misura)
 		var campo: Rect2 = chat._campo.get_global_rect()
 		assert_true(Rect2(Vector2.ZERO, misura).grow(0.5).encloses(campo), "%s: campo %s" % [misura, campo])
