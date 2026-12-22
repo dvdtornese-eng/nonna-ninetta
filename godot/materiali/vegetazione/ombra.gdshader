@@ -23,7 +23,8 @@ void vertex() {
 	vec3 w = base + vec3(p.x * sc.x + allunga.x * 1.3, 0.0, p.y * sc.x + allunga.y * 1.3);
 	v_w = w;
 	float dist = distance(CAMERA_POSITION_WORLD, base);
-	v_k = (sfuma.x < 0.0 ? 1.0 : smoothstep(sfuma.x, sfuma.y, dist)) * (1.0 - 0.75 * smoothstep(50.0, 140.0, dist));
+	// da vicino c'è anche l'ombra vera: la macchia resta leggera, per il contatto del tronco
+	v_k = (sfuma.x < 0.0 ? 1.0 : mix(0.5, 1.0, smoothstep(sfuma.x, sfuma.y, dist))) * (1.0 - 0.75 * smoothstep(50.0, 140.0, dist));
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(w, 1.0)).xyz;
 }
 

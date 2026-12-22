@@ -87,14 +87,6 @@ func _monta_alberi() -> void:
 		_alberi.aggiungi(tipo, parti, _maglie[tipo + "_pale"][1], _leggera)
 		for x: Transform3D in _maglie[tipo + "_pale"][1]:
 			ombre.append(_ombra(x, 1.4))
-		var frutti := MultiMeshInstance3D.new()
-		var mesh := (_maglie[tipo + "_frutti"][0] as Mesh).duplicate() as Mesh
-		mesh.surface_set_material(0, _materiale("frutti"))
-		frutti.multimesh = G.ripeti(mesh, _maglie[tipo + "_frutti"][1])
-		frutti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		frutti.visibility_range_end = 45.0
-		add_child(frutti)
-		_stagionali.append([frutti, STAGIONI[tipo + "_frutti"]])
 	for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"]:
 		for x: Transform3D in _maglie[nome][1]:
 			ombre.append(_ombra(x, 2.4 if nome != "mandorlo_tronco" else 1.7))
@@ -114,10 +106,9 @@ func _monta_fissi() -> void:
 	_unita(["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0"], _materiale("foglie", albero), true)
 	_unita(["orto_cicoria", "orto_fave", "geranio_pianta"], _materiale("foglie", basso), false)
 	_unita(["vite0_foglie", "vite1_foglie", "vite2_foglie", "vite0_uva", "vite1_uva", "vite2_uva"], _materiale("foglie_vite", {"unite": true}), false)
-	_unita(["mandorlo_tronco", "melograno_tronco_0"], _materiale("corteccia"), true)
+	_unita(["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"], _materiale("corteccia_fico"), true)
 	_unita(["vite0_tronco", "vite1_tronco", "vite2_tronco"], _materiale("corteccia"), false)
-	_unita(["fico_tronco"], _materiale("corteccia_fico"), true)
-	_unita(["melograno_frutti_0"], _materiale("frutti"), false)
+	_unita(["melograno_frutti_0", "ficoindia0_frutti", "ficoindia1_frutti"], _materiale("frutti"), false)
 	for nome: String in ["agave", "geranio_vaso"]:
 		var mesh := (_maglie[nome][0] as Mesh).duplicate() as Mesh
 		mesh.surface_set_material(0, _materiale("agave" if nome == "agave" else "vaso"))
@@ -134,6 +125,16 @@ func _unita(nomi: Array, materiale: ShaderMaterial, ombra: bool) -> void:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if ombra and not _leggera else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	_unite.append({"nodo": n, "nomi": nomi, "materiale": materiale, "stagione": &""})
+
+
+## Il mandorlo del modello ha carte poche e rade (le allargo perché la chioma non sembri fatta di pezzi staccati);
+## i ceppi di vite hanno il doppio dei triangoli che servono per un fusto grosso tre dita
+func _ritocca(nome: String) -> Mesh:
+	if nome == "mandorlo_foglie":
+		return G.sfoltisci(_maglie[nome][0], 1, 1.4)
+	if nome.begins_with("vite") and nome.ends_with("_tronco"):
+		return G.semplifica(_maglie[nome][0], 0.05)
+	return _maglie[nome][0]
 
 
 ## In leggera: una vite ogni due, l'uva una ogni quattro, sei ortaggi su dieci
@@ -156,7 +157,7 @@ func _rifai_unite(stagione: String) -> void:
 			continue
 		u.stagione = chiave
 		# il mandorlo del modello ha poche carte e rade: le allargo perché la chioma non sembri fatta di pezzi staccati
-		var pezzi: Array = scelti.map(func(n: String) -> Array: return [G.sfoltisci(_maglie[n][0], 1, 1.4) if n == "mandorlo_foglie" else _maglie[n][0], _posti(n)])
+		var pezzi: Array = scelti.map(func(n: String) -> Array: return [_ritocca(n), _posti(n)])
 		(u.nodo as MeshInstance3D).mesh = G.unisci(pezzi, u.materiale)
 		(u.nodo as MeshInstance3D).visible = not pezzi.is_empty()
 
@@ -183,10 +184,10 @@ func _monta_erba() -> void:
 		n.name = nome
 		if nome == "erba_secca":
 			_stagionali.append([n, STAGIONI[nome]])
-	# la campagna, in quattro quarti: quelli alle spalle non si disegnano
-	var quarti: Array = [[], [], [], []]
+	# la campagna, in due metà (est e ovest): quella fuori vista non si disegna
+	var quarti: Array = [[], []]
 	for x in Campagna.erba(_leggera):
-		quarti[int(x.origin.x > 4.0) + 2 * int(x.origin.z > -2.0)].append(x)
+		quarti[int(x.origin.x > 4.0)].append(x)
 	for q: Array in quarti:
 		var dove: Array[Transform3D] = []
 		dove.assign(q)

@@ -10,8 +10,8 @@ const IMPOSTORE := preload("res://materiali/vegetazione/impostore.gdshader")
 const OMBRA := preload("res://materiali/vegetazione/ombra.gdshader")
 const ALTO := 1.5 ## m: il punto dell'albero da cui si misura la distanza (lo stesso negli shader)
 
-var vicino := Vector2(15.0, 18.0) ## fascia modello intero → leggero, m
-var medio := Vector2(34.0, 40.0) ## fascia modello → impostore, m
+var vicino := Vector2(13.0, 16.0) ## fascia modello intero → leggero, m
+var medio := Vector2(32.0, 38.0) ## fascia modello → impostore, m
 var _tipi: Array[Dictionary] = []
 var _materiali: Array[ShaderMaterial] = []
 var _ombre: ShaderMaterial
@@ -37,7 +37,12 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 	# livello vicino
 	var lista := _lista(dove.size(), 0.0, fascia_vicina.y)
 	for p: Array in parti:
-		lista.nodi.append(_nodo(p[0], Vector2(-2, -1), fascia_vicina, lista.mm_n, p[1] and not leggera))
+		lista.nodi.append(_nodo(p[0], Vector2(-2, -1), fascia_vicina, lista.mm_n, false))
+		# l'ombra vera la fa una chioma leggera (metà carte): con due fette di ombra ogni triangolo si paga tre volte
+		if ulivo and not leggera and (p[0].surface_get_material(0) as Material).resource_name == "foglie":
+			var ombra := _nodo(G.sfoltisci(p[0], 2, 1.4), Vector2(-2, -1), Vector2(1e5, 1e5 + 1.0), lista.mm_n, true)
+			ombra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			lista.nodi.append(ombra)
 	t.liste.append(lista)
 	# livello di mezzo
 	if ulivo:
