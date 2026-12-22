@@ -1,6 +1,6 @@
 class_name PortaAccesa
 extends Node3D
-## La casa vista da fuori la sera: l'arco del portale e quello del porticato a est pieni di luce calda, un chiarore
+## La casa vista da fuori la sera: l'arco del portale pieno di luce calda, un chiarore
 ## sulla soglia e due lanterne ai lati del portale. La casa lo mette sotto «Fuori» (coordinate del mondo).
 ## Sono luci sommate: l'intonaco di notte diventa azzurro e una lampada da sola non si vedrebbe. La luce vera vicino
 ## alla porta è la lanterna del cielo (luci_festa). Le misure sono quelle di app-sorgenti/nonna-ninetta-3d/case.py.
@@ -10,10 +10,9 @@ const CALDO := Color(1.0, 0.64, 0.28)
 ## arco: [centro (x, z) a terra, asse lungo il muro, mezza luce, imposta, freccia, metà spessore, forza]
 const ARCHI := [
 	[Vector3(13.0, 0.0, -7.75), Vector3.RIGHT, 1.8, 2.6, 1.8, 0.45, 0.9],
-	[Vector3(21.45, 0.0, -16.5), Vector3.BACK, 4.2, 2.5, 1.7, 0.1, 0.6],
 ]
 ## chiarori a terra: [centro (x, z), larghezza, profondità, forza]
-const SOGLIE := [[Vector3(13.0, 0.0, -7.0), 6.0, 5.0, 0.45], [Vector3(20.6, 0.0, -16.5), 4.0, 9.0, 0.3]]
+const SOGLIE := [[Vector3(13.0, 0.0, -7.0), 6.0, 5.0, 0.45]]
 ## il vano del portale visto di fronte: la luce del cortile che trabocca (mezza luce, imposta, freccia, forza)
 const VANO := [Vector3(13.0, 0.0, -7.75), 1.78, 2.6, 1.78, 0.22]
 const LANTERNE := [Vector3(10.62, 2.45, -7.2), Vector3(15.38, 2.45, -7.2)]

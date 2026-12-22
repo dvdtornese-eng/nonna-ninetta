@@ -45,7 +45,7 @@ La nonna al tavolo porta una sua spianatoia con l'impasto (oggetto suo): copre q
 
 ## Quarto giro
 - **Porta da fuori** (`esterno.gd`, la casa lo mette sotto «Fuori» quando arriva il suo pacco): luce sommata nel vano e
-  sotto l'arco del portale, sotto l'arco del porticato a est, chiarore sulla soglia e due lanterne; segue `lampade_k`.
+  sotto l'arco del portale, chiarore sulla soglia e due lanterne; segue `lampade_k`.
   La luce puntiforme vicino alla porta è la lanterna del cielo. Le finestre accese sono di terra (`finestre.gd`).
 - **Lucine** in sala (`lucine.gd`): stesse date del filo sul portale (`Ambiente.festa`), due disegni.
 - **Cucina in leggera**: `snellisci.mjs` mette otto arredi nell'atlante dei cibi (`interni-cotto-leggera`): disegni della
