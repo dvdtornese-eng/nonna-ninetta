@@ -3,7 +3,7 @@ extends GutTest
 ## filtri, ricerca, porzioni, timer, ripresa della cucina, rete assente, sola lettura, risposte senza IA.
 
 const DATI := "res://prove/dati/ricettario.json"
-const CHIAVI := ["ninetta-cache", "ninetta-locale", "ninetta", "nn-cucina-pasticciotto", "nn-cucina-frisa"]
+const CHIAVI := ["ninetta-cache", "ninetta-locale", "ninetta"]  ## più nn-cucina-<slug> di ogni ricetta dei dati
 
 
 ## Una rete finta: risponde dai dati salvati, o non risponde affatto
@@ -36,16 +36,18 @@ var dati: Dictionary
 var finta: ReteFinta
 var _vera: RicettarioRete
 var _salvate := {}
+var _chiavi: Array = []
 
 
 func before_all() -> void:
 	dati = JSON.parse_string(FileAccess.get_file_as_string(DATI))
-	for k: String in CHIAVI:
+	_chiavi = CHIAVI + dati.ricette.map(func(r: Dictionary) -> String: return CucinaSalvata.PREFISSO + r.slug)
+	for k: String in _chiavi:
 		_salvate[k] = Memoria.leggi(k)
 
 
 func after_all() -> void:
-	for k: String in CHIAVI:
+	for k: String in _chiavi:
 		if _salvate[k] == null:
 			Memoria.togli(k)
 		else:
@@ -53,7 +55,7 @@ func after_all() -> void:
 
 
 func before_each() -> void:
-	for k: String in CHIAVI:
+	for k: String in _chiavi:
 		Memoria.togli(k)
 	finta = ReteFinta.new()
 	finta.dati = dati
