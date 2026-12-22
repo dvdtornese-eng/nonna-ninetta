@@ -290,3 +290,31 @@ func test_l_ambiente_e_acceso_per_chi_gioca_la_prima_volta() -> void:
 	assert_false(Suoni.get_script().unisci({"ambiente": {"on": false}}).ambiente.on, "la scelta di chi gioca resta")
 	assert_false(Suoni.get_script().unisci({}).musica.on)
 
+
+func test_il_passo_sulla_ghiaia_si_sente() -> void:
+	Suoni.sbloccato = true
+	Suoni.canali.effetti = {"on": true, "vol": 0.6}
+	Ambiente.stagione = &"estate"
+	Ambiente.tempo = &"sereno"
+	await wait_seconds(0.2)  # oltre la ribattuta di un passo di prima
+	var belvedere := Vector3(0.0, 0.0, 30.0)
+	Suoni.effetti.passo(belvedere, false)
+	var suonati := Suoni.effetti.get_children().filter(func(p: Node) -> bool:
+		return p is AudioStreamPlayer3D and p.stream != null and p.position == belvedere and p.stream.resource_path.contains("passo_ghiaia"))
+	assert_eq(suonati.size(), 1)
+
+
+## Ogni frase che la cucina fa dire alla nonna ha la sua voce registrata
+func test_le_frasi_della_cucina_hanno_la_voce() -> void:
+	var frasi: Array = []
+	frasi.append_array(CucinaMani.FRASI)  # la costante è di sola lettura
+	for f: String in DirAccess.get_files_at("res://cucina/gesti"):
+		if not f.ends_with(".gd"):
+			continue
+		var pezzi := FileAccess.get_file_as_string("res://cucina/gesti/" + f).split('frase_fine = "')
+		for i in range(1, pezzi.size()):
+			frasi.append(pezzi[i].get_slice('"', 0))
+	assert_gt(frasi.size(), 6)
+	for frase: String in frasi:
+		assert_true(INDICE.FRASI.has(VoceNonna.chiave(frase)), frase)
+

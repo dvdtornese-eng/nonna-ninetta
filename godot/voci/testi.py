@@ -16,6 +16,14 @@ DAL_CODICE = [
     "Piano piano, mi gira la testa!",
     "Ciao! Siediti, scegli una ricetta e cuciniamo.",
     "Nel ricettario non trovo niente che corrisponda proprio. Intanto guarda queste.",
+    # cucina con le mani: cucina/cucina_mani.gd (FRASI) e cucina/gesti/assaggia.gd
+    "Brava gente, chi mette le mani in cucina!",
+    "Così, con calma. La fretta lasciala fuori dalla porta.",
+    "Mi piace come lo fai.",
+    "Ecco fatto. Lo vedi che sai fare?",
+    "Bello! Mi hai fatto compagnia.",
+    "Le tue mani stanno imparando.",
+    "Fammi sentire… Mmh. Mi fido del tuo naso: assaggia anche tu.",
 ]
 
 

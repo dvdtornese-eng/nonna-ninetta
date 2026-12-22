@@ -16,9 +16,11 @@ var _suonava := false
 var _indirizzi: Dictionary = {}  ## indirizzo del brano → indirizzo blob:
 var _fissi: Array[JavaScriptObject] = []  ## ascolti di «ended»
 var _richiami: Dictionary = {}  ## richiamate delle promesse, per giro
+var _niente: JavaScriptObject  ## per le promesse di play() interrotte
 
 
 func _ready() -> void:
+	_niente = JavaScriptBridge.create_callback(func(_a: Array) -> void: pass)
 	for i in 2:
 		var el: JavaScriptObject = JavaScriptBridge.create_object("Audio")
 		el.preload = "auto"
@@ -53,7 +55,7 @@ func gesto() -> void:
 	for el in _lettori:
 		if str(el.src) == "":
 			el.src = _silenzio()
-			el.play()
+			_parti(el)
 
 
 func suona(indirizzo: String, ripeti: bool, dissolvi: float, volume_ora: float) -> void:
@@ -74,7 +76,9 @@ func suona(indirizzo: String, ripeti: bool, dissolvi: float, volume_ora: float) 
 			_attacca(_indirizzi[indirizzo], ripeti, dissolvi))
 	var con_risposta := JavaScriptBridge.create_callback(func(a: Array) -> void:
 		# con l'accesso scaduto arriva la pagina d'ingresso, con «ok» vero: conta il tipo del contenuto
-		var tipo: Variant = a[0].headers.call(&"get", "content-type")
+		# il tipo va dichiarato: su un valore senza tipo «call» sarebbe cercato fra i metodi JavaScript, e non esiste
+		var intestazioni: JavaScriptObject = a[0].headers
+		var tipo: Variant = intestazioni.call(&"get", "content-type")
 		if bool(a[0].ok) and str(tipo).begins_with("audio"):
 			a[0].blob().then(con_blob, _richiami.errore)
 		elif giro == _giro:
@@ -94,8 +98,14 @@ func _attacca(blob: String, ripeti: bool, dissolvi: float) -> void:
 	var el: JavaScriptObject = _lettori[_attivo]
 	el.loop = ripeti
 	el.src = blob
-	el.play()
+	_parti(el)
 	_sfuma(_attivo, _volume, dissolvi)
+
+
+## play() torna una promessa: se nel frattempo cambia il brano (il silenzio di sblocco, di solito) viene rifiutata,
+## e senza nessuno che la raccolga il browser la scrive fra gli errori della pagina
+func _parti(el: JavaScriptObject) -> void:
+	el.play().then(null, _niente)
 
 
 func ripeti(si: bool) -> void:
@@ -135,7 +145,7 @@ func pausa(si: bool) -> void:
 	else:
 		_contesto.resume()
 		if _suonava:
-			_lettori[_attivo].play()
+			_parti(_lettori[_attivo])
 
 
 func _sfuma(i: int, v: float, secondi: float) -> void:
