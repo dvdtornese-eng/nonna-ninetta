@@ -73,7 +73,7 @@ def main():
     print(f"  volume {min(volumi):.1f}…{max(volumi):.1f} LUFS (media {np.mean(volumi):.2f}); picco massimo {max(picchi):.1f} dBFS")
     print(f"  silenzio in testa max {max(testa):.3f} s, in coda max {max(coda):.3f} s")
     print(f"  peso {peso / 1e6:.2f} MB (fisse {len(fisse) / 1e6:.2f} MB, {len(dati) - 1} ricette)")
-    if peso > 40e6 or len(fisse) > 3e6:
+    if peso > 25e6 or len(fisse) > 3e6:
         guai.append("voce oltre il tetto di peso")
 
     if arg.ricette:
@@ -95,7 +95,7 @@ def main():
         picco = 20 * np.log10(np.abs(x).max() + 1e-9)
         if picco > -0.5 or picco < -20:
             guai.append(f"{f.name}: picco {picco:.1f} dBFS")
-        if f.name.startswith("amb_"):
+        if f.name.startswith(("amb_", "mestolo_", "versa_1")):
             salto = abs(x[0] - x[-1])
             normale = np.percentile(np.abs(np.diff(x)), 99.5)
             rms = [np.sqrt(np.mean(p ** 2)) for p in (x[:32000], x[-32000:])]    # il primo e l'ultimo secondo

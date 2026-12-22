@@ -8,7 +8,7 @@ signal cambiati()
 
 const CHIAVE := "ninetta-audio"  ## la stessa memoria (e lo stesso formato) del gioco three.js
 const BASE := {
-	"musica": {"on": false, "vol": 0.6, "modo": "auto"},
+	"musica": {"on": false, "vol": 0.45, "modo": "auto"},
 	"ambiente": {"on": false, "vol": 0.5},
 	"effetti": {"on": true, "vol": 0.6},
 	"voce": {"on": false, "vol": 1.0, "fornitore": "browser", "velocita": 0.95},
@@ -55,6 +55,10 @@ func _ready() -> void:
 	for figlio: Node in [voce, musica, ambiente, effetti]:
 		add_child(figlio)
 	Eventi.discorso.connect(parla)
+	# sul web effetti, ambiente e voce stanno nel pacco «voci», che nessun altro apre: lo si chiede a gioco arrivato
+	Eventi.tutto_pronto.connect(func() -> void:
+		if await Pacchi.apri(&"voci"):
+			ambiente.aggiorna())
 	Eventi.dentro_fuori.connect(func(si: bool) -> void:
 		dentro = si
 		ambiente.aggiorna())
@@ -81,6 +85,12 @@ func effetto(nome: StringName) -> void:
 		sblocca()
 	elif effetti:
 		effetti.suona(nome)
+
+
+## Suono che dura, con intensità 0…1 (0 = sfuma e si ferma): &"mestolo", &"versa"
+func continuo(nome: StringName, quanto: float, dove: Variant = null) -> void:
+	if effetti:
+		effetti.continuo(nome, quanto, dove)
 
 
 func parla(testo: String) -> void:

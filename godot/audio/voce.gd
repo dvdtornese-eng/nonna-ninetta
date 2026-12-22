@@ -243,7 +243,7 @@ func _byte(nome: String) -> PackedByteArray:
 		http.accept_gzip = false
 		http.timeout = 12.0
 		add_child(http)
-		if http.request(Rete.vicino("voci/%s.mp3?v=%s" % [nome, INDICE.VERSIONI.get(nome, "")])) == OK:
+		if http.request(Rete.vicino("voci/ricette/%s.mp3?v=%s" % [nome, INDICE.VERSIONI.get(nome, "")])) == OK:
 			var r: Array = await http.request_completed
 			if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200:
 				dati = r[3]

@@ -16,97 +16,9 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 
-FREQ = 32000
+from sintesi_gesti import *  # noqa: F401,F403 — mattoni, gesti, passi, interfaccia
+
 QUI = Path(__file__).resolve().parent / "effetti"
-rng = np.random.default_rng(0)
-
-
-# ---------- mattoni ----------
-def t(sec):
-    return np.arange(int(sec * FREQ)) / FREQ
-
-
-def rumore(sec):
-    return rng.standard_normal(int(sec * FREQ))
-
-
-def rosa(sec):
-    """Rumore rosa (−3 dB per ottava), più morbido del bianco."""
-    n = int(sec * FREQ)
-    s = np.fft.rfft(rng.standard_normal(n))
-    s /= np.sqrt(np.maximum(1, np.arange(len(s))))
-    x = np.fft.irfft(s, n)
-    return x / np.abs(x).max() * 3
-
-
-def banda(x, basso=None, alto=None, ordine=2):
-    if basso and alto:
-        sos = signal.butter(ordine, [basso, alto], "bandpass", fs=FREQ, output="sos")
-    elif basso:
-        sos = signal.butter(ordine, basso, "highpass", fs=FREQ, output="sos")
-    else:
-        sos = signal.butter(ordine, alto, "lowpass", fs=FREQ, output="sos")
-    return signal.sosfilt(sos, x)
-
-
-def lento(sec, hz):
-    """Curva casuale morbida fra 0 e 1, che si chiude su sé stessa (per i cicli)."""
-    n = int(sec * FREQ)
-    punti = max(3, int(sec * hz))
-    v = rng.random(punti)
-    return np.interp(np.arange(n) / n * punti, np.arange(punti + 1), np.append(v, v[0]))
-
-
-def colpo(sec, attacco, caduta):
-    x = t(sec)
-    return np.minimum(1, x / max(attacco, 1e-4)) * np.exp(-np.maximum(0, x - attacco) / caduta)
-
-
-def tono(f, sec, armoniche=(1.0,)):
-    """f può essere un numero o una curva (Hz, campione per campione)."""
-    n = int(sec * FREQ)
-    f = np.broadcast_to(f, n) if np.isscalar(f) else f[:n]
-    fase = 2 * np.pi * np.cumsum(f) / FREQ
-    return sum(a * np.sin(fase * (i + 1)) for i, a in enumerate(armoniche))
-
-
-def metti(base, x, quando, forza=1.0, giro=False):
-    """Somma x in base a partire da `quando` secondi; con `giro` la coda torna in testa (ciclo)."""
-    i = int(quando * FREQ)
-    if giro:
-        idx = (np.arange(len(x)) + i) % len(base)
-        np.add.at(base, idx, x * forza)
-    else:
-        n = min(len(x), len(base) - i)
-        if n > 0:
-            base[i:i + n] += x[:n] * forza
-
-
-def ciclo(x, dissolvi=0.5):
-    """Chiude il ciclo senza scalino: la coda si fonde con la testa (potenza costante)."""
-    k = int(dissolvi * FREQ)
-    su = np.sin(np.linspace(0, np.pi / 2, k))
-    y = x[:-k].copy()
-    y[:k] = y[:k] * su + x[-k:] * su[::-1]
-    return y
-
-
-def modi(sec, lista):
-    """Un corpo che risuona: (frequenza Hz, ampiezza, caduta s) — legno, terracotta, metallo."""
-    x = t(sec)
-    return sum(a * np.sin(2 * np.pi * f * x + rng.uniform(0, 6)) * np.exp(-x / d) for f, a, d in lista)
-
-
-def granuli(sec, quanti, f_min, f_max, durata, forma=None):
-    """Tanti piccoli urti: ghiaia, semi, foglie, farina."""
-    base = np.zeros(int(sec * FREQ))
-    for _ in range(quanti):
-        d = durata * rng.uniform(0.5, 1.8)
-        f = rng.uniform(f_min, f_max)
-        g = banda(rumore(d), f * 0.7, min(f * 1.4, FREQ * 0.45)) * colpo(d, 0.001, d / 4)
-        q = rng.random() if forma is None else forma()
-        metti(base, g, q * (sec - d), rng.uniform(0.3, 1.0))
-    return base
 
 
 # ---------- ambiente (cicli) ----------
@@ -201,12 +113,6 @@ def voce_animale(f, sec, formanti, ruvido=0.0, soffio=0.0, armoniche=14):
     return y
 
 
-def curva(sec, punti):
-    """Frequenza o forza che passa per i punti (frazione del tempo, valore)."""
-    u = t(sec) / sec
-    return np.interp(u, [p[0] for p in punti], [p[1] for p in punti])
-
-
 def gallina(v):
     x = np.zeros(int(1.4 * FREQ))
     q = 0.02
@@ -275,158 +181,9 @@ def fusa():
     return banda(rosa(s), 70, 700) * battito * curva(s, [(0, 0), (0.2, 1), (0.45, 0.4), (0.7, 1), (1, 0)])
 
 
-# ---------- cucina, orto, passi, interfaccia ----------
-def farina(v):
-    d = 0.5
-    x = banda(rumore(d), 900, 5200, 1) * colpo(d, 0.05, 0.11) * (0.7 + 0.3 * lento(d, 30))
-    return x * 0.5 + banda(rumore(d), 100, 450) * colpo(d, 0.004, 0.035) * 1.4 + granuli(d, 60, 3000, 8000, 0.004) * 0.15
-
-
-def taglio(v):
-    x = np.zeros(int(0.32 * FREQ))
-    metti(x, banda(rumore(0.07), 2200, 9000) * colpo(0.07, 0.02, 0.012), 0.0, 0.35)    # la lama che affonda
-    tag = modi(0.22, [(190 + 25 * v, 1, 0.035), (460 + 40 * v, 0.6, 0.025), (1150 + 90 * v, 0.3, 0.012)])
-    metti(x, tag + banda(rumore(0.22), 1000, 6000) * colpo(0.22, 0.0005, 0.006) * 0.8, 0.045)   # il tagliere
-    return x
-
-
-def secchio_giu(v):
-    d = 1.3
-    x = np.zeros(int(d * FREQ))
-    for i in range(7 - v):          # la carrucola che gira
-        metti(x, modi(0.12, [(620 + 20 * v, 0.5, 0.03), (1540, 0.3, 0.02)]) + banda(rumore(0.12), 800, 2500) * colpo(0.12, 0.02, 0.03) * 0.5, i * 0.11 * (1 - i * 0.02), 0.35)
-    splash = banda(rumore(0.45), 300, 4000) * colpo(0.45, 0.01, 0.09) + banda(rumore(0.45), 80, 400) * colpo(0.45, 0.004, 0.07) * 1.5
-    metti(x, splash, 0.8)
-    return x
-
-
-def secchio_su(v):
-    d = 1.4
-    x = np.zeros(int(d * FREQ))
-    for i in range(8):
-        f = curva(0.13, [(0, 540), (1, 660)]) * rng.uniform(0.95, 1.08)
-        cigolio = tono(f, 0.13, (1, 0.5, 0.25)) * np.sin(np.pi * t(0.13) / 0.13) ** 2 * 0.12
-        metti(x, cigolio + banda(rumore(0.13), 500, 1800) * colpo(0.13, 0.03, 0.03) * 0.25, i * 0.15 + 0.02 * v)
-    for _ in range(14):             # gocce che ricadono
-        metti(x, goccia(), rng.uniform(0.2, d - 0.1), rng.uniform(0.05, 0.3))
-    return x
-
-
-def goccia():
-    d = 0.07
-    f0 = rng.uniform(700, 1700)
-    return tono(curva(d, [(0, f0), (1, f0 * 1.7)]), d) * colpo(d, 0.002, 0.015)
-
-
-def versa_acqua(v):
-    d = 1.3
-    x = banda(rumore(d), 500, 3500, 1) * curva(d, [(0, 0), (0.12, 0.3), (0.8, 0.22), (1, 0)]) * (0.5 + 0.5 * lento(d, 16))
-    for _ in range(110):
-        u = rng.random() ** 0.9
-        g = goccia()
-        metti(x, g * (1 + u), u * (d - 0.1), rng.uniform(0.05, 0.25))
-    return x * curva(d, [(0, 0), (0.05, 1), (0.85, 1), (1, 0)])
-
-
-def legna(v):
-    x = np.zeros(int(0.8 * FREQ))
-    for i, q in enumerate([0.0, 0.16 + 0.03 * v, 0.34]):
-        base = rng.uniform(180, 320)
-        metti(x, modi(0.3, [(base, 1, 0.05), (base * 2.7, 0.6, 0.03), (base * 5.1, 0.3, 0.015)]) + banda(rumore(0.3), 600, 5000) * colpo(0.3, 0.0005, 0.008), q, 1.0 - 0.25 * i)
-    return x
-
-
-def mescola(v):
-    d = 1.1
-    giro = 0.5 + 0.5 * np.sin(2 * np.pi * (1.8 + 0.2 * v) * t(d) - 1.5)
-    x = banda(rumore(d), 250, 1800) * giro ** 2 * 0.45
-    for q in [0.18, 0.72]:          # il mestolo di legno tocca il coccio
-        metti(x, modi(0.18, [(820 + 60 * v, 0.6, 0.025), (1930, 0.3, 0.015), (340, 0.5, 0.03)]), q + rng.uniform(-0.03, 0.03), 0.6)
-    for _ in range(12):
-        metti(x, goccia(), rng.uniform(0, d - 0.1), 0.12)
-    return x * curva(d, [(0, 0), (0.08, 1), (0.85, 1), (1, 0)])
-
-
-def vapore(v):
-    d = 1.1
-    return banda(rumore(d), 2800 + 300 * v, 9000, 1) * curva(d, [(0, 0), (0.08, 1), (0.35, 0.55), (1, 0)]) * (0.75 + 0.25 * lento(d, 22))
-
-
-def zappa(v):
-    x = np.zeros(int(0.55 * FREQ))
-    metti(x, banda(rumore(0.3), 70, 500) * colpo(0.3, 0.003, 0.05) * 2.2 + modi(0.3, [(95 + 8 * v, 1, 0.06)]), 0.0)
-    metti(x, granuli(0.4, 90, 800, 4500, 0.012, lambda: rng.beta(1.2, 4)), 0.02, 0.8)
-    metti(x, modi(0.2, [(2350 + 150 * v, 1, 0.03), (3900, 0.5, 0.02)]), 0.004, 0.07)   # un sasso sulla lama
-    return x
-
-
-def semina(v):
-    return granuli(0.7, 46, 2500, 9000, 0.007, lambda: rng.beta(2, 3)) + banda(rumore(0.7), 500, 2500) * colpo(0.7, 0.1, 0.14) * 0.08
-
-
-def soffia(v):
-    d = 0.9
-    x = banda(rumore(d), 450 + 60 * v, 2600) * curva(d, [(0, 0), (0.18, 1), (0.6, 0.7), (1, 0)])
-    return x + banda(rumore(d), 150, 500) * curva(d, [(0, 0), (0.2, 1), (1, 0)]) * 0.6
-
-
-def passo(v, suolo):
-    d = 0.3
-    tacco = banda(rumore(d), 60, 350) * colpo(d, 0.003, 0.022) * 2.0
-    if suolo == "ghiaia":
-        return tacco * 0.5 + granuli(d, 55, 1400, 7000, 0.008, lambda: rng.beta(1.5, 4))
-    if suolo == "terra":
-        return tacco + granuli(d, 18, 500, 2500, 0.012, lambda: rng.beta(1.5, 5)) * 0.35
-    if suolo == "erba":
-        return tacco * 0.6 + banda(rumore(d), 2500, 8000, 1) * colpo(d, 0.035, 0.05) * 0.3
-    if suolo == "foglie":
-        return tacco * 0.4 + granuli(d, 40, 2500, 9000, 0.01, lambda: rng.beta(1.6, 3)) * 0.8
-    if suolo == "bagnato":
-        return tacco + banda(rumore(d), 800, 5000) * colpo(d, 0.02, 0.04) * 0.5 + granuli(d, 10, 2000, 6000, 0.006) * 0.3
-    # pietra e cotto: urto secco della suola e un corpo breve
-    corpo = modi(d, [(230 + 30 * v, 0.6, 0.016), (610 + 40 * v, 0.3, 0.01)]) if suolo == "cotto" else modi(d, [(340 + 40 * v, 0.4, 0.01), (1250, 0.2, 0.005)])
-    return tacco * 0.7 + corpo + banda(rumore(d), 1200, 6000) * colpo(d, 0.001, 0.006) * 0.5
-
-
-def tocco(v):
-    f = [880, 990, 830][v]
-    return modi(0.16, [(f, 1, 0.025), (f * 2.76, 0.25, 0.012)]) * curva(0.16, [(0, 0), (0.02, 1), (1, 1)])
-
-
-def pagina(v):
-    d = 0.3
-    u = curva(d, [(0, 0), (0.25, 1), (0.5, 0.25), (0.7, 0.8), (1, 0)])
-    return banda(rumore(d), 1500 + 250 * v, 7500, 1) * u * (0.5 + 0.5 * lento(d, 45))
-
-
-def timer():
-    x = np.zeros(int(1.6 * FREQ))
-    for q in [0.0, 0.36, 0.72]:     # un campanello da cucina, tre rintocchi
-        metti(x, modi(0.8, [(1318, 1, 0.22), (2637, 0.35, 0.12), (3520, 0.18, 0.07), (1324, 0.5, 0.25)]) * curva(0.8, [(0, 0), (0.006, 1), (1, 0.6)]), q)
-    return x
-
-
-def festa():
-    x = np.zeros(int(1.5 * FREQ))
-    for i, f in enumerate([523.25, 659.25, 783.99, 1046.5]):
-        d = 0.9
-        metti(x, modi(d, [(f, 1, 0.28), (f * 2, 0.3, 0.14), (f * 3.01, 0.12, 0.07)]) * curva(d, [(0, 0), (0.008, 1), (1, 0.5)]), i * 0.13)
-    return x
-
-
-def sfrigolio():
-    d = 2.4
-    x = banda(rumore(d), 3000, 11000, 1) * (0.25 + 0.2 * lento(d, 18))
-    for _ in range(420):
-        k = rng.uniform(0.002, 0.009)
-        metti(x, banda(rumore(k), rng.uniform(1500, 4000), 10000) * colpo(k, 0.0003, k / 4), rng.uniform(0, d - 0.01), rng.random() ** 3 * 1.2)
-    return x * curva(d, [(0, 0), (0.08, 1), (0.6, 0.8), (1, 0)])
-
-
 # ---------- scrittura ----------
 def scrivi(nome, fn, picco_db, giro=False, filtro=40):
-    global rng
-    rng = np.random.default_rng(zlib.crc32(nome.encode()))
+    rng.bit_generator.state = np.random.default_rng(zlib.crc32(nome.encode())).bit_generator.state
     x = np.asarray(fn(), dtype=np.float64)
     if giro:
         x = signal.sosfiltfilt(signal.butter(2, filtro, "highpass", fs=FREQ, output="sos"), np.tile(x, 3))[len(x):2 * len(x)]
@@ -469,6 +226,14 @@ def main():
                       (mescola, -8), (vapore, -10), (zappa, -5), (semina, -9), (soffia, -9)]:
         for v in range(3):
             scrivi(f"{fn.__name__}_{v + 1}", lambda: fn(v), picco)
+    for fn, picco, quante in [(barattolo, -9, 3), (olive, -10, 3), (posa, -9, 3), (impasto, -7, 4), (coltello, -7, 4),
+                              (versa_fine, -12, 2), (tonfo, -8, 2), (spolvera, -12, 3), (mattarello, -9, 3), (orecchietta, -12, 4),
+                              (piatto, -10, 3), (bicchiere, -13, 2), (cesto, -11, 2), (forno_apre, -9, 2), (forno_chiude, -8, 2)]:
+        for v in range(quante):
+            scrivi(f"{fn.__name__}_{v + 1}", lambda: fn(v), picco)
+    scrivi("bravo_1", bravo, -8, filtro=100)
+    scrivi("mestolo_1", mestolo, -10, giro=True, filtro=120)
+    scrivi("versa_1", versa, -11, giro=True, filtro=150)
     for suolo, picco in [("ghiaia", -8), ("terra", -9), ("erba", -11), ("foglie", -10), ("bagnato", -10), ("pietra", -9), ("cotto", -9)]:
         for v in range(3):
             scrivi(f"passo_{suolo}_{v + 1}", lambda: passo(v, suolo), picco)
