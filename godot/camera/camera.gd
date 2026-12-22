@@ -8,6 +8,7 @@ extends Camera3D
 const Luoghi := preload("res://nonna/luoghi.gd")
 const Ostacoli := preload("res://camera/ostacoli.gd")
 
+const TESTA_SOPRA := 0.24  ## dal centro della testa al bordo alto dell'inquadratura, con un po' d'aria (m)
 const CAMPO_ALTO := 56.0  ## gradi, schermo in piedi
 const CAMPO_LARGO := 44.0
 const ZOOM := Vector2(0.55, 2.2)
@@ -268,9 +269,12 @@ func _mira() -> Vector3:
 	var m: Variant = Gioco.nonna.mira_camera()
 	# col pannello che copre mezzo schermo si mira più in basso: in quella striscia deve starci dal ginocchio alla testa
 	var coperto := 1.0 - _quota_libera()
-	if m != null:
-		return m - Vector3(0, 0.12 * coperto, 0)
-	return Gioco.nonna.testa() - Vector3(0, 0.12 + 0.55 * coperto, 0)
+	var testa := Gioco.nonna.testa()
+	var mira: Vector3 = m - Vector3(0, 0.12 * coperto, 0) if m != null else testa - Vector3(0, 0.12 + 0.55 * coperto, 0)
+	# ma il viso resta sempre intero nella parte libera: si scende al più finché i capelli toccano quasi il bordo
+	var mezza := _quota_libera() * _pos.distance_to(testa) * tan(deg_to_rad(_campo) / 2.0)
+	mira.y = maxf(mira.y, testa.y + TESTA_SOPRA - mezza)
+	return mira
 
 
 ## quanta parte dell'altezza dello schermo resta libera dal pannello (1 = tutta)
