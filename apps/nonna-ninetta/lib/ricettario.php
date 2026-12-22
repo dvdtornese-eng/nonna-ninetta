@@ -376,9 +376,10 @@ function nn_semina_lotto(string $file, string $chiave, string $marca): void
 /**
  * Foto dei piatti (B6.6, D-96): una foto per ricetta, solo per il piatto esatto (lib/foto-piatti.php). Ogni foto va
  * nella cartella dei media con la sua riga in nn_media (licenza e attribuzione sempre presenti) e diventa la foto
- * principale se la ricetta non ne ha una. Il marcatore (nn_meta, chiave foto_piatti) la fa girare una volta per versione.
+ * principale se la ricetta non ne ha una. Il marcatore (nn_meta, chiave foto_piatti) la fa girare una volta per versione:
+ * ogni volta aggiunge solo le foto dei giri nuovi (campo «giro», 1 se manca), così quelle tolte dalla redazione non tornano.
  */
-const NN_VERSIONE_FOTO_PIATTI = '1';
+const NN_VERSIONE_FOTO_PIATTI = '2';
 
 function nn_semina_foto_piatti(): void
 {
@@ -387,7 +388,9 @@ function nn_semina_foto_piatti(): void
         nn_scrittura_esclusiva(function () {
             if (nn_marca('foto_piatti') === NN_VERSIONE_FOTO_PIATTI) return;   // riletta dentro il blocco
             $pdo = db();
+            $fatto = (int) nn_marca('foto_piatti');
             foreach (require __DIR__ . '/foto-piatti.php' as $f) {
+                if (($f['giro'] ?? 1) <= $fatto) continue;
                 $ricetta = db_uno('SELECT id, immagine_id FROM nn_ricette WHERE slug = ?', [$f['ricetta']]);
                 if (!$ricetta) { error_log('Foto dei piatti: ricetta assente, ' . $f['ricetta']); continue; }
                 $nome = 'piatto-' . $f['file'];

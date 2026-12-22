@@ -244,6 +244,8 @@ h4.s2{font:700 13px var(--body);margin:4px 0 0}
 .foto-grande{margin:0 -2px;display:flex;flex-direction:column;gap:4px}
 .foto-grande img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:16px;display:block;background:var(--stone-2)}
 .foto-grande figcaption{font-size:12px;color:var(--ink-soft)}
+/* gli indirizzi lunghi delle attribuzioni vanno a capo, sennò la fine (licenza e modifiche) resta tagliata */
+.foto figcaption,.foto-grande figcaption{overflow-wrap:anywhere}
 /* cucina */
 .cucina-testa{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .cucina-testa .t{flex:1;min-width:0}
