@@ -237,7 +237,7 @@ func _fai_posto() -> void:
 		if not size.is_equal_approx(_colonna_voluta):
 			size = _colonna_voluta
 			_fine_misura()
-	elif stato == &"ridotto" and not is_equal_approx(altezza_di(stato), size.y):
+	elif not (is_equal_approx(altezza_di(stato), size.y) and is_equal_approx(_schermo.x, size.x)):
 		_alza(altezza_di(stato))
 
 

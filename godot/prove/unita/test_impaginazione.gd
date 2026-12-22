@@ -7,6 +7,7 @@ const MISURE: Array[Vector2i] = [Vector2i(320, 568), Vector2i(390, 844), Vector2
 const DATI := "res://prove/dati/ricettario.json"
 const RICETTE_LUNGHE := ["pasticciotto", "gnocchi-salentina"]  ## sette passi con «Lo faccio io» in fondo; il nome più lungo
 
+var _cornice: SubViewportContainer
 var _finestra: SubViewport
 var _ui: Control
 var _scelte: Dictionary
@@ -101,13 +102,22 @@ func before_each() -> void:
 	add_child_autofree(_mani)
 
 
+func after_each() -> void:
+	Misure.tastiera_finta = -1.0
+	_con_la_tacca("")
+	if is_instance_valid(_cornice):
+		_cornice.queue_free()
+
+
 func _apri_a(misura: Vector2i) -> void:
 	Memoria.togli(Pannello.CHIAVE_STATO)
 	Memoria.togli(Pannello.CHIAVE_LARGHEZZA)
 	_finestra = SubViewport.new()
 	_finestra.size = misura
 	_finestra.gui_embed_subwindows = true
-	add_child(_finestra)
+	_cornice = SubViewportContainer.new()  # il piatto a fine ricetta chiede dove sta sullo schermo
+	add_child(_cornice)
+	_cornice.add_child(_finestra)
 	_ui = (load("res://ui/interfaccia.tscn") as PackedScene).instantiate()
 	_finestra.add_child(_ui)
 	await wait_process_frames(2)
@@ -117,7 +127,7 @@ func _apri_a(misura: Vector2i) -> void:
 
 
 func _chiudi() -> void:
-	_finestra.queue_free()
+	_cornice.queue_free()
 	await wait_process_frames(2)
 
 
@@ -339,3 +349,336 @@ func test_1280x800_normale() -> void:
 
 func test_1280x800_molto_grande() -> void:
 	await _giro(MISURE[4], "molto")
+
+
+# --- un difetto, una prova
+
+func _tasto(codice: Key) -> void:
+	for giu: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = codice
+		e.physical_keycode = codice
+		e.pressed = giu
+		_finestra.push_input(e, true)
+
+
+func _clic(p: Vector2, fino_a: Vector2 = Vector2.INF) -> void:
+	var giu := InputEventMouseButton.new()
+	giu.button_index = MOUSE_BUTTON_LEFT
+	giu.pressed = true
+	giu.position = p
+	giu.global_position = p
+	_finestra.push_input(giu, true)
+	await wait_process_frames(1)
+	if fino_a != Vector2.INF:
+		var m := InputEventMouseMotion.new()
+		m.position = fino_a
+		m.global_position = fino_a
+		m.button_mask = MOUSE_BUTTON_MASK_LEFT
+		_finestra.push_input(m, true)
+		await wait_process_frames(1)
+	var su := InputEventMouseButton.new()
+	su.button_index = MOUSE_BUTTON_LEFT
+	su.position = p if fino_a == Vector2.INF else fino_a
+	su.global_position = su.position
+	_finestra.push_input(su, true)
+	await wait_process_frames(2)
+
+
+func _tasto_di(nome: String) -> Button:
+	for c in _tutti(_ui, []):
+		if c is Button and c.is_visible_in_tree() and (str(c.text) == nome or c.accessibility_name == nome):
+			return c
+	return null
+
+
+func _con_la_tacca(valore: String) -> void:
+	Avvio.parametro("tacca")  # legge la riga di comando, se non l'ha già fatto
+	if valore == "":
+		Avvio._letti.erase("tacca")
+	else:
+		Avvio._letti["tacca"] = valore
+
+
+## La radice: nemmeno una vista con dentro qualcosa di rigido e larghissimo porta il pannello fuori dallo schermo
+func test_una_riga_troppo_larga_non_allarga_il_pannello() -> void:
+	Preferenze.scelte.testo = "normale"
+	for m: Vector2i in [Vector2i(320, 568), Vector2i(844, 390)]:
+		await _apri_a(m)
+		var prima: Rect2 = _ui.pannello.get_global_rect()
+		var rigida := Control.new()
+		rigida.custom_minimum_size = Vector2(900, 20)
+		_ui.nodo_vista().add_child(rigida)
+		await wait_process_frames(4)
+		assert_eq(_ui.pannello.get_global_rect().size.x, prima.size.x, "%s: il pannello resta largo com'era" % m)
+		assert_eq(_ui.pannello.get_global_rect().position.x, prima.position.x)
+		await _chiudi()
+
+
+## IP-I1: la grandezza del testo cambiata col fumetto dentro il pannello
+func test_cambiare_grandezza_col_fumetto_nel_pannello() -> void:
+	Preferenze.scelte.testo = "normale"
+	await _apri_a(Vector2i(390, 844))
+	_ui.pannello.metti_stato(&"pieno", true)
+	_ui.apri(&"impostazioni")
+	Eventi.battuta.emit("Nel ricettario trovo: Frisa salentina.", 1, 1)
+	await wait_process_frames(6)
+	assert_eq(_ui.fumetto.get_parent(), _ui.pannello.posto_fumetto, "il fumetto è nel pannello")
+	Preferenze.scelte.testo = "molto"
+	_ui.disponi()
+	await wait_process_frames(8)
+	assert_lte(_ui.pannello.size.x, 390.0, "il pannello non si allarga")
+	# IPAD-14: tornando a «Normale» i nomi dei brani tornano su una riga
+	_ui.nodo_vista().ridisegna()
+	await wait_process_frames(6)
+	Preferenze.scelte.testo = "normale"
+	_ui.disponi()
+	_ui.nodo_vista().ridisegna()
+	await wait_process_frames(6)
+	assert_lt(_tasto_di("Segue l'ora").size.y, 50.0, "i tasti dei brani non restano stretti su più righe")
+	assert_lt(_tasto_di("Tarantella con zampogna (1917)").size.y, 50.0)
+
+
+## IM-I7, IP-I5, IM-I8, IP-I8: con la tacca di lato e la barra di casa, niente di ciò che galleggia ci finisce sotto
+func test_la_tacca_e_la_barra_di_casa() -> void:
+	Preferenze.scelte.testo = "normale"
+	_con_la_tacca("0,21,47,47")
+	await _apri_a(Vector2i(844, 390))
+	var sano := Rect2(47, 0, 844 - 94, 390 - 21).grow(0.5)
+	for stato: StringName in [&"ridotto", &"linea"]:
+		_ui.pannello.metti_stato(stato, true)
+		Eventi.battuta.emit("Buonasera! Si cena tardi qui, abbiamo tutto il tempo.", 1, 2)
+		await wait_process_frames(6)
+		assert_true(sano.encloses(_ui.fumetto.get_global_rect()), "fumetto %s: %s" % [stato, _ui.fumetto.get_global_rect()])
+	var invito := InvitoVoce.new()
+	_ui._scena.add_child(invito)
+	_ui._invito = invito
+	_ui._posa_invito()
+	await wait_process_frames(4)
+	_ui._posa_invito()
+	assert_true(sano.encloses(invito.get_global_rect()), "invito alla voce: %s" % invito.get_global_rect())
+	invito.queue_free()
+	_ui.barra.luoghi.pressed.emit()
+	await wait_process_frames(4)
+	var menu: MenuLuoghi = get_tree().get_first_node_in_group(&"sopra_tutto")
+	assert_true(sano.encloses(menu._carta.get_global_rect()), "menu dei luoghi: %s" % menu._carta.get_global_rect())
+	menu.chiudi()
+	_con_la_tacca("")
+
+
+## IM-I12: sul telefono piccolo, col testo grande, il fumetto non scende sul pannello e sulla lineetta
+func test_il_fumetto_non_scende_sul_pannello() -> void:
+	var lungo := "Il caffè leccese si fa col ghiaccio e il latte di mandorla, mi raccomando, piano piano."
+	for grande: String in ["normale", "molto"]:
+		Preferenze.scelte.testo = grande
+		await _apri_a(Vector2i(320, 568))
+		Eventi.battuta.emit(lungo, 1, 3)
+		_ui.fumetto.segna_ia(true)
+		await wait_process_frames(20)
+		assert_lte(_ui.fumetto.get_global_rect().end.y, _ui.pannello.position.y, "%s: %s" % [grande, _ui.fumetto.get_global_rect()])
+		await _chiudi()
+	Preferenze.scelte.testo = "normale"
+
+
+## IP-I12: la lineetta sporge poco sulla scena, sennò toccando la nonna si apre il pannello
+func test_la_lineetta_sporge_poco() -> void:
+	await _apri_a(Vector2i(390, 844))
+	var p: Pannello = _ui.pannello
+	assert_gte(p.maniglia.position.y, p.position.y - 12.5)
+	assert_gte(p.maniglia.size.y, 44.0)
+
+
+## BR-09: col viso grande sullo schermo (camera vicina) il fumetto gli gira intorno lo stesso
+func test_il_fumetto_non_copre_il_viso_da_vicino() -> void:
+	var limiti := Rect2(8, 60, 800, 600)
+	var testa := Vector2(400, 250)
+	var faccia := Fumetto.viso(testa, 256.0, 220.0)
+	assert_gt(faccia.size.x, 150.0, "il viso vicino è grande")
+	for misura: Vector2 in [Vector2(240, 100), Vector2(300, 220)]:
+		var r := Rect2(Fumetto.posizione(limiti, misura, testa, Rect2(), [], 256.0, 220.0), misura)
+		assert_false(r.intersects(faccia), "%s copre %s" % [r, faccia])
+
+
+## BR-01: aperta la tastiera del telefono, il campo in cui si scrive resta sopra di lei
+func test_la_tastiera_non_copre_i_campi() -> void:
+	Preferenze.scelte.testo = "normale"
+	for caso: Array in [[Vector2i(390, 844), 336.0], [Vector2i(844, 390), 200.0], [Vector2i(1180, 820), 360.0]]:
+		var m: Vector2i = caso[0]
+		var alta: float = caso[1]
+		await _apri_a(m)
+		_ui.pannello.metti_stato(&"pieno", true)
+		# la ricerca nel ricettario, in mezzo alla pagina
+		_ui.apri(&"archivio")
+		await wait_process_frames(4)
+		var campi: Array[Node] = _ui.nodo_vista().find_children("*", "LineEdit", true, false)
+		var campo: LineEdit = campi[0]
+		Misure.tastiera_finta = alta
+		campo.grab_focus()
+		await wait_process_frames(8)
+		assert_lte(campo.get_global_rect().end.y, m.y - alta + 0.5, "%s: la ricerca %s" % [m, campo.get_global_rect()])
+		campo.release_focus()
+		Misure.tastiera_finta = 0.0
+		await wait_process_frames(6)
+		assert_gt(_ui.pannello.position.y + _ui.pannello.size.y, m.y - 40.0, "%s: richiusa la tastiera il pannello torna giù" % m)
+		# «Chiedi alla nonna», in fondo al pannello
+		if m.y < 500:
+			_ui.pannello._apri_chat()
+			await wait_process_frames(4)
+		Misure.tastiera_finta = alta
+		_ui.pannello.chat.apri_campo()
+		await wait_process_frames(8)
+		var domanda: LineEdit = _ui.pannello.chat._campo
+		assert_true(domanda.is_visible_in_tree(), "%s: il campo resta in vista" % m)
+		assert_lte(domanda.get_global_rect().end.y, m.y - alta + 0.5, "%s: «Chiedi alla nonna» %s" % [m, domanda.get_global_rect()])
+		assert_gte(domanda.get_global_rect().position.y, 0.0)
+		Misure.tastiera_finta = -1.0
+		await _chiudi()
+
+
+## G01: ritoccare la scheda già aperta non la spegne
+func test_la_scheda_aperta_resta_accesa() -> void:
+	await _apri_a(Vector2i(390, 844))
+	_ui.apri(&"archivio")
+	await wait_process_frames(3)
+	var scheda: Button = _ui.pannello.scheda(&"archivio")
+	await _clic(scheda.get_global_rect().get_center())
+	assert_true(scheda.button_pressed)
+
+
+## IPAD-15, IP-I11, G04: cambiando pagina la conversazione si richiude
+func test_la_conversazione_si_chiude_cambiando_pagina() -> void:
+	await _apri_a(Vector2i(1280, 800))
+	assert_true(_rispondi(), "c'è la chat")
+	await wait_process_frames(4)
+	assert_true(_ui.pannello.chat._riquadro.visible)
+	_ui.apri(&"impostazioni")
+	Eventi.vista_cambiata.emit(&"impostazioni", "")
+	await wait_process_frames(3)
+	assert_false(_ui.pannello.chat._riquadro.visible)
+
+
+## MAC-14, G05: con la tastiera il comando scelto non resta sotto la sfumatura in fondo alla lista
+func test_il_fuoco_non_resta_sotto_la_sfumatura() -> void:
+	Preferenze.scelte.testo = "normale"
+	await _apri_a(Vector2i(1280, 800))
+	_ui.apri(&"impostazioni")
+	await wait_process_frames(4)
+	var scorri: Scorri = _ui.pannello.scorri
+	var cursori: Array[Node] = _ui.nodo_vista().find_children("*", "HSlider", true, false)
+	for c: Control in cursori:
+		c.grab_focus()
+		await wait_process_frames(3)
+		var fondo := scorri.get_global_rect().end.y - scorri.margine_sotto
+		assert_lte(c.get_global_rect().end.y, fondo + 1.0, "%s sotto la sfumatura" % c.accessibility_name)
+
+
+## MAC-01: cambiando passo da tastiera il fuoco resta in cucina
+func test_in_cucina_il_fuoco_resta_dopo_il_cambio_di_passo() -> void:
+	Preferenze.scelte.testo = "normale"
+	await _apri_a(Vector2i(1280, 800))
+	_cucina("gnocchi-salentina", 0)
+	await wait_process_frames(4)
+	_tasto_di("Avanti").grab_focus()
+	for attesi: String in ["Avanti", "Avanti", "Servi in tavola"]:
+		_tasto(KEY_ENTER)
+		await wait_process_frames(4)
+		var f := _finestra.gui_get_focus_owner()
+		assert_not_null(f, "il fuoco c'è ancora")
+		assert_eq(str(f.get("text")), attesi)
+
+
+## MAC-03: nel menu dei luoghi anche le frecce restano dentro
+func test_le_frecce_restano_nel_menu_dei_luoghi() -> void:
+	await _apri_a(Vector2i(1280, 800))
+	_ui.barra.luoghi.pressed.emit()
+	await wait_process_frames(4)
+	var menu: MenuLuoghi = get_tree().get_first_node_in_group(&"sopra_tutto")
+	for codice: Key in [KEY_DOWN, KEY_RIGHT, KEY_RIGHT, KEY_UP, KEY_LEFT, KEY_TAB, KEY_TAB]:
+		for i in 7:
+			_tasto(codice)
+			await wait_process_frames(1)
+			var f := _finestra.gui_get_focus_owner()
+			assert_true(f != null and menu.is_ancestor_of(f), "col tasto %s si è usciti dal menu" % OS.get_keycode_string(codice))
+	menu.chiudi()
+
+
+## MAC-13: dal campo di ricerca un Esc esce, il secondo chiude il pannello
+func test_esc_dal_campo_di_ricerca() -> void:
+	await _apri_a(Vector2i(1280, 800))
+	_ui.apri(&"archivio")
+	await wait_process_frames(4)
+	var campo: LineEdit = _ui.nodo_vista().find_children("*", "LineEdit", true, false)[0]
+	await _clic(campo.get_global_rect().get_center())
+	assert_eq(_finestra.gui_get_focus_owner(), campo as Control)
+	_tasto(KEY_ESCAPE)
+	await wait_process_frames(2)
+	assert_null(_finestra.gui_get_focus_owner(), "il primo esce dal campo")
+	_tasto(KEY_ESCAPE)
+	await wait_process_frames(2)
+	assert_eq(_ui.pannello.stato, &"linea", "il secondo chiude il pannello")
+
+
+## IM-I5, MAC-16, IPAD-17, IP-I9: il bordo non ruba i tasti, e dopo il trascinamento non resta l'anello
+func test_il_bordo_e_la_lineetta() -> void:
+	await _apri_a(Vector2i(1280, 800))
+	var bordo: Bordo = _ui.pannello.bordo
+	_ui.apri(&"casa")
+	await wait_process_frames(4)
+	for c in _tutti(_ui.pannello, []):
+		if (c is BaseButton or c is LineEdit) and c.is_visible_in_tree():
+			assert_false(bordo.get_global_rect().grow(-0.5).intersects(c.get_global_rect()), "il bordo copre %s" % _nome(c))
+	var centro := bordo.get_global_rect().get_center()
+	await _clic(centro, centro + Vector2(-40, 0))
+	assert_false(bordo.has_focus(true), "niente anello dopo il mouse")
+	await _chiudi()
+	await _apri_a(Vector2i(390, 844))
+	await _clic(_ui.pannello.maniglia.get_global_rect().get_center())
+	assert_false(_ui.pannello.maniglia.has_focus(true), "niente anello sulla lineetta dopo il tocco")
+
+
+## IP-I4: girato il telefono nel ricettario si arriva alle schede
+func test_girato_nel_ricettario_si_vede_una_scheda() -> void:
+	Preferenze.scelte.testo = "normale"
+	await _apri_a(Vector2i(844, 390))
+	_ui.apri(&"archivio")
+	await wait_process_frames(6)
+	var scorri: Scorri = _ui.pannello.scorri
+	var carte: Array = _tutti(_ui.nodo_vista(), []).filter(func(c: Control) -> bool:
+		return c is PanelContainer and c.theme_type_variation == &"Carta" and c.is_visible_in_tree() and c.size.y > 0)
+	assert_gt(scorri.size.y, 220.0, "la lista prende quasi tutto il pannello")
+	assert_gt(carte.size(), 0)
+	if not carte.is_empty():
+		assert_lt((carte[0] as Control).get_global_rect().position.y, scorri.get_global_rect().end.y - 40.0, "la prima scheda si vede")
+
+
+## MAC-05, IP-I6, BR-02: la nonna che arriva dopo la pagina
+func test_la_nonna_arriva_dopo() -> void:
+	var nonna := Gioco.nonna
+	Gioco.nonna = null
+	await _apri_a(Vector2i(390, 844))
+	assert_null(_tasto_di("Belvedere"), "senza nonna non c'è dove mandarla")
+	Gioco.nonna = nonna
+	Eventi.mondo_pronto.emit()
+	await wait_process_frames(6)
+	assert_not_null(_tasto_di("Belvedere"), "arrivata la nonna la Casa dice dove va")
+	_cucina("gnocchi-salentina", 2)
+	await wait_process_frames(4)
+	var passi: Array[int] = []
+	var senti := func(_s: String, i: int, _p: Dictionary) -> void: passi.append(i)
+	Eventi.passo_ricetta.connect(senti)
+	Eventi.mondo_pronto.emit()
+	await wait_process_frames(4)
+	Eventi.passo_ricetta.disconnect(senti)
+	assert_eq(passi, [2] as Array[int], "in cucina le si ridice il passo")
+
+
+## BR-08: tolto il velo della pagina prima della masseria, le ricette si vedono subito
+func test_l_ingresso_lascia_leggere_se_si_toglie_il_velo() -> void:
+	await _apri_a(Vector2i(390, 844))
+	var velati: Array[CanvasItem] = [_ui.pannello]
+	var i := Ingresso.new(velati)
+	i.velo_tolto = func() -> bool: return true
+	_ui.add_child(i)
+	await wait_seconds(Ingresso.SFUMA + 0.3)
+	assert_false(is_instance_valid(i))
+	assert_eq(_ui.pannello.modulate.a, 1.0)
