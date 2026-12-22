@@ -181,23 +181,25 @@ async function pagine(browser, indirizzo, lanciaSenzaGl) {
   pagina.on('request', r => { if (r.url().includes('terzi/fflate.js')) ripiego = true; });
   await pagina.goto(indirizzo);
   await pagina.waitForTimeout(900);
-  await pagina.screenshot({path: path.join(FOTO, 'attesa.png')});
+  await pagina.screenshot({path: path.join(FOTO, 'attesa.png'), timeout: 0});
   esito(await pagina.isVisible('#attesa'), 'schermata d’attesa');
   molla();
   const partito = await pagina.waitForSelector('#attesa-ricette:visible, #attesa', {timeout: ATTESA}).then(() =>
     pagina.waitForFunction(() => !document.getElementById('attesa') || !document.getElementById('attesa-ricette').hidden, null, {timeout: ATTESA})).then(() => true, () => false);
   esito(partito && ripiego, 'senza DecompressionStream il motore parte lo stesso (fflate)');
+  // la pagina si ricarica dopo 1,8 s: la ricarica si aspetta da prima e l'avviso si legge subito, non dopo la foto
+  // (su una macchina carica lo scatto dura di più, e l'avviso risultava mancante quando invece c'era)
+  const ricaricata = pagina.waitForEvent('load', {timeout: 30000}).then(() => true, () => false);
   await pagina.evaluate(() => document.getElementById('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
-  await pagina.waitForSelector('#guasto:visible', {timeout: 5000}).catch(() => {});
-  await pagina.screenshot({path: path.join(FOTO, 'grafica-persa.png')});
-  esito(await pagina.isVisible('#guasto'), 'grafica persa: avviso');
-  esito(await pagina.waitForEvent('load', {timeout: 8000}).then(() => true, () => false), 'grafica persa: la pagina si ricarica da sola');
+  esito(await pagina.waitForSelector('#guasto:visible', {timeout: 5000}).then(() => true, () => false), 'grafica persa: avviso');
+  await pagina.screenshot({path: path.join(FOTO, 'grafica-persa.png'), timeout: 0}).catch(() => {});
+  esito(await ricaricata, 'grafica persa: la pagina si ricarica da sola');
   await contesto.close();
 
   const senza = await lanciaSenzaGl();
   const p2 = await (await senza.newContext({...VISTE.telefono, qualita: undefined, locale: 'it-IT'})).newPage();
   await p2.goto(indirizzo);
-  await p2.screenshot({path: path.join(FOTO, 'senza-webgl2.png')});
+  await p2.screenshot({path: path.join(FOTO, 'senza-webgl2.png'), timeout: 0});
   esito(await p2.isVisible('#guasto') && (await p2.getAttribute('#guasto-leggi', 'href')) === 'leggi.html', 'senza WebGL2: avviso con le ricette');
   await senza.close();
   return bene;
