@@ -38,6 +38,7 @@ var _t_tasto := 0.0
 var _chiude := -1.0
 var _libero := Rect2()
 var _posto: StringName = &""  ## il posto della cucina vera in uso
+var _spenti: Array[Node3D] = []  ## gli oggetti del lavoro della nonna, tolti durante il gesto
 
 
 ## Il passo si può fare con le mani?
@@ -95,14 +96,21 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 		_fai_banco()
 	_fai_strato()
 	_abbassa_pannello()
+	_mostra_fumetto(false)
 	_inquadra(gesto.in_casa)
 	if gesto.in_casa:
 		_nascondi_casa(true)
+		_nascondi_lavoro()
 		if Gioco.nonna:
 			Gioco.nonna.guarda_mani(gesto.global_position)
 	Ponte.annuncia(gesto.istruzione + ". Oppure tieni premuto spazio o una freccia. Esc per lasciare.", true)
 	set_process(true)
 	set_process_input(true)
+
+
+## Per le prove col regista (che non sa passare una Callable)
+func prova_gesto(azione: String, testo: String = "") -> void:
+	comincia({"azione": azione, "testo": testo}, Callable())
 
 
 ## Torna alla ricetta, a gesto compiuto o no
@@ -125,6 +133,11 @@ func lascia() -> void:
 	elif Gioco.camera:
 		Gioco.camera.lascia_mani()
 	_nascondi_casa(false)
+	for n in _spenti:
+		if is_instance_valid(n):
+			n.visible = true
+	_spenti.clear()
+	_mostra_fumetto(true)
 	if _stato_pannello != &"" and is_instance_valid(Gioco.interfaccia):
 		Gioco.interfaccia.pannello.metti_stato(_stato_pannello)
 	_stato_pannello = &""
@@ -150,6 +163,20 @@ func _nascondi_casa(si: bool) -> void:
 	for g: StringName in DA_TOGLIERE[_posto]:
 		# la spianatoia di casa resta: è il piano del gesto. Si toglie solo ciò che la ingombra
 		Casa.attiva.nascondi(g, si)
+
+
+## Gli oggetti che la nonna usa in quel luogo (la sua pasta, il suo mestolo) starebbero dentro il gesto
+func _nascondi_lavoro() -> void:
+	var g := Gioco.nonna.find_child("og_" + str(ManiCasa.POSTI[_posto].luogo), true, false) as Node3D
+	if g and g.visible:
+		g.visible = false
+		_spenti.append(g)
+
+
+## Durante il gesto il fumetto coprirebbe il lavoro e il tasto
+func _mostra_fumetto(si: bool) -> void:
+	if is_instance_valid(Gioco.interfaccia) and Gioco.interfaccia.get(&"fumetto"):
+		(Gioco.interfaccia.get(&"fumetto") as Control).modulate.a = 1.0 if si else 0.0
 
 
 ## Il banco di ripiego: tavolo di noce, muro di calce, due luci calde

@@ -8,8 +8,8 @@ uniform float premi = 0.0;
 uniform vec2 dito = vec2(0.0);
 uniform vec2 spinta = vec2(0.0);
 uniform float liscio = 0.0;
-uniform vec3 colore_ruvido : source_color = vec3(0.84, 0.73, 0.52);
-uniform vec3 colore_liscio : source_color = vec3(0.88, 0.72, 0.43);
+uniform vec3 colore_ruvido : source_color = vec3(0.85, 0.78, 0.63);
+uniform vec3 colore_liscio : source_color = vec3(0.87, 0.74, 0.50);
 
 varying vec3 posto;
 
