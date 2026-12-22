@@ -14,7 +14,9 @@ const SCOGLI := [
 
 
 func _ready() -> void:
-	var base := _sasso(1 if Preferenze.leggera() else 2)
+	# fini solo quelli grossi vicino a dove passa la nonna: gli altri si vedono piccoli
+	var fini := _sasso(2)
+	var grossi := _sasso(1)
 	var rumore := FastNoiseLite.new()
 	rumore.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	rumore.frequency = 0.9
@@ -31,6 +33,7 @@ func _ready() -> void:
 		# il centro sta poco sotto l'acqua: sopra esce la cima, sotto lo scoglio si allarga (e non si vede)
 		var mezzo_alto := maxf(su * 1.6, r * 0.55)
 		var centro := Vector3(s[0], Quote.MARE_Y - (mezzo_alto - su), s[1])
+		var base := fini if r >= 0.8 and absf(s[0]) < 30.0 and not Preferenze.leggera() else grossi
 		var punti := PackedVector3Array()
 		var tondi := PackedVector3Array()  ## verso di fuori della sfera di partenza, per ammorbidire le facce
 		for p in base:

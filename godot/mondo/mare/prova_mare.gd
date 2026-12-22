@@ -5,14 +5,14 @@ extends Node3D
 
 ## nome → [da dove, verso dove]
 const SCATTI := {
-	"belvedere": [Vector3(8.4, 1.9, 30.4), Vector3(3.0, 1.2, 32.6)],  # come la camera quando la nonna è al belvedere
+	"belvedere": [Vector3(7.8, 1.7, 30.7), Vector3(5.0, 1.45, 31.5)],  # come la camera quando la nonna è al belvedere
 	"costa": [Vector3(2.0, 3.2, 24.0), Vector3(8.0, -1.0, 45.0)],
 	"riva": [Vector3(-4.0, 3.0, 32.5), Vector3(14.0, -3.0, 40.0)],
 	"dalmare": [Vector3(6.0, 1.5, 58.0), Vector3(1.0, -1.6, 36.0)],
 	"alto": [Vector3(28.0, 16.0, 18.0), Vector3(-6.0, -3.0, 55.0)],
 	"scogli": [Vector3(6.0, 0.8, 33.5), Vector3(7.0, -2.9, 40.0)],
-	"barca": [Vector3(-21.5, -1.2, 54.0), Vector3(-24.0, -2.55, 50.0)],
-	"barca_nord": [Vector3(-21.0, -0.9, 46.5), Vector3(-24.0, -2.6, 50.0)],
+	"barca": [Vector3(-25.5, -1.2, 51.5), Vector3(-28.0, -2.55, 47.5)],
+	"barca_nord": [Vector3(-25.0, -0.9, 44.0), Vector3(-28.0, -2.6, 47.5)],
 	"largo": [Vector3(-20.0, 2.0, 34.0), Vector3(-60.0, -2.0, 120.0)],
 	"luna": [],
 	"sole": [],

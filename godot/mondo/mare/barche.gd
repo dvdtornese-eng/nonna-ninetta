@@ -5,7 +5,7 @@ extends MultiMeshInstance3D
 
 ## [x, z, prua in gradi, colore della fascia]; il primo ha la lanterna
 const BARCHE := [
-	[-24.0, 50.0, 68.0, Color("1f6fb5")],  # si vede dal belvedere
+	[-28.0, 47.5, 62.0, Color("1f6fb5")],  # si vede dal belvedere anche sul telefono
 	[-9.0, 68.0, 112.0, Color("b8352a")],
 	[34.0, 58.0, 35.0, Color("2f7d55")],
 ]
@@ -36,11 +36,11 @@ func _ready() -> void:
 		var c: Color = BARCHE[i][3]
 		mm.set_instance_custom_data(i, Color(c.r, c.g, c.b, 1.0 if i == 0 else 0.0))
 	multimesh = mm
-	_dondola(0.0, 0.3)
+	dondola(0.0, 0.3)
 
 
 ## Ogni fotogramma: su e giù, rollio e un filo di giro attorno all'ormeggio
-func _dondola(delta: float, forza: float) -> void:
+func dondola(delta: float, forza: float) -> void:
 	_t += delta
 	_pose.resize(BARCHE.size())
 	for i in BARCHE.size():

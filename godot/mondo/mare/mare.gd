@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 	# le increspature scorrono col vento; sommando qui, quando il vento gira non saltano
 	_scorri = (_scorri + Vector2(Ambiente.vento.x, Ambiente.vento.z) * delta * 0.6).posmod(1000.0)
 	_mat.set_shader_parameter(&"scorri", _scorri)
-	_barche._dondola(delta, _forza)
+	_barche.dondola(delta, _forza)
 	var luce := Ambiente.lampade_k
 	var p := _barche.lanterna()
 	_mat.set_shader_parameter(&"lampara", Vector4(p.x, p.y, p.z, luce))

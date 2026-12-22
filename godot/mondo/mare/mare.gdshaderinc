@@ -105,37 +105,43 @@ void fragment() {
 	vec4 largo = texture(grana, mondo.xz * 0.014 + vec2(t * 0.0016, t * 0.0011));
 	vec4 vicino = texture(grana, mondo.xz * 0.11 - vec2(t * 0.009, t * 0.006));
 
-	// --- il fondale: si guarda dentro l'acqua lungo il raggio rifratto
+	// --- il fondale: si guarda dentro l'acqua lungo il raggio rifratto. Al largo e da lontano non si vede: non si conta
 	float prof = max(0.3 + d * 0.27 + (largo.r - 0.5) * 3.2 * smoothstep(1.0, 8.0, d), 0.2);
-	vec3 T = refract(-V, N, 0.752);
-	float giu = max(-T.y, 0.3);
-	float cammino = prof / giu;
-	vec2 pf = mondo.xz + T.xz * min(cammino, 14.0);
-	// lontano il fondale non si distingue: si legge più sfocato, senza scintillare
-	vec4 f1 = texture(grana, pf * 0.047);
-	vec4 f2 = texture(grana, pf * 0.19);
-	vec3 sabbia = vec3(0.62, 0.55, 0.37) * (0.82 + 0.36 * f2.g);
-	vec3 roccia = mix(vec3(0.045, 0.038, 0.022), vec3(0.27, 0.22, 0.12), smoothstep(0.3, 0.72, f2.b));
-	// scogli sommersi: più fitti sotto la scogliera; a tratti la cala è tutta sabbia, a tratti tutta roccia
-	float scogli = smoothstep(0.47, 0.66, f1.g + (f2.r - 0.5) * 0.45 + 0.17 * (1.0 - smoothstep(0.5, 5.0, d)) + (largo.b - 0.52) * 0.55);
-	scogli *= 1.0 - smoothstep(9.0, 18.0, d);
-	vec3 fondo = mix(sabbia, roccia, scogli);
-	// praterie di posidonia, scure, a chiazze con la sabbia in mezzo
-	float prato = smoothstep(0.48, 0.68, f1.b + (f2.g - 0.5) * 0.35 + (largo.r - 0.5) * 0.4) * smoothstep(3.0, 8.0, d);
-	fondo = mix(fondo, vec3(0.03, 0.11, 0.065) * (0.6 + 1.0 * f2.r), prato * 0.75);
-#ifndef LEGGERA
-	// la luce che il pelo dell'acqua concentra in una rete che balla
-	if (d < 16.0 && sole_vis > 0.0) {
-		float c1 = texture(grana, pf * 0.21 + vec2(t * 0.021, t * 0.013)).a;
-		float c2 = texture(grana, pf * 0.17 - vec2(t * 0.017, -t * 0.019)).a;
-		float rete = pow(clamp(1.0 - min(c1, c2) * 1.9, 0.0, 1.0), 3.0);
-		fondo *= 1.0 + rete * 1.9 * (1.0 - smoothstep(0.7, 4.5, prof)) * sole_vis * (1.0 - velatura) * (1.0 - notte);
-	}
-#endif
-	// l'acqua si mangia prima il rosso: in riva si vede il fondo, al largo resta il suo colore
-	vec3 trasparenza = exp(-(cammino + prof * 0.6) * vec3(0.42, 0.085, 0.082));
 	vec3 massa = mix(acqua_chiara, acqua_fonda, smoothstep(1.8, 8.5, prof));
-	vec3 corpo = fondo * trasparenza + massa * (1.0 - trasparenza);
+	vec3 corpo = massa;
+	float si_vede = (1.0 - smoothstep(23.0, 31.0, d)) * (1.0 - smoothstep(140.0, 230.0, lontano));
+	if (si_vede > 0.0) {
+		vec3 T = refract(-V, N, 0.752);
+		float cammino = prof / max(-T.y, 0.3);
+		vec2 pf = mondo.xz + T.xz * min(cammino, 14.0);
+		vec4 f1 = texture(grana, pf * 0.047);
+#ifdef LEGGERA
+		vec4 f2 = vicino;
+#else
+		vec4 f2 = texture(grana, pf * 0.19);
+#endif
+		vec3 fondo = vec3(0.62, 0.55, 0.37) * (0.82 + 0.36 * f2.g);  // la sabbia
+		// scogli sommersi: più fitti sotto la scogliera; a tratti la cala è tutta sabbia, a tratti tutta roccia
+		float scogli = smoothstep(0.47, 0.66, f1.g + (f2.r - 0.5) * 0.45 + 0.11 * (1.0 - smoothstep(0.5, 5.0, d)) + (largo.b - 0.55) * 0.55);
+		scogli *= 1.0 - smoothstep(9.0, 18.0, d);
+		vec3 roccia = mix(vec3(0.07, 0.065, 0.035), vec3(0.34, 0.29, 0.16), smoothstep(0.3, 0.72, f2.b));
+		fondo = mix(fondo, roccia, scogli);
+		// praterie di posidonia, scure, a chiazze con la sabbia in mezzo
+		float prato = smoothstep(0.48, 0.68, f1.b + (f2.g - 0.5) * 0.35 + (largo.r - 0.5) * 0.4) * smoothstep(3.0, 8.0, d);
+		fondo = mix(fondo, vec3(0.035, 0.14, 0.08) * (0.6 + 1.0 * f2.r), prato * 0.65);
+#ifndef LEGGERA
+		// la luce che il pelo dell'acqua concentra in una rete che balla
+		if (d < 16.0 && sole_vis > 0.0) {
+			float c1 = texture(grana, pf * 0.21 + vec2(t * 0.021, t * 0.013)).a;
+			float c2 = texture(grana, pf * 0.17 - vec2(t * 0.017, -t * 0.019)).a;
+			float rete = pow(clamp(1.0 - min(c1, c2) * 1.9, 0.0, 1.0), 3.0);
+			fondo *= 1.0 + rete * 1.9 * (1.0 - smoothstep(0.7, 4.5, prof)) * sole_vis * (1.0 - velatura) * (1.0 - notte);
+		}
+#endif
+		// l'acqua si mangia prima il rosso: in riva si vede il fondo, al largo resta il suo colore
+		vec3 trasparenza = exp(-(cammino + prof * 0.6) * vec3(0.42, 0.085, 0.082)) * si_vede;
+		corpo = fondo * trasparenza + massa * (1.0 - trasparenza);
+	}
 	// correnti e fondali lontani: il blu non è mai tutto uguale
 	corpo *= 1.0 + (largo.g - 0.5) * 0.45 * smoothstep(8.0, 30.0, d);
 	float onda_luce = 0.86 + 0.3 * clamp(dot(N, normalize(sole_dir + vec3(0.0, 0.5, 0.0))), 0.0, 1.0);
