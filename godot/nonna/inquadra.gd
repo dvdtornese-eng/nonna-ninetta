@@ -32,7 +32,9 @@ func posto(nome: String, dist: float = 1.8, gira: float = 0.7, alto: float = 0.8
 func dove() -> String:
 	var c := Gioco.camera
 	c.fissa(false)
-	var libero := c.riquadro_libero()
+	var libero: Rect2 = c.get("_libero")
+	if not libero.has_area():
+		libero = get_viewport().get_visible_rect()
 	var t := c.unproject_position(Gioco.nonna.testa())
 	var b := c.unproject_position(Gioco.nonna.global_position + Vector3(0, 0.9, 0))
 	return "%s testa %.2f,%.2f busto %.2f,%.2f libero %s" % [Gioco.nonna.luogo, (t.x - libero.position.x) / libero.size.x,
@@ -71,7 +73,8 @@ func guarda_animale(quale: String, n: int = 0) -> String:
 	Gioco.camera.set("_toccando", true)
 	(scelte[n] as Bestia).reagisci()
 	Gioco.camera.set("_toccando", false)
-	return "%s %s camera %s" % [quale, Gioco.camera.guarda_animale(), Gioco.camera.global_position.snappedf(0.01)]
+	# «call»: le funzioni del primo piano stanno in camera/, di un altro reparto
+	return "%s %s camera %s" % [quale, Gioco.camera.call("guarda_animale"), Gioco.camera.global_position.snappedf(0.01)]
 
 
 ## manda avanti solo la camera di «s» secondi: senza scheda grafica i fotogrammi sono pochi e le sfumature lentissime
@@ -79,7 +82,7 @@ func passa(s: float, anche_lei: bool = false) -> void:
 	for i in roundi(s * 30.0):
 		if anche_lei:
 			Gioco.nonna.passo_mondo(1.0 / 30.0)
-		Gioco.camera.passo_camera(1.0 / 30.0)
+		Gioco.camera.call("passo_camera", 1.0 / 30.0)
 
 
 ## un tocco in un punto, premuto e lasciato nello stesso fotogramma (con pochi fotogrammi il «tocca» del regista
