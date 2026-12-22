@@ -17,8 +17,7 @@ func prepara() -> void:
 	raggio = 0.21
 	alto = 0.15
 	piano = 0.08
-	Forme.ombra(self, 0.6, 0.46, Vector3(0, -0.034, 0), 0.6)
-	Forme.pezzo(self, Forme.lastra(0.46, 0.34, 0.03, 0.035), Forme.legno(), Vector3(0, -0.015, 0))
+	spianatoia(0.46, 0.34)
 	# il velo di farina sulla spianatoia, poi l'ombra della pasta
 	var velo := Forme.ombra(self, 0.38, 0.3, Vector3(0, 0.001, 0), 0.65)
 	(velo.material_override as StandardMaterial3D).albedo_texture.gradient.colors = PackedColorArray([Color(1, 0.96, 0.88, 0.75), Color(1, 0.96, 0.88, 0.45), Color(1, 0.96, 0.88, 0)])

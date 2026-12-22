@@ -9,8 +9,11 @@ const GESTI := {
 	&"knead": "impasta", &"cut": "taglia", &"stir": "mescola", &"pour": "versa", &"water": "versa", &"sprinkle": "versa",
 	&"roll": "stendi", &"shape": "forma", &"plate": "impiatta",
 }
-## dove sta ogni gesto in cucina (punti del reparto casa)
-const PUNTI := {&"knead": &"SPIANATOIA", &"roll": &"SPIANATOIA", &"shape": &"SPIANATOIA", &"cut": &"TAGLIERE", &"stir": &"PENTOLA"}
+## dove sta ogni gesto in cucina (posti del reparto casa)
+const PUNTI := {&"knead": &"SPIANATOIA", &"roll": &"SPIANATOIA", &"shape": &"SPIANATOIA", &"cut": &"TAGLIERE", &"stir": &"PENTOLA",
+	&"pour": &"SPIANATOIA", &"water": &"SPIANATOIA", &"sprinkle": &"SPIANATOIA", &"plate": &"SPIANATOIA"}
+## che cosa togliere dalla cucina vera perché il gesto abbia posto
+const DA_TOGLIERE := {&"SPIANATOIA": [&"SPIANATOIA"], &"TAGLIERE": [&"TAGLIERE", &"tagliere"], &"PENTOLA": [&"pentola"]}
 ## incoraggiamenti della nonna: non dicono niente sulle ricette
 const FRASI := ["Brava gente, chi mette le mani in cucina!", "Così, con calma. La fretta lasciala fuori dalla porta.",
 	"Mi piace come lo fai.", "Ecco fatto. Lo vedi che sai fare?", "Bello! Mi hai fatto compagnia.", "Le tue mani stanno imparando."]
@@ -34,6 +37,7 @@ var _tastiera := false
 var _t_tasto := 0.0
 var _chiude := -1.0
 var _libero := Rect2()
+var _posto: StringName = &""  ## il posto della cucina vera in uso
 
 
 ## Il passo si può fare con le mani?
@@ -43,6 +47,7 @@ static func si_puo(passo: Dictionary) -> bool:
 
 func _enter_tree() -> void:
 	attiva = self
+	add_to_group(&"cucina_mani")  # il ricettario ci cerca così
 
 
 func _exit_tree() -> void:
@@ -74,19 +79,27 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	gesto = (load("res://cucina/gesti/%s.gd" % GESTI[azione]) as GDScript).new()
 	gesto.passo = passo
 	gesto.calmo = Preferenze.calmo()
-	var posto: Variant = _punto_in_casa(azione)
 	add_child(gesto)
-	gesto.global_position = posto if posto != null else RIPIEGO
+	_posto = _vai_in_cucina(azione)
+	gesto.in_casa = _posto != &""
+	if gesto.in_casa:
+		var casa := Casa.attiva
+		var qui := casa.posto(_posto).origin
+		# il davanti del gesto (+z) guarda la camera consigliata dalla casa
+		var occhio := casa.camera_mani(_posto).origin - qui
+		gesto.global_transform = Transform3D(Basis(Vector3.UP, atan2(occhio.x, occhio.z)), qui)
+	else:
+		gesto.global_position = RIPIEGO
 	gesto.prepara()
-	if posto == null:
+	if not gesto.in_casa:
 		_fai_banco()
 	_fai_strato()
 	_abbassa_pannello()
-	_inquadra(posto != null)
-	if posto != null:
+	_inquadra(gesto.in_casa)
+	if gesto.in_casa:
 		_nascondi_casa(true)
-	if Gioco.nonna and Gioco.nonna.has_method(&"guarda_mani"):
-		Gioco.nonna.call(&"guarda_mani", gesto.global_position)
+		if Gioco.nonna:
+			Gioco.nonna.guarda_mani(gesto.global_position)
 	Ponte.annuncia(gesto.istruzione + ". Oppure tieni premuto spazio o una freccia. Esc per lasciare.", true)
 	set_process(true)
 	set_process_input(true)
@@ -110,10 +123,7 @@ func lascia() -> void:
 		if is_instance_valid(_prima):
 			_prima.current = true
 	elif Gioco.camera:
-		if Gioco.camera.has_method(&"lascia_mani"):
-			Gioco.camera.call(&"lascia_mani")
-		else:
-			Gioco.camera.fissa(false)
+		Gioco.camera.lascia_mani()
 	_nascondi_casa(false)
 	if _stato_pannello != &"" and is_instance_valid(Gioco.interfaccia):
 		Gioco.interfaccia.pannello.metti_stato(_stato_pannello)
@@ -124,28 +134,22 @@ func lascia() -> void:
 		f.call()
 
 
-## Il punto della cucina vera, se il reparto casa lo offre e la nonna è in casa
-func _punto_in_casa(azione: StringName) -> Variant:
-	var casa := _casa()
-	if casa == null or not PUNTI.has(azione) or not Gioco.dentro or not Gioco.dentro.visible:
-		return null
-	var p: Variant = casa.call(&"punto", PUNTI[azione])
-	if p is Transform3D:
-		p = (p as Transform3D).origin
-	if not p is Vector3 or (p as Vector3).is_zero_approx():
-		return null
-	return p
-
-
-func _casa() -> Object:
-	var c: Variant = (Casa as Script).get(&"attiva")
-	return c if c is Object and (c as Object).has_method(&"punto") else null
+## Porta la nonna al posto del gesto nella cucina vera; &"" se la casa non c'è ancora (si usa il banco di ripiego)
+func _vai_in_cucina(azione: StringName) -> StringName:
+	var casa := Casa.attiva
+	if casa == null or not Gioco.nonna or not PUNTI.has(azione):
+		return &""
+	var nome: StringName = PUNTI[azione]
+	Gioco.nonna.salta(StringName(ManiCasa.POSTI[nome].luogo))
+	return nome
 
 
 func _nascondi_casa(si: bool) -> void:
-	var casa := _casa()
-	if casa and casa.has_method(&"nascondi"):
-		casa.call(&"nascondi", &"banco", si)
+	if _posto == &"" or Casa.attiva == null:
+		return
+	for g: StringName in DA_TOGLIERE[_posto]:
+		# la spianatoia di casa resta: è il piano del gesto. Si toglie solo ciò che la ingombra
+		Casa.attiva.nascondi(g, si)
 
 
 ## Il banco di ripiego: tavolo di noce, muro di calce, due luci calde
@@ -175,10 +179,7 @@ func _fai_banco() -> void:
 func _inquadra(in_casa: bool) -> void:
 	var t := _sguardo()
 	if in_casa and Gioco.camera:
-		if Gioco.camera.has_method(&"mani"):
-			Gioco.camera.call(&"mani", t, CAMPO, 0.0 if gesto.calmo else 0.7)
-		else:
-			Gioco.camera.fissa(true, t.origin, gesto.to_global(gesto.centro), CAMPO)
+		Gioco.camera.mani(t, CAMPO, 0.0 if gesto.calmo else 0.7)
 		return
 	_prima = get_viewport().get_camera_3d()
 	_camera = Camera3D.new()
@@ -207,7 +208,8 @@ func _sguardo() -> Transform3D:
 	var lontano := maxf(gesto.raggio / (mezzo * aspetto), gesto.alto / (mezzo * 0.72)) * 1.04
 	var e := deg_to_rad(gesto.elevazione)
 	var meta := gesto.to_global(gesto.centro)
-	return Transform3D(Basis.IDENTITY, meta + Vector3(0, sin(e), cos(e)) * lontano).looking_at(meta)
+	var davanti := gesto.global_basis.z
+	return Transform3D(Basis.IDENTITY, meta + (davanti * cos(e) + Vector3.UP * sin(e)) * lontano).looking_at(meta)
 
 
 func _abbassa_pannello() -> void:
@@ -334,7 +336,7 @@ func _compiuto() -> void:
 	_scritta.text = frase
 	_esci.text = "Torna alla ricetta"
 	gesto.vibra(60)
-	gesto.suono(&"fatto")
+	gesto.suono(&"bravo")
 	if Gioco.nonna:
 		ViaRicette.nonna_dice(frase, {"stato": &"Spiegazione", "perche": "gesto compiuto"})
 	Ponte.annuncia(frase)

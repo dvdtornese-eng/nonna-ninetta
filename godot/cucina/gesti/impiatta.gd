@@ -93,7 +93,6 @@ func muovi(p: Vector3) -> void:
 		_gocce += 1
 		mm.visible_instance_count = _gocce
 		avanza(0.5 / 100.0)
-		suono(&"filo_olio", 600)
 
 
 func rilascia() -> void:
@@ -109,6 +108,7 @@ func guida(t: float) -> Vector3:
 
 func _process(delta: float) -> void:
 	_goccia.visible = _fase == 1 and premuto
+	continuo(&"versa", 0.35 if _goccia.visible else 0.0)
 	_goccia.position = Vector3(dito.x, 0.1, dito.z)
 	var meta := Vector3(-0.11, 0.05, 0.2)
 	if _fase == 0:
@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 				_porzione.scale = Vector3(0.3 + 0.7 * k, k, 0.3 + 0.7 * k)
 				_nel_mestolo.visible = k < 0.6
 				fatto = maxf(fatto, k * 0.5)
-				momento(&"mescola", Vector3(0, 0.06, 0), 700)
+				suono(&"piatto", 2000)
 				if k >= 1.0:
 					_fase = 1
 					istruzione = "Ora un filo d'olio: disegna in tondo"
@@ -131,3 +131,7 @@ func _process(delta: float) -> void:
 	else:
 		_mestolo.rotation.z = lerpf(_mestolo.rotation.z, 0.0, 1.0 - exp(-delta * 6.0))
 	_mestolo.position = _mestolo.position.lerp(meta, 1.0 - exp(-delta * 9.0))
+
+
+func _exit_tree() -> void:
+	continuo(&"versa", 0.0)

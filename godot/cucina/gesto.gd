@@ -6,6 +6,7 @@ extends Node3D
 
 var passo: Dictionary = {}
 var calmo := false
+var in_casa := false  ## si lavora nella cucina vera: il tavolo e la spianatoia ci sono già
 var fatto := 0.0  ## avanzamento 0…1
 var premuto := false
 var dito := Vector3.ZERO
@@ -23,7 +24,6 @@ func prepara() -> void:
 	pass
 
 
-## La tavola sotto il gesto: nella scena di ripiego c'è già un tavolo, a casa c'è la spianatoia
 func premi(p: Vector3) -> void:
 	premuto = true
 	dito = p
@@ -80,3 +80,15 @@ func ha_parola(parole: Array) -> bool:
 		if t.contains(p):
 			return true
 	return false
+
+
+## La spianatoia sotto la pasta: a casa c'è già quella della cucina
+func spianatoia(largo: float, fondo: float) -> void:
+	if not in_casa:
+		Forme.ombra(self, largo * 1.3, fondo * 1.35, Vector3(0, -0.034, 0), 0.6)
+		Forme.pezzo(self, Forme.lastra(largo, fondo, 0.03, 0.035), Forme.legno(), Vector3(0, -0.015, 0))
+
+
+## Un suono che dura (mestolo, filo che scorre): 0 lo ferma
+func continuo(nome: StringName, quanto: float) -> void:
+	Suoni.continuo(nome, quanto, global_position if in_casa else null)

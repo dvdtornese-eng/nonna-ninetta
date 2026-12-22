@@ -15,7 +15,7 @@ func prepara() -> void:
 	alto = 0.21
 	piano = 0.04
 	elevazione = 62.0
-	Forme.pezzo(self, Forme.lastra(0.66, 0.5, 0.03, 0.04), Forme.legno(), Vector3(0, -0.015, 0))
+	spianatoia(0.66, 0.5)
 	var bordo: Array = [Vector2(0.001, 0.016), Vector2(0.06, 0.016), Vector2(0.09, 0.013), Vector2(0.104, 0.007), Vector2(0.108, 0.0005)]
 	bordo.reverse()
 	var st := Forme.tornio(bordo, 48)

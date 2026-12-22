@@ -141,14 +141,15 @@ func _process(delta: float) -> void:
 		var k := clampf(fatto * 1.4, 0.0, 1.0)
 		var largo := R * (lerpf(0.53, 0.93, k)) * clampf(fatto * 8.0, 0.2, 1.0)
 		_fondo.scale = Vector3(largo, 1.0, largo)
+	continuo(&"versa", 0.8 if cola and spruzzo else 0.0)
 	if not cola:
 		return
 	avanza(delta / 3.4)
 	vibra_piano()
 	if spruzzo:
-		momento(&"versa_acqua", bocca, 1600)
+		_spruzza(Vector3(bocca.x, livello + 0.004, bocca.z))
 	else:
-		suono(&"pizzico", 350)
+		suono(&"spolvera", 450)
 		var mm := _granelli.multimesh
 		var voluti := int(fatto * mm.instance_count)
 		for i in range(maxi(0, mm.visible_instance_count), voluti):
@@ -162,6 +163,17 @@ func _process(delta: float) -> void:
 
 
 var _ronzio := 0
+var _schizzo := 0
+
+
+func _spruzza(p: Vector3) -> void:
+	if Effetti.attivo and Time.get_ticks_msec() - _schizzo > 350:
+		_schizzo = Time.get_ticks_msec()
+		Effetti.attivo.schizzo(to_global(p), (_filo.material_override as StandardMaterial3D).albedo_color, 0.25, to_global(p).y - 0.004)
+
+
+func _exit_tree() -> void:
+	continuo(&"versa", 0.0)
 
 
 func vibra_piano() -> void:

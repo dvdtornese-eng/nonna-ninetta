@@ -178,7 +178,10 @@ func taglia() -> void:
 		t.tween_property(f, "rotation", giro, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		_succo.position = Vector3(_taglio_x() + passo_x, _r, 0)
 		_succo.restart()
-	momento(&"taglio", Vector3(_taglio_x() + passo_x, _r, 0), 120)
+	suono(&"coltello", 100)
+	if Effetti.attivo:
+		var dove := to_global(Vector3(_taglio_x() + passo_x, _r, 0))
+		Effetti.attivo.briciole(dove, Color(str(ORTAGGI[quale][4])), 5, global_position.y + 0.004)
 	vibra(18)
 	var resta := 1.0 - float(_tagliate) / FETTE
 	_ombra.scale.x = resta

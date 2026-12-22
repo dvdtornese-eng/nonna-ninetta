@@ -99,7 +99,6 @@ func muovi(p: Vector3) -> void:
 	if _resto > PI * 1.3:
 		_resto = 0.0
 		momento(&"mescola", p + Vector3(0, 0.03, 0), 400)
-		suono(&"mestolo_gira", 500)
 		vibra(8)
 
 
@@ -111,8 +110,13 @@ func _process(delta: float) -> void:
 	var meta := Vector3(dito.x, 0, dito.z).limit_length(R * 0.7) if premuto else _mestolo.position
 	_mestolo.position = _mestolo.position.lerp(meta, 1.0 - exp(-delta * 16.0))
 	_veloce = lerpf(_veloce, 0.0, 1.0 - exp(-delta * 1.8))
+	continuo(&"mestolo", clampf(absf(_veloce) / 2.0, 0.0, 1.0) if premuto else 0.0)
 	_liquido.set_shader_parameter(&"mestolo", Vector2(_mestolo.position.x, _mestolo.position.z))
 	_liquido.set_shader_parameter(&"gira", _gira)
 	_liquido.set_shader_parameter(&"mosso", clampf(absf(_veloce) / 3.0, 0.0, 1.0))
 	_liquido.set_shader_parameter(&"verso", signf(_veloce))
 	_liquido.set_shader_parameter(&"addensato", fatto)
+
+
+func _exit_tree() -> void:
+	continuo(&"mestolo", 0.0)

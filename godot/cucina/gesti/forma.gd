@@ -16,7 +16,7 @@ func prepara() -> void:
 	alto = 0.15
 	piano = 0.015
 	elevazione = 62.0
-	Forme.pezzo(self, Forme.lastra(0.56, 0.42, 0.03, 0.04), Forme.legno(), Vector3(0, -0.015, 0))
+	spianatoia(0.56, 0.42)
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.use_custom_data = true
@@ -97,7 +97,7 @@ func muovi(p: Vector3) -> void:
 	fatto = somma / PEZZI
 	if _fatti[_sotto] >= 1.0:
 		_segna(_sotto, Vector2.ZERO)
-		suono(&"pollice", 100)
+		suono(&"orecchietta", 100)
 		momento(&"farina", posto(_sotto), 1200)
 		vibra(25)
 		_sotto = -1
