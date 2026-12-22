@@ -123,7 +123,7 @@
  #ifndef WEB_ENABLED
  #include "core/io/file_access.h"
  #endif
-@@ -694,6 +698,148 @@
+@@ -694,6 +698,160 @@
  #endif // WEB_ENABLED
  }
  
@@ -165,6 +165,18 @@
 +		glShaderSource(*ids[i], 1, &cstr, &cstr_len);
 +		glCompileShader(*ids[i]);
 +		glAttachShader(spec.id, *ids[i]);
++	}
++	// come in _compile_specialization: le uscite del «transform feedback» si dichiarano prima di collegare
++	if (feedback_count) {
++		Vector<const char *> feedback;
++		for (int i = 0; i < feedback_count; i++) {
++			if (feedbacks[i].specialization == 0 || (feedbacks[i].specialization & p_specialization)) {
++				feedback.push_back(feedbacks[i].name);
++			}
++		}
++		if (feedback.size()) {
++			glTransformFeedbackVaryings(spec.id, feedback.size(), feedback.ptr(), GL_INTERLEAVED_ATTRIBS);
++		}
 +	}
 +	glLinkProgram(spec.id);
 +	spec.build_queued = true;
@@ -272,7 +284,7 @@
  void ShaderGLES3::_clear_version(Version *p_version) {
  	// Variants not compiled yet, just return
  	if (p_version->variants.is_empty()) {
-@@ -702,6 +848,9 @@
+@@ -702,6 +860,9 @@
  
  	for (int i = 0; i < variant_count; i++) {
  		for (KeyValue<uint64_t, Version::Specialization> &kv : p_version->variants[i]) {
@@ -282,7 +294,7 @@
  			if (kv.value.id != 0) {
  				glDeleteShader(kv.value.vert_id);
  				glDeleteShader(kv.value.frag_id);
-@@ -721,10 +870,9 @@
+@@ -721,10 +882,9 @@
  	}
  	p_version->variants.reserve(variant_count);
  	for (int i = 0; i < variant_count; i++) {
@@ -334,3 +346,65 @@
  	}
  
  	{
+--- a/drivers/gles3/storage/mesh_storage.cpp
++++ b/drivers/gles3/storage/mesh_storage.cpp
+@@ -52,6 +52,8 @@
+ 	{
+ 		skeleton_shader.shader.initialize();
+ 		skeleton_shader.shader_version = skeleton_shader.shader.version_create();
++		// Nonna Ninetta: anche lo scheletro si compila in sottofondo (vale solo la variante esatta)
++		skeleton_shader.shader.set_background(~uint64_t(0), 0);
+ 	}
+ }
+ 
+@@ -1359,6 +1361,7 @@
+ 	// Process skeletons and blend shapes using transform feedback
+ 	while (dirty_mesh_instance_arrays.first()) {
+ 		MeshInstance *mi = dirty_mesh_instance_arrays.first()->self();
++		bool ready = true; // Nonna Ninetta: falso se lo shader dello scheletro non è ancora compilato
+ 
+ 		bool uses_motion_vectors = RSG::viewport->get_num_viewports_with_motion_vectors() > 0;
+ 		int frame = RSG::rasterizer->get_frame_number();
+@@ -1426,6 +1429,7 @@
+ 
+ 				bool success = skeleton_shader.shader.version_bind_shader(skeleton_shader.shader_version, variant, specialization);
+ 				if (!success) {
++					ready = false;
+ 					continue;
+ 				}
+ 
+@@ -1446,6 +1450,7 @@
+ 				variant = SkeletonShaderGLES3::MODE_BLEND_PASS;
+ 				success = skeleton_shader.shader.version_bind_shader(skeleton_shader.shader_version, variant, specialization);
+ 				if (!success) {
++					ready = false;
+ 					continue;
+ 				}
+ 
+@@ -1484,6 +1489,7 @@
+ 				specialization |= SkeletonShaderGLES3::FINAL_PASS;
+ 				success = skeleton_shader.shader.version_bind_shader(skeleton_shader.shader_version, variant, specialization);
+ 				if (!success) {
++					ready = false;
+ 					continue;
+ 				}
+ 
+@@ -1536,6 +1542,7 @@
+ 
+ 				bool success = skeleton_shader.shader.version_bind_shader(skeleton_shader.shader_version, variant, specialization);
+ 				if (!success) {
++					ready = false;
+ 					continue;
+ 				}
+ 
+@@ -1557,8 +1564,8 @@
+ 				_compute_skeleton(mi, sk, i);
+ 			}
+ 		}
+-		mi->dirty = false;
+-		if (sk) {
++		mi->dirty = !ready; // se non è pronto si riprova al fotogramma dopo
++		if (sk && ready) {
+ 			mi->skeleton_version = sk->version;
+ 		}
+ 		dirty_mesh_instance_arrays.remove(&mi->array_update_list);

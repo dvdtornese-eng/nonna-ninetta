@@ -8,7 +8,8 @@ restava bloccata fino a 20 secondi di fila e ne servivano 50 per aprirsi. La mod
 
 1. non compila più in anticipo le quattro varianti «con tutto acceso» di ogni materiale, che nessuno usava (da 162 a 51 programmi);
 2. fa compilare gli altri al browser in sottofondo (`KHR_parallel_shader_compile`), pochi per fotogramma; un pezzo non pronto usa
-   una variante vicina o aspetta qualche fotogramma. Le ombre si compilano subito;
+   una variante vicina o aspetta qualche fotogramma. Le ombre si compilano subito. Anche lo shader dello scheletro (personaggi)
+   va in sottofondo: finché non c'è la posa non si calcola e si riprova al fotogramma dopo (era il blocco più lungo sul Mac, 4-5 s);
 3. scrive in `window.ninettaDaPreparare` quanti ne mancano: `Pacchi.prepara()` tiene il velo finché non è zero.
 
 Provarla in locale: sorgenti 4.8-stable, `patch -p1 < shader-in-sottofondo.patch`, Emscripten 6.0.12, `scons platform=web
