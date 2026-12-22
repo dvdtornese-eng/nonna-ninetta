@@ -141,7 +141,18 @@ func test_fumetto_sopra_la_testa_o_in_basso() -> void:
 	var m := Vector2(240, 100)
 	assert_eq(Fumetto.posizione(limiti, m, Vector2(200, 300)), Vector2(80, 196))
 	assert_eq(Fumetto.posizione(limiti, m, Vector2.INF).y, limiti.end.y - m.y, "senza testa sta in basso")
-	assert_eq(Fumetto.posizione(limiti, m, Vector2(5, 100)), Vector2(8, 60), "mai fuori")
+	for testa: Vector2 in [Vector2(5, 100), Vector2(200, 90), Vector2(370, 70)]:
+		var r := Rect2(Fumetto.posizione(limiti, m, testa), m)
+		assert_true(limiti.encloses(r), "mai fuori %s" % testa)
+		assert_false(r.intersects(Fumetto.viso(testa)), "non copre il viso %s" % testa)
+
+
+func test_fumetto_corto_e_piccolo() -> void:
+	await _apri_a(Vector2i(390, 844))
+	Eventi.battuta.emit("Eccomi!", 0, 1)
+	await wait_process_frames(4)
+	assert_lt(_ui.fumetto.size.x, 220.0, "una frase corta sta in un fumetto piccolo")
+	assert_lt(_ui.fumetto.size.y, 110.0)
 
 
 func test_fumetto_pagine_e_avanti() -> void:
