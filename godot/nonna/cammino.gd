@@ -7,6 +7,9 @@ const Percorso := preload("res://nonna/percorso.gd")
 
 const BUIO_S := 0.36  ## quanto ci mette il velo a chiudersi
 const ATTESA_CASA_S := 25.0  ## oltre, se gli interni non arrivano, si torna al pozzo
+const GIRO_PRONTO := 5.0  ## 1/s
+const GIRO_MAX := 1.6  ## rad/s
+const GIRO_ACC := 7.0  ## rad/s²
 
 var pos := Vector3(0, 0, 0.7)
 var faccia := PI
@@ -32,6 +35,7 @@ var riprova_salto: Callable = salta
 ## ferma fuori postazione (accanto a chi cucina), girata così; NAN = quella della postazione
 var faccia_fine := NAN
 var porta_attiva := false
+var _gira_v := 0.0  ## rad/s: voltandosi da ferma parte e si ferma piano
 var _attesa_casa := 0.0  ## secondi passati davanti alla porta ad aspettare gli interni
 var _fuori_strada := false  ## parte da un punto fuori dai sentieri (si era fatta da parte)
 var _salto_dopo: Dictionary = {}  ## {luogo, atto}: dove comparire appena la casa arriva
@@ -91,6 +95,7 @@ func vai(nome: StringName, a: StringName) -> void:
 
 ## Compare subito in un luogo
 func salta(nome: StringName, a: StringName) -> void:
+	_gira_v = 0.0
 	var stazioni := Luoghi.stazioni()
 	if not stazioni.has(nome):
 		return
@@ -182,8 +187,6 @@ func _ripianifica() -> void:
 	in_moto = not pezzi.is_empty()
 	if in_moto:
 		_avvia()
-	else:
-		faccia = Luoghi.stazioni()[meta].faccia
 
 
 func _avvia() -> void:
@@ -200,9 +203,7 @@ func _prossimo() -> void:
 		return
 	in_moto = false
 	v = 0.0
-	var st: Dictionary = Luoghi.stazioni().get(luogo, {})
-	if not st.is_empty():
-		faccia = st.faccia if is_nan(faccia_fine) else faccia_fine
+	_gira_v = 0.0
 	if is_nan(faccia_fine):
 		Eventi.nonna_arrivata.emit(luogo)
 
@@ -260,8 +261,11 @@ func avanza(dt: float) -> void:
 		# ferma: si volta dove dice la postazione
 		var st: Dictionary = Luoghi.stazioni().get(luogo, {})
 		if not st.is_empty() and not porta_attiva:
+			# il resto del giro (meno di 30°) si fa piano: uno scatto muoverebbe mani e spalle di colpo
 			var meta: float = st.faccia if is_nan(faccia_fine) else faccia_fine
-			faccia += Percorso.avvolgi(meta - faccia) * minf(1.0, dt * 6.0)
+			var scarto := Percorso.avvolgi(meta - faccia)
+			_gira_v = move_toward(_gira_v, clampf(scarto * GIRO_PRONTO, -GIRO_MAX, GIRO_MAX), GIRO_ACC * dt)
+			faccia = Percorso.avvolgi(faccia + _gira_v * dt)
 	# quota: sul terreno fuori, sul pavimento dentro
 	var y := Quote.INTERNI_Y if dentro else Quote.altezza(pos.x, pos.z)
 	pos.y = y if absf(y - pos.y) > 3.0 else pos.y + (y - pos.y) * minf(1.0, dt * 12.0)

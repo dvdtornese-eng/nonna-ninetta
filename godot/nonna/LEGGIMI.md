@@ -40,6 +40,11 @@ Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo
 - `Gioco.nonna.nascondi_oggetti(si)` toglie o rimette gli `og_*` del luogo; `di(testo, {"ia": true})` segna la risposta (`risposta_ia`, `fumetto.segna_ia` se c'è).
 - L'olivo di `og_uliveto` usa `materiali/nonna-ninetta/ulivo_*.tres` (atlante e corteccia di `materiali/vegetazione/`).
 
+## Piedi (misurati da `prove/unita/test_nonna_movimento.gd`)
+- Un piede a terra resta dov'è, anche girato: punta e tallone si spostano al più di 3 cm (prima, ferma, tornavano al posto strisciando fino a 32 cm).
+- Se resta a più di 2,5 cm da dove lo vuole la posa, fa un passetto (0,26 s, 5 cm), uno alla volta, 0,2 s dopo l'arrivo.
+- Se la gamba non ci arriva il bacino scende (6 cm al massimo); il resto del giro all'arrivo si fa piano, senza scatto.
+
 ## Da sapere
 - Dopo `strumenti/converti.mjs` va rilanciato `python3 nonna/sana_modello.py` (scale a zero che rompono l'importazione).
 - Il modello non ha forme del viso né ossa per le stoffe: palpebre e bocca le disegna lo shader, niente SpringBone.
