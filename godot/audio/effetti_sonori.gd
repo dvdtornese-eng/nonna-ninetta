@@ -11,11 +11,14 @@ const VOLUME_DB := 2.0  ## ± variazione
 const GESTI: Array[StringName] = [&"farina", &"taglio", &"secchio_giu", &"secchio_su", &"versa_acqua", &"legna", &"mescola",
 	&"vapore", &"zappa", &"semina", &"soffia", &"passo_ghiaia"]
 const ANIMALI: Array[StringName] = [&"asino", &"cane", &"gatto", &"gallina", &"gallo", &"pulcino"]
-const ALTRI_NOMI := {&"secchio_acqua": &"secchio_su", &"versa": &"versa_acqua"}
+const ALTRI_NOMI := {&"secchio_acqua": &"secchio_su", &"versa": &"versa_acqua", &"impasta": &"impasto"}
 const INTERFACCIA: Array[StringName] = [&"tocco", &"pagina", &"timer", &"festa", &"sfrigolio"]
 const SUOLI: Array[StringName] = [&"ghiaia", &"terra", &"erba", &"foglie", &"bagnato", &"pietra", &"cotto"]
 const RIBATTUTA_MS := 90  ## lo stesso suono non riparte prima
 const UNA_SOLA_MS := 700  ## timer e festa: li annunciano in due, si sentono una volta
+const CICLO_SU_S := 0.12  ## un suono continuo entra in questo tempo…
+const CICLO_GIU_S := 0.3  ## …e sfuma in questo
+const VERSA_MASSIMO_S := 8.0  ## se «versa_fine» non arriva (clip interrotta) il filo si chiude da solo
 
 var _varianti: Dictionary = {}  ## nome → Array[AudioStream]
 var _ultima: Dictionary = {}
@@ -24,6 +27,8 @@ var _piani: Array[AudioStreamPlayer] = []
 var _nello_spazio: Array[AudioStreamPlayer3D] = []
 var _turno := 0
 var _turno3 := 0
+var _continui: Dictionary = {}  ## nome → {"p": lettore, "ora": 0…1, "meta": 0…1}
+var _versate := 0
 
 
 func _ready() -> void:
@@ -94,7 +99,70 @@ func suona_qui(nome: StringName, dove: Vector3, volume_db: float = 0.0) -> void:
 	Suoni.riflessi(stream, &"Effetti", p.volume_db, p.pitch_scale, dove)
 
 
+## Un suono che dura (mestolo nella pentola, filo d'acqua): `quanto` 0…1 è l'intensità, 0 lo sfuma e lo ferma.
+## Si può chiamare a ogni fotogramma. Con `dove` il suono sta nel mondo. Il file è <nome>_1.ogg, suonato in ciclo.
+func continuo(nome: StringName, quanto: float, dove: Variant = null) -> void:
+	quanto = clampf(quanto, 0.0, 1.0)
+	var c: Dictionary = _continui.get(nome, {})
+	if c.is_empty():
+		var lista := _carica(nome) if quanto > 0.0 else []
+		if lista.is_empty():
+			return
+		var stream := (lista[0] as AudioStreamOggVorbis).duplicate() as AudioStreamOggVorbis
+		stream.loop = true
+		var p: Node
+		if dove is Vector3:
+			var q := AudioStreamPlayer3D.new()
+			q.unit_size = PORTATA_M
+			q.max_distance = 45.0
+			q.attenuation_filter_db = 0.0
+			p = q
+		else:
+			p = AudioStreamPlayer.new()
+		p.set("bus", &"Effetti")
+		p.set("stream", stream)
+		add_child(p)
+		c = {"p": p, "ora": 0.0, "meta": 0.0}
+		_continui[nome] = c
+	c.meta = quanto
+	if dove is Vector3 and c.p is AudioStreamPlayer3D:
+		(c.p as AudioStreamPlayer3D).position = dove
+
+
+## Intensità che si sente adesso (0 = fermo): serve alle prove
+func quanto_continuo(nome: StringName) -> float:
+	return _continui[nome].ora if _continui.has(nome) else 0.0
+
+
+func _process(delta: float) -> void:
+	var si_sente: bool = Suoni.canali.effetti.on and Suoni.sbloccato and not Suoni.nascosta
+	for c: Dictionary in _continui.values():
+		var meta: float = c.meta if si_sente else 0.0
+		if c.ora == 0.0 and meta == 0.0:
+			continue
+		c.ora = move_toward(c.ora, meta, delta / (CICLO_SU_S if meta > c.ora else CICLO_GIU_S))
+		var p: Node = c.p
+		if c.ora == 0.0:
+			p.call("stop")
+			continue
+		p.set("volume_db", linear_to_db(c.ora))
+		p.set("pitch_scale", lerpf(0.92, 1.05, c.ora))  # più forte, un poco più chiaro
+		if not p.get("playing"):
+			p.call("play")
+
+
 func gesto(nome: StringName, dove: Vector3) -> void:
+	# il vino in cantina si versa finché la clip non dice «versa_fine»
+	if nome == &"versa_vino":
+		_versate += 1
+		var questa := _versate
+		continuo(&"versa", 0.7, dove)
+		get_tree().create_timer(VERSA_MASSIMO_S).timeout.connect(func() -> void:
+			if questa == _versate:
+				continuo(&"versa", 0.0))
+		return
+	if nome == &"versa_fine":
+		continuo(&"versa", 0.0)
 	suona_qui(ALTRI_NOMI.get(nome, nome), dove)
 
 

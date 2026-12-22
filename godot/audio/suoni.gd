@@ -83,6 +83,12 @@ func effetto(nome: StringName) -> void:
 		effetti.suona(nome)
 
 
+## Suono che dura, con intensità 0…1 (0 = sfuma e si ferma): &"mestolo", &"versa"
+func continuo(nome: StringName, quanto: float, dove: Variant = null) -> void:
+	if effetti:
+		effetti.continuo(nome, quanto, dove)
+
+
 func parla(testo: String) -> void:
 	if voce and canali.voce.on and sbloccato and not nascosta:
 		voce.parla(testo)
