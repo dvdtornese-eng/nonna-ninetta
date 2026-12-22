@@ -17,6 +17,9 @@
   «Proponi» senza rete capisce veloce, dolce, stagione e festa (parole in `ricerca.gd`, le stesse della chat).
 - Rete: la scadenza si conta a fotogrammi (al più 0,5 s l'uno), le ricette si chiedono due volte prima di dire «Senza rete»,
   e mai sopra la schermata d'attesa. Il fumetto non ripete la nota già scritta nel passo.
+  Senza nessuna ricetta (né copia salvata) si riprova da soli ogni 10 s (`ritenta`): la scheda d'errore se ne va con la rete.
+- «In questo passo»: se la scheda ha due volte lo stesso ingrediente vale la parte di cui parla il passo (prima parola
+  della nota: «frolla», «crema»); «tuorli» e «albumi» sono le uova.
 
 ## Usarlo da fuori
 `Ricettario.assicura()` · segnali `caricato`, `mio_cambiato` · `ricette`, `di_stagione()`, `festa`, `ricetta(slug)` ·
