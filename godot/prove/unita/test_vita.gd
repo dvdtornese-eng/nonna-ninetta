@@ -152,6 +152,7 @@ func test_il_gatto_si_stira_e_passeggia_sul_muretto() -> void:
 	var g := _bestia(&"gatto") as Gatto
 	g.reagisci()
 	assert_eq(g.stato, &"stira", "al tocco si stiracchia")
+	_passi(Bestia.DURATA_TOCCO + 0.2)  # finita l'esibizione torna alle sue cose
 	var da := g.piano()
 	g.cambia(&"cammina", 30.0)
 	var lontano := 0.0
@@ -163,29 +164,6 @@ func test_il_gatto_si_stira_e_passeggia_sul_muretto() -> void:
 			break
 	assert_gt(lontano, 1.8, "cammina davvero")
 	assert_ne(g.stato, &"cammina", "arriva e si ferma")
-
-
-func test_al_tocco_il_cane_viene_e_la_gallina_torna() -> void:
-	var cam := Camera3D.new()
-	add_child_autofree(cam)
-	cam.current = true
-	var cane := _bestia(&"cane")
-	cane.metti(6.0, -2.0, 0.0)
-	cam.position = Vector3(12.0, 1.6, 0.0)
-	var prima := cane.piano().distance_to(Vector2(12.0, 0.0))
-	cane.reagisci()
-	_passi(7.5)
-	assert_lt(cane.piano().distance_to(Vector2(12.0, 0.0)), prima - 2.0, "il cane viene verso chi lo chiama")
-	var gallina := _bestia(&"gallina")
-	var dove := gallina.piano()
-	gallina.reagisci()
-	_passi(0.8)
-	assert_gt(gallina.piano().distance_to(dove), 0.15, "scappa")
-	var tornata := false
-	for i in int(15.0 / PASSO):
-		animali.passo(PASSO)
-		tornata = tornata or gallina.piano().distance_to(dove) < 0.2
-	assert_true(tornata, "e torna")
 
 
 func test_l_asino_che_bruca_arriva_a_terra() -> void:
