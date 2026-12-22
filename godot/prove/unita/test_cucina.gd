@@ -144,3 +144,16 @@ func test_finito_il_gesto_la_nonna_torna_al_posto_del_passo() -> void:
 	assert_eq(nonna.luogo, &"tavola", "per il gesto va al piano di lavoro")
 	_mani.lascia()
 	assert_eq(nonna.luogo, &"pozzo", "poi torna al pozzo")
+
+
+## Il pomodoro tagliato ha le logge coi semi, non gli anelli della cipolla
+func test_il_pomodoro_tagliato_non_sembra_una_cipolla() -> void:
+	var taglia := load("res://cucina/gesti/taglia.gd")
+	var polpa := Color("e0553a")
+	var cuore := Color("f2a04a")
+	var buccia := Color("b3261a")
+	for corona in [1, 2, 3]:
+		assert_eq(taglia._colore_pomodoro(corona, 0, polpa, cuore, buccia), cuore, "dentro la loggia")
+		assert_eq(taglia._colore_pomodoro(corona, 8, polpa, cuore, buccia), polpa, "la parete fra le logge")
+	assert_eq(taglia._colore_pomodoro(2, 2, polpa, cuore, buccia), taglia.SEME)
+	assert_eq(taglia._colore_pomodoro(5, 2, polpa, cuore, buccia), polpa, "la parete di fuori è intera")
