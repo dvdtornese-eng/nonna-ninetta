@@ -126,7 +126,7 @@ func _azioni() -> void:
 	_salvata = Pezzi.chip("Salva", false, func(si: bool) -> void: Ricettario.segna(_slug, "salvata", si), &"segnalibro")
 	_salvata.accessibility_name = "Salva per dopo"
 	var condividi := Pezzi.bottone("Condividi", func() -> void: ViaRicette.condividi(_ricetta), &"Velato", &"condividi")
-	add_child(Pezzi.riga([_preferita, _salvata, condividi]))
+	add_child(Pezzi.riga([_preferita, _salvata, condividi, Pezzi.versione_da_leggere(_slug)]))
 	_aggiorna_segni()
 
 

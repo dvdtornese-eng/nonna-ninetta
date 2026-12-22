@@ -5,6 +5,7 @@ extends Control
 signal tocco()
 signal su()
 signal giu()
+signal estremo(alto: bool)  ## Home e Fine: tutto aperto o chiuso
 
 var linea_y := 33.0  ## dove si disegna la lineetta, dentro il riquadro da toccare
 
@@ -25,6 +26,9 @@ func _gui_input(evento: InputEvent) -> void:
 		accept_event()
 	elif evento.is_action_pressed(&"ui_down"):
 		giu.emit()
+		accept_event()
+	elif evento.is_action_pressed(&"ui_home") or evento.is_action_pressed(&"ui_end"):
+		estremo.emit(evento.is_action_pressed(&"ui_home"))
 		accept_event()
 
 

@@ -313,7 +313,11 @@ func _cambiato() -> void:
 func _fammi_vedere() -> void:
 	var p: Dictionary = _ricetta.passi[_passo]
 	if Gioco.nonna:
-		Gioco.nonna.vai_a(StringName(str(p.get("luogo", ""))), StringName(str(p.get("azione", ""))))
+		var luogo := StringName(str(p.get("luogo", "")))
+		if Gioco.nonna.luogo == luogo:
+			Gioco.nonna.rifai()  # è già lì: ripete il gesto da capo
+		else:
+			Gioco.nonna.vai_a(luogo, StringName(str(p.get("azione", ""))))
 	ViaRicette.nonna_dice(ViaRicette.frase("aiuto"), {"stato": &"Spiegazione"})
 
 

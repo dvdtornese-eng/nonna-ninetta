@@ -19,12 +19,29 @@ const CREDITI := [
 	["Ricette e foto", "Le ricette vengono dalle fonti indicate in ogni scheda; le foto hanno autore e licenza sulla loro scheda."],
 ]
 
+var _brano: Label  ## che cosa sta suonando
+
+
+func _ready() -> void:
+	Suoni.cambiati.connect(_scrivi_brano)
+
+
+func _scrivi_brano() -> void:
+	if not is_instance_valid(_brano):
+		return
+	var t := Suoni.traccia()
+	_brano.visible = not t.is_empty()
+	if _brano.visible:
+		_brano.text = "Suona: %s, %s" % [t.nome, t.autore]
+
+
 func mostra(_argomento: String) -> void:
 	if not Suoni.musica.canzone_scelta.is_connected(_canzone_nuova):
 		Suoni.musica.canzone_scelta.connect(_canzone_nuova)
 	svuota()
 	titolo = "Impostazioni"
 	add_child(Pezzi.testo("Il gioco funziona anche in silenzio. Ogni suono si accende e si regola da solo.", &"Muto"))
+	_testo_grande()
 	for c: Array in CANALI:
 		_canale(c[0], c[1], c[2])
 	_grafica()
@@ -61,11 +78,17 @@ func _canale(chiave: String, nome: String, nota: String) -> void:
 		var gruppo := ButtonGroup.new()
 		for b: Array in BRANI:
 			var modo: String = b[0]
-			var chip := Pezzi.chip(b[1], str(stato.get("modo", "auto")) == modo, func(si: bool) -> void:
+			var nome_brano := str(b[1])
+			if Grandezza.fattore() > 1.0:
+				nome_brano = nome_brano.replace(" (", "\n(").replace("Tarantella con ", "Tarantella\ncon ")  # sennò a 320 punti non ci sta
+			var chip := Pezzi.chip(nome_brano, str(stato.get("modo", "auto")) == modo, func(si: bool) -> void:
 				if si:
 					Suoni.imposta("musica", "modo", modo))
 			chip.button_group = gruppo
 			brani.add_child(chip)
+		_brano = Pezzi.testo("", &"Forte")
+		c.add_child(_brano)
+		_scrivi_brano()
 		c.add_child(brani)
 		_tua_canzone(c, brani, gruppo)
 	add_child(q)
@@ -92,13 +115,23 @@ func _tua_canzone(c: VBoxContainer, brani: Control, gruppo: ButtonGroup) -> void
 		c.add_child(Pezzi.testo("Scegli un file audio: resta solo su questo dispositivo e si dimentica chiudendo il gioco.", &"Muto"))
 
 
+func _testo_grande() -> void:
+	add_child(Pezzi.sezione("Grandezza del testo"))
+	_scelte("testo", Grandezza.SCELTE, "normale")
+	add_child(Pezzi.largo(Pezzi.versione_da_leggere()))
+	add_child(Pezzi.testo("Le ricette in una pagina semplice, senza la masseria: si ingrandisce, si copia e si stampa.", &"Muto"))
+
+
 ## Un gruppo di scelte: una sola accesa
-func _scelte(chiave: String, voci: Array) -> void:
+func _scelte(chiave: String, voci: Array, di_partenza: String = "auto") -> void:
 	var riga := Pezzi.riga()
 	var gruppo := ButtonGroup.new()
+	var scelto := str(Preferenze.scelte.get(chiave, di_partenza))
+	if scelto == "normale" and chiave == "movimento":
+		scelto = "pieno"  # «Normale» del gioco di prima
 	for v: Array in voci:
 		var valore: String = v[0]
-		var chip := Pezzi.chip(v[1], str(Preferenze.scelte.get(chiave, "auto")) == valore, func(si: bool) -> void:
+		var chip := Pezzi.chip(v[1], scelto == valore, func(si: bool) -> void:
 			if si:
 				Preferenze.scegli(chiave, valore))
 		chip.button_group = gruppo
@@ -131,7 +164,7 @@ func _tasti() -> void:
 		var riga := HBoxContainer.new()
 		riga.add_theme_constant_override(&"separation", 10)
 		var tasto := Pezzi.testo(voce[0], &"Forte")
-		tasto.custom_minimum_size.x = 130
+		tasto.custom_minimum_size.x = 130 * Grandezza.fattore()
 		tasto.size_flags_horizontal = Control.SIZE_FILL
 		riga.add_child(tasto)
 		riga.add_child(Pezzi.testo(voce[1], &"Muto"))
@@ -146,7 +179,7 @@ func _masseria() -> void:
 	add_child(Pezzi.testo("Il tempo è inventato dal gioco, non è il meteo vero.", &"Muto"))
 	if Ricettario.redazione:
 		add_child(Pezzi.sezione("Redazione"))
-		add_child(Pezzi.bottone("Apri la redazione del ricettario", func() -> void: Ponte.apri(Rete.gioco("redazione.html")), &"Velato", &"quaderno"))
+		add_child(Pezzi.largo(Pezzi.bottone("Apri la redazione del ricettario", func() -> void: Ponte.apri(Rete.gioco("redazione.html")), &"Velato", &"quaderno")))
 
 
 func _crediti() -> void:

@@ -11,6 +11,7 @@ var barra: Barra
 var fumetto: Fumetto
 var avvisi: Avvisi
 
+var _grandezza := 1.0  ## la grandezza del testo già messa
 var _scena: Control  ## ciò che sta sopra la masseria, sotto il pannello
 var _vista: StringName = &""
 var _slug := ""
@@ -120,6 +121,11 @@ func _togli_attesa() -> void:
 
 ## Lo schermo è cambiato
 func disponi() -> void:
+	if Grandezza.fattore() != _grandezza:
+		_grandezza = Grandezza.fattore()
+		var t := Grandezza.tema(theme, _grandezza) if theme else null
+		pannello.theme = t
+		fumetto.theme = t
 	var sicuri := Misure.sicuri()
 	pannello.disponi(size, sicuri)
 	barra.disponi(size, sicuri, pannello.stato == &"linea")

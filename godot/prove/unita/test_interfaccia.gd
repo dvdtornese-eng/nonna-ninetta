@@ -91,7 +91,7 @@ func _controlla(dove: String) -> void:
 				tagliati.append(_nome(c))
 		if c is Button and c.text != "":
 			var b := c as Button
-			var serve := b.get_theme_font(&"font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size(&"font_size")).x
+			var serve := b.get_theme_font(&"font").get_multiline_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size(&"font_size")).x  # la riga più lunga
 			if b.autowrap_mode == TextServer.AUTOWRAP_OFF and b.size.x < serve:
 				tagliati.append(_nome(c))
 		if (c is BaseButton or c is LineEdit or c is Range or c is Maniglia or c is Bordo) and c.mouse_filter != Control.MOUSE_FILTER_IGNORE:
@@ -396,3 +396,62 @@ func test_ingresso_si_salta_e_mai_se_calmo() -> void:
 	await wait_seconds(Ingresso.SFUMA + 0.2)
 	assert_false(is_instance_valid(i), "un tocco lo salta")
 	assert_eq(_ui.pannello.modulate.a, 1.0)
+
+
+func test_testo_molto_grande_senza_tagli() -> void:
+	var prima: Variant = Preferenze.scelte.get("testo", "normale")
+	Preferenze.scelte.testo = "molto"
+	var redazione := Ricettario.redazione
+	Ricettario.redazione = true  # il tasto in più che vede chi cura le ricette
+	for m: Vector2i in [Vector2i(320, 640), Vector2i(390, 844), Vector2i(768, 1024), Vector2i(1280, 800)]:
+		await _apri_a(m)
+		assert_not_null(_ui.pannello.theme, "il pannello ha il tema ingrandito")
+		for vista: StringName in [&"casa", &"archivio", &"quaderno", &"impostazioni"]:
+			_ui.apri(vista)
+			await wait_process_frames(5)
+			_controlla(vista + " molto grande")
+		Eventi.battuta.emit("Buonasera! Si cena tardi qui, abbiamo tutto il tempo.", 1, 2)
+		await wait_process_frames(5)
+		assert_true(Rect2(Vector2.ZERO, m).grow(0.5).encloses(_ui.fumetto.get_global_rect()), "fumetto grande nello schermo %s" % m)
+		_finestra.queue_free()
+		await wait_process_frames(2)
+	Preferenze.scelte.testo = prima
+	Ricettario.redazione = redazione
+
+
+func test_fumetto_non_copre_le_mani() -> void:
+	var limiti := Rect2(8, 60, 374, 440)
+	var m := Vector2(240, 100)
+	for testa: Vector2 in [Vector2(195, 110), Vector2(195, 90), Vector2(60, 120)]:
+		var mani := Fumetto.zona_mani(testa + Vector2(30, 110), testa.x)
+		var r := Rect2(Fumetto.posizione(limiti, m, testa, mani), m)
+		assert_false(r.intersects(mani), "non copre le mani, testa %s: %s" % [testa, r])
+		assert_false(r.intersects(Fumetto.viso(testa)), "né il viso, testa %s" % testa)
+
+
+func test_segno_ia_stato_vecchio_e_tasti_del_bordo() -> void:
+	assert_eq(Pannello.stato_da_testo("linea"), "linea", "testo semplice del gioco di prima")
+	assert_eq(Pannello.stato_da_testo("\"linea\""), "linea")
+	await _apri_a(Vector2i(1280, 800))
+	Eventi.battuta.emit("Ecco.", 1, 1)
+	_ui.fumetto.segna_ia(true)
+	await wait_process_frames(2)
+	assert_true(_ui.fumetto._ia.visible)
+	var p: Pannello = _ui.pannello
+	for caso: Array in [[KEY_END, 832.0], [KEY_HOME, 320.0]]:
+		var e := InputEventKey.new()
+		e.keycode = caso[0]
+		e.physical_keycode = caso[0]
+		e.pressed = true
+		p.bordo.grab_focus()
+		_finestra.push_input(e, true)
+		await wait_process_frames(2)
+		assert_eq(p.size.x, caso[1], "Home e Fine sul bordo")
+
+
+func test_la_stagione_viene_dalla_data() -> void:
+	var casa := load("res://ui/viste/casa.gd") as GDScript
+	var prima := Ambiente.stagione
+	Ambiente.stagione = &"estate"  # come arriverebbe da un ricettario salvato mesi fa
+	assert_eq(casa.stagione_di({"year": 2026, "month": 12, "day": 22}), &"inverno")
+	Ambiente.stagione = prima
