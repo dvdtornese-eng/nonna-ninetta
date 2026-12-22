@@ -109,7 +109,9 @@
     const r = await scarica("index.wasm.gz?v=" + dati.vWasm, opzioni);
     if (!r.ok || !r.body) return r;
     let corpo;
-    if (window.DecompressionStream) {
+    if (/gzip/i.test(r.headers.get("content-encoding") || "")) {
+      corpo = r.body; // il server lo ha già segnato come compresso: il browser lo ha aperto da sé, aprirlo due volte fallisce
+    } else if (window.DecompressionStream) {
       corpo = r.body.pipeThrough(new DecompressionStream("gzip"));
     } else {
       // browser senza DecompressionStream (iOS prima del 16.4): si scarica tutto e si apre con fflate
