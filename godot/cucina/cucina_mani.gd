@@ -19,6 +19,7 @@ const FRASI := ["Brava gente, chi mette le mani in cucina!", "Così, con calma. 
 	"Mi piace come lo fai.", "Ecco fatto. Lo vedi che sai fare?", "Bello! Mi hai fatto compagnia.", "Le tue mani stanno imparando."]
 const RIPIEGO := Vector3(0, -400, 0)  ## lontano da tutto: il banco di ripiego
 const CAMPO := 38.0
+const CAMPO_FOCOLARE := 60.0
 
 static var attiva: CucinaMani
 
@@ -37,6 +38,7 @@ var _tastiera := false
 var _t_tasto := 0.0
 var _chiude := -1.0
 var _libero := Rect2()
+var _campo := CAMPO
 var _posto: StringName = &""  ## il posto della cucina vera in uso
 var _spenti: Array[Node3D] = []  ## gli oggetti del lavoro della nonna, tolti durante il gesto
 
@@ -52,6 +54,9 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	# alla chiusura del gioco non si rimette a posto l'interfaccia: se ne sta andando anche lei
+	_stato_pannello = &""
+	_finito = Callable()
 	lascia()
 	if attiva == self:
 		attiva = null
@@ -92,6 +97,11 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	else:
 		gesto.global_position = RIPIEGO
 	gesto.prepara()
+	_campo = CAMPO
+	if _posto == &"PENTOLA":
+		# sopra il focolare c'è la cappa: si guarda da vicino e più basso, restandole sotto
+		_campo = CAMPO_FOCOLARE
+		gesto.elevazione = 48.0
 	if not gesto.in_casa:
 		_fai_banco()
 	_fai_strato()
@@ -206,7 +216,7 @@ func _fai_banco() -> void:
 func _inquadra(in_casa: bool) -> void:
 	var t := _sguardo()
 	if in_casa and Gioco.camera:
-		Gioco.camera.mani(t, CAMPO, 0.0 if gesto.calmo else 0.7)
+		Gioco.camera.mani(t, _campo, 0.0 if gesto.calmo else 0.7)
 		return
 	_prima = get_viewport().get_camera_3d()
 	_camera = Camera3D.new()
@@ -231,7 +241,7 @@ func _inquadra(in_casa: bool) -> void:
 func _sguardo() -> Transform3D:
 	var schermo := get_viewport().get_visible_rect().size
 	var aspetto := maxf(0.3, schermo.x / maxf(1.0, schermo.y))
-	var mezzo := tan(deg_to_rad(CAMPO / 2.0))
+	var mezzo := tan(deg_to_rad(_campo / 2.0))
 	var lontano := maxf(gesto.raggio / (mezzo * aspetto), gesto.alto / (mezzo * 0.72)) * 1.04
 	var e := deg_to_rad(gesto.elevazione)
 	var meta := gesto.to_global(gesto.centro)
