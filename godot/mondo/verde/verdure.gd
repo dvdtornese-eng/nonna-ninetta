@@ -160,7 +160,7 @@ static func _zucca(p: Vector3, caso: RandomNumberGenerator, f: C, s: C, povera: 
 	_tralci(f, s, caso, p, ZUCCHINA, 7 if povera else 11, 0.55, 0.27)
 	var r := caso.randf_range(0.17, 0.24)
 	var c := p + Vector3(caso.randf_range(-0.15, 0.15), r * 0.56 - 0.03, caso.randf_range(-0.2, 0.2))
-	var arancio := Color(0.8, 0.45, 0.1, 0.62) if caso.randf() < 0.75 else Color(0.62, 0.66, 0.42, 0.62)
+	var arancio := Color(0.82, 0.6, 0.24, 0.72) if caso.randf() < 0.75 else Color(0.62, 0.66, 0.42, 0.72)
 	s.palla(c, Vector3(r, r * 0.62, r), 5, 16, arancio.darkened(0.32), arancio.lightened(0.04), 8, 0.22)
 	s.tubo(PackedVector3Array([c + Vector3(0, r * 0.55, 0), c + Vector3(0.02, r * 0.62 + 0.05, 0.01), c + Vector3(0.07, r * 0.62 + 0.085, 0.02)]), 0.022, 0.012, 5, Color(0.5, 0.44, 0.2, 0.8))
 
