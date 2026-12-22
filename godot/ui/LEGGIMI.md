@@ -24,6 +24,12 @@ rotella e dito arrivano alla camera (che ascolta `_unhandled_input`). Menu, guid
 `sopra_tutto`, hanno `chiudi()` e si chiudono anche col tasto Indietro. Schermo intero: il tasto c'è solo dove il browser
 lo permette (su iPhone no). Il fumetto gira intorno a `ingombri` (il «?», la scritta breve).
 
+## Misure che si rincorrono
+Il posto della barretta del pannello è sempre tenuto (`SCROLL_MODE_RESERVE`, in `scorri.gd`): con `AUTO` la barretta
+comparendo stringe le carte, che strette sono più basse, quindi sparisce e si riallarga, senza fine: «Message queue out
+of memory» e il gioco muore. Vale per ogni contenuto la cui altezza segue la larghezza: non rimettere `AUTO`.
+`strumenti/unita.sh test_blocco` conta i riordini alle altezze in cui succedeva.
+
 ## Per chi scrive viste
 `Pezzi.testo/titolo/sezione/bottone/largo/bottone_icona/chip/riga/griglia/riquadro/colonna/campo/interruttore/cursore/conferma/scheda_ricetta/etichetta/figura/durata`.
 Il titolo della vista (`titolo`) lo mostra il pannello, con il tasto Indietro: non ripeterlo dentro.

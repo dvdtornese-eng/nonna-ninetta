@@ -14,6 +14,7 @@ var _carte: Dictionary = {}  ## indice → carta
 var _colonne := 2
 var _larga := 0.0
 var _riga := ALTEZZA_PRIMA
+var _da_rimisurare := true  ## la prossima misura vale anche se è più bassa (larghezza o ricette cambiate)
 var _scorre: ScrollContainer
 
 
@@ -41,6 +42,7 @@ func imposta(ricette: Array) -> void:
 	_carte.clear()
 	_riga = ALTEZZA_PRIMA
 	_larga = 0.0
+	_da_rimisurare = true
 	_aggiorna.call_deferred()
 
 
@@ -60,7 +62,8 @@ func _aggiorna() -> void:
 	if colonne != _colonne or not is_equal_approx(w, _larga):
 		_colonne = colonne
 		_larga = w
-		_riga = ALTEZZA_PRIMA
+		# la riga resta com'era finché non si è rimisurata: tornare alla stima farebbe saltare l'altezza della lista
+		_da_rimisurare = true
 		for c: Control in _carte.values():
 			c.size = Vector2(w, 0)
 		_misura.call_deferred()
@@ -99,7 +102,10 @@ func _misura() -> void:
 	var alta := 0.0
 	for c: Control in _carte.values():
 		alta = maxf(alta, c.get_combined_minimum_size().y)
-	if alta > 1.0 and absf(alta - _riga) > 0.5 and (alta > _riga or _riga == ALTEZZA_PRIMA):
+	var vale := alta > 1.0 and (alta > _riga + 0.5 or (_da_rimisurare and alta < _riga - 0.5))
+	if alta > 1.0:
+		_da_rimisurare = false
+	if vale:
 		_riga = alta
 		custom_minimum_size.y = _altezza()
 		_aggiorna()
