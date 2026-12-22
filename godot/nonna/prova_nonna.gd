@@ -85,3 +85,25 @@ func stato() -> String:
 	var n := Gioco.nonna
 	return "%s %s cammino=%s clip=%s pos=%s dir=%.2f v=%.2f t=%.2f" % [n.luogo, n.atto, n.in_cammino, n._anim.corrente(), n.position.snappedf(0.01),
 		n.rotation.y, n.velocita(), n._anim.voce().get("t", 0.0)]
+
+
+## un clic vero del mouse sul petto della nonna (passa dalla coda degli eventi, come un dito)
+func clicca_lei() -> Vector2:
+	var p := Gioco.camera.unproject_position(Gioco.nonna.global_position + Vector3(0, 1.1, 0))
+	for giu: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = giu
+		e.position = get_tree().root.get_final_transform() * p
+		e.global_position = e.position
+		Input.parse_input_event(e)
+	return p
+
+
+func pannello(x: float, y: float, w: float, h: float) -> void:
+	Gioco.camera.inquadra_libero(Rect2(x, y, w, h))
+
+
+func vista() -> String:
+	return "imbardata=%.2f alzo=%.2f zoom=%.2f fumetto=%s battuta=%s" % [Gioco.camera.imbardata, Gioco.camera.alzo, Gioco.camera.zoom,
+		Gioco.camera.punto_fumetto().snappedf(1.0), Gioco.nonna.pagina_corrente()]

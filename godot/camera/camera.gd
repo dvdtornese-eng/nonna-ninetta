@@ -195,16 +195,37 @@ func _voluta() -> Vector3:
 		off = avanti * lontano + Vector3(avanti.z * lato, 1.6 if nonna.dentro else 1.75, -avanti.x * lato)
 	else:
 		off = st.camera
-	off = off.rotated(Vector3.UP, imbardata) * zoom
-	off.y += alzo * 2.0
-	var out := p + off
+	var out := p + _girata(off, 1.0)
 	if nonna.dentro:
-		out = _nella_stanza(out, p.x)
-		out.y = clampf(out.y, Quote.INTERNI_Y + 0.5, Quote.INTERNI_Y + 3.2)
+		out = _in_casa(p, off)
 	else:
 		out.y = maxf(out.y, maxf(Quote.altezza(out.x, out.z) + 0.7, p.y + 0.4))
 		out = _ostacoli.guarda_oltre(p, out)
 		out.y = maxf(out.y, Quote.altezza(out.x, out.z) + 0.5)
+	return out
+
+
+## lo scostamento del luogo con la vista data da chi gioca, tutta (k=1) o in parte
+func _girata(off: Vector3, k: float) -> Vector3:
+	var g := off.rotated(Vector3.UP, imbardata * k) * lerpf(1.0, zoom, k)
+	g.y += alzo * 2.0 * k
+	return g
+
+
+## dentro casa la vista si gira fin dove i muri lo permettono: se in mezzo c'è la cappa o un arco, torna verso
+## l'inquadratura del luogo (che è già scelta bene, e non si controlla)
+func _in_casa(p: Vector3, off: Vector3) -> Vector3:
+	var testa := Gioco.nonna.testa()
+	var busto := p + Vector3(0, 1.0, 0)
+	var out := Vector3.ZERO
+	for k: float in [1.0, 0.75, 0.5, 0.25, 0.0]:
+		out = _nella_stanza(p + _girata(off, k), p.x)
+		out.y = clampf(out.y, Quote.INTERNI_Y + 0.5, Quote.INTERNI_Y + 3.2)
+		if imbardata == 0.0 and alzo == 0.0 and zoom == 1.0:
+			break
+		# si devono vedere sia il viso sia le mani
+		if _ostacoli.libera_dentro(testa, out).is_equal_approx(out) and _ostacoli.libera_dentro(busto, out).is_equal_approx(out):
+			break
 	return out
 
 
@@ -304,19 +325,21 @@ func _su(dito: int, dove: Vector2, annullato: bool) -> void:
 		Gioco.nonna.tocco()
 
 
-## Il punto dello schermo cade sulla nonna? Capsula dai fianchi alla testa, contro il raggio della vista
+## Il punto dello schermo cade sulla nonna? Capsula dai fianchi alla testa, portata sullo schermo (i raggi di Godot
+## non tengono conto della lente spostata quando c'è il pannello: la proiezione sì)
 func tocca_nonna(punto: Vector2) -> bool:
 	if not Gioco.nonna or not Gioco.nonna.is_visible_in_tree():
 		return false
-	var da := project_ray_origin(punto)
-	var verso := project_ray_normal(punto)
 	var p := Gioco.nonna.global_position
 	var basso := p + Vector3(0, 0.2, 0)
 	var alto := p + Vector3(0, 1.55, 0)
-	var vicini := Geometry3D.get_closest_points_between_segments(da, da + verso * 200.0, basso, alto)
-	var distanza := vicini[0].distance_to(vicini[1])
-	if distanza < RAGGIO_NONNA:
-		return true
-	if is_position_behind(vicini[1]):
+	if is_position_behind(basso) or is_position_behind(alto):
 		return false
-	return Preferenze.tocco and unproject_position(vicini[1]).distance_to(punto) < DITO_PUNTI
+	var a := unproject_position(basso)
+	var b := unproject_position(alto)
+	var vicino := Geometry2D.get_closest_point_to_segment(punto, a, b)
+	var meta := (basso + alto) / 2.0
+	var raggio := unproject_position(meta).distance_to(unproject_position(meta + global_basis.x * RAGGIO_NONNA))
+	if Preferenze.tocco:
+		raggio = maxf(raggio, DITO_PUNTI)
+	return punto.distance_to(vicino) < raggio
