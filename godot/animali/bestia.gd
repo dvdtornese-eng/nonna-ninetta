@@ -131,7 +131,28 @@ func _muovi(dt: float) -> void:
 		else:
 			_strada.clear()
 			velocita = 0.0
+	_fai_largo(dt)
 	position.y = _quota(position.x, position.z)
+
+
+## La nonna non si attraversa: se lei arriva addosso (lei non schiva nessuno) l'animale si sposta, anche da fermo.
+## Il raggio è il suo più quello della bestia, a misura di quanto è lunga
+func _fai_largo(dt: float) -> void:
+	var n := dov_e_la_nonna()
+	if n == Vector3.INF or recinto == null:
+		return
+	var v := piano() - Vector2(n.x, n.z)
+	var minimo := 0.3 + recinto.raggio
+	var d := v.length()
+	if d >= minimo or d < 0.001:
+		return
+	var p := piano() + v / d * minf(minimo - d, 2.0 * dt)
+	if not recinto.libero(p):
+		# dietro ha un muro: scivola di lato
+		p = piano() + v.orthogonal() / d * 1.2 * dt
+	if recinto.libero(p):
+		position.x = p.x
+		position.z = p.y
 
 
 ## La nonna, se è all'aperto e si vede (altrimenti INF)

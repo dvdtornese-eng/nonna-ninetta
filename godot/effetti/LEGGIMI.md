@@ -12,3 +12,7 @@
   l'arredo cambiano vanno aggiornati.
 
 Prova: `SCENA=res://effetti/prova_effetti.tscn animali/prova.sh 640x400 '[…]'`.
+
+## Per chi cucina (`Effetti.attivo`, controllare che non sia null)
+`farina(pos, forza)`, `vapore(pos, forza)`, `schizzo(pos, colore, forza)`, `briciole(pos, colore, quante)`: posizioni globali,
+forza 1 = gesto normale (0,3 un pizzico, 2 manata), ultimo argomento facoltativo `terra` (quota del piano). Senza allocazioni.
