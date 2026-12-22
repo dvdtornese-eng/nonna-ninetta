@@ -2,7 +2,11 @@ class_name Luoghi
 extends RefCounted
 ## I nomi dei luoghi della masseria e il «vai lì» (menu della barra e Casa).
 
-const NOMI := {&"tavola": "Tavola", &"focolare": "Focolare", &"forno": "Forno", &"dispensa": "Dispensa", &"sala": "Sala", &"cantina": "Cantina", &"pozzo": "Pozzo", &"orto": "Orto", &"uliveto": "Uliveto", &"belvedere": "Belvedere"}
+## l'ordine del gioco di prima: prima la casa, poi fuori. Il tagliere non c'è: è la tavola stessa, ci va quando taglia
+const ORDINE: Array[StringName] = [&"tavola", &"focolare", &"forno", &"dispensa", &"sala", &"cantina", &"pozzo", &"orto", &"uliveto", &"belvedere"]
+## come si dice «è …» e «va …» di un luogo
+const DOVE := {&"tavola": "alla tavola", &"tagliere": "al tagliere", &"focolare": "al focolare", &"forno": "al forno", &"dispensa": "alla dispensa", &"sala": "in sala", &"cantina": "in cantina", &"pozzo": "al pozzo", &"orto": "nell'orto", &"uliveto": "fra gli ulivi", &"belvedere": "al belvedere"}
+const NOMI := {&"tagliere": "Tagliere", &"tavola": "Tavola", &"focolare": "Focolare", &"forno": "Forno", &"dispensa": "Dispensa", &"sala": "Sala", &"cantina": "Cantina", &"pozzo": "Pozzo", &"orto": "Orto", &"uliveto": "Uliveto", &"belvedere": "Belvedere"}
 
 static var _frasi: Dictionary = {}
 
@@ -13,10 +17,20 @@ static func disponibili() -> Array[StringName]:
 	var l: Array[StringName] = []
 	if Gioco.nonna:
 		var suoi := Gioco.nonna.luoghi()
-		for k: StringName in NOMI:
-			if k in suoi:
-				l.append(k)
+		l.assign(ORDINE.filter(func(k: StringName) -> bool: return k in suoi))
 	return l
+
+
+## Dov'è adesso la nonna, a parole: «La nonna è al pozzo.», «La nonna va nell'orto.»
+static func frase(luogo: StringName, in_cammino: bool) -> String:
+	if not DOVE.has(luogo):
+		return "La nonna è alla masseria."
+	return "La nonna %s %s." % ["va" if in_cammino else "è", DOVE[luogo]]
+
+
+## Il posto da accendere per un luogo (il tagliere è sulla tavola)
+static func tasto_di(luogo: StringName) -> StringName:
+	return &"tavola" if luogo == &"tagliere" else luogo
 
 
 static func nome(chiave: StringName) -> String:
