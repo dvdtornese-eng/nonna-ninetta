@@ -26,7 +26,7 @@ terreno, edifici, muri, pozzo, alberi o percorsi). R = piede scuro, G = foglie s
 Una foto costa 20-45 s senza scheda grafica.
 
 ## Misure (solo terra, ombre comprese)
-Piena 1024×640: 59-143 mila triangoli, 16-33 chiamate. Leggera 390×844: 52-71 mila, 9-16.
+Piena 1024×640: 46-131 mila triangoli, 15-37 chiamate. Leggera 390×844: 43-64 mila, 10-21.
 
 ## Manca
 Muretti veri nella campagna lontana (ora sono dipinti); prova nel browser (WebGL2) e su telefono vero.
