@@ -400,6 +400,21 @@ func test_lo_faccio_io_e_sveglia_del_timer() -> void:
 	assert_eq(mani.lasciate, 2, "cambiando passo si lascia")
 
 
+func test_lo_faccio_io_compare_se_la_cucina_arriva_dopo() -> void:
+	_con_ricette()
+	Ricettario.rete = &"ok"
+	CucinaSalvata.scrivi("frisa", {"cucina": true, "passo": 0})
+	var v := _vista("cucina", "frisa")
+	assert_null(v.get("_mani_tasto"), "senza la cucina delle mani il tasto non c'è")
+	var mani := ManiFinte.new()
+	mani.add_to_group(&"cucina_mani")
+	add_child_autofree(mani)
+	Eventi.tutto_pronto.emit()
+	var tasto: Button = v.get("_mani_tasto")
+	assert_not_null(tasto, "arrivata la cucina, il tasto c'è senza cambiare passo")
+	assert_true(tasto.is_inside_tree(), "ed è nella riga dei tasti")
+
+
 func test_archivio_con_150_ricette() -> void:
 	var tante := dati.duplicate(true)
 	var elenco: Array = []
