@@ -200,7 +200,7 @@ func _crediti() -> void:
 ## Il gioco di prima resta online: si torna lì nella stessa scheda
 func _prima() -> void:
 	add_child(Pezzi.sezione("Il gioco di prima"))
-	add_child(Pezzi.largo(Pezzi.bottone("Torna alla versione di prima", func() -> void: vai(Rete.gioco("prima.html")), &"Velato", &"indietro")))
+	add_child(Pezzi.largo(Pezzi.bottone("Torna alla versione di prima", func() -> void: vai(Rete.gioco("")), &"Velato", &"indietro")))
 	if not Rete.pubblico():
 		add_child(Pezzi.largo(Pezzi.bottone("Esci e torna a tornil", func() -> void: vai(Rete.sito("/dashboard")), &"Velato", &"casa")))
 

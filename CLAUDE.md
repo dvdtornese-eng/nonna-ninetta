@@ -15,15 +15,15 @@ password, chiavi, dati personali o file del resto di tornil.
 
 ## La versione Godot (`godot/`)
 
-È il gioco che si apre da `apps/nonna-ninetta/` (D-111, D-116). Quello three.js resta in `apps/nonna-ninetta/prima.html`; si torna indietro
-con `godot/strumenti/passaggio.sh --annulla`. Si legge prima `godot/ARCHITETTURA.md`: comandi, contratti fra le parti, standard, tetti, reparti e cartelle.
+È il gioco nuovo (D-111), in `apps/nonna-ninetta/godot/`. La pagina iniziale è ancora il gioco three.js (D-116); il cambio si fa e si annulla
+con `godot/strumenti/passaggio.sh [--annulla]`. Si legge prima `godot/ARCHITETTURA.md`: comandi, contratti fra le parti, standard, tetti, reparti e cartelle.
 - **RUN**: `cd godot && strumenti/prova.sh 390x844 '[…]'` (nativo, con foto), `strumenti/pubblica.sh` (web, in `godot/esporta/`).
   Serve Godot 4.8 (`strumenti/ci-godot.sh CARTELLA` lo scarica con i modelli di esportazione). Si pubblica da solo con un push su `main`.
 - **FIX**: prima si riproduce con `prova.sh` o una prova GUT. Dopo un cambio in `materiali/` o `modelli/` si cancella
   `.godot/imported/<modello>.glb-*` e si reimporta, sennò restano i materiali vecchi.
 - **VERIFY**: `strumenti/controlla.sh`, `strumenti/unita.sh`, `node strumenti/prova-web.mjs`, foto guardate su telefono e computer.
 
-Il resto di questo file riguarda il gioco three.js: dove dice `index.html` oggi si intende `prima.html`.
+Il resto di questo file riguarda il gioco three.js.
 
 ## Regole di avvio (RUN)
 
