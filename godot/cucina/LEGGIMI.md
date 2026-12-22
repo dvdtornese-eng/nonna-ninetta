@@ -26,7 +26,11 @@
 - Durante il gesto la nonna non si vede (da vicino restavano un corpo tagliato e il braccio dentro il tavolo): torna
   appena finito. Si tolgono anche i suoi oggetti (`nascondi_oggetti`) e quelli della casa: niente doppioni.
 - Quantità: ogni gesto chiede circa 2–3 m di dito (i versamenti 9 s di tasto): 10–15 secondi di movimento normale.
-- Il forno si fa sulla soglia della bocca vera (`TOCCO_forno_bocca`).
+- Il forno si fa sulla soglia della bocca vera (`TOCCO_forno_bocca`); per il chiusino la vista si allarga a destra.
+- L'acqua dei passi «al pozzo» (ammollo, frisa, lievito) si fa lì, su un banchetto (`AL_POZZO`), non in cucina.
+- Col mouse le istruzioni dicono «mouse» e sotto c'è la riga dello Spazio (`CucinaMani.parole`).
+- Il tasto sta sopra la lineetta del foglio e la barra di casa (`margine_sotto`); col pannello riaperto resta solo il suo.
+- Pannello riaperto, telefono girato o gesto che cambia `centro`/`raggio`: l'inquadratura si rifà sulla parte libera.
 - Se la casa c'è: la nonna va al posto (`ManiCasa.POSTI`), guarda le mani, camera `mani()`. Se non c'è: banco di ripiego a y = −400.
 - Il pannello va a `linea` durante il gesto e torna com'era.
 

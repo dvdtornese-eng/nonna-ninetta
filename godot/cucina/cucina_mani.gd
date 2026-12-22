@@ -30,6 +30,14 @@ const COLPO_S := 0.7
 const FRASI := ["Brava gente, chi mette le mani in cucina!", "Così, con calma. La fretta lasciala fuori dalla porta.",
 	"Mi piace come lo fai.", "Ecco fatto. Lo vedi che sai fare?", "Bello! Mi hai fatto compagnia.", "Le tue mani stanno imparando."]
 const RIPIEGO := Vector3(0, -400, 0)  ## lontano da tutto: il banco di ripiego
+## i passi d'acqua che dicono «al pozzo» si fanno lì, su un banchetto: dove sta (nel mondo) e quanto è alta
+const AL_POZZO := Vector3(-1.05, 0, 1.55)
+const ALTA_PILA := 0.72
+## col mouse le istruzioni non parlano di dita
+const COL_MOUSE := [["col pollice", "col mouse"], ["col dito", "col mouse"], ["Passa le dita", "Passa il mouse"],
+	["passa il dito", "passa il mouse"], ["Passa il dito", "Passa il mouse"], ["Tieni il dito giù", "Tieni premuto il mouse"],
+	["Tocca l'olio", "Fai clic sull'olio"], ["ogni tocco", "ogni clic"]]
+const DA_TASTIERA := "Va bene anche Spazio tenuto giù."
 const CAMPO := 38.0
 const CAMPO_FOCOLARE := 60.0
 
@@ -58,6 +66,8 @@ var _giu_t := 0.0
 var _colpo := 0.0  ## quanto resta del movimento fatto da un tocco
 var _chiude := -1.0
 var _libero := Rect2()
+var _sotto := -1.0  ## quanto il tasto sta su dal fondo
+var _inquadrato: Array = []  ## ciò per cui è stata fatta l'inquadratura: [parte libera, centro, raggio]
 var _campo := CAMPO
 var _posto: StringName = &""  ## il posto della cucina vera in uso
 var _da_luogo: StringName = &""  ## dove stava la nonna per questo passo, per riportarcela
@@ -80,6 +90,20 @@ static func quale(passo: Dictionary, contesto: Array) -> Array:
 		if Cibo.dice(testo, "(disco di|stampin)") or Cibo.dice(tutto, "pasticciott"):
 			return ["stampini", azione]
 	return [str(GESTI[azione]), azione]
+
+
+## L'istruzione com'è per chi usa il dito (touch) o il mouse, con la riga della tastiera
+static func parole(testo: String, tocco: bool) -> String:
+	if tocco:
+		return testo
+	for c: Array in COL_MOUSE:
+		testo = testo.replace(c[0], c[1])
+	return testo + "\n" + DA_TASTIERA
+
+
+## Quanto il tasto sta su dal fondo: sopra la lineetta del foglio (telefono) o la barra di casa
+static func margine_sotto(sicuri: Vector4, sul_foglio: bool) -> float:
+	return 28.0 if sul_foglio else maxf(12.0, sicuri.w + 6.0)
 
 
 ## Il passo si può fare con le mani?
@@ -134,9 +158,16 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	add_child(gesto)
 	_da_luogo = Gioco.nonna.luogo if Gioco.nonna else &""
 	_da_atto = azione
-	_posto = _vai_in_cucina(quale_gesto[1])
-	gesto.in_casa = _posto != &""
-	if gesto.in_casa:
+	if quale_gesto[1] == &"water" and str(passo.get("luogo", "")) == "pozzo" and Gioco.nonna and Gioco.camera:
+		_posto = &"POZZO"
+		if Gioco.nonna.luogo != &"pozzo":
+			Gioco.nonna.salta(&"pozzo")
+	else:
+		_posto = _vai_in_cucina(quale_gesto[1])
+	gesto.in_casa = _posto != &"" and _posto != &"POZZO"
+	if _posto == &"POZZO":
+		gesto.global_position = Vector3(AL_POZZO.x, Quote.altezza(AL_POZZO.x, AL_POZZO.z) + ALTA_PILA, AL_POZZO.z)
+	elif gesto.in_casa:
 		var casa := Casa.attiva
 		var qui: Vector3
 		var occhio: Vector3
@@ -153,6 +184,8 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	else:
 		gesto.global_position = RIPIEGO
 	gesto.prepara()
+	if _posto == &"POZZO":
+		_pila()
 	_campo = CAMPO
 	if _posto == &"PENTOLA":
 		# sopra il focolare c'è la cappa: si guarda da vicino e più basso, restandole sotto
@@ -160,20 +193,20 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 		gesto.elevazione = 48.0
 	elif _posto == &"FORNO":
 		_campo = 44.0
-	if not gesto.in_casa:
+	if _posto == &"":
 		_banco = (load("res://cucina/banco.gd") as GDScript).call(&"fai", self, RIPIEGO)
-	_fai_strato()
 	_abbassa_pannello()
+	_fai_strato()
 	_mostra_fumetto(false)
 	if not RenderingServer.frame_pre_draw.is_connected(_zittisci_disegno):
 		RenderingServer.frame_pre_draw.connect(_zittisci_disegno)
-	_inquadra(gesto.in_casa)
-	if gesto.in_casa:
+	_inquadra(_posto != &"")
+	if _posto != &"":
 		_nascondi_casa(true)
 		if Gioco.nonna:
 			# il suo mattarello, il suo coltello, la sua ciotola starebbero dentro il gesto
 			Gioco.nonna.nascondi_oggetti(true)
-			if _posto != &"FORNO":
+			if gesto.in_casa and _posto != &"FORNO":
 				Gioco.nonna.guarda_mani(gesto.global_position)
 			# così da vicino di lei resterebbero un corpo tagliato e un braccio dentro il tavolo: per il tempo del
 			# gesto le mani sono quelle di chi gioca, e lei torna appena finito
@@ -185,7 +218,8 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	_fermo = 0.0
 	_giu = false
 	_colpo = 0.0
-	Ponte.annuncia(gesto.istruzione + ". Oppure tieni fermo il dito, o tieni premuto spazio. Esc per lasciare.", true)
+	var dito := "il dito" if Preferenze.tocco else "il mouse"
+	Ponte.annuncia(parole(gesto.istruzione, Preferenze.tocco).get_slice("\n", 0) + ". Oppure tieni fermo %s, o tieni premuto spazio. Esc per lasciare." % dito, true)
 	set_process(true)
 	set_process_input(true)
 
@@ -269,11 +303,19 @@ func _vai_in_cucina(azione: StringName) -> StringName:
 
 
 func _nascondi_casa(si: bool) -> void:
-	if _posto == &"" or Casa.attiva == null:
+	if not DA_TOGLIERE.has(_posto) or Casa.attiva == null:
 		return
 	for g: StringName in DA_TOGLIERE[_posto]:
 		# la spianatoia di casa resta: è il piano del gesto. Si toglie solo ciò che la ingombra
 		Casa.attiva.nascondi(g, si)
+
+
+## Al pozzo: un banchetto d'ulivo su due fianchi, sotto la terrina (la pietra chiara al sole veniva bianca)
+func _pila() -> void:
+	Forme.pezzo(gesto, Forme.lastra(0.66, 0.46, 0.05, 0.03), Forme.legno(), Vector3(0, -0.036, 0))
+	var alti := ALTA_PILA - 0.06
+	for x: float in [-0.24, 0.24]:
+		Forme.pezzo(gesto, Forme.lastra(0.06, 0.36, alti, 0.015), Forme.legno(false), Vector3(x, -0.06 - alti / 2.0, 0))
 
 
 ## Durante il gesto il fumetto coprirebbe il lavoro e il tasto
@@ -291,17 +333,21 @@ func _mostra_fumetto(si: bool) -> void:
 
 ## Telefono girato o finestra cambiata a metà gesto: si rifà l'inquadratura, sennò il lavoro esce dallo schermo
 func _girato() -> void:
+	_riinquadra(0.0)
+
+
+func _riinquadra(durata: float) -> void:
 	if not gesto:
 		return
-	if gesto.in_casa and Gioco.camera:
-		Gioco.camera.mani(_sguardo(), _campo, 0.0)
+	if _posto != &"" and Gioco.camera:
+		Gioco.camera.mani(_sguardo(), _campo, durata)
 	elif is_instance_valid(_camera):
 		_camera.global_transform = _sguardo()
 
 
-func _inquadra(in_casa: bool) -> void:
+func _inquadra(nel_mondo: bool) -> void:
 	var t := _sguardo()
-	if in_casa and Gioco.camera:
+	if nel_mondo and Gioco.camera:
 		Gioco.camera.mani(t, _campo, 0.0 if gesto.calmo else 0.7)
 		return
 	_prima = get_viewport().get_camera_3d()
@@ -326,9 +372,13 @@ func _inquadra(in_casa: bool) -> void:
 ## La camera sopra il lavoro, abbastanza lontana perché il gesto stia nella parte libera (in piedi o sdraiato)
 func _sguardo() -> Transform3D:
 	var schermo := get_viewport().get_visible_rect().size
-	var aspetto := maxf(0.3, schermo.x / maxf(1.0, schermo.y))
+	# conta la parte libera: con la colonna o il foglio riaperti il lavoro deve starci lo stesso
+	var libero := _libero.size if _libero.has_area() else schermo
+	var aspetto := maxf(0.3, libero.x / maxf(1.0, schermo.y))
+	var quota := clampf(libero.y / maxf(1.0, schermo.y), 0.3, 0.72)
 	var mezzo := tan(deg_to_rad(_campo / 2.0))
-	var lontano := maxf(gesto.raggio / (mezzo * aspetto), gesto.alto / (mezzo * 0.72)) * 1.04
+	var lontano := maxf(gesto.raggio / (mezzo * aspetto), gesto.alto / (mezzo * quota)) * 1.04
+	_inquadrato = [_libero, gesto.centro, gesto.raggio]
 	var e := deg_to_rad(gesto.elevazione)
 	var meta := gesto.to_global(gesto.centro)
 	var davanti := gesto.global_basis.z
@@ -350,7 +400,7 @@ func _fai_strato() -> void:
 	_area.mouse_filter = Control.MOUSE_FILTER_STOP
 	_area.gui_input.connect(_su_area)
 	_strato.add_child(_area)
-	_scritta = Pezzi.testo(gesto.istruzione, &"Forte")
+	_scritta = Pezzi.testo(parole(gesto.istruzione, Preferenze.tocco), &"Forte")
 	_scritta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_scritta.add_theme_color_override(&"font_color", Color("fff6e4"))
 	_scritta.add_theme_color_override(&"font_outline_color", Color("2a1c10"))
@@ -368,6 +418,7 @@ func _fai_strato() -> void:
 	_esci.custom_minimum_size = Vector2(180, 48)
 	_area.add_child(_esci)
 	_libero = Rect2()
+	_sotto = -1.0
 	_disponi()
 
 
@@ -379,9 +430,16 @@ func _disponi() -> void:
 		var l: Rect2 = Gioco.interfaccia.libero()
 		# libero() vale anche a metà scorrimento del pannello: si rilegge a ogni fotogramma
 		r = Rect2(0, cima, l.size.x, l.size.y - cima)
-	if r == _libero:
+	var pannello: Control = Gioco.interfaccia.get(&"pannello") if is_instance_valid(Gioco.interfaccia) else null
+	var sul_foglio: bool = pannello != null and not pannello.largo() and pannello.coperto().has_area()
+	var sicuri := Misure.sicuri()
+	var sotto := margine_sotto(sicuri, sul_foglio)
+	# col pannello riaperto il «Fai tu, nonna» è già lì: due insieme confondono
+	_esci.visible = not _gia_nel_pannello(pannello)
+	if r == _libero and sotto == _sotto:
 		return
 	_libero = r
+	_sotto = sotto
 	_area.position = r.position
 	_area.size = r.size
 	_ombra_dito.size = r.size
@@ -391,17 +449,26 @@ func _disponi() -> void:
 		# telefono sdraiato: scritta e anello in una colonna a sinistra, il tasto in basso a destra;
 		# in mezzo resta solo il lavoro, che così si vede grande
 		var colonna := minf(230.0, r.size.x * 0.27)
-		_scritta.position = Vector2(14, 64)
+		_scritta.position = Vector2(14 + sicuri.x, 64)
 		_scritta.size = Vector2(colonna - 14, 0)
 		_anello.size = Vector2(colonna - 28.0, 28)
-		_anello.position = Vector2(14, 18)
-		_esci.position = Vector2(r.size.x - 192, r.size.y - 60)
+		_anello.position = Vector2(14 + sicuri.x, 18)
+		_esci.position = Vector2(r.size.x - 192 - sicuri.z, r.size.y - 48 - sotto)
 		return
 	_scritta.position = Vector2(16, 64)
 	_scritta.size = Vector2(r.size.x - 32, 0)
 	_anello.size = Vector2(clampf(r.size.x - 120.0, 120.0, 220.0), 28)
 	_anello.position = Vector2((r.size.x - _anello.size.x) / 2.0, 24)
-	_esci.position = Vector2((r.size.x - 180) / 2.0, r.size.y - 64)
+	_esci.position = Vector2((r.size.x - 180) / 2.0, r.size.y - 48 - sotto)
+
+
+func _gia_nel_pannello(pannello: Control) -> bool:
+	if pannello == null or not pannello.is_visible_in_tree() or pannello.get(&"stato") == &"linea":
+		return false
+	for b: Button in pannello.find_children("*", "Button", true, false):
+		if b.text == "Fai tu, nonna" and b.is_visible_in_tree():
+			return true
+	return false
 
 
 ## Schermo basso e largo: i comandi vanno ai lati, non sopra e sotto il lavoro
@@ -501,6 +568,9 @@ func tasto(giu: bool) -> void:
 
 func _process(delta: float) -> void:
 	_disponi()
+	# pannello riaperto, telefono girato o il gesto che passa a un'altra parte del lavoro: si rifà l'inquadratura
+	if _inquadrato != [_libero, gesto.centro, gesto.raggio]:
+		_riinquadra(0.0 if gesto.calmo else 0.4)
 	_passo_aiuto(delta)
 	if _tastiera:
 		_t_tasto += delta
@@ -508,8 +578,9 @@ func _process(delta: float) -> void:
 	_anello.quota = gesto.fatto
 	_mostra_fumetto(false)  # una battuta nuova lo riaccenderebbe sopra il lavoro
 	_passo_accenno(delta)
-	if _scritta.text != gesto.istruzione and _chiude < 0.0:
-		_scritta.text = gesto.istruzione
+	var detto := parole(gesto.istruzione, Preferenze.tocco)
+	if _scritta.text != detto and _chiude < 0.0:
+		_scritta.text = detto
 	if gesto.fatto >= 1.0 and _chiude < 0.0:
 		_compiuto()
 	elif _chiude >= 0.0:
