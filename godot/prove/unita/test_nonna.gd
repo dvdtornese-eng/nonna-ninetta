@@ -322,3 +322,37 @@ func test_lascia_il_pozzo_in_fretta() -> void:
 			s += DT
 		gut.p("    pozzo a %.0f s: parte dopo %.1f s" % [istante, s])
 		assert_lt(s, 4.3)
+
+
+func test_camera_pizzico_doppio_tocco_e_mani() -> void:
+	var camera: CameraNonna = (load("res://camera/camera.tscn") as PackedScene).instantiate()
+	add_child_autofree(camera)
+	camera.set_process(false)
+	var tocco := func(dito: int, dove: Vector2, giu: bool) -> void:
+		var e := InputEventScreenTouch.new()
+		e.index = dito
+		e.position = dove
+		e.pressed = giu
+		camera._unhandled_input(e)
+	tocco.call(0, Vector2(100, 200), true)
+	tocco.call(1, Vector2(200, 200), true)
+	var muovi := InputEventScreenDrag.new()
+	muovi.index = 1
+	muovi.position = Vector2(300, 200)
+	camera._unhandled_input(muovi)
+	assert_almost_eq(camera.zoom, 0.55, 0.01, "le dita si allargano: si avvicina fino al limite")
+	tocco.call(1, muovi.position, false)
+	tocco.call(0, Vector2(100, 200), false)
+	for i in 2:
+		tocco.call(0, Vector2(20, 20), true)
+		tocco.call(0, Vector2(20, 20), false)
+	assert_eq(camera.zoom, 1.0, "il doppio tocco rimette la vista")
+	var meta := Transform3D(Basis.IDENTITY, Vector3(1, 2, 3))
+	camera.mani(meta, 35.0, 0.5)
+	for i in 60:
+		camera.passo_camera(DT)
+	assert_almost_eq(camera.global_position.distance_to(meta.origin), 0.0, 0.001)
+	tocco.call(0, Vector2(100, 100), true)
+	assert_true(camera._tocchi.is_empty(), "sulle mani l'orbita è ferma")
+	camera.lascia_mani()
+	assert_false(camera.sulle_mani())
