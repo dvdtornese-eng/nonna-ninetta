@@ -222,6 +222,7 @@ function nn_tabelle(): void
     nn_correggi_artusi();
     nn_correggi_salento_2();
     nn_avvisi_uova_crude();
+    nn_pubblica_lotti();
     nn_semina_foto_piatti();
 }
 
@@ -365,7 +366,7 @@ function nn_semina_lotto(string $file, string $chiave, string $marca): void
         foreach ($semi['ricette'] as $r) {
             if (db_uno('SELECT 1 FROM nn_ricette WHERE slug = ?', [$r['slug']])) continue;
             $id = nn_salva_ricetta($r, null, 'Ricetta aggiunta (lib/' . $file . ')');
-            // lo stato resta quello scritto nel file («revisione»): la pubblicazione spetta alla redazione
+            // lo stato resta quello scritto nel file («revisione»): la pubblicazione dei lotti sta in nn_pubblica_lotti()
             db_esegui("UPDATE nn_ricette SET stato = ?, pubblicata_il = CASE WHEN ? = 'pubblicata' THEN datetime('now') END WHERE id = ?",
                 [$r['stato'], $r['stato'], $id]);
         }
@@ -1270,6 +1271,83 @@ function nn_avvisi_uova_crude(): void
     } catch (Throwable $e) {
         error_log('Avvisi sulle uova crude non salvati: ' . $e->getMessage());
     }
+}
+
+/** Marca della pubblicazione dei lotti 2-4 (D-114). */
+const NN_PUBBLICAZIONE_LOTTI = '2026-12-22a';
+
+/**
+ * Le 100 ricette dei lotti Salento 2 e Artusi, nate in «revisione», diventano pubblicate: scelta dell'amministratore del
+ * 22/12/2026 (D-114). Una volta sola, dopo le correzioni dei testi. Valgono le stesse condizioni di nn_cambia_stato()
+ * (almeno una fonte e la nota di verifica). Bozze e archiviate restano come sono, e una ricetta che poi la redazione
+ * rimette in revisione non torna fuori da sola.
+ * Nella stessa transazione, così nessuna esce senza, si aggiungono gli avvisi per chi cucina davvero (nn_avvisi_lotti()).
+ */
+function nn_pubblica_lotti(): void
+{
+    if (nn_marca('pubblicazione_lotti') === NN_PUBBLICAZIONE_LOTTI) return;
+    // prima le correzioni dei testi (agiscono solo su ricette in revisione) e gli avvisi sulle uova: se una non è riuscita, si riprova quella
+    if (nn_marca('correzione_artusi') !== NN_CORREZIONE_ARTUSI || nn_marca('correzione_salento_2') !== NN_CORREZIONE_SALENTO_2
+        || nn_marca('uova_crude') !== NN_UOVA_CRUDE) return;
+    try {
+        nn_scrittura_esclusiva(function () {
+            if (nn_marca('pubblicazione_lotti') === NN_PUBBLICAZIONE_LOTTI) return;   // riletta dentro il blocco
+            nn_avvisi_lotti();
+            foreach (['semi-salento-2.php', 'semi-artusi-primi.php', 'semi-artusi-secondi.php', 'semi-artusi-dolci.php'] as $file) {
+                foreach ((require __DIR__ . '/' . $file)['ricette'] as $s) {
+                    $r = db_uno("SELECT id, verifica FROM nn_ricette WHERE slug = ? AND stato = 'revisione'", [$s['slug']]);
+                    if (!$r) continue;
+                    if (trim((string) $r['verifica']) === '' || !db_uno('SELECT 1 FROM nn_ricetta_fonti WHERE ricetta_id = ?', [$r['id']])) {
+                        error_log('Pubblicazione dei lotti: senza fonte o nota di verifica, ' . $s['slug']);
+                        continue;
+                    }
+                    db_esegui("UPDATE nn_ricette SET stato = 'pubblicata', pubblicata_il = datetime('now'), aggiornato = datetime('now') WHERE id = ?", [$r['id']]);
+                    nn_revisione('ricetta', (int) $r['id'], ['stato' => 'pubblicata', 'da' => 'revisione'], null,
+                        'Pubblicazione dei lotti 2-4 scelta dall\'amministratore il 22/12/2026');
+                }
+            }
+            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['pubblicazione_lotti', NN_PUBBLICAZIONE_LOTTI]);
+        });
+    } catch (Throwable $e) {
+        error_log('Pubblicazione dei lotti non riuscita: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Avvisi di sicurezza che il libro e le schede non danno. Le uova crude si dicono nella nota di verifica, con una frase
+ * sola («I tuorli … sono crudi.»): la versione Godot la cerca lì. Gli altri vanno in testa ai consigli, subito dopo il
+ * procedimento. Se il campo parla già della cosa (la parola della seconda colonna) non si tocca.
+ * Fonti: baccalà, D.M. Salute 17/7/2013 (96 ore a −18 °C); mandorle amare, parere EFSA sui glicosidi cianogenici (2019);
+ * pomodoro, linee guida dell'Istituto Superiore di Sanità sulle conserve fatte in casa.
+ */
+function nn_avvisi_lotti(): void
+{
+    $mandorle = 'Usa solo mandorle dolci, con un po\' di aroma di mandorla se vuoi. Le mandorle amare liberano cianuro, soprattutto crude, e nessuno ha verificato che la dose di questa ricetta sia sicura, meno che mai per i bambini.';
+    $voci = [   // slug, parola che dice che c'è già, campo, avviso
+        ['salsa-maionese', 'crud', 'verifica', 'I due tuorli della salsa sono crudi.'],
+        ['insalata-russa', 'crud', 'verifica', 'I tuorli della maionese sono crudi.'],
+        ['pesce-lesso', 'crud', 'verifica', 'Nella versione decorata i tuorli della maionese sono crudi.'],
+        ['carpaccio-baccala-morsello', '96 ore', 'consigli', 'Qui il baccalà resta crudo e il limone non elimina i parassiti: se non è già stato congelato, tienilo prima almeno 96 ore nel congelatore a −18 °C.'],
+        ['gnocchi-polpa-ricci', 'crud', 'consigli', 'I ricci qui restano crudi: servono freschissimi e comprati da un rivenditore.'],
+        ['amaretti', 'cianuro', 'consigli', $mandorle],
+        ['ricciarelli-di-siena', 'cianuro', 'consigli', $mandorle],
+        ['torta-di-ricotta', 'cianuro', 'consigli', $mandorle],
+        ['latte-di-mandorle', 'cianuro', 'consigli', $mandorle],   // del primo lotto: era già pubblicata, senza avviso
+        ['conserva-di-pomodoro-senza-sale', 'Istituto Superiore', 'consigli', 'Non rifare questo metodo in casa: è quello del libro, di più di cent\'anni fa, con la caldaia di rame e i tappi di sughero. Per la tua conserva segui le linee guida dell\'Istituto Superiore di Sanità: vasetti con il tappo nuovo, chiusi e poi bolliti coperti d\'acqua per i minuti che indicano; una volta aperti, in frigorifero per circa una settimana. Un vasetto gonfio non si assaggia. Da qui parla il libro.'],
+    ];
+    foreach ($voci as [$slug, $parola, $campo, $avviso]) {
+        $r = db_uno('SELECT id, verifica, consigli FROM nn_ricette WHERE slug = ?', [$slug]);
+        if (!$r || str_contains((string) $r[$campo], $parola)) continue;
+        $testo = trim($campo === 'verifica' ? "{$r[$campo]} $avviso" : "$avviso {$r[$campo]}");
+        db_esegui("UPDATE nn_ricette SET $campo = ?, aggiornato = datetime('now') WHERE id = ?", [$testo, $r['id']]);
+    }
+    // frasi del seme che contraddicono gli avvisi: si cambiano solo se sono ancora quelle
+    $frasi = [   // slug, campo, da, a
+        ['latte-di-mandorle', 'consigli', ' Le mandorle amare vanno usate in poche unità, come dice la ricetta.', ''],
+        ['conserva-di-pomodoro-senza-sale', 'consigli', 'da consumare presto: aperte durano anche 12 o 13 giorni.', 'da consumare presto.'],
+        ['conserva-di-pomodoro-senza-sale', 'verifica', 'casalinga va controllata prima di pubblicare la scheda [DA VERIFICARE]', 'casalinga non è verificata [DA VERIFICARE]'],
+    ];
+    foreach ($frasi as [$slug, $campo, $da, $a]) db_esegui("UPDATE nn_ricette SET $campo = replace($campo, ?, ?) WHERE slug = ?", [$da, $a, $slug]);
 }
 
 /** Le voci per ricetta: 'da' è il testo del seme, 'a' quello corretto. Passi: 'passo' => true cerca il testo tra i passi. */
