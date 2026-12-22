@@ -586,6 +586,18 @@ func test_in_cucina_il_fuoco_resta_dopo_il_cambio_di_passo() -> void:
 		assert_eq(str(f.get("text")), attesi)
 
 
+## MAC-02: il cursore scelto da tastiera si ridisegna con il suo anello (il motore non lo fa da sé)
+func test_il_cursore_ha_il_disegno_del_fuoco() -> void:
+	await _apri_a(Vector2i(1280, 800))
+	_ui.apri(&"impostazioni")
+	await wait_process_frames(4)
+	var cursori: Array = _ui.pannello.find_children("*", "HSlider", true, false)
+	assert_gt(cursori.size(), 0, "nelle impostazioni ci sono i cursori")
+	for c: HSlider in cursori:
+		assert_gt(c.draw.get_connections().size(), 0, "%s: nessuno disegna l'anello" % c.accessibility_name)
+		assert_false(c.get_theme_stylebox(&"focus") is StyleBoxEmpty)
+
+
 ## MAC-03: nel menu dei luoghi anche le frecce restano dentro
 func test_le_frecce_restano_nel_menu_dei_luoghi() -> void:
 	await _apri_a(Vector2i(1280, 800))
