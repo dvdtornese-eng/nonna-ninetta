@@ -7,6 +7,7 @@ RADICE="$(cd "${1:-$(dirname "$0")/../..}" && pwd)"
 G="$RADICE/apps/nonna-ninetta"
 WEB="$RADICE/godot/web/index.html"
 IMPOSTAZIONI="$RADICE/godot/ui/viste/impostazioni.gd"
+PROVE=("$RADICE/strumenti/prova-nonna-mondo.mjs" "$RADICE/strumenti/prova-nonna-effetti.mjs") # aprono il gioco three.js
 [ -f "$G/index.html" ] && [ -f "$WEB" ] || { echo "✗ $RADICE non è il repository del gioco"; exit 1; }
 
 if [ "$ANNULLA" = 1 ]; then
@@ -15,6 +16,7 @@ if [ "$ANNULLA" = 1 ]; then
   rm -f "$G/vai.js"
   sed -i 's|href="\.\./prima\.html"|href="../"|' "$WEB"
   sed -i 's|Rete\.gioco("prima\.html")|Rete.gioco("")|' "$IMPOSTAZIONI"
+  sed -i 's|/apps/nonna-ninetta/prima\.html?prova|/apps/nonna-ninetta/?prova|' "${PROVE[@]}"
   echo "✓ annullato: torna il gioco di prima"
   exit 0
 fi
@@ -46,4 +48,5 @@ JS
 # i collegamenti «Gioco di prima» (attesa, avviso di guasto, impostazioni) vanno al suo indirizzo nuovo
 sed -i 's|href="\.\./">Gioco di prima|href="../prima.html">Gioco di prima|' "$WEB"
 sed -i 's|Rete\.gioco("")|Rete.gioco("prima.html")|' "$IMPOSTAZIONI"
+sed -i 's|/apps/nonna-ninetta/?prova|/apps/nonna-ninetta/prima.html?prova|' "${PROVE[@]}"
 echo "✓ fatto in $RADICE: controllare con git diff, poi unire e pubblicare"
