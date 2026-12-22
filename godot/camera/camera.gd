@@ -294,12 +294,19 @@ func _campo_voluto() -> float:
 	if _in_arrivo():
 		var c: float = _ripresa().campo
 		return c if c > 0.0 else _campo_schermo
-	if not Veduta.striscia(_libero):
-		return _campo_schermo
-	var dove: StringName = &"" if Gioco.nonna.in_cammino else Gioco.nonna.luogo
 	var lontano := (_pos + Vector3(0, _alza, 0)).distance_to(Gioco.nonna.testa())
-	var campo := Veduta.campo(Veduta.ALTA_AL.get(dove, Veduta.ALTA), lontano, _quota_libera())
+	var campo := _campo_schermo
+	var schermo := get_viewport().get_visible_rect().size
+	if Veduta.striscia(_libero):
+		var dove: StringName = &"" if Gioco.nonna.in_cammino else Gioco.nonna.luogo
+		campo = Veduta.campo(Veduta.ALTA_AL.get(dove, Veduta.ALTA), lontano, _quota_libera())
+	elif _in_colonna():
+		campo = Veduta.campo(Veduta.LARGA_COLONNA, lontano, _libero.size.x / maxf(1.0, schermo.y))
 	return clampf(campo, _campo_schermo, Veduta.CAMPO_MASSIMO)
+
+
+func _in_colonna() -> bool:
+	return Veduta.colonna(_libero, get_viewport().get_visible_rect().size)
 
 
 func _ripresa() -> Dictionary:
@@ -403,9 +410,11 @@ func _voluta() -> Vector3:
 		var lato := 0.9 if nonna.dentro else 1.6
 		off = avanti * lontano + Vector3(avanti.z * lato, 1.6 if nonna.dentro else 1.75, -avanti.x * lato)
 	else:
-		off = st.camera
+		off = Veduta.POSTO.get(nonna.luogo, st.camera)
 		if Veduta.striscia(_libero):
 			off = Veduta.POSTO_AL.get(nonna.luogo, off)
+		elif _in_colonna():
+			off = Veduta.POSTO_IN_COLONNA.get(nonna.luogo, off)
 	if not nonna.dentro:
 		# e si sta un poco più indietro, quanto serve perché ci stiano 1,35 m di altezza (al più un terzo in più)
 		var serve := 1.35 / (_quota_libera() * 2.0 * tan(deg_to_rad(_campo_schermo) / 2.0))

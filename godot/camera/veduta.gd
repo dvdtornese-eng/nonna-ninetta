@@ -13,6 +13,17 @@ const ALTA_AL := {&"pozzo": 2.6}
 ## la camera del luogo sulla striscia, rispetto alla nonna: al pozzo più alta e girata, perché la conca non stia sotto il
 ## foglio; alla dispensa dall'altro lato, perché da vicino lei usciva di lato e davanti c'era solo il formaggio
 const POSTO_AL := {&"pozzo": Vector3(3.3, 3.0, -0.5), &"dispensa": Vector3(-0.4, 1.7, -1.8)}
+## la camera del luogo scelta qui al posto di quella di luoghi.gd, su ogni schermo: al focolare lo stipite del camino
+## copriva la pentola e un terzo della vista
+const POSTO := {&"focolare": Vector3(1.9, 1.75, 1.4)}
+## iPad in piedi: accanto alla colonna resta una fetta alta e stretta, e con il campo normale lei la riempie
+const LARGA_COLONNA := 1.5  ## m che devono starci in larghezza, alla distanza della testa
+## la camera del luogo accanto alla colonna: in dispensa da vicino c'erano solo lei e il forno
+const POSTO_IN_COLONNA := {&"dispensa": Vector3(-0.4, 1.7, -1.8)}
+
+
+static func colonna(libero: Rect2, schermo: Vector2) -> bool:
+	return schermo.x < schermo.y and libero.has_area() and libero.size.x < mini(int(PICCOLA), int(schermo.x)) and not striscia(libero)
 
 
 static func striscia(libero: Rect2) -> bool:
