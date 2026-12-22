@@ -57,8 +57,8 @@ void fragment() {
 	if (riga_ulivo) {
 		// foglie d'ulivo: sopra grigioverde, sotto argento; il vento le rigira e il riflesso corre sulla chioma
 		float giro = 0.5 + 0.5 * sin(tempo_mondo * 1.6 + UV.x * 90.0 + UV.y * 130.0 + v_tinta * 6.3);
-		float a = argento * (FRONT_FACING ? 0.22 + 0.18 * giro * step(0.45, v_tinta + 0.2 * giro) : 0.55 + 0.3 * giro);
-		c = mix(c * vec3(1.05, 1.1, 1.0), vec3(luma) * vec3(1.5, 1.75, 1.6) + 0.045, a);
+		float a = argento * (FRONT_FACING ? 0.08 + 0.14 * giro * step(0.45, v_tinta + 0.2 * giro) : 0.3 + 0.24 * giro);
+		c = mix(c * vec3(1.05, 1.1, 1.0), vec3(luma) * vec3(1.35, 1.55, 1.45) + 0.03, a);
 	} else if (riga_vite) {
 		c *= vec3(0.72, 0.66, 0.7);
 		c = mix(c, luma * mix(vec3(1.55, 0.82, 0.22), vec3(1.4, 0.42, 0.16), step(0.62, v_tinta)), autunno * (0.55 + 0.45 * v_tinta));

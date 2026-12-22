@@ -81,7 +81,7 @@ void fragment() {
 	vec3 nl = vec3(0.0);
 	if (!quattro) {
 		vec2 uv = imp_uv(imp_q(off, imp_dir(v_f0)), v_f0, lato);
-		col = texture(atlante, uv);
+		col = texture(atlante, uv, -0.6);
 		if (con_normali) {
 			nl = texture(normali, uv).xyz * 2.0 - 1.0;
 		}
@@ -92,13 +92,15 @@ void fragment() {
 		vec2 u1 = imp_uv(imp_q(off, imp_dir(v_f0 + vec2(1.0, 0.0))), v_f0 + vec2(1.0, 0.0), lato);
 		vec2 u2 = imp_uv(imp_q(off, imp_dir(v_f0 + vec2(0.0, 1.0))), v_f0 + vec2(0.0, 1.0), lato);
 		vec2 u3 = imp_uv(imp_q(off, imp_dir(v_f0 + vec2(1.0, 1.0))), v_f0 + vec2(1.0, 1.0), lato);
-		vec4 c0 = texture(atlante, u0);
-		vec4 c1 = texture(atlante, u1);
-		vec4 c2 = texture(atlante, u2);
-		vec4 c3 = texture(atlante, u3);
-		vec4 wa = w * vec4(c0.a, c1.a, c2.a, c3.a);
+		vec4 c0 = texture(atlante, u0, -0.6);
+		vec4 c1 = texture(atlante, u1, -0.6);
+		vec4 c2 = texture(atlante, u2, -0.6);
+		vec4 c3 = texture(atlante, u3, -0.6);
+		// la vista più vicina pesa molto di più: mescolare le quattro alla pari impasta la chioma
+		vec4 wa = w * w * w * vec4(c0.a, c1.a, c2.a, c3.a);
 		float at = wa.x + wa.y + wa.z + wa.w;
-		col = vec4((c0.rgb * wa.x + c1.rgb * wa.y + c2.rgb * wa.z + c3.rgb * wa.w) / max(at, 0.0001), at);
+		vec4 wl = w * w * w;
+		col = vec4((c0.rgb * wa.x + c1.rgb * wa.y + c2.rgb * wa.z + c3.rgb * wa.w) / max(at, 0.0001), at / (wl.x + wl.y + wl.z + wl.w));
 		if (con_normali) {
 			nl = (texture(normali, u0).xyz * 2.0 - 1.0) * wa.x + (texture(normali, u1).xyz * 2.0 - 1.0) * wa.y
 				+ (texture(normali, u2).xyz * 2.0 - 1.0) * wa.z + (texture(normali, u3).xyz * 2.0 - 1.0) * wa.w;
@@ -109,10 +111,12 @@ void fragment() {
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
 	ALPHA = col.a * (1.0 + lod * 0.3);
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
-	vec3 c = col.rgb * tinta * (con_normali ? 0.82 : 0.9);
+	vec3 c = col.rgb * tinta * 0.62;
+	// un poco di contrasto: a distanza la chioma resta fatta di ciuffi e non diventa una nuvola liscia
+	c *= clamp(pow(dot(col.rgb, vec3(0.3, 0.55, 0.15)) / 0.09, 0.45), 0.65, 1.35);
 	float verde = smoothstep(0.85, 1.0, c.g / max(c.r, 0.001));
 	float luma = dot(c, vec3(0.3, 0.55, 0.15));
-	c = mix(c, vec3(luma) * vec3(1.2, 1.36, 1.26) + 0.012, argento * verde);
+	c = mix(c, vec3(luma) * vec3(1.42, 1.6, 1.38) + 0.018, argento * verde);
 	ALBEDO = bagna_colore(c);
 	ROUGHNESS = mix(0.85, 0.45, bagnato);
 	SPECULAR = 0.12;
@@ -122,7 +126,7 @@ void fragment() {
 	}
 	NORMAL = normalize(mat3(VIEW_MATRIX) * vec3(v_cs.x * n.x + v_cs.y * n.z, n.y, -v_cs.y * n.x + v_cs.x * n.z));
 	// il tronco sta nell'ombra della sua chioma (l'impostore non riceve ombre)
-	ALBEDO *= mix(1.0, 0.55, ombra_tronco * (1.0 - verde));
+	ALBEDO *= mix(1.0, 0.45, ombra_tronco * (1.0 - verde));
 	BACKLIGHT = ALBEDO * verde * vec3(0.18, 0.2, 0.09);
 	EMISSION = ALBEDO * cielo * ora_giorno;
 }

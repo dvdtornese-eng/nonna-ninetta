@@ -20,7 +20,7 @@ void vertex() {
 	vec2 d = l > 0.001 ? allunga / l : vec2(1.0, 0.0);
 	vec2 lato = vec2(-d.y, d.x);
 	vec2 p = d * VERTEX.x * 2.0 * (1.0 + l * 0.45) + lato * VERTEX.z * 2.0;
-	vec3 w = base + vec3(p.x * sc.x + allunga.x * 2.2, 0.0, p.y * sc.x + allunga.y * 2.2);
+	vec3 w = base + vec3(p.x * sc.x + allunga.x * 1.3, 0.0, p.y * sc.x + allunga.y * 1.3);
 	v_w = w;
 	float dist = distance(CAMERA_POSITION_WORLD, base);
 	v_k = (sfuma.x < 0.0 ? 1.0 : smoothstep(sfuma.x, sfuma.y, dist)) * (1.0 - 0.75 * smoothstep(50.0, 140.0, dist));

@@ -62,7 +62,7 @@ func aggiungi(tipo: String, parti: Array, dove: Array[Transform3D], leggera: boo
 	mat.set_shader_parameter(&"quattro", not leggera)
 	mat.set_shader_parameter(&"centro", c)
 	mat.set_shader_parameter(&"raggio", raggio)
-	mat.set_shader_parameter(&"argento", 0.12 if ulivo else 0.0)
+	mat.set_shader_parameter(&"argento", 0.28 if ulivo else 0.0)
 	mat.set_shader_parameter(&"ombra_tronco", 1.0 if ulivo else 0.0)
 	mat.set_shader_parameter(&"lod_entra", medio)
 	_materiali.append(mat)
@@ -132,7 +132,7 @@ func _process(delta: float) -> void:
 		var s := Ambiente.sole_dir
 		var k := 1.0 / maxf(s.y, 0.35)
 		_ombre.set_shader_parameter(&"allunga", Vector2(-s.x, -s.z) * k)
-		_ombre.set_shader_parameter(&"quanto", 0.16 + 0.30 * Ambiente.giorno_k * (0.35 if Ambiente.tempo != &"sereno" else 1.0))
+		_ombre.set_shader_parameter(&"quanto", 0.2 + 0.36 * Ambiente.giorno_k * (0.35 if Ambiente.tempo != &"sereno" else 1.0))
 	_attesa -= delta
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or _attesa > 0.0:
