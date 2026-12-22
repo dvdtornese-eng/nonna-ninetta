@@ -9,13 +9,20 @@ Tutto parte da `interfaccia.tscn` (la carica `nucleo/principale.gd`). Il tema è
 | `barra.gd`, `menu_luoghi.gd`, `luoghi.gd` | barra in alto e «Dove va la nonna» |
 | `fumetto.gd` | fumetto a pagine (36 lettere al secondo, sparisce dopo 7 s di silenzio) |
 | `pannello.gd`, `maniglia.gd`, `bordo.gd`, `testata.gd`, `scorri.gd` | foglio a tre altezze / colonna; lista con inerzia |
+| `comandi.gd` | «Come si gioca»: dito, oppure mouse e tastiera, e i tasti in alto. «?» in barra (sul telefono sotto, a sinistra), tasti «?» e F1 |
 | `ingresso.gd`, `sfumatura.gd` | titolo d'ingresso sopra la masseria; il foglio che svanisce in fondo alla lista |
 | `invito_voce.gd` | «Vuoi sentire la voce?» al primo tocco, una volta (`nn-invito`); `?invito=1` lo forza nelle prove |
 | `pezzi/disegno_piatto.gd` | il piatto disegnato per categoria e ingredienti, una maglia sola, con la scritta «DISEGNO» |
-| `avvisi.gd`, `misure.gd` | scritte brevi; soglie (colonna da 600, girato sotto 500 di altezza) e tacca |
+| `avvisi.gd`, `misure.gd` | scritte brevi (mai su barra e schede: di lato in cima alla scena, sul telefono in fondo); soglie (colonna da 600, girato sotto 500 di altezza) e tacca |
 | `pezzi/` | i mattoni per chi scrive viste (`pezzi.gd`) |
 | `viste/casa, mappa, impostazioni` | le viste di questo reparto |
 | `icone/` | SVG propri, tratto bianco (il tema li colora) |
+
+## Comandi: regole
+Ciò che sta sopra la scena e si tocca ha `MOUSE_FILTER_STOP` **e** `mouse_force_pass_scroll_events = false`, sennò
+rotella e dito arrivano alla camera (che ascolta `_unhandled_input`). Menu, guida e domande stanno nel gruppo
+`sopra_tutto`, hanno `chiudi()` e si chiudono anche col tasto Indietro. Schermo intero: il tasto c'è solo dove il browser
+lo permette (su iPhone no). Il fumetto gira intorno a `ingombri` (il «?», la scritta breve).
 
 ## Per chi scrive viste
 `Pezzi.testo/titolo/sezione/bottone/largo/bottone_icona/chip/riga/griglia/riquadro/colonna/campo/interruttore/cursore/conferma/scheda_ricetta/etichetta/figura/durata`.
@@ -23,7 +30,7 @@ Il titolo della vista (`titolo`) lo mostra il pannello, con il tasto Indietro: n
 
 ## Numeri
 La colonna parte larga il 42% dello schermo (400…680) finché non la si trascina. Foglio: chiuso = solo le schede, metà = 55% (almeno 340), pieno = tutto. Colonna 320 … 65% dello schermo (max 960), ricordata in
-`nn-larghezza`; stato in `nn-pannello`. A foglio pieno il disegno 3D si ferma (`disable_3d`).
+`nn-larghezza`; stato in `nn-pannello`. A foglio pieno il foglio arriva fin sopra la tacca e il disegno 3D si ferma (`disable_3d`).
 La chat, se esiste `ui/chat/chat.tscn`, sta in fondo al pannello (telefono: solo a foglio pieno; girato: dietro il tasto);
 se ha `apri_campo()` il tasto «Chiedi alla nonna» la chiama.
 
@@ -52,5 +59,7 @@ l'interfaccia in una sua immagine da rifare solo quando cambia: non fatto.
 mani scoperte, Home e Fine sul bordo, stagione dalla data. `?tacca=sopra,sotto,sinistra,destra` finge la tacca.
 
 ## Manca
+La camera si gira e si avvicina solo con dito o mouse, non da tastiera (come nel gioco di prima).
+Schermo intero e tacca non provati su Safari vero.
 Nel browser provato in Chromium con grafica software (tocchi finti), non su telefono vero né col lettore di schermo.
 «Una tua canzone»: provata in Chromium (selettore e scelta), non ascoltata; su Safari/iOS il selettore si apre dopo il tocco e non nel tocco: da verificare.

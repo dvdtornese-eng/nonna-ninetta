@@ -27,6 +27,8 @@ var _muto := 0.0  ## da quanto non parla
 var _limiti := Rect2(0, 0, 390, 400)
 var _dentro := false  ## sta dentro il foglio a schermo pieno
 var _punti := 0.0
+## Ciò che sta sulla scena e non va coperto (il «?», la scritta breve in alto)
+var ingombri: Array[Rect2] = []
 
 
 func _init() -> void:
@@ -34,7 +36,8 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_carta = PanelContainer.new()
 	_carta.theme_type_variation = &"Fumetto"
-	_carta.mouse_filter = Control.MOUSE_FILTER_PASS
+	_carta.mouse_filter = Control.MOUSE_FILTER_STOP  # il tocco sul fumetto non arriva alla nonna che sta dietro
+	_carta.mouse_force_pass_scroll_events = false
 	_carta.gui_input.connect(_tocco)
 	add_child(_carta)
 	var c := VBoxContainer.new()
@@ -254,7 +257,7 @@ func _posa(peso: float) -> void:
 		_ancora = Vector2.INF
 	elif not _ancora.is_finite() or _ancora.distance_to(testa) > FERMA:
 		_ancora = testa
-	var meta := posizione(_limiti, Vector2(w, h), _ancora, _mani())
+	var meta := posizione(_limiti, Vector2(w, h), _ancora, _mani(), ingombri)
 	# segue la testa con morbidezza; i salti grandi vanno subito
 	if peso < 1.0 and position.distance_to(meta) < 160.0 and not Preferenze.calmo():
 		meta = position.lerp(meta, peso * 0.5)
@@ -277,20 +280,31 @@ func _mani() -> Rect2:
 	var p := Gioco.nonna.mano_destra()
 	if cam.is_position_behind(p):
 		return Rect2()
-	return zona_mani(cam.unproject_position(p), _ancora.x)
+	return zona_mani(cam.unproject_position(p), _ancora.x, _ancora.y)
 
 
-static func zona_mani(mano: Vector2, asse: float) -> Rect2:
-	return Rect2(mano, Vector2.ZERO).expand(Vector2(2.0 * asse - mano.x, mano.y)).grow(28.0)
+## Da lontano la nonna è piccola e il margine salirebbe oltre la testa, togliendo il posto più bello al fumetto:
+## la zona comincia al più dal viso
+static func zona_mani(mano: Vector2, asse: float, testa_y: float = -INF) -> Rect2:
+	var r := Rect2(mano, Vector2.ZERO).expand(Vector2(2.0 * asse - mano.x, mano.y)).grow(28.0)
+	var cima := maxf(r.position.y, testa_y + 6.0)
+	return Rect2(r.position.x, cima, r.size.x, maxf(0.0, r.end.y - cima))
 
 
 ## Sopra la testa se ci sta; se coprirebbe il viso o le mani, di lato o in basso; senza testa in basso.
-## Sempre dentro i limiti
-static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani: Rect2 = Rect2()) -> Vector2:
+## Sempre dentro i limiti. `occupati`: prima ciò che resta (il «?»), poi ciò che passa (la scritta breve)
+static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani: Rect2 = Rect2(), occupati: Array[Rect2] = []) -> Vector2:
 	var massimo := Vector2(maxf(limiti_scena.position.x, limiti_scena.end.x - misura.x), maxf(limiti_scena.position.y, limiti_scena.end.y - misura.y))
 	var basso := Vector2(limiti_scena.get_center().x - misura.x / 2.0, limiti_scena.end.y - misura.y)
 	if not testa.is_finite():
-		return basso.clamp(limiti_scena.position, massimo).round()
+		var p := basso
+		for o in occupati:  # la scritta breve in fondo: ci si mette sopra
+			if Rect2(p, misura).intersects(o):
+				p.y = o.position.y - misura.y - 4.0
+		p = p.clamp(limiti_scena.position, massimo)
+		if not occupati.is_empty() and Rect2(p, misura).intersects(occupati[0]):  # ciò che resta non si copre
+			p.y = minf(occupati[0].end.y, massimo.y)
+		return p.round()
 	var sopra := Vector2(testa.x - misura.x / 2.0, testa.y - misura.y - 4.0).clamp(limiti_scena.position, massimo)
 	var faccia := viso(testa)
 	var scelte: Array[Vector2] = [sopra]
@@ -300,14 +314,13 @@ static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani
 	# in cima e agli angoli: quando sopra la testa non c'è posto e in basso ci sono le mani
 	for x: float in [sopra.x, limiti_scena.position.x, massimo.x]:
 		scelte.append(Vector2(x, limiti_scena.position.y))
-	for p in scelte:
-		var r := Rect2(p, misura)
-		if not r.intersects(faccia) and not (mani.has_area() and r.intersects(mani)):
-			return p.round()
-	# niente è libero del tutto: almeno il viso resta scoperto
-	for p in scelte:
-		if not Rect2(p, misura).intersects(faccia):
-			return p.round()
+	# quando niente è libero del tutto si rinuncia prima alle mani, poi alla scritta, poi al «?»; il viso mai
+	var rinunce: Array = [[mani] + occupati, occupati, occupati.slice(0, 1), []]
+	for da_evitare: Array in rinunce:
+		for p in scelte:
+			var r := Rect2(p, misura)
+			if not r.intersects(faccia) and not da_evitare.any(func(o: Rect2) -> bool: return o.has_area() and r.intersects(o)):
+				return p.round()
 	return sopra.round()
 
 

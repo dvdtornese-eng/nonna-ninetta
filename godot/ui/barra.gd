@@ -1,10 +1,12 @@
 class_name Barra
 extends Control
 ## La barra in alto, su una riga anche a 320 punti: torna a tornil, ora e fase (tocco: passa il tempo),
-## stagione e tempo (se c'è posto), Solo nonna / Ricette, Dove va la nonna, audio, schermo intero.
+## stagione e tempo (se c'è posto), Solo nonna / Ricette, Dove va la nonna, audio, schermo intero (dove si può).
+## «?» (come si gioca) sta nella riga; sul telefono, che non ha posto, appena sotto a sinistra.
 
 signal solo_nonna_chiesto()
 signal audio_chiesto()
+signal aiuto_chiesto()
 
 const ICONE_FASE := {&"alba": &"alba", &"giorno": &"sole", &"tramonto": &"tramonto", &"notte": &"luna"}
 const ICONE_TEMPO := {&"sereno": &"sole", &"nuvoloso": &"nuvola", &"pioggia": &"pioggia"}
@@ -16,6 +18,7 @@ var nonna: Button
 var luoghi: Button
 var audio: Button
 var schermo: Button
+var aiuto: Button
 
 var _riga: HBoxContainer
 var _schermo := Vector2(390, 844)
@@ -38,10 +41,12 @@ func _ready() -> void:
 	molla.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	molla.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_riga.add_child(molla)
+	aiuto = _pillola(&"aiuto", "Come si gioca (?)", func() -> void: aiuto_chiesto.emit())
 	nonna = _pillola(&"occhio", "Solo nonna: chiudi il pannello e guarda la nonna", func() -> void: solo_nonna_chiesto.emit())
 	luoghi = _pillola(&"luoghi", "Dove va la nonna", _menu)
 	audio = _pillola(&"suono", "Suoni e voce", func() -> void: audio_chiesto.emit())
 	schermo = _pillola(&"espandi", "Schermo intero (F)", func() -> void: Ponte.schermo_intero())
+	schermo.visible = si_puo_intero()  # su iPhone il browser non lo permette: niente tasto che non fa niente
 	Eventi.fase_cambiata.connect(func(_f: StringName) -> void: aggiorna())
 	Eventi.ambiente_cambiato.connect(aggiorna)
 	Eventi.mondo_pronto.connect(aggiorna)
@@ -53,6 +58,7 @@ func _pillola(icona: StringName, nome: String, azione: Callable) -> Button:
 	b.accessibility_name = nome
 	b.tooltip_text = nome
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.mouse_force_pass_scroll_events = false  # la rotella sulla barra non deve ingrandire la scena
 	_riga.add_child(b)
 	return b
 
@@ -62,6 +68,26 @@ func disponi(dimensioni: Vector2, sicuri: Vector4, pannello_chiuso: bool) -> voi
 	_sicuri = sicuri
 	_chiuso = pannello_chiuso
 	aggiorna()
+
+
+static func si_puo_intero() -> bool:
+	if not OS.has_feature("web"):
+		return true
+	var d := JavaScriptBridge.get_interface("document")
+	return d != null and (d.fullscreenEnabled == true or d.webkitFullscreenEnabled == true)
+
+
+## Nel browser lo schermo intero è della pagina intera, non della tela: Godot non lo sa, si chiede al documento
+static func a_tutto_schermo() -> bool:
+	if not OS.has_feature("web"):
+		return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	var d := JavaScriptBridge.get_interface("document")
+	return d != null and (d.fullscreenElement != null or d.webkitFullscreenElement != null)
+
+
+## Ciò che sporge sotto la riga (il «?» sul telefono): il fumetto gli gira intorno
+func ingombro() -> Rect2:
+	return aiuto.get_rect() if aiuto and aiuto.get_parent() == self else Rect2()
 
 
 ## Quanto è alta (serve a fumetto, avvisi e inquadratura)
@@ -75,7 +101,8 @@ func aggiorna() -> void:
 	var largo := Misure.largo(_schermo)
 	var stretto := _schermo.x < 370.0
 	var variante := &"BarraStretta" if stretto else &"Barra"
-	for b: Button in [casa, ora, meteo, nonna, luoghi, audio, schermo]:
+	_posto_aiuto(largo)
+	for b: Button in [casa, ora, meteo, aiuto, nonna, luoghi, audio, schermo]:
 		b.theme_type_variation = variante
 	_riga.add_theme_constant_override(&"separation", 4 if _schermo.x < 420.0 else 8)
 	var ora_testo := Ambiente.ora_scritta()
@@ -102,14 +129,27 @@ func aggiorna() -> void:
 			accesi += 1
 	audio.icon = Pezzi.icona(&"suono" if accesi > 0 or Suoni.canali.effetti.on else &"muto")
 	audio.text = ("Suoni" if accesi > 0 else "Silenzio") if _schermo.x >= 900.0 else ""
-	var intero := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	var intero := a_tutto_schermo()
 	schermo.icon = Pezzi.icona(&"riduci" if intero else &"espandi")
-	for b: Button in [casa, ora, meteo, nonna, luoghi, audio, schermo]:
+	for b: Button in [casa, ora, meteo, aiuto, nonna, luoghi, audio, schermo]:
 		b.custom_minimum_size.x = 44.0
 		# l'icona sta al centro solo quando è da sola, sennò copre la scritta
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if b.text == "" else HORIZONTAL_ALIGNMENT_LEFT
 	_riga.position = Vector2(8.0 + _sicuri.x, 8.0 + _sicuri.y)
 	_riga.size = Vector2(_schermo.x - 16.0 - _sicuri.x - _sicuri.z, 44.0)
+	if aiuto.get_parent() == self:
+		aiuto.position = Vector2(8.0 + _sicuri.x, fondo() + 8.0)
+		aiuto.size = Vector2(44, 44)
+
+
+## Nella riga quando c'è posto, sotto quando no
+func _posto_aiuto(in_riga: bool) -> void:
+	var padre: Node = _riga if in_riga else self
+	if aiuto.get_parent() == padre:
+		return
+	aiuto.reparent(padre, false)
+	if in_riga:
+		_riga.move_child(aiuto, nonna.get_index())
 
 
 ## L'ora scorre: si riscrive solo il testo, due volte al secondo
