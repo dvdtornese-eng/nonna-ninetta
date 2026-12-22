@@ -27,28 +27,14 @@ static func gruppo_di(nodo: Node, radice: Node) -> StringName:
 	return &""
 
 
-## La spianatoia: una tavola chiara di legno, sempre sul tavolo, con la sua venatura
-static func spianatoia() -> MeshInstance3D:
+## La spianatoia: una tavola chiara di legno, sempre sul tavolo, con venature, tagli e farina
+static func spianatoia(materiale: Material) -> MeshInstance3D:
 	var box := BoxMesh.new()
 	box.size = Vector3(0.62, 0.022, 0.42)
-	var vena := FastNoiseLite.new()
-	vena.frequency = 0.035
-	var colori := Gradient.new()
-	colori.set_color(0, Color(0.62, 0.45, 0.27))
-	colori.set_color(1, Color(0.8, 0.64, 0.42))
-	var tex := NoiseTexture2D.new()
-	tex.width = 128
-	tex.height = 128
-	tex.noise = vena
-	tex.color_ramp = colori
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = tex
-	m.uv1_scale = Vector3(0.6, 9.0, 1.0)  # venatura tirata lungo la tavola
-	m.roughness = 0.8
 	var n := MeshInstance3D.new()
 	n.name = "Spianatoia"
 	n.mesh = box
-	n.material_override = m
+	n.material_override = materiale
 	n.position = (POSTI[&"SPIANATOIA"].dove as Vector3) - Vector3(0.0, 0.012, 0.0)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n

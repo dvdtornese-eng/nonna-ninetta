@@ -28,7 +28,6 @@ var _modello: ModelloCasa
 var _luci: LuciCasa
 var _fuoco: FuocoCasa
 var _aria: AriaCasa
-var _bocca: BoccaForno
 var _lampade: LampadeCasa
 var _punti: Dictionary = {}  ## nome -> Transform3D locale
 var _visibili: Array[StringName] = [StanzeCasa.CUCINA]
@@ -66,8 +65,6 @@ func _ready() -> void:
 	fuori.y = 0.0
 	_fuoco = FuocoCasa.new(brace, bocca, fuori.normalized(), leggera)
 	add_child(_fuoco)
-	_bocca = BoccaForno.new(bocca, fuori.normalized())
-	add_child(_bocca)
 	_aria = AriaCasa.new(leggera)
 	add_child(_aria)
 	var rame := _materiale(&"rame")
@@ -78,7 +75,7 @@ func _ready() -> void:
 		m.set_shader_parameter("fuoco_pos", global_position + brace)
 		m.set_shader_parameter("pavimento_y", global_position.y)
 	_soglia()
-	add_child(ManiCasa.spianatoia())
+	add_child(ManiCasa.spianatoia(_modello.materiale_legno(Color(0.62, 0.45, 0.24))))
 	Eventi.dentro_fuori.connect(_dentro_fuori)
 	_ombre.call_deferred()
 	scalda.call_deferred()
@@ -177,7 +174,6 @@ func _sistema_arredi() -> void:
 			var m := maglie[0] as MeshInstance3D
 			var b := _locale(m) * m.mesh.get_aabb()
 			_sposta(coperchio, Vector3(0.32, 0.452 - b.position.y, 0.21))
-	_sposta(_modello.radice.find_child("ciotola", false, false) as Node3D, Vector3(0.06, 0.0, -0.2))
 	_sposta(_modello.radice.find_child("tagliere", false, false) as Node3D, Vector3(-0.05, 0.0, 0.16))
 
 
@@ -284,7 +280,6 @@ func _process(delta: float) -> void:
 	var t := Ambiente.secondi
 	var calmo := Preferenze.calmo()
 	_fuoco.aggiorna(t, calmo)
-	_bocca.forza(_fuoco.intensita[&"forno"] * _fuoco.tremolio)
 	var bersaglio := _bersaglio(cam)
 	_aggiorna_stanze(cam, bersaglio)
 	var k_fuoco: float = _fuoco.intensita[&"focolare"]
@@ -321,7 +316,6 @@ func _aggiorna_stanze(cam: Camera3D, bersaglio: Vector3) -> void:
 	for stanza: StringName in _lampade.per_stanza:
 		(_lampade.per_stanza[stanza] as Node3D).visible = viste.has(stanza)
 	_fuoco.visible = viste.has(StanzeCasa.CUCINA)
-	_bocca.visible = _fuoco.visible
 
 
 func _arco_in_vista(cam: Camera3D, v: Dictionary) -> bool:

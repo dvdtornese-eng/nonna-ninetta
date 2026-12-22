@@ -22,7 +22,7 @@ func _init(env: Environment) -> void:
 	ambiente = env
 	fuoco = _luce(Vector3(0.05, 0.85, -1.95), Color(1.0, 0.5, 0.18), 5.5, 1.4)
 	porta = _luce(Vector3(-0.4, 1.9, 2.15), Color.WHITE, 6.5, 1.2)
-	lampade[StanzeCasa.CUCINA] = _luce(Vector3(0.0, 2.45, 0.35), Color(1.0, 0.72, 0.42), 6.5, 1.1)
+	lampade[StanzeCasa.CUCINA] = _luce(Vector3(0.0, 2.45, 0.35), Color(1.0, 0.76, 0.5), 6.5, 1.1)
 	lampade[StanzeCasa.SALA] = _luce(Vector3(6.7, 2.35, -0.3), Color(1.0, 0.72, 0.42), 6.0, 1.1)
 	lampade[StanzeCasa.CANTINA] = _luce(Vector3(-6.3, 2.3, 0.0), Color(1.0, 0.62, 0.3), 5.5, 1.1)
 	finestre[StanzeCasa.SALA] = _luce(Vector3(6.7, 1.8, 2.1), Color.WHITE, 5.5, 1.2)
@@ -59,27 +59,28 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 	var coperto := 0.45 if Ambiente.tempo == &"pioggia" else (0.7 if Ambiente.tempo == &"nuvole" else 1.0)
 	var lk := Ambiente.lampade_k
 	# fuori: azzurro profondo di notte, oro al tramonto, bianco caldo di giorno
-	giorno_col = Color(0.45, 0.56, 0.9).lerp(Color(1.0, 0.93, 0.82), g).lerp(Color(1.0, 0.55, 0.26), cr * 0.75)
+	# di giorno dalle aperture entra il cielo, azzurro: fa contrasto col fuoco e la lampada
+	giorno_col = Color(0.45, 0.56, 0.9).lerp(Color(0.8, 0.88, 1.0), g).lerp(Color(1.0, 0.55, 0.26), cr * 0.75)
 	giorno_forza = lerpf(0.16, 1.0, g) * coperto + cr * 0.25 * coperto
 	var cucina := visibili.has(StanzeCasa.CUCINA)
 	fuoco.visible = cucina and intensita > 0.01
-	fuoco.light_energy = 1.5 * (1.0 + lk * 0.35) * tremolio * intensita
+	fuoco.light_energy = 1.5 * (1.0 - 0.35 * g + lk * 0.35) * tremolio * intensita
 	fuoco.position = Vector3(0.05 + sin(Ambiente.secondi * 9.0) * 0.015, 0.85 + (tremolio - 1.0) * 0.08, -1.95)
 	porta.visible = cucina
 	porta.light_color = giorno_col
-	porta.light_energy = 0.65 * giorno_forza
+	porta.light_energy = 1.05 * giorno_forza
 	for stanza: StringName in lampade:
 		var l: OmniLight3D = lampade[stanza]
 		l.visible = visibili.has(stanza)
-		var base := 0.35 + lk * 0.95 + (1.0 - coperto) * 0.3
+		var base := 0.3 - 0.15 * g + lk * 1.0 + (1.0 - coperto) * 0.3
 		l.light_energy = base * (0.96 + 0.04 * tremolio) * (1.15 if stanza == StanzeCasa.CANTINA else 1.0)
 	for stanza: StringName in finestre:
 		var l: OmniLight3D = finestre[stanza]
 		l.visible = visibili.has(stanza)
-		l.light_color = giorno_col.lerp(Color(1.0, 0.7, 0.45), 0.35 * (1.0 - g))
-		l.light_energy = lerpf(0.7, 0.65, g) * giorno_forza
+		l.light_color = giorno_col
+		l.light_energy = lerpf(0.7, 1.1, g) * giorno_forza
 	# la luce diffusa: chiara di giorno, bruna e bassa la sera, blu scuro di notte
-	aria = Color(0.3, 0.25, 0.27).lerp(Color(0.68, 0.57, 0.43), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
+	aria = Color(0.3, 0.25, 0.27).lerp(Color(0.63, 0.58, 0.51), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
 	aria = aria.lerp(Color(0.5, 0.52, 0.56) * g, 1.0 - coperto)
 	ambiente.ambient_light_color = aria
 	ambiente.ambient_light_energy = 0.6
