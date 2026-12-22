@@ -42,6 +42,12 @@ func _ready() -> void:
 	Spogli.viti(_maglie)
 	_frutti_appesi()
 	_fichi_india()
+	if _leggera: # in leggera tronchi degli alberi da frutto e fico d'India lontano con meno triangoli
+		for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0", "ficoindia0_lontane"]:
+			var intera: Mesh = _maglie[nome][0]
+			var poca := G.semplifica(intera, 0.07)
+			poca.surface_set_material(0, intera.surface_get_material(0))
+			_maglie[nome][0] = poca
 	_riva()
 	_monta_alberi()
 	_monta_fissi()
@@ -148,9 +154,9 @@ func _monta_alberi() -> void:
 	_alberi.ulivi_lontani("ulivo0", [_maglie["ulivo0_tronco"][0], _maglie["ulivo0_foglie"][0]], ulivi, _leggera)
 	for x in ulivi:
 		ombre.append(_ombra(x, 3.2))
-	# l'ombra vera la fa per tutti una chioma sola, con metà carte: è sfocata, e costa una chiamata invece di tre
+	# l'ombra vera la fa per tutti una chioma sola, con un terzo delle carte: è sfocata, e costa una chiamata invece di tre
 	if not _leggera:
-		_alberi.ombra_vera(G.sfoltisci(_maglie["ulivo0_foglie"][0], 2, 1.4), ulivi)
+		_alberi.ombra_vera(G.sfoltisci(_maglie["ulivo0_foglie"][0], 3, 1.7), ulivi)
 	var fichi: Array[Transform3D] = []
 	for i in 2:
 		fichi.append_array(_maglie["ficoindia%d_pale" % i][1])
@@ -182,7 +188,7 @@ func _monta_fissi() -> void:
 	# pali e ortaggi da lontano sono pochi punti: restano le porche e le foglie
 	(get_node("unite_orto_solidi") as MeshInstance3D).visibility_range_end = 22.0 if _leggera else 32.0
 	# tutto ciò che è a tinta unita e c'è sempre (porche, vasi dei gerani, agavi) è una maglia sola
-	_maglie["agave_tinta"] = [_tinta(G.semplifica(_maglie["agave"][0], 0.1), "agave"), _maglie["agave"][1]]
+	_maglie["agave_tinta"] = [_tinta(G.semplifica(_maglie["agave"][0], 0.16 if _leggera else 0.12), "agave"), _maglie["agave"][1]]
 	_maglie["vaso_tinta"] = [_tinta(_maglie["geranio_vaso"][0], "vaso"), _maglie["geranio_vaso"][1]]
 	_unita("sodo", ["orto_{s}_terra", "agave_tinta", "vaso_tinta", "secche"], _materiale("frutti"), false)
 	_unita("viti", ["vite0_foglie", "vite1_foglie", "vite2_foglie", "vite0_uva", "vite1_uva", "vite2_uva"], _materiale("foglie_vite", {"unite": true}), false)
@@ -235,11 +241,11 @@ func _prepara_orto(stagione: String) -> void:
 func _ritocca(nome: String) -> Mesh:
 	match nome:
 		"fico_rami": # il fico ha rami grossi: pochi rametti
-			return Spogli.rametti(_ritocca("fico_foglie"), 2, 1.3)
+			return Spogli.rametti(_ritocca("fico_foglie"), 3, 1.45)
 		"mandorlo_rami":
-			return Spogli.rametti(_ritocca("mandorlo_foglie"), 1, 1.3)
+			return Spogli.rametti(_ritocca("mandorlo_foglie"), 2, 1.25)
 		"melograno_rami":
-			return Spogli.rametti(_ritocca("melograno_foglie_0"), 1, 1.3)
+			return Spogli.rametti(_ritocca("melograno_foglie_0"), 2, 1.35)
 		"mandorlo_foglie":
 			return G.sfoltisci(G.raduna(_maglie[nome][0], 0.55, 2), 1, 1.45, 0.82)
 		"fico_foglie", "melograno_foglie_0", "mandorlo_fiori":
@@ -249,11 +255,13 @@ func _ritocca(nome: String) -> Mesh:
 
 ## In leggera: una vite ogni due, l'uva una ogni quattro
 func _posti(nome: String) -> Array:
+	var nudi := nome.ends_with("_rami")
 	nome = nome.replace("_rami", "_foglie_0" if nome.begins_with("melograno") else "_foglie")
 	var dove: Array = _maglie[nome][1]
 	# melograno e mandorlo da soli sono radi (si vedono in primo piano): una seconda chioma girata li riempie (e al
 	# mandorlo anche una seconda fioritura, sugli stessi rami)
-	if nome in ["melograno_foglie_0", "mandorlo_foglie", "mandorlo_fiori"]:
+	# (d'inverno no: con i rametti doppi la chioma nuda diventa un batuffolo di fili)
+	if not nudi and nome in ["melograno_foglie_0", "mandorlo_foglie", "mandorlo_fiori"]:
 		var doppi: Array[Transform3D] = []
 		for x: Transform3D in dove:
 			doppi.append(x)
@@ -308,7 +316,9 @@ func _monta_lontano() -> void:
 	var filari := Campagna.filari(_leggera)
 	var foglie := _materiale("foglie_vite", {"h0": 0.35, "h1": 1.0, "chioma": 0.025, "cielo": 0.22})
 	_stagionali.append([_lontani(Pezzi.filare_foglie(foglie), filari, "filari"), ["primavera", "estate", "autunno"]])
-	_lontani(Pezzi.filare_legno(_materiale("ulivo_corteccia", {"tinta": Color(0.8, 0.7, 0.58), "cielo": 0.18})), filari, "paletti")
+	# i paletti, larghi quattro centimetri, da lontano non si vedono: solo quelli vicini
+	var vicini: Array[Transform3D] = filari.filter(func(x: Transform3D) -> bool: return x.origin.length() < (50.0 if _leggera else 72.0))
+	_lontani(Pezzi.filare_legno(_materiale("ulivo_corteccia", {"tinta": Color(0.8, 0.7, 0.58), "cielo": 0.18})), vicini, "paletti")
 
 
 ## Una chiamata per muretti, filari e paletti lontani

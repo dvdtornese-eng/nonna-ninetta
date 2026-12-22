@@ -36,12 +36,12 @@ static func cespugli(specie: int) -> Array[Transform3D]:
 	return fuori
 
 
-## Un cespuglio di raggio 1: rametti (le carte dell'olivo) a cupola, scuri dentro e sotto, chiari in cima
+## Un cespuglio di raggio 1: rametti a cupola, scuri dentro e sotto, chiari in cima
 static func cespuglio(specie: int, leggera: bool) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = 17 + specie
 	var st := C.new()
-	var tinta := Color(0.56, 0.72, 0.4) if specie == 0 else Color(0.74, 0.82, 0.74)
+	var tinta := Color(0.78, 0.9, 0.66) if specie == 0 else Color(0.74, 0.82, 0.74)
 	var quante := 46 if leggera else 70
 	var grande := 0.46 if leggera else 0.38
 	for i in quante:
@@ -52,7 +52,9 @@ static func cespuglio(specie: int, leggera: bool) -> ArrayMesh:
 		var lato := fuori.cross(Vector3.UP).normalized().rotated(fuori, r.randf_range(-1.2, 1.2))
 		var punta := (fuori + Vector3.UP * 0.5).normalized()
 		var luce := 0.6 + 0.4 * su + r.randf_range(-0.1, 0.1)
-		st.carta(p, lato * grande * 0.5, punta * grande * 0.5, fuori, Rect2(0.25 * (i % 3), 0.0, 0.25, 0.25), Color(tinta.r * luce, tinta.g * luce, tinta.b * luce))
+		# il lentisco ha la sua casella in foglie.webp; il rosmarino usa le foglie strette dell'olivo
+		var casella := Rect2(0.75, 0.75, 0.25, 0.25) if specie == 0 else Rect2(0.25 * (i % 3), 0.0, 0.25, 0.25)
+		st.carta(p, lato * grande * 0.5, punta * grande * 0.5, fuori, casella, Color(tinta.r * luce, tinta.g * luce, tinta.b * luce))
 	return st.maglia()
 
 

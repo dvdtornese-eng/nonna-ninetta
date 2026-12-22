@@ -25,10 +25,9 @@ static func _alberello(seme: int) -> ArrayMesh:
 	for k in 3:
 		var a := k * TAU / 3.0 + r.randf_range(-0.4, 0.4)
 		var fuori := Vector3(cos(a), 0, sin(a))
-		var gomito := collo + fuori * r.randf_range(0.09, 0.15) + Vector3(0, r.randf_range(0.06, 0.12), 0)
-		var testa := gomito + fuori * r.randf_range(0.02, 0.07) + Vector3(0, r.randf_range(0.1, 0.17), 0)
-		_tratto(st, collo, gomito, 0.036, 0.028, 3)
-		_tratto(st, gomito, testa, 0.028, 0.012, 3)
+		# un tratto per braccio: i ceppi sono centinaia e si vedono da qualche metro in su
+		var testa := collo + fuori * r.randf_range(0.11, 0.2) + Vector3(0, r.randf_range(0.17, 0.28), 0)
+		_tratto(st, collo, testa, 0.036, 0.014, 3)
 	st.index()
 	st.generate_tangents()
 	return st.commit()
