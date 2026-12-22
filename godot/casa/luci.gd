@@ -70,6 +70,13 @@ static func limpido(tempo: StringName) -> float:
 	return 0.45 if tempo == &"pioggia" else (0.7 if tempo == &"nuvoloso" else 1.0)
 
 
+## La luce diffusa: chiara di giorno, bruna e calda la sera; la notte resta leggibile (mai pareti nere).
+## Il grigio delle nuvole vale solo quanto c'è giorno `g`: sennò la notte di pioggia la casa diventava buia pesta.
+static func diffusa(g: float, cr: float, coperto: float) -> Color:
+	var c := Color(0.39, 0.31, 0.32).lerp(Color(0.63, 0.58, 0.51), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
+	return c.lerp(Color(0.5, 0.52, 0.56), (1.0 - coperto) * g)
+
+
 ## `tremolio` è la fiamma (circa 0,8…1,15), `intensita` quanto è acceso il focolare (0…1)
 func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) -> void:
 	var g := Ambiente.giorno_k
@@ -97,9 +104,7 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 		l.visible = visibili.has(stanza)
 		l.light_color = giorno_col
 		l.light_energy = lerpf(2.2, 1.1, g) * giorno_forza
-	# la luce diffusa: chiara di giorno, bruna e calda la sera; la notte resta leggibile (mai pareti nere)
-	aria = Color(0.39, 0.31, 0.32).lerp(Color(0.63, 0.58, 0.51), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
-	aria = aria.lerp(Color(0.5, 0.52, 0.56) * g, 1.0 - coperto)
+	aria = diffusa(g, cr, coperto)
 	ambiente.ambient_light_color = aria
 	ambiente.ambient_light_energy = lerpf(0.78, 0.6, g)
 	ambiente.tonemap_exposure = lerpf(1.12, 1.08, g)

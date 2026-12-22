@@ -106,3 +106,12 @@ func test_la_vista_dalle_finestre_conosce_le_stagioni_del_calendario() -> void:
 		assert_has(Casa.STAGIONI, Calendario.stagione({"month": mese}), "mese %d" % mese)
 	assert_gt(LuciCasa.tinta_stagione(&"inverno").b, LuciCasa.tinta_stagione(&"inverno").r, "d'inverno la luce è fredda")
 	assert_gt(LuciCasa.tinta_stagione(&"estate").r, LuciCasa.tinta_stagione(&"estate").b, "d'estate è dorata")
+
+
+func test_la_notte_di_pioggia_non_e_buia_pesta() -> void:
+	var serena := LuciCasa.diffusa(0.0, 0.0, LuciCasa.limpido(&"sereno"))
+	var piovosa := LuciCasa.diffusa(0.0, 0.0, LuciCasa.limpido(&"pioggia"))
+	assert_almost_eq(piovosa.get_luminance(), serena.get_luminance(), 0.01)
+	assert_gt(serena.get_luminance(), 0.3, "di notte le pareti si leggono")
+	assert_lt(LuciCasa.diffusa(1.0, 0.0, LuciCasa.limpido(&"pioggia")).get_luminance(), LuciCasa.diffusa(1.0, 0.0, 1.0).get_luminance(),
+		"di giorno la pioggia la abbassa")

@@ -99,7 +99,11 @@ func _lancetta(lunga: float, larga: float, colore: Color, avanti: float) -> Node
 	return n
 
 
+## In qualità leggera resta solo la fiammella: il vetro e l'alone sono due disegni in più
 func _fai_lampada() -> void:
+	_fai_fiammella()
+	if Preferenze.leggera():
+		return
 	var p: F = F.new()
 	p.tornio(C.profilo([[0.024, 0.156], [0.04, 0.185], [0.042, 0.205], [0.022, 0.245], [0.019, 0.295], [0.023, 0.302]]),
 		Transform3D(Basis.IDENTITY, Sala.LAMPADA), F.LISCIO, Color.WHITE, 14)
@@ -111,6 +115,18 @@ func _fai_lampada() -> void:
 	var tubo := _nodo(p.maglia(), vetro)
 	tubo.name = "Vetro"
 	add_child(tubo)
+	var alone := QuadMesh.new()
+	alone.size = Vector2.ONE * 0.6
+	_alone_mat = ShaderMaterial.new()
+	_alone_mat.shader = FuocoCasa.ALONE
+	_alone_mat.set_shader_parameter("colore", Color(1.0, 0.62, 0.25))
+	_alone_mat.render_priority = 1
+	_alone = _nodo(alone, _alone_mat)
+	_alone.position = Sala.LAMPADA + Vector3(-0.02, 0.2, 0)
+	add_child(_alone)
+
+
+func _fai_fiammella() -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(0.038, 0.082)
 	q.center_offset = Vector3(0, 0.041, 0)
@@ -121,15 +137,6 @@ func _fai_lampada() -> void:
 	fiammella = _nodo(q, _fiamma_mat)
 	fiammella.position = Sala.LAMPADA + Vector3(0, 0.158, 0)
 	add_child(fiammella)
-	var alone := QuadMesh.new()
-	alone.size = Vector2.ONE * 0.6
-	_alone_mat = ShaderMaterial.new()
-	_alone_mat.shader = FuocoCasa.ALONE
-	_alone_mat.set_shader_parameter("colore", Color(1.0, 0.62, 0.25))
-	_alone_mat.render_priority = 1
-	_alone = _nodo(alone, _alone_mat)
-	_alone.position = Sala.LAMPADA + Vector3(-0.02, 0.2, 0)
-	add_child(_alone)
 
 
 ## L'angolo delle due lancette all'ora `ora` (0…1): in senso orario per chi guarda dalla stanza
@@ -144,8 +151,9 @@ func aggiorna(t: float, calmo: bool) -> void:
 	pendolo.rotation.z = 0.0 if calmo else 0.1 * sin(t * PI)
 	var k := Ambiente.lampade_k
 	fiammella.visible = k > 0.05
-	_alone.visible = k > 0.05
 	var trema := 1.0 if calmo else 0.95 + 0.05 * sin(t * 11.0) * sin(t * 3.7)
 	_fiamma_mat.set_shader_parameter("tempo", fmod(t * 0.35, 600.0))
 	_fiamma_mat.set_shader_parameter("forza", 0.9 * k * trema)
-	_alone_mat.set_shader_parameter("forza", 0.3 * k * trema)
+	if _alone != null:
+		_alone.visible = k > 0.05
+		_alone_mat.set_shader_parameter("forza", 0.3 * k * trema)
