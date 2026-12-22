@@ -134,3 +134,74 @@ func test_riserva_delle_particelle_ferma() -> void:
 		fx._process(PASSO)
 		fx.particelle._process(PASSO)
 	assert_eq(fx.particelle.vive, 0, "finiti i gesti non resta niente di acceso")
+
+
+func _bestia(specie: StringName) -> Bestia:
+	for b: Bestia in animali.bestie:
+		if b.specie == specie:
+			return b
+	return null
+
+
+func _passi(secondi: float) -> void:
+	for i in int(secondi / PASSO):
+		animali.passo(PASSO)
+
+
+func test_il_gatto_si_stira_e_passeggia_sul_muretto() -> void:
+	var g := _bestia(&"gatto") as Gatto
+	g.reagisci()
+	assert_eq(g.stato, &"stira", "al tocco si stiracchia")
+	var da := g.piano()
+	g.cambia(&"cammina", 30.0)
+	var lontano := 0.0
+	for i in int(14.0 / PASSO):
+		g.aggiorna(PASSO)
+		lontano = maxf(lontano, g.piano().distance_to(da))
+		assert_between(g.position.y, 1.44, 1.48, "resta in cima al muretto")
+		if g.stato != &"cammina":
+			break
+	assert_gt(lontano, 1.8, "cammina davvero")
+	assert_ne(g.stato, &"cammina", "arriva e si ferma")
+
+
+func test_al_tocco_il_cane_viene_e_la_gallina_torna() -> void:
+	var cam := Camera3D.new()
+	add_child_autofree(cam)
+	cam.current = true
+	var cane := _bestia(&"cane")
+	cane.metti(6.0, -2.0, 0.0)
+	cam.position = Vector3(12.0, 1.6, 0.0)
+	var prima := cane.piano().distance_to(Vector2(12.0, 0.0))
+	cane.reagisci()
+	_passi(7.5)
+	assert_lt(cane.piano().distance_to(Vector2(12.0, 0.0)), prima - 2.0, "il cane viene verso chi lo chiama")
+	var gallina := _bestia(&"gallina")
+	var dove := gallina.piano()
+	gallina.reagisci()
+	_passi(0.8)
+	assert_gt(gallina.piano().distance_to(dove), 0.15, "scappa")
+	var tornata := false
+	for i in int(15.0 / PASSO):
+		animali.passo(PASSO)
+		tornata = tornata or gallina.piano().distance_to(dove) < 0.2
+	assert_true(tornata, "e torna")
+
+
+func test_l_asino_che_bruca_arriva_a_terra() -> void:
+	var a := _bestia(&"asino") as Asino
+	a.cambia(&"bruca", 100.0)
+	for i in 150:
+		a.aggiorna(PASSO)
+	var testa := a.corpo.posizione_osso(&"testa")
+	assert_lt(testa.y - Quote.altezza(testa.x, testa.z), 0.55, "la testa (il muso sta mezzo metro più giù) è in basso")
+
+
+func test_la_nonna_non_si_attraversa() -> void:
+	var cane := _bestia(&"cane")
+	cane.metti(7.0, -1.0, 0.0)
+	cane.cambia(&"gratta", 100.0)
+	nonna.position = Vector3(7.1, 0.2, -1.0)
+	for i in 60:
+		cane.aggiorna(PASSO)
+	assert_gt(cane.piano().distance_to(Vector2(7.1, -1.0)), 0.55, "si scosta")
