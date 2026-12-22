@@ -63,10 +63,38 @@ static func parete(intera: Mesh, fitta := true) -> ArrayMesh:
 static func lontana() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for colonne: Array[PackedVector3Array] in _colonne():
+		for c in colonne.size() - 1:
+			var a := colonne[c]
+			var b := colonne[c + 1]
+			for i in a.size() - 1:
+				_faccia(st, a[i], b[i], b[i + 1])
+				_faccia(st, a[i], b[i + 1], a[i + 1])
+	return st.commit()
+
+
+## La striscia in piano dove la costa sporge oltre il bordo della campagna (triangoli, stesso verso del suolo):
+## si vede da terra, e si disegna insieme alla campagna
+static func ciglio_lontano() -> PackedVector3Array:
+	var v := PackedVector3Array()
+	for colonne: Array[PackedVector3Array] in _colonne():
+		for c in colonne.size() - 1:
+			var a := colonne[c][0]
+			var b := colonne[c + 1][0]
+			if a.z > Quote.COSTA_Z or b.z > Quote.COSTA_Z:
+				var ya := Vector3(a.x, a.y - 0.004, Quote.COSTA_Z - 0.2)
+				var yb := Vector3(b.x, b.y - 0.004, Quote.COSTA_Z - 0.2)
+				v.append_array([ya, yb, b, ya, b, a])
+	return v
+
+
+## Le colonne di punti della parete ai due lati, dal ciglio al fondo, sempre in ordine di x crescente
+static func _colonne() -> Array:
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 35
 	var x0 := Quote.PLASTICO.position.x - 14.0 + 0.4
 	var x1 := Quote.PLASTICO.end.x + 14.0 - 0.4
+	var tratti: Array = []
 	for tratto: Array in [[x0, -ORIZZONTE], [x1, ORIZZONTE]]:
 		var colonne: Array[PackedVector3Array] = []
 		var x: float = tratto[0]
@@ -85,19 +113,39 @@ static func lontana() -> ArrayMesh:
 			colonne.append(colonna)
 			x += passo * verso
 			passo = minf(passo * 1.07, 14.0)  # lontano bastano pochi spigoli
-		for c in colonne.size() - 1:
-			var a := colonne[c] if verso > 0.0 else colonne[c + 1]
-			var b := colonne[c + 1] if verso > 0.0 else colonne[c]
-			for i in a.size() - 1:
-				_faccia(st, a[i], b[i], b[i + 1])
-				_faccia(st, a[i], b[i + 1], a[i + 1])
-			# il ciglio: dove la costa sporge oltre il bordo della campagna
-			var ya := Vector3(a[0].x, a[0].y - 0.004, Quote.COSTA_Z - 0.2)
-			var yb := Vector3(b[0].x, b[0].y - 0.004, Quote.COSTA_Z - 0.2)
-			if a[0].z > Quote.COSTA_Z or b[0].z > Quote.COSTA_Z:
-				_faccia(st, ya, yb, b[0])
-				_faccia(st, ya, b[0], a[0])
-	return st.commit()
+		if verso < 0.0:
+			colonne.reverse()
+		tratti.append(colonne)
+	return tratti
+
+
+## Più maglie con lo stesso materiale in una sola (solo punti e normali), ognuna al suo posto: una chiamata
+static func unite(pezzi: Array) -> ArrayMesh:
+	var punti := PackedVector3Array()
+	var normali := PackedVector3Array()
+	var indici := PackedInt32Array()
+	for pezzo: Array in pezzi:
+		var dati := (pezzo[0] as Mesh).surface_get_arrays(0)
+		var t: Transform3D = pezzo[1]
+		var giro := t.basis.inverse().transposed()
+		var base := punti.size()
+		for p: Vector3 in dati[Mesh.ARRAY_VERTEX]:
+			punti.append(t * p)
+		for n: Vector3 in dati[Mesh.ARRAY_NORMAL]:
+			normali.append((giro * n).normalized())
+		var suoi: Variant = dati[Mesh.ARRAY_INDEX]
+		if suoi == null or suoi.size() == 0:
+			suoi = range(punti.size() - base)
+		for j: int in suoi:
+			indici.append(base + j)
+	var a: Array = []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = punti
+	a[Mesh.ARRAY_NORMAL] = normali
+	a[Mesh.ARRAY_INDEX] = indici
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return mesh
 
 
 ## Un masso: un ottaedro suddiviso due volte, gonfiato a caso (128 facce a spigoli vivi), raggio circa 1
