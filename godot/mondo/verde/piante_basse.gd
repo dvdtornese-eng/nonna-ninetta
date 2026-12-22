@@ -62,7 +62,7 @@ static func _geranio(st: C, caso: RandomNumberGenerator, vaso: Transform3D, colo
 		var base := p + Vector3(cos(a) * d * 0.4, 0.08, sin(a) * d * 0.4) * scala
 		var bianco := Rect2(Vector2(Verdure.BIANCO_FOGLIE) * 0.25 + Vector2(0.12, 0.12), Vector2(0.004, 0.004))
 		st.carta((base + cima) * 0.5, Vector3(0.006, 0, 0), (cima - base) * 0.5, Vector3.BACK, bianco, Color(0.09, 0.17, 0.03))
-		var r := caso.randf_range(0.052, 0.07) * scala
+		var r := caso.randf_range(0.066, 0.086) * scala
 		var n := Vector3(cos(a) * 0.45, 1, sin(a) * 0.45).normalized()
 		var dx := n.cross(Vector3.BACK).normalized()
 		st.carta(cima, dx * r, n.cross(dx) * r, n, fiore, colore)

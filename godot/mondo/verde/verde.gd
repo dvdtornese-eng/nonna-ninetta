@@ -20,8 +20,8 @@ const STAGIONI := { # quando si vede; chi non c'è si vede sempre
 	"vite0_foglie": ["primavera", "estate", "autunno"], "vite1_foglie": ["primavera", "estate", "autunno"], "vite2_foglie": ["primavera", "estate", "autunno"],
 	"vite0_uva": ["estate", "autunno"], "vite1_uva": ["estate", "autunno"], "vite2_uva": ["estate", "autunno"],
 	"fico_foglie": ["primavera", "estate", "autunno"], "fico_rami": ["inverno"], "fico_frutti": ["estate"],
-	"mandorlo_foglie": ["estate", "autunno"], "mandorlo_fiori": ["primavera"], "mandorlo_rami": ["inverno", "primavera"], "mandorlo_frutti": ["estate"],
-	"melograno_foglie": ["primavera", "estate", "autunno"], "melograno_fiori": ["primavera"], "melograno_rami": ["inverno"], "melograno_frutti": ["autunno"],
+	"mandorlo_foglie": ["primavera", "estate", "autunno"], "mandorlo_fiori": ["primavera"], "mandorlo_rami": ["inverno"], "mandorlo_frutti": ["estate"],
+	"melograno_foglie_0": ["primavera", "estate", "autunno"], "melograno_fiori": ["primavera"], "melograno_rami": ["inverno"], "melograno_frutti_0": ["autunno"],
 	"ficoindia0_frutti": ["estate", "autunno"], "ficoindia1_frutti": ["estate", "autunno"],
 	"ficoindia0_fiori": ["primavera"], "ficoindia1_fiori": ["primavera"],
 }
@@ -40,7 +40,7 @@ func _ready() -> void:
 	_leggi_modello()
 	Basse.aggiungi(_maglie)
 	Spogli.viti(_maglie)
-	_frutteto()
+	_frutti_appesi()
 	_fichi_india()
 	_monta_alberi()
 	_monta_fissi()
@@ -79,18 +79,11 @@ func _olivi_nuovi() -> void:
 	scena.free()
 
 
-## Fico, mandorlo e melograno rifatti (frutteto.gd) ai posti del modello, ognuno girato a modo suo
-func _frutteto() -> void:
-	for specie: String in Frutteto.SPECIE:
-		var tronco := "melograno_tronco_0" if specie == "melograno" else specie + "_tronco"
-		var posti: Array[Transform3D] = []
-		var i := 0
-		for x: Transform3D in _maglie[tronco][1]:
-			posti.append(Transform3D(x.basis.orthonormalized().rotated(Vector3.UP, i * 2.4 + specie.length()) * (1.0 - 0.08 * i), x.origin))
-			i += 1
-		var parti := Frutteto.albero(specie, _leggera)
-		for parte: String in parti:
-			_maglie["%s_%s" % [specie, parte]] = [parti[parte], posti]
+## I frutti che il modello non ha, appesi alle sue chiome (frutteto.gd)
+func _frutti_appesi() -> void:
+	for nome: String in Frutteto.QUANTI:
+		var chioma := {"fico_frutti": "fico_foglie", "mandorlo_frutti": "mandorlo_foglie", "melograno_fiori": "melograno_foglie_0"}[nome] as String
+		_maglie[nome] = [Frutteto.appesi(nome, _maglie[chioma][0]), _maglie[chioma][1]]
 
 
 func _fichi_india() -> void:
@@ -147,9 +140,9 @@ func _monta_alberi() -> void:
 		_alberi.aggiungi(tipo, parti, _maglie[tipo + "_pale"][1], _leggera)
 		for x: Transform3D in _maglie[tipo + "_pale"][1]:
 			ombre.append(_ombra(x, 1.3))
-	for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco"]:
+	for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"]:
 		for x: Transform3D in _maglie[nome][1]:
-			ombre.append(_ombra(x, {"fico_tronco": 2.6, "mandorlo_tronco": 1.8, "melograno_tronco": 1.7}[nome]))
+			ombre.append(_ombra(x, 1.7 if nome == "mandorlo_tronco" else 2.4))
 	_alberi.ombre(ombre, Vector2(-1, 0) if _leggera else Vector2(26.0, 36.0))
 
 
@@ -162,8 +155,8 @@ func _ombra(x: Transform3D, raggio: float) -> Transform3D:
 ## Le piante che non cambiano livello, unite per materiale
 func _monta_fissi() -> void:
 	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.1, "tinta": Color(0.96, 0.95, 0.9)}
-	_unita("chiome", ["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie", "fico_rami", "mandorlo_rami", "melograno_rami"], _materiale("foglie", albero), true, true)
-	_unita("frutti", ["fico_frutti", "mandorlo_frutti", "melograno_frutti", "melograno_fiori", "ficoindia0_frutti", "ficoindia1_frutti", "ficoindia0_fiori", "ficoindia1_fiori"], _materiale("frutti"), false)
+	_unita("chiome", ["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0", "fico_rami", "mandorlo_rami", "melograno_rami"], _materiale("foglie", albero), true, true)
+	_unita("frutti", ["fico_frutti", "mandorlo_frutti", "melograno_frutti_0", "melograno_fiori", "ficoindia0_frutti", "ficoindia1_frutti", "ficoindia0_fiori", "ficoindia1_fiori"], _materiale("frutti"), false)
 	_unita("orto_foglie", ["orto_{s}_foglie"], _materiale("orto_foglie"), false)
 	_unita("orto_terra", ["orto_{s}_terra"], _materiale("frutti"), false)
 	_unita("orto_solidi", ["orto_{s}_solidi"], _materiale("frutti"), false)
@@ -178,7 +171,7 @@ func _monta_fissi() -> void:
 	var corteccia := _materiale("ulivo_corteccia", CORTECCIA_CHIARA)
 	var ceppi := ["vite0_tronco", "vite1_tronco", "vite2_tronco"]
 	_unita("ceppi1", ceppi, corteccia, false, false, 1)
-	_unita("ceppi2", ceppi + ["fico_tronco", "mandorlo_tronco", "melograno_tronco"], corteccia, false, false, 2)
+	_unita("ceppi2", ceppi + ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"], corteccia, false, false, 2)
 	for nome: String in ["agave", "geranio_vaso"]:
 		var mesh := (G.semplifica(_maglie[nome][0], 0.085) if nome == "agave" else (_maglie[nome][0] as Mesh).duplicate()) as Mesh
 		mesh.surface_set_material(0, _materiale("agave" if nome == "agave" else "vaso"))
@@ -208,9 +201,35 @@ func _prepara_orto(stagione: String) -> void:
 		_maglie["orto_%s_%s" % [stagione, parte]] = [parti[parte], uno]
 
 
+## Via le carte isolate dagli alberi da frutto (il mandorlo, rado, va anche stretto e allargato); i rametti
+## d'inverno prendono il posto delle stesse carte
+func _ritocca(nome: String) -> Mesh:
+	match nome:
+		"fico_rami": # il fico ha rami grossi: pochi rametti
+			return Spogli.rametti(_ritocca("fico_foglie"), 2, 1.3)
+		"mandorlo_rami":
+			return Spogli.rametti(_ritocca("mandorlo_foglie"), 1, 1.3)
+		"melograno_rami":
+			return Spogli.rametti(_ritocca("melograno_foglie_0"), 1, 1.3)
+		"mandorlo_foglie":
+			return G.sfoltisci(G.raduna(_maglie[nome][0], 0.55, 2), 1, 1.45, 0.82)
+		"fico_foglie", "melograno_foglie_0", "mandorlo_fiori":
+			return G.raduna(_maglie[nome][0], 0.5, 2)
+	return _maglie[nome][0]
+
+
 ## In leggera: una vite ogni due, l'uva una ogni quattro
 func _posti(nome: String, meta: int) -> Array:
+	nome = nome.replace("_rami", "_foglie_0" if nome.begins_with("melograno") else "_foglie")
 	var dove: Array = _maglie[nome][1]
+	# melograno e mandorlo da soli sono radi (si vedono in primo piano): una seconda chioma girata li riempie (e al
+	# mandorlo anche una seconda fioritura, sugli stessi rami)
+	if nome in ["melograno_foglie_0", "mandorlo_foglie", "mandorlo_fiori"]:
+		var doppi: Array[Transform3D] = []
+		for x: Transform3D in dove:
+			doppi.append(x)
+			doppi.append(Transform3D(x.basis.rotated(Vector3.UP, 2.4).scaled(Vector3.ONE * 0.9), x.origin + Vector3(0, 0.15, 0)))
+		return doppi
 	if _leggera and nome.begins_with("vite"):
 		dove = dove.slice(0, dove.size(), 4 if nome.ends_with("_uva") else 2)
 	if meta != 0 and nome.begins_with("vite"):
@@ -232,8 +251,9 @@ func _rifai_unite(stagione: String) -> void:
 		u.chiave = chiave
 		var pezzi: Array = []
 		for n: String in scelti:
-			if (_maglie[n][0] as Mesh).get_surface_count() > 0:
-				pezzi.append([_maglie[n][0], _posti(n, u.meta)])
+			var maglia := _ritocca(n)
+			if maglia.get_surface_count() > 0:
+				pezzi.append([maglia, _posti(n, u.meta)])
 		var nodo := u.nodo as MeshInstance3D
 		nodo.mesh = G.unisci(pezzi, u.materiale, u.morbide)
 		nodo.visible = nodo.mesh.get_surface_count() > 0

@@ -7,11 +7,11 @@
 | `verde.gd` | montaggio, stagioni, pioggia, vento calmo (`Preferenze.calmo()`) |
 | `alberi.gd` | ulivi: maglia intera → leggera → impostore, una sola chioma leggera fa l'ombra vera; fichi d'India: intera → semplificata; ombre a macchia |
 | `costruttore.gd` | il banco da lavoro delle maglie fatte in codice (tubi, carte, foglie curve, palle, nastri) |
-| `frutteto.gd` | fico, mandorlo, melograno: tronco, rami, chioma, frutti e fiori di stagione, rametti d'inverno; il mandorlo in primavera fiorisce sui rami ancora nudi |
+| `frutteto.gd` | frutti d'estate di fico e mandorlo e fiori del melograno, appesi alle chiome del modello |
 | `fico_india.gd` | fico d'India a pale, con frutti (estate, autunno) e fiori (primavera); le pale le disegna `pala.gdshader` |
 | `orto.gd`, `verdure.gd` | le aiuole di ogni stagione (porche di terra smossa) e gli ortaggi: pomodori, melanzane, peperoni, zucchine, angurie, meloni, zucche, basilico, cavoli, cime di rapa, finocchi, cicorie, lattughe, fave, piselli, carciofi, cipolle |
 | `piante_basse.gd` | gerani di cinque colori e vasi di basilico |
-| `spogli.gd` | le viti ad alberello pugliese (in tutte le stagioni, sotto le foglie) |
+| `spogli.gd` | le viti ad alberello pugliese (in tutte le stagioni, sotto le foglie) e i rametti nudi d'inverno di fico, mandorlo, melograno |
 | `erba.gd`, `suolo_verde.gd` | fili d'erba veri entro 12 m (7,5 in leggera, 2 MultiMesh rifatti quando la camera si muove), cartelli oltre; papaveri e margherite a chiazze; dove: miscela e sentieri del suolo del reparto terra |
 | `campagna.gd`, `pezzi_campagna.gd` | dove stanno uliveti, erba, muretti e filari lontani; le loro maglie |
 | `geometrie.gd` | unire maglie (con normali morbide), alleggerirle, togliere le carte isolate, MultiMesh |
