@@ -8,6 +8,7 @@ extends Node3D
 const Luoghi := preload("res://nonna/luoghi.gd")
 const Accanto := preload("res://nonna/accanto.gd")
 const Feste := preload("res://nonna/feste.gd")
+const Richiamo := preload("res://nonna/richiamo.gd")
 const Cammino := preload("res://nonna/cammino.gd")
 const Animazioni := preload("res://nonna/animazioni.gd")
 const Saluto := preload("res://nonna/saluto.gd")
@@ -26,9 +27,12 @@ const MODELLO := "res://modelli/nonna-ninetta.glb"
 const MODELLO_HD := "res://modelli/nonna-ninetta-hd.glb"  ## solo le immagini grandi, per la qualità piena
 
 const SCALA := 0.95
-const CURIOSA_M := 3.6  ## m: entro tanto si accorge di chi la guarda
-const CURIOSA_GIRO_S := 10.0  ## s: ogni tanto…
-const CURIOSA_DURA_S := 4.0  ## s: …per tanto
+const CURIOSA_M := 11.0  ## m: entro tanto si accorge di chi la guarda (la vista di partenza sta a 9,5 m)
+const CURIOSA_GIRO_S := 11.0  ## s: ogni tanto…
+const CURIOSA_DURA_S := 3.5  ## s: …per tanto
+const CURIOSA_ANGOLO := 1.6  ## rad: anche di fianco, la vista di partenza al pozzo sta a 79°
+## lavori in cui la testa è del gesto da capo a fondo ma guardare chi gioca ci sta: al pozzo non lo faceva mai
+const OCCHIATA: Array[StringName] = [&"Pozzo"]
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
 const SECONDO_TOCCO := 40.0  ## s entro cui un altro tocco vale «vai da un'altra parte»
 const LASCIA_S := 0.8  ## s di dissolvenza, almeno, dal lavoro alla strada (dal binocolo la mano scendeva di scatto)
@@ -65,6 +69,7 @@ var _giro := Giro.new()
 var _piatto := Piatto.new()
 var mani := Mani.new()
 var _feste := Feste.new()
+var _richiamo := Richiamo.new()  ## il braccio che si alza quando ha le mani sul lavoro
 var _velo: CanvasLayer
 var _modello: Node3D
 var _scheletro: Skeleton3D
@@ -80,6 +85,7 @@ var _salto_t := -1.0  ## quando è comparsa l'ultima volta
 var _tocco_t := -999.0
 var _guarda_t := 0.0
 var _sosta_t := 0.0  ## s che è ferma con chi gioca vicino
+var _curiosa := false  ## sta dando un'occhiata a chi gioca
 var _oltre_t := 0.0
 var _mani_punto := Vector3.ZERO  ## dove lavorano le mani di chi gioca
 var _cenno_t := 0.0  ## s al prossimo cenno di approvazione
@@ -140,6 +146,7 @@ func _monta_modello() -> void:
 	_respiro.prepara(_scheletro)
 	_oggetti.prepara(_modello, SCALA)
 	_piatto.prepara(self, _scheletro, _anim, _oggetti)
+	_richiamo.prepara(_scheletro, _modello, _anim, _saluto)
 	_mano = _scheletro.find_bone("mixamorig_RightHand")
 	_testa = _scheletro.find_bone("mixamorig_Head")
 
@@ -169,6 +176,7 @@ func _veste_hd() -> void:
 ## Manda la nonna in un luogo a fare un atto (vuoto = quello del luogo). Se ha le mani occupate prima finisce.
 func vai_a(dove: StringName, che_cosa: StringName = &"") -> void:
 	gesti.osserva = false
+	_richiamo.lascia()
 	_posa_piatto()
 	if Preferenze.calmo():
 		salta(dove, che_cosa)
@@ -275,6 +283,8 @@ func di(testo: String, opzioni: Dictionary = {}) -> void:
 	if testo == "":
 		return
 	risposta_ia = bool(opzioni.get("ia", false))
+	if opzioni.get("perche", "") == "gesto compiuto":
+		_feste.applaudi_dopo()  # adesso è nascosta dietro le mani di chi gioca
 	_parlato.di(testo, opzioni)
 	# dopo: il fumetto ha già ricevuto il discorso, qui gli si dice se va segnato
 	var fumetto: Object = Gioco.interfaccia.get("fumetto") if Gioco.interfaccia else null
@@ -379,6 +389,9 @@ func saluta(frase: String = "") -> StringName:
 		_guarda_t = _saluto.prepara_volta(_anim, _cammino.piano, rotation.y, verso, _cammino.faccia)
 	elif nome == &"Cenno":
 		_oltre_t = 3.2
+		# al lavoro il solo «sì» non si vede: alza la mano che non tiene niente
+		if not _cammino.occupata():
+			_richiamo.comincia(_saluto.in_corso, to_local(occhio).x > 0.0)
 	return nome
 
 
@@ -560,6 +573,7 @@ func passo_mondo(dt: float) -> void:
 	if gesti.osserva:
 		_approva(dt)
 	_saluto.avanza(dt, _anim)
+	_richiamo.avanza(dt)
 	_feste.avanza()
 	_cammino.avanza(dt)
 	_servire()
@@ -590,6 +604,7 @@ func _posa(dt: float) -> void:
 	if not _cammino.in_moto and _saluto.attivo() and not _saluto.in_corso.giri.is_empty():
 		rotation.y = _saluto.direzione()
 	_anim.applica()
+	_richiamo.applica()
 	_oggetti.resta(gesti)
 	_oggetti.riponi(_anim.peso(&"Forno"))
 	_oggetti.sfoltisci()
@@ -614,7 +629,7 @@ func _posa(dt: float) -> void:
 
 ## La faccia di fondo: sorride salutando e servendo, è cordiale quando parla, concentrata sul lavoro
 func _umore_viso() -> StringName:
-	if _saluto.attivo() or _piatto.fase in [&"serve", &"offre", &"servito"]:
+	if _saluto.attivo() or _curiosa or _piatto.fase in [&"serve", &"offre", &"servito"]:
 		return &"sorriso"
 	if sta_parlando() or _guarda_t > 0.0:
 		return &"cordiale"
@@ -646,19 +661,20 @@ func _guarda(dt: float) -> void:
 	if guarda:
 		vuole = 2 if oltre else (1 if absf(atan2(loc.x, loc.z)) < 1.75 else 0)
 	# ferma, con chi gioca vicino e davanti: ogni tanto alza la testa piano verso di lui, poi torna al lavoro
-	var vicino := not _cammino.occupata() and not gesti.osserva and loc.length() < CURIOSA_M and absf(atan2(loc.x, loc.z)) < 1.4
+	var vicino := not _cammino.occupata() and not gesti.osserva and loc.length() < CURIOSA_M and absf(atan2(loc.x, loc.z)) < CURIOSA_ANGOLO
 	_sosta_t = _sosta_t + dt if vicino else 0.0
-	var curiosa := not guarda and vicino and fmod(_sosta_t, CURIOSA_GIRO_S) > CURIOSA_GIRO_S - CURIOSA_DURA_S
-	if curiosa:
+	_curiosa = not guarda and vicino and fmod(_sosta_t, CURIOSA_GIRO_S) > CURIOSA_GIRO_S - CURIOSA_DURA_S
+	if _curiosa:
 		vuole = 1
 	# negli intervalli «testa» della scena la testa la muove il lavoro (la mano alla fronte, il mestolo alla bocca)
 	var occupata := false
 	var g := gesti.qui()
-	if vuole > 0 and g != &"" and _anim.corrente() == g and not (_saluto.attivo() and _saluto.in_corso.tutto):
+	# chiamando con la mano alzata guarda in faccia chi la chiama, anche se il lavoro terrebbe la testa
+	if vuole > 0 and g != &"" and _anim.corrente() == g and not _richiamo.attivo() and not (_saluto.attivo() and _saluto.in_corso.tutto):
 		if gesti.in_intervallo("testa", _anim.voce().t, 0.3, 0.15):
 			if _saluto.attivo() and _saluto.in_corso.nome == &"Cenno":
 				occupata = true
-			else:
+			elif not g in OCCHIATA:
 				vuole = 0
 	# il «sì» mentre parla segue la voce quando c'è, se no le lettere
 	var annuisce := 0.0
@@ -668,7 +684,7 @@ func _guarda(dt: float) -> void:
 	if _anim.corrente() in [&"Tocca", &"Prendi", &"Versa"]:
 		china = Luoghi.TESTA_CHINA.get(_cammino.atto, 0.0)
 	var cenno: bool = _saluto.attivo() and _saluto.in_corso.nome == &"Cenno" and _saluto.in_corso.t < _saluto.in_corso.dur - 0.35
-	_sguardo.applica(dt, vuole, occupata, occhio, annuisce, china, cenno, curiosa)
+	_sguardo.applica(dt, vuole, occupata, occhio, annuisce, china, cenno, _curiosa)
 
 
 # --- che cosa succede intorno
@@ -707,6 +723,7 @@ func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 		salta(dove, che_cosa)
 		return
 	gesti.osserva = false
+	_richiamo.lascia()
 	_posa_piatto()
 	_cammino.sbrigati(dove, che_cosa)
 
@@ -720,7 +737,11 @@ func _su_ricetta_finita(slug: String) -> void:
 	di(frase if frase != "" else str(dialoghi.cucina.fine), {"stato": &"Spiegazione"})
 
 
+## Il timer suona: non basta il fumetto, si volta e chiama con la mano
 func _su_timer(_slug: String) -> void:
+	attivita()
+	saluta("Vieni")
+	viso.espressione(&"sorpresa", 0.7)
 	di(str(dialoghi.cucina.timer), {"stato": &"Spiegazione"})
 
 
