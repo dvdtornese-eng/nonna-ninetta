@@ -11,7 +11,7 @@
 | `frutteto.gd` | frutti d'estate di fico e mandorlo e fiori del melograno, appesi alle chiome del modello |
 | `fico_india.gd` | fico d'India a pale, con frutti (estate, autunno) e fiori (primavera); le pale le disegna `pala.gdshader` |
 | `orto.gd`, `verdure.gd` | le aiuole di ogni stagione (porche di terra smossa) e gli ortaggi: pomodori, melanzane, peperoni, zucchine, angurie, meloni, zucche, basilico, cavoli, cime di rapa, finocchi, cicorie, lattughe, fave, piselli, carciofi, cipolle |
-| `piante_basse.gd` | gerani di cinque colori e vasi di basilico |
+| `piante_basse.gd` | vasi di coccio con gerani di cinque colori (foglie a coppa, ombrelle di fiorellini) e basilico; le agavi |
 | `spogli.gd` | le viti ad alberello pugliese (in tutte le stagioni, sotto le foglie) e i rametti nudi d'inverno di fico, mandorlo, melograno |
 | `erba.gd`, `suolo_verde.gd` | fili d'erba veri entro 12 m (7,5 in leggera, 2 MultiMesh rifatti quando la camera si muove), cartelli oltre; papaveri e margherite a chiazze; dove: miscela e sentieri del suolo del reparto terra |
 | `campagna.gd`, `pezzi_campagna.gd` | dove stanno uliveti, erba, muretti e filari lontani; le loro maglie |

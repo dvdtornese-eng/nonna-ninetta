@@ -62,6 +62,7 @@ func _ready() -> void:
 	add_child(_modello.radice)
 	_leggi_punti()
 	_sistema_arredi()
+	var contatto := ContattoCasa.disegna(_modello.radice)
 	_modello.unisci_arredi()
 	_dettagli = DettagliCasa.new()
 	_dettagli.costruisci(_modello.radice)
@@ -89,6 +90,8 @@ func _ready() -> void:
 	for m in _modello.materiali:
 		m.set_shader_parameter("fuoco_pos", global_position + brace)
 		m.set_shader_parameter("pavimento_y", global_position.y)
+		m.set_shader_parameter("casa_origine", global_position)
+		m.set_shader_parameter("contatto_tex", contatto)
 	_soglia()
 	add_child(ManiCasa.spianatoia(_modello.materiale_legno(Color(0.62, 0.45, 0.24))))
 	Eventi.dentro_fuori.connect(_dentro_fuori)

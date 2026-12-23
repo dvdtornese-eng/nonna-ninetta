@@ -21,6 +21,11 @@ Il mare è `unshaded`: non riceve luci né ombre e non costa passate in più.
   costa chiamate nelle ombre), nebbiolina del mattino d'autunno e d'inverno (`foschia_mattina()`).
 - **Notte**: blu vero, non nero (riga `NOTTE`); luna forte e poco satura, stelle e Via Lattea discrete.
 - Ombre ortogonali, atlante 2048 / 36 m (piena), 1024 / 28 m (leggera). In leggera niente bagliore.
+  `normal_bias` 1,3 (con 2,2 si staccavano dal piede) e `blur` 1,5.
+- **Sole netto**: col sereno il sole dà il 20% in più e il riempimento scende a 0,4 (`SOLE_NETTO`, `RIEMPIMENTO_NETTO`):
+  con più riempimento le ombre sparivano (le luci con ombra in Compatibility si sommano in sRGB).
+- **Profondità**: nebbia a curva 0,65 da 20 m, colore che vira all'azzurro di giorno.
+- **Correzione colore**: una curva per canale (`_gradazione`): ombre fredde e luci calde; mezzi toni fermi.
 - Sole mai sotto `ALTEZZA_MINIMA_LUCE` (ombre non infinite).
 
 Di notte suolo, muri, intonaco e pozzo perdono colore (`notturno()` in `materiali/comune-terra/`); le luci calde no.

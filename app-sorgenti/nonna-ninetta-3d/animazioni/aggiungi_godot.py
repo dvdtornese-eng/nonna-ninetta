@@ -11,7 +11,10 @@ from nucleo import *
 from gesti import cuoci
 from impacchetta import Pacco, tolleranze
 import scene_nuove as N
-import maglie_atti, scene_focolare, scene_pentola
+import maglie_atti, scene_focolare, scene_pentola, scene_sala
+
+# gesti del gioco three.js da rifare anche qui: nel GLB di partenza l'avambraccio di Sala si rovescia (gesti.srotola)
+RIFATTE = scene_sala.SCENE
 
 RADICE = os.path.normpath(os.path.join(QUI, "../../.."))
 ORIGINE = os.path.join(RADICE, "apps/nonna-ninetta/assets/models/nonna-ninetta.glb")
@@ -220,6 +223,9 @@ def main():
             nd["translation"] = [float(x) for x in po[0]]; nd["rotation"] = [float(x) for x in ro[0]]; nd["scale"] = [float(x) for x in sc[0]]
         p.aggiungi_clip(cotta, tol_rot=TOL, solo=s.ossa_solo)
         if s.dati() and s.luogo: g["nodes"][p.nodo["og_" + s.luogo]].setdefault("extras", {}).update(s.dati())
+    for classe in RIFATTE:                                # oggetti e dati ci sono già: si cambia solo la clip
+        s = classe(rig)
+        p.togli_clip({s.nome}); p.aggiungi_clip(cuoci(rig, s), tol_rot=TOL, solo=s.ossa_solo)
     p.scrivi(uscita)
     subprocess.run(["node", os.path.join(strum, "converti.mjs"), "nonna-ninetta"], check=True, env=env)
     fatti = os.path.join(lavoro, "godot/modelli"); meta = os.path.join(RADICE, "godot/modelli")

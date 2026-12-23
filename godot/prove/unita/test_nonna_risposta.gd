@@ -1,11 +1,12 @@
 extends GutTest
-## Scelto un luogo risponde subito (IP-N5: aspettava anche 3 s): entro mezzo secondo parte o si volta, da qualunque
-## istante di ogni lavoro, senza scatti delle mani. E non taglia mai a mani vuote.
+## Scelto un luogo risponde subito (IP-N5: aspettava anche 3 s): entro mezzo secondo parte, si volta o, se ha qualcosa
+## in mano, comincia a posarlo; da qualunque istante di ogni lavoro, senza scatti delle mani. E non taglia mai a mani vuote.
 
 const Luoghi := preload("res://nonna/luoghi.gd")
 const DT := 1.0 / 60.0
 const AVANTI_DT := 0.1  ## s: per arrivare all'istante da provare senza misurare, a passi lunghi
 const SUBITO_S := 0.5
+const VIA_S := 2.2  ## con qualcosa in mano, il più che ci mette a posarlo e a voltarsi (la tirata del pozzo)
 const SALTO_M := 0.06  ## spostamento di una mano in un fotogramma (o quanto fa la clip da sola, se è di più)
 
 var nonna: Nonna
@@ -48,6 +49,8 @@ func _da_sola(luogo: StringName, clip: StringName) -> float:
 
 func test_da_ogni_lavoro_risponde_entro_mezzo_secondo() -> void:
 	var lenta := 0.0
+	var via_vuote := 0.0  ## s per lasciare il posto, a mani vuote
+	var via_piene := 0.0  ## e con qualcosa da posare
 	var salto := -1.0  ## m oltre il lecito
 	var dove := ""
 	for luogo: StringName in Luoghi.GESTO:
@@ -61,15 +64,21 @@ func test_da_ogni_lavoro_risponde_entro_mezzo_secondo() -> void:
 				nonna.passo_mondo(AVANTI_DT)
 			for i in int(0.2 / DT):
 				nonna.passo_mondo(DT)
+			var piene: bool = nonna.gesti.in_mano()
 			nonna.vai_a(meta)
 			var prima := _mani()
 			var passato := 0.0
 			var risposta := 9.0
-			for i in int(1.6 / DT):
+			var via := 9.0
+			for i in int(2.4 / DT):
 				nonna.passo_mondo(DT)
 				passato += DT
-				if risposta > 8.0 and (nonna.in_cammino or nonna.clip_corrente() != clip):
+				var andata: bool = nonna.in_cammino or nonna.clip_corrente() != clip
+				# posare si vede: la clip si porta svelta (avanti o indietro) verso il punto in cui le mani lasciano
+				if risposta > 8.0 and (andata or (piene and absf(float(nonna.voce_clip().vel) - 1.0) > 0.5)):
 					risposta = passato
+				if via > 8.0 and andata:
+					via = passato
 				var ora := _mani()
 				for k in 2:
 					var s := ora[k].distance_to(prima[k])
@@ -78,9 +87,15 @@ func test_da_ogni_lavoro_risponde_entro_mezzo_secondo() -> void:
 						dove = "%s a %.1f s: %.0f mm, la clip da sola %.0f" % [clip, t, s * 1000.0, lecito * 1000.0]
 				prima = ora
 			lenta = maxf(lenta, risposta)
+			if piene:
+				via_piene = maxf(via_piene, via)
+			else:
+				via_vuote = maxf(via_vuote, via)
 			t += 2.1  # otto-sei istanti per lavoro: l'inizio, il mezzo e la fine
-	gut.p("    risposta più lenta %.2f s; %s" % [lenta, dove])
-	assert_lte(lenta, SUBITO_S, "parte o si volta entro mezzo secondo")
+	gut.p("    risposta più lenta %.2f s; via in %.2f s a mani vuote, %.2f posando; %s" % [lenta, via_vuote, via_piene, dove])
+	assert_lte(lenta, SUBITO_S, "parte, si volta o comincia a posare entro mezzo secondo")
+	assert_lte(via_vuote, SUBITO_S, "a mani vuote parte o si volta entro mezzo secondo")
+	assert_lte(via_piene, VIA_S, "con qualcosa in mano lo posa e va")
 	assert_lte(salto, 0.0, "senza scatti: " + dove)
 
 

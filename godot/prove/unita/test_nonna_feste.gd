@@ -100,3 +100,15 @@ func test_sprona_da_libera_alza_il_pugno() -> void:
 		nonna.passo_mondo(DT)
 		alta = maxf(alta, _osso("RightHand").y - nonna.position.y)
 	assert_gt(alta, prima + 0.2, "il pugno va su")
+
+
+func test_passo_riuscito_batte_le_mani_appena_ricompare() -> void:
+	nonna.salta(&"tavola", &"wait")
+	nonna.visible = false  # mentre chi gioca fa il gesto con le mani
+	nonna.di("Brava.", {"perche": "gesto compiuto"})
+	assert_eq(_guarda(2.2).battute, 0, "nascosta non fa niente")
+	nonna.visible = true
+	var m := _guarda(3.4)
+	gut.p("applauso: %s" % m)
+	assert_gte(m.battute, 3, "batte le mani")
+	assert_eq(_guarda(4.0).battute, 0, "una volta sola")

@@ -9,7 +9,8 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 | `animazioni.gd` `gesti.gd` `saluto.gd` | miscelatore delle clip, lavoro di ogni luogo, saluti (anche camminando) |
 | `viso.gd` `viso.gdshader` `viso_*.png` | occhi che guardano, palpebre, bocca a tre forme, sorriso e sopracciglia disegnati sul viso (immagini da `mappa_viso.gd`) |
 | `sguardo.gd` `piedi.gd` `oggetti.gd` | collo e testa, piedi a terra, oggetti `og_*` |
-| `feste.gd` | «festeggia» e «sprona», chiamati dalla cucina |
+| `feste.gd` | «festeggia» e «sprona», chiamati dalla cucina; batte le mani a passo fatto con le mani |
+| `richiamo.gd` | toccata (o al timer) al lavoro: alza la mano che non tiene niente, l'altra resta sull'attrezzo |
 | `accanto.gd` | dove si mette mentre chi gioca cucina con le mani: fuori dal piano e dall'inquadratura |
 | `fune.gd` | fune del pozzo: canapa ritorta disegnata, tesa col secchio appeso, molle quando lo versa |
 | `pioggia.gd` `fazzoletto.gd` | sotto la pioggia: fazzoletto in testa (maglia tagliata sulla sua testa), al coperto, frasi adatte |
@@ -26,7 +27,8 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 
 ## Sguardo
 La testa va verso chi gioca con le orecchie in piano (mai girata attorno agli assi del petto: china si coricava). Limiti in
-`sguardo.gd`; prova `prove/unita/test_nonna_sguardo.gd` (rollio e angoli di testa e collo in tutte le clip).
+`sguardo.gd`; prova `prove/unita/test_nonna_sguardo.gd` (rollio e angoli di testa e collo in tutte le clip). Anche mentre
+lavora non sta coricata di lato più di 14° (nell'orto e con la legna la clip arriva a 37°).
 
 ## Con la pioggia
 - All'aperto porta il fazzoletto (in casa no). Il giro e il riposo non la portano fuori (riposa in sala); se sta fuori e
@@ -68,11 +70,16 @@ porta e finisce a piedi (2-6 s in tutto, prima 10-44). `luogo` e `atto` valgono 
 nonna si lancia `python aggiungi_godot.py` (bastano numpy e scipy, non serve Blender; per node i pacchetti `@gltf-transform`,
 `meshoptimizer` e `sharp` in `GLTF_LIB`): lavora su una copia, il GLB del gioco three.js non cambia. Il risultato è identico
 byte per byte se le scene non cambiano: dopo un'unione con conflitto sul GLB basta rilanciarlo. In qualità piena le immagini vengono da `nonna-ninetta-hd` (2048).
-Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo ripercorre all'indietro (`gesti.gd`).
+Quando la si manda altrove a metà di un gesto, se ha qualcosa in mano (intervalli `TIENE` di `gesti.gd`) prima lo posa:
+porta la clip avanti o indietro, al più 4 volte più svelta e senza che le mani passino 2 m/s, poi la ferma e va (al più
+2,2 s, voltarsi compreso nella misura di `test_nonna_risposta.gd`). A mani vuote parte o si volta entro 0,35 s; per
+partire i giri vanno 1,15 volte più svelti (`cammino.gd`). Le prove: `test_nonna_gesti.gd`.
 
 ## Mani, reazioni, cose lasciate
 - Al tocco: a turno mano alzata, risata, «vieni», spavento (la frase di `dialoghi.tocco` può chiedere il suo); con le mani
-  occupate resta il `Cenno`.
+  occupate il `Cenno` e una mano alzata (`richiamo.gd`: il solo «sì» a 9 m non si vedeva). Se tengono tutte e due, solo il `Cenno`.
+- Timer finito: stessa risposta del tocco, col viso sorpreso. Passo fatto con le mani (`di(…, {"perche": "gesto compiuto"})`):
+  batte le mani appena ricompare.
 - Gli `og_*` restano dove li ha lasciati se se ne va a mani libere (`oggetti.resta`); dietro un salto tornano al loro posto.
 - Gli oggetti ridotti a niente non si disegnano (`oggetti.sfoltisci`): in cucina piena 154 chiamate, leggera 145.
 - Il piatto cresce mentre alza le braccia, resta in tavola finché lei è vicina (4,5 m) e si sparecchia fuori vista.
@@ -108,7 +115,8 @@ richiesta. La prova è `test_e_il_modello_di_davide` in `prove/unita/test_nonna_
 - La luce è la `light()` di `viso.gdshader`: la stessa della luce standard (Burley e GGX) con il confine dell'ombra
   sfumato. Nel rendering Compatibility la luce che porta le ombre si somma in sRGB e il confine netto ritagliava sul viso
   macchie a poligoni (le «cuciture»): non erano la mappa delle normali né le ombre proiettate.
-- Sguardo curioso: ferma e con la camera entro 3,6 m, ogni 10 s alza la testa per 4 s (massimo 35°).
+- Sguardo curioso: ferma e con la camera entro 11 m (la vista di partenza sta a 9,5), ogni 11 s guarda chi gioca per 3,5 s
+  e sorride. Al pozzo il gesto non le tiene la testa (`nonna.OCCHIATA`).
 - Il portello del forno (`og_chiusino`) sta a terra; va sulla bocca solo durante la clip `Forno` (`oggetti.riponi`).
 - `rifai()` («Fammi vedere») ricomincia il gesto del passo, anche senza un gesto proprio del luogo.
 - Foto nel gioco intero: `{"mostra":"res://nonna/inquadra.tscn"}`, poi `chiama ["Principale/Inquadra","viso"|"gesto"|"posto"|"dove",[…]]`.

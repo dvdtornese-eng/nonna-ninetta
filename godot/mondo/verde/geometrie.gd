@@ -184,9 +184,10 @@ static func fili(materiale: Material, seme: int, quanti: int, forma: int) -> Arr
 	for i in quanti:
 		var a := r.randf() * TAU
 		var fuori := Vector3(cos(a), 0, sin(a))
-		var piede := fuori * sqrt(r.randf()) * (0.55 if forma == 0 else 0.8)
+		# a cespo: piedi raccolti e fili che si inarcano, sennò paiono stecchi piantati uno per uno
+		var piede := fuori * r.randf() * (0.4 if forma == 0 else 0.6)
 		var alto := r.randf_range(0.55, 1.25) if forma == 0 else r.randf_range(0.35, 0.85)
-		var piega := r.randf_range(0.1, 0.55)
+		var piega := r.randf_range(0.2, 0.85)
 		var verso := (fuori + Vector3(r.randf_range(-0.7, 0.7), 0, r.randf_range(-0.7, 0.7))).normalized()
 		var lato := Vector3(-verso.z, 0, verso.x) * r.randf_range(0.016, 0.027) * (1.0 if forma == 0 else 1.4)
 		var mezzo := piede + Vector3(0, alto * 0.62, 0) + verso * alto * piega * 0.35

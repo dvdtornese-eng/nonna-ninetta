@@ -170,6 +170,18 @@ void fragment() {
 	// la strada d'argento sotto la luna: la luna è alta, lo specchio vero non si vedrebbe; si allunga sulla sua direzione
 	float scia = max(dot(normalize(R.xz + vec2(1e-5)), normalize(luna_dir.xz + vec2(1e-5))), 0.0);
 	c += vec3(0.4, 0.52, 0.8) * pow(scia, 60.0) * (0.09 + 1.1 * brilla * smoothstep(0.0, 0.35, g.y + 0.12)) * notte * (1.0 - velatura);
+#ifndef LEGGERA
+	// col sole alto lo specchio vero cade sotto la scogliera: il mare mosso lo sparge in scintille dalla sua parte
+	float alto_sole = smoothstep(0.3, 0.65, sole_dir.y) * sole_vis * (1.0 - velatura) * (1.0 - notte);
+	if (alto_sole > 0.0 && lontano < 220.0) {
+		float strada = max(dot(normalize(R.xz + vec2(1e-5)), normalize(sole_dir.xz + vec2(1e-5))), 0.0);
+		float s1 = texture(grana, mondo.xz * 0.53 + vec2(t * 0.055, t * 0.035)).g;
+		float s2 = texture(grana, mondo.xz * 0.71 - vec2(t * 0.045, -t * 0.03)).b;
+		float scintilla = smoothstep(0.54, 0.68, s1) * smoothstep(0.54, 0.68, s2);
+		float dove = pow(strada, 5.0) * (1.0 - smoothstep(60.0, 220.0, lontano)) * smoothstep(3.0, 14.0, d);
+		c += sole_colore * (scintilla * 2.6 + 0.05) * dove * alto_sole;
+	}
+#endif
 	if (lampara.w > 0.0) {
 		vec3 L = lampara.xyz - mondo;
 		float dl = length(L);

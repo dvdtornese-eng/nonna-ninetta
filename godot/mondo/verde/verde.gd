@@ -38,12 +38,12 @@ var _erbe: Array[ShaderMaterial] = []
 func _ready() -> void:
 	_leggera = Preferenze.leggera()
 	_leggi_modello()
-	Basse.aggiungi(_maglie)
+	Basse.aggiungi(_maglie, _leggera)
 	Spogli.viti(_maglie)
 	_frutti_appesi()
 	_fichi_india()
-	if _leggera: # in leggera tronchi degli alberi da frutto e fico d'India lontano con meno triangoli
-		for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0", "ficoindia0_lontane"]:
+	if _leggera: # in leggera i tronchi degli alberi da frutto con meno triangoli
+		for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"]:
 			var intera: Mesh = _maglie[nome][0]
 			var poca := G.semplifica(intera, 0.07)
 			poca.surface_set_material(0, intera.surface_get_material(0))
@@ -180,7 +180,8 @@ func _ombra(x: Transform3D, raggio: float) -> Transform3D:
 
 ## Le piante che non cambiano livello, unite per materiale
 func _monta_fissi() -> void:
-	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.1, "tinta": Color(0.96, 0.95, 0.9)}
+	# verde oliva chiaro anche dentro la chioma, e niente carte di taglio
+	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.22, "tinta": Color(1.1, 1.05, 1.1), "di_taglio": 0.36}
 	_unita("chiome", ["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0", "fico_rami", "mandorlo_rami", "melograno_rami", "macchia0", "macchia1"], _materiale("foglie", albero), true, true)
 	_unita("frutti", ["fico_frutti", "mandorlo_frutti", "melograno_frutti_0", "melograno_fiori", "ficoindia0_frutti", "ficoindia1_frutti", "ficoindia0_fiori", "ficoindia1_fiori"], _materiale("frutti"), false)
 	_unita("orto_foglie", ["orto_{s}_foglie", "geranio_pianta"], _materiale("orto_foglie"), false)
@@ -188,33 +189,12 @@ func _monta_fissi() -> void:
 	# pali e ortaggi da lontano sono pochi punti: restano le porche e le foglie
 	(get_node("unite_orto_solidi") as MeshInstance3D).visibility_range_end = 22.0 if _leggera else 32.0
 	# tutto ciò che è a tinta unita e c'è sempre (porche, vasi dei gerani, agavi) è una maglia sola
-	_maglie["agave_tinta"] = [_tinta(G.semplifica(_maglie["agave"][0], 0.16 if _leggera else 0.12), "agave"), _maglie["agave"][1]]
-	_maglie["vaso_tinta"] = [_tinta(_maglie["geranio_vaso"][0], "vaso"), _maglie["geranio_vaso"][1]]
-	_unita("sodo", ["orto_{s}_terra", "agave_tinta", "vaso_tinta", "secche"], _materiale("frutti"), false)
+	_maglie["agave"][0] = Basse.agave(_leggera)
+	_unita("sodo", ["orto_{s}_terra", "agave", "geranio_vaso", "secche"], _materiale("frutti"), false)
 	_unita("viti", ["vite0_foglie", "vite1_foglie", "vite2_foglie", "vite0_uva", "vite1_uva", "vite2_uva"], _materiale("foglie_vite", {"unite": true}), false)
 	# corteccia grigio-bruna chiara, la stessa per fico, mandorlo, melograno e viti
 	_unita("ceppi", ["vite0_tronco", "vite1_tronco", "vite2_tronco", "fico_tronco", "mandorlo_tronco", "melograno_tronco_0"],
 		_materiale("ulivo_corteccia", CORTECCIA_CHIARA), false)
-
-
-## La tinta unita di un materiale liscio scritta nei vertici (l'alfa è quanto è ruvido), per disegnarla insieme
-## a porche e frutti con lo shader `colore`
-func _tinta(mesh: Mesh, nome: String) -> ArrayMesh:
-	var m := load(MATERIALI + nome + ".tres") as ShaderMaterial
-	var base: Color = (m.get_shader_parameter(&"tinta") as Color).srgb_to_linear()
-	var punte := float(m.get_shader_parameter(&"punte") if m.get_shader_parameter(&"punte") != null else 0.0)
-	var ruvido := float(m.get_shader_parameter(&"ruvido"))
-	var arr := mesh.surface_get_arrays(0)
-	var col := PackedColorArray()
-	for p: Vector3 in arr[Mesh.ARRAY_VERTEX]:
-		var chiara := Color(base.r * 1.5 + 0.03, base.g * 1.5 + 0.03, base.b * 1.5 + 0.03)
-		var c := base.lerp(chiara, punte * smoothstep(0.1, 0.65, p.y)).linear_to_srgb()
-		c.a = ruvido
-		col.append(c)
-	arr[Mesh.ARRAY_COLOR] = col
-	var fuori := ArrayMesh.new()
-	fuori.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return fuori
 
 
 ## «{s}» in un nome è la stagione di adesso

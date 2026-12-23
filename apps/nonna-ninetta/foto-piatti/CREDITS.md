@@ -72,4 +72,4 @@ Le foto CC BY richiedono l'attribuzione, il link alla licenza e la nota della mo
 
 ## Immagini generate con l'IA (giro 4, 23/12/2026)
 
-I file `ia-<ricetta>.webp` sono immagini generate per Nonna Ninetta con FLUX.2 [klein] 4B di Black Forest Labs (licenza Apache 2.0), con `strumenti/piatti/foto_ia.py` e le descrizioni di `strumenti/piatti/descrizioni.tsv`. Non sono fotografie dei piatti e il gioco le mostra come «Illustrazione». Per scelta di Davide prendono il posto delle foto qui sopra, che restano in archivio.
+I file `ia-<ricetta>.webp` (`ia2-<ricetta>.webp` per le quattro rifatte: orecchiette d'orzo, osso buco, carciofi fritti, sagne 'ncannulate) sono immagini generate per Nonna Ninetta con FLUX.2 [klein] 4B di Black Forest Labs (licenza Apache 2.0), con `strumenti/piatti/foto_ia.py` e le descrizioni di `strumenti/piatti/descrizioni.tsv`. Non sono fotografie dei piatti e il gioco le mostra come «Illustrazione». Per scelta di Davide prendono il posto delle foto qui sopra, che restano in archivio.

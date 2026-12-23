@@ -11,6 +11,8 @@ var voglio := {
 	"beccheggio": 0.0,  ## il corpo si inclina: positivo = muso in su
 	"sdraiato": 0.0,
 	"seduto": 0.0,
+	"raccolto": 0.0,  ## sdraiato con le zampe davanti ritirate sotto il petto (il gatto che dorme)
+	"curva": 0.0,  ## il corpo piegato di lato a ciambella, muso verso la coda
 	"collo": 0.0,  ## positivo = testa giù (rad, spartito fra le ossa del collo)
 	"collo_gira": 0.0,
 	"testa": 0.0,  ## positivo = muso giù
@@ -139,6 +141,11 @@ func in_piedi() -> bool:
 	return _adesso.sdraiato < 0.12 and _adesso.seduto < 0.12
 
 
+## Quanto è in piedi adesso: 0 seduta o sdraiata, 1 ritta
+func ritto() -> float:
+	return clampf(1.0 - (maxf(_adesso.sdraiato, _adesso.seduto) - 0.12) / 0.3, 0.0, 1.0)
+
+
 func posizione_osso(nome: StringName) -> Vector3:
 	return global_transform * _p[_nomi[nome]]
 
@@ -210,8 +217,9 @@ func _posa() -> void:
 	var giu: float = _adesso.abbassa + _abbassa_passo + sdr * corpo_h * _cfg.get("sdraio", 0.55) - dondolio - respiro * corpo_h * 0.004
 	var beccheggio: float = _adesso.beccheggio + sed * _cfg.get("seduta", 0.55)
 	var perno := Vector3(0, centro.y, _cfg.get("perno_z", 0.1))
-	var corpo := Basis(Vector3.RIGHT, -beccheggio)
+	var corpo := Basis(Vector3.RIGHT, -beccheggio - sdr * float(_cfg.get("sdraio_becco", 0.0)))
 	var giu_vero: float = giu + sed * corpo_h * _cfg.get("seduta_giu", 0.12)
+	var curva: float = _adesso.curva * float(_cfg.get("curva", 0.0))
 	for i in _rp.size():
 		var p := _padre[i]
 		var locale := Basis.IDENTITY
@@ -219,9 +227,11 @@ func _posa() -> void:
 			R_SCHIENA:
 				# inarcata (stiracchiata) e leggera ondulazione del passo
 				var k := 1.0 if _quanto[i] == 0 else -1.6
-				locale = Basis(Vector3.RIGHT, _adesso.inarca * 0.22 * k) * Basis(Vector3.UP, sin(andatura.fase * TAU) * 0.035 * minf(velocita * 3.0, 1.0))
+				locale = Basis(Vector3.RIGHT, _adesso.inarca * 0.22 * k) * Basis(Vector3.UP, sin(andatura.fase * TAU) * 0.035 * minf(velocita * 3.0, 1.0) + curva)
 				if _quanto[i] == 0:
-					locale = locale.scaled(Vector3(1.0 + respiro * 0.012, 1.0 + respiro * 0.008, 1.0))
+					# chi dorme ha il fiato lungo: il fianco si vede salire e scendere
+					var fiato := respiro * (1.0 + 2.0 * sdr)
+					locale = locale.scaled(Vector3(1.0 + fiato * 0.012, 1.0 + fiato * 0.008, 1.0))
 			R_COLLO:
 				var parti: float = 1.0 / _cfg.collo.size()
 				locale = Basis(Vector3.UP, _adesso.collo_gira * parti) * Basis(Vector3.RIGHT, _adesso.collo * parti
@@ -263,15 +273,21 @@ func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
 	var fine: Vector3 = g.fine
 	var davanti: bool = g.davanti
 	var lun: float = g.l1 + g.l2
-	# sdraiato: davanti piegate sotto il petto col ginocchio in avanti (asino) o stese (cane, gatto);
-	# dietro raccolte sotto il ventre
-	var steso := Vector3(fine.x * 1.15, fine.y * 0.7, fine.z + lun * (float(_cfg.get("zampe_avanti", 0.6)) if davanti else 0.55))
+	# a riposo ogni specie ha i suoi posti (ricette.gd): [x in volte la larghezza, altezza, avanti rispetto al riposo]
 	if sdr > 0.001:
-		piede = piede.lerp(steso, sdr)
-	if sed > 0.001 and not davanti:
-		piede = piede.lerp(Vector3(fine.x * 1.2, fine.y, fine.z + lun * 0.55), sed)
-	if sed > 0.001 and davanti:
-		piede = piede.lerp(Vector3(fine.x, fine.y, fine.z + 0.02), sed)
+		var posto: Vector3 = _cfg.sdraiato_davanti if davanti else _cfg.sdraiato_dietro
+		if davanti:
+			posto = posto.lerp(_cfg.get("raccolto_davanti", posto), _adesso.raccolto)
+		piede = piede.lerp(Vector3(fine.x * posto.x, posto.y, fine.z + posto.z), sdr)
+	if sed > 0.001:
+		var posto: Vector3 = _cfg.seduto_davanti if davanti else _cfg.seduto_dietro
+		piede = piede.lerp(Vector3(fine.x * posto.x, posto.y, fine.z + posto.z), sed)
+	# a ciambella le zampe davanti girano col petto, sennò restano dritte e il corpo gli passa sopra
+	if davanti and absf(_adesso.curva) > 0.001 and _cfg.has("curva"):
+		var perno: Vector3 = _rp[_nomi[StringName(_cfg.schiena[0])]]
+		var giro := Basis(Vector3.UP, _adesso.curva * float(_cfg.curva) * 2.0)
+		var girato := perno + giro * (piede - perno)
+		piede = Vector3(girato.x, piede.y, girato.z)
 	# una zampa dietro si gratta dietro l'orecchio
 	var gratta: float = _adesso.gratta
 	if gratta > 0.01 and not davanti and fine.x > 0.0:
@@ -287,8 +303,9 @@ func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
 	if g.tre:
 		var ca := ossa[2]
 		var riposo: Vector3 = (_rp[ossa[3]] if ossa.size() == 4 else fine) - _rp[ca]
-		# quando la gamba si ripiega il cannone si stende all'indietro (garretto a terra)
-		var piega: float = sdr * 1.35 + sed * 1.35 + (0.45 * sin(PI * float(g.s)) if g.in_volo else 0.0)
+		# a riposo il cannone si stende per terra in avanti, col garretto dietro (col segno opposto il piede finiva
+		# dietro il garretto: zampe al contrario); in volo il piede si ripiega all'indietro
+		var piega: float = -maxf(sdr, sed) * float(_cfg.get("piega_a_terra", 1.2)) + (0.45 * sin(PI * float(g.s)) if g.in_volo else 0.0)
 		if gratta > 0.01 and fine.x > 0.0:
 			piega = lerpf(piega, -1.3, gratta)
 		cannone = Basis(Vector3.RIGHT, piega) * riposo
@@ -301,9 +318,11 @@ func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
 	var dist := clampf(d.length(), absf(l1 - l2) + 0.001, l1 + l2 - 0.001)
 	var verso := d.normalized()
 	var polo := Vector3(0, 0, g.polo)
-	# sdraiato i gomiti e i ginocchi stanno per terra, non sottoterra
-	if sdr > 0.3:
-		polo = Vector3(signf(fine.x) * 0.25, float(_cfg.get("polo_giu", 0.2)), g.polo).normalized()
+	# a riposo gomiti e ginocchi hanno un loro verso (x = in fuori), scritto nella ricetta
+	var a_terra := maxf(sdr, sed if not davanti else 0.0)
+	if a_terra > 0.3 and _cfg.has("polo_sdraiato_davanti"):
+		var q: Vector3 = _cfg.polo_sdraiato_davanti if davanti else _cfg.polo_sdraiato_dietro
+		polo = Vector3(signf(fine.x) * q.x, q.y, q.z).normalized()
 	polo = (polo - verso * polo.dot(verso)).normalized()
 	var a := (dist * dist + l1 * l1 - l2 * l2) / (2.0 * dist)
 	var h := sqrt(maxf(0.0, l1 * l1 - a * a))

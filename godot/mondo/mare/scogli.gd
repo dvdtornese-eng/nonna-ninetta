@@ -13,6 +13,30 @@ const SCOGLI := [
 ]
 
 
+var _centri := PackedVector3Array()  ## di ogni scoglio, con il suo ingombro: servono a sapere se ce n'è uno in vista
+var _ingombri := PackedFloat32Array()
+
+
+## La maglia è una sola e il suo riquadro è largo 140 m: la si disegnava anche quando nessuno scoglio si vede
+func _process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		visible = in_vista(camera.get_frustum(), _centri, _ingombri)
+
+
+## Vero se almeno una delle sfere (centro, raggio) tocca il campo visivo; i piani guardano in fuori
+static func in_vista(piani: Array[Plane], centri: PackedVector3Array, raggi: PackedFloat32Array) -> bool:
+	for i in centri.size():
+		var dentro := true
+		for piano in piani:
+			if piano.distance_to(centri[i]) > raggi[i]:
+				dentro = false
+				break
+		if dentro:
+			return true
+	return false
+
+
 func _ready() -> void:
 	# fini solo quelli grossi vicino a dove passa la nonna: gli altri si vedono piccoli
 	var fini := _sasso(2)
@@ -33,6 +57,8 @@ func _ready() -> void:
 		# il centro sta poco sotto l'acqua: sopra esce la cima, sotto lo scoglio si allarga (e non si vede)
 		var mezzo_alto := maxf(su * 1.6, r * 0.55)
 		var centro := Vector3(s[0], Quote.MARE_Y - (mezzo_alto - su), s[1])
+		_centri.append(centro)
+		_ingombri.append(maxf(r * 2.0, mezzo_alto * 1.8))
 		var base := fini if r >= 0.8 and absf(s[0]) < 30.0 and not Preferenze.leggera() else grossi
 		var punti := PackedVector3Array()
 		var tondi := PackedVector3Array()  ## verso di fuori della sfera di partenza, per ammorbidire le facce
@@ -53,7 +79,7 @@ func _ready() -> void:
 				continue
 			var nor := (c - a).cross(b - a).normalized()
 			for i in 3:
-				st.set_normal((nor * 0.65 + tondi[t + i] * 0.35).normalized())
+				st.set_normal((nor * 0.4 + tondi[t + i] * 0.6).normalized())  # spigoli smussati dal mare
 				st.add_vertex(punti[t + i])
 	mesh = st.commit()
 

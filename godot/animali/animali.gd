@@ -62,12 +62,15 @@ func _popola() -> void:
 	var rosso := Gatto.new()
 	rosso.nel_mondo = false
 	_aggiungi(rosso, _dentro)
+	# la casa non trova questo gatto (sta qui, non fra i suoi nodi): l'ombra di contatto gliela diamo noi, sennò pare sospeso
+	_dentro.add_child(OmbraContatto.new(rosso, 0.3, _dentro.global_position.y))
 	rosso.position = Vector3(1.75, 0.0, -1.45)
 	rosso.rotation.y = -0.9
 	rosso._yaw = -0.9
 	rosso.prepara(Color(0.82, 0.52, 0.2), Color(0.52, 0.24, 0.06), Color(0.93, 0.85, 0.72))
-	# dal suo posto al caldo, accanto al focolare, e ritorno (lo sgabello sta fra x 0,6 e 1,4: lì sotto spariva)
-	rosso.posti = PackedVector3Array([Vector3(1.75, 0.0, -1.45), Vector3(1.75, 0.0, -1.1)])
+	# dal suo posto al caldo, accanto al focolare, e ritorno: a destra dello sgabello (sta fra x 0,6 e 1,4: lì sotto
+	# spariva) e a nord della corsia che lei fa per andare al focolare (z -0,75), dove lo trovava sempre in mezzo
+	rosso.posti = PackedVector3Array([Vector3(1.75, 0.0, -1.45), Vector3(2.3, 0.0, -1.45)])
 
 	# il raggio gonfia muri e cose: sotto i 25 cm (una casella) non gonfierebbe niente
 	var recinto := Recinto.new(GALLINE, 0.26)

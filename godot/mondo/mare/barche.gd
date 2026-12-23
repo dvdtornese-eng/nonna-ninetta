@@ -43,9 +43,17 @@ func _ready() -> void:
 func dondola(delta: float, forza: float) -> void:
 	_t += delta
 	_pose.resize(BARCHE.size())
+	var centri := PackedVector3Array()
+	var raggi := PackedFloat32Array()
 	for i in BARCHE.size():
 		_pose[i] = posa(i, _t, forza)
 		multimesh.set_instance_transform(i, _pose[i])
+		centri.append(_pose[i].origin)
+		raggi.append(LUNGA * 0.75)
+	# tre barche lontane fra loro fanno un riquadro enorme: senza questo si disegnavano anche alle spalle
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		visible = ScogliMare.in_vista(camera.get_frustum(), centri, raggi)
 
 
 ## La posa del gozzo `i` al tempo `t` con il mare mosso quanto `forza` (0…1)
