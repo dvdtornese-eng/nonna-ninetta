@@ -6,13 +6,16 @@ in linea va in `apps/nonna-ninetta/godot/`, dietro lo stesso accesso.
 ## File
 
 - `index.html` — il guscio (lo riempie `pubblica.sh`: pesi e versioni in `<meta name="ninetta">`). Niente script o stili dentro.
-- `avvio.js` — WebGL2, motore compresso (`index.wasm.gz` + `DecompressionStream`, ripiego `terzi/fflate.js`, MIT), barra, avvisi, contesto perso.
+- `scarichi.js` — i file grossi (motore, base, `fuori`, `nonna`, poi `vita` e `casa`) partono insieme, cinque alla volta: il server dà a ogni
+  scarico circa 0,7 MB/s. Riprende da sé dopo un'interruzione. L'elenco sta in `<meta name="ninetta-file">` (`strumenti/elenco-file.mjs`).
+- `avvio.js` — WebGL2, motore compresso (`index-1…3.wasm.gz` + `DecompressionStream`, ripiego `terzi/fflate.js`, MIT), avvisi, contesto perso.
+- `battito.js` — tiene vivo il caricamento a scheda nascosta, finché la masseria non è aperta.
 - `stile.css` — attesa e avvisi. `ponte.js` — l'altra metà di `nucleo/ponte.gd` (in più: `margini()`, `ricarica()`, `perche()`, `avviso()`).
 - `leggi.html`, `leggi.js`, `leggi.css` — il ricettario da leggere, senza 3D (`leggi.html#<slug>`; vale anche `#ricetta/<slug>`).
   Dati da `../ricettario.php?azione=tutte` (copia `ninetta-cache` senza rete), anche dal link pubblico; «Segna come preparata»
   solo con l'accesso. Pagina, stile, script e i due caratteri: 58 KB (senza foto né dati). Senza JavaScript non mostra le ricette.
   Ci portano: il collegamento prima del canvas, la schermata d'attesa, gli avvisi (niente WebGL2, motore che non parte), `<noscript>`.
-- Rete 2g/3g o risparmio dati: `avvio.js` aggiunge `?qualita=leggera&rete=lenta` (una qualità scelta a mano vince).
+- Rete 2g/3g o risparmio dati: `scarichi.js` aggiunge `?qualita=leggera&rete=lenta` (una qualità scelta a mano vince).
   «Riduci movimento» lo legge già il gioco (`Preferenze.calmo()`).
 - Link pubblico: a masseria pronta un velo «Tocca per giocare a schermo intero» (dove il browser lo permette).
 - `PASSAGGIO.md` — come il gioco Godot prenderà il posto di quello di oggi (non attivo).
@@ -22,8 +25,9 @@ in linea va in `apps/nonna-ninetta/godot/`, dietro lo stesso accesso.
 
 `pacchi.cfg` dice che cosa va in quale pacco (`base fuori nonna vita casa voci`; parti `comune`, `piena`, `leggera`).
 `strumenti/pacchi.mjs` divide l'esportazione, controlla che ogni file stia in un pacco solo e che nessun pacco usi ciò che arriva dopo,
-e scrive `pacchi.json` dentro `index.pck`. `nucleo/pacchi.gd` scarica con `?v=<impronta>`, controlla il peso e riempie la barra
-dal 55% al 100% finché arriva `mondo_pronto`. Se manca la masseria il velo si toglie comunque: le ricette funzionano.
+e scrive `pacchi.json` dentro `index.pck`. I pacchi oltre 2,5 MB si dividono in pezzi (`fuori-piena-1.pck`…). `nucleo/pacchi.gd` li chiede con
+`?v=<impronta>` (di solito `scarichi.js` li ha già presi), controlla il peso e riempie il resto della barra finché arriva `mondo_pronto`.
+Se manca la masseria il velo si toglie comunque, con un avviso: le ricette funzionano.
 
 Per chi aggiunge file: metterli nella propria cartella; se `pubblica.sh` dice «usa … che arriva dopo», caricare a richiesta
 (`await Pacchi.apri(&"casa")` poi `load()`), non con `preload` o da una scena. Gli script con `class_name` stanno in `base`,

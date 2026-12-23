@@ -69,8 +69,7 @@ const t0 = Date.now(), secondi = () => ((Date.now() - t0) / 1000).toFixed(1);
 const stato = async () => (await manda('Runtime.evaluate', {returnByValue: true, expression: `(() => {
   const a = document.getElementById('attesa');
   return {nascosta: document.hidden, aperta: !!window.__aperta, velo: !!a && !a.classList.contains('via'), testo: document.getElementById('attesa-testo')?.textContent || '',
-    barra: Math.round(1000 * Number(/scaleX\\(([\\d.]+)\\)/.exec(document.getElementById('attesa-barra')?.style.transform || '')?.[1] || 0)) / 10,
-    vita: performance.getEntriesByType('resource').some(r => /vita-/.test(r.name))};
+    barra: Math.round(1000 * Number(/scaleX\\(([\\d.]+)\\)/.exec(document.getElementById('attesa-barra')?.style.transform || '')?.[1] || 0)) / 10};
 })()`}, sessionId)).result.value;
 await aspetta(DOPO * 1000);
 await manda('Target.activateTarget', {targetId: (await manda('Target.createTarget', {url: 'about:blank'})).targetId});
@@ -82,7 +81,8 @@ while (Number(secondi()) < MASSIMO && !s.aperta) {
   const prima = s;
   s = await stato();
   nascosta &&= s.nascosta;
-  if (s.testo !== ultimo) { ultimo = s.testo; console.log(`${secondi()} s  ${s.testo} (barra ${s.barra}%)`); }
+  const passo = s.testo + Math.floor(s.barra / 5);
+  if (s.velo && passo !== ultimo) { ultimo = passo; console.log(`${secondi()} s  ${s.testo} (barra ${s.barra}%)`); }
   if (prima.velo && !s.velo) console.log(`${secondi()} s  velo tolto`);
 }
 console.log(`${secondi()} s  ${s.aperta ? 'masseria aperta' : `ferma alla barra ${s.barra}%, velo ${s.velo ? 'ancora su' : 'tolto'}`}`);

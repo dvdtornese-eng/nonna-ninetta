@@ -31,11 +31,15 @@ func _ready() -> void:
 	Eventi.dentro_fuori.connect(_dentro_fuori)
 	if Avvio.parametro("prova") != "":
 		add_child((load("res://prove/regista.gd") as GDScript).new())
+	var mancati: Array[StringName] = []
 	for parte: Array in PARTI:
 		if Avvio.parametro("senza").split(",").has(str(parte[0]).get_file().get_basename()):
 			continue
+		# un pacco che non è arrivato non si richiede a ogni sua parte: l'avviso con «Ricarica» lo dà Pacchi, una volta
+		if parte[1] in mancati:
+			continue
 		if not await Pacchi.apri(parte[1]):
-			Eventi.avviso.emit("Non riesco a caricare una parte della masseria. Le ricette funzionano lo stesso.")
+			mancati.append(parte[1])
 			continue
 		if ResourceLoader.exists(parte[0]):
 			_dove[parte[2]].add_child((load(parte[0]) as PackedScene).instantiate())

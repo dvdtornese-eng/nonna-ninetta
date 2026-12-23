@@ -380,7 +380,7 @@ function nn_semina_lotto(string $file, string $chiave, string $marca): void
  * principale se la ricetta non ne ha una. Il marcatore (nn_meta, chiave foto_piatti) la fa girare una volta per versione:
  * ogni volta aggiunge solo le foto dei giri nuovi (campo «giro», 1 se manca), così quelle tolte dalla redazione non tornano.
  */
-const NN_VERSIONE_FOTO_PIATTI = '3';
+const NN_VERSIONE_FOTO_PIATTI = '4';
 
 function nn_semina_foto_piatti(): void
 {
@@ -392,16 +392,20 @@ function nn_semina_foto_piatti(): void
             $fatto = (int) nn_marca('foto_piatti');
             foreach (require __DIR__ . '/foto-piatti.php' as $f) {
                 if (($f['giro'] ?? 1) <= $fatto) continue;
-                $ricetta = db_uno('SELECT id, immagine_id FROM nn_ricette WHERE slug = ?', [$f['ricetta']]);
+                $ricetta = db_uno('SELECT id, titolo, immagine_id FROM nn_ricette WHERE slug = ?', [$f['ricetta']]);
                 if (!$ricetta) { error_log('Foto dei piatti: ricetta assente, ' . $f['ricetta']); continue; }
                 $nome = 'piatto-' . $f['file'];
                 if (db_uno('SELECT 1 FROM nn_media WHERE archivio = ?', [$nome])) continue;
                 db_esegui('INSERT INTO nn_media (tipo, archivio, mime, titolo, didascalia, alt, licenza, attribuzione, entita, entita_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                    ['foto', $nome, 'image/webp', $f['titolo'], $f['didascalia'], $f['alt'], $f['licenza'], $f['attribuzione'], 'ricetta', $ricetta['id']]);
+                    ['foto', $nome, 'image/webp', $f['titolo'] ?? $ricetta['titolo'], $f['didascalia'] ?? $ricetta['titolo'], $f['alt'] ?? $ricetta['titolo'],
+                     $f['licenza'], $f['attribuzione'], 'ricetta', $ricetta['id']]);
                 $id = (int) $pdo->lastInsertId();
                 // la copia viene dopo la riga: se fallisce, il rollback toglie anche la riga
                 if (!copy(__DIR__ . '/../foto-piatti/' . $f['file'], nn_cartella_media() . '/' . $nome)) throw new RuntimeException('copia non riuscita: ' . $f['file']);
-                if ($ricetta['immagine_id'] === null) db_esegui('UPDATE nn_ricette SET immagine_id = ? WHERE id = ?', [$id, $ricetta['id']]);
+                // l'immagine generata (giro 4) prende il posto della foto vera messa qui dal gioco, non di una caricata dalla redazione
+                $da_cambiare = $ricetta['immagine_id'] === null || (str_starts_with($nome, 'piatto-ia-')
+                    && db_uno("SELECT 1 FROM nn_media WHERE id = ? AND archivio LIKE 'piatto-%'", [$ricetta['immagine_id']]));
+                if ($da_cambiare) db_esegui('UPDATE nn_ricette SET immagine_id = ? WHERE id = ?', [$id, $ricetta['id']]);
             }
             db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['foto_piatti', NN_VERSIONE_FOTO_PIATTI]);
         });
@@ -672,7 +676,11 @@ function nn_scheda(string $slug, ?array $u): ?array
     }
     unset($v);
     $out['varianti'] = $varianti;
-    $out['media'] = db_tutti("SELECT id, tipo, titolo, didascalia, alt, licenza, attribuzione FROM nn_media WHERE entita = 'ricetta' AND entita_id = ? ORDER BY id", [$r['id']]);
+    // se c'è l'immagine generata del giro 4, le foto vere messe dal gioco restano in archivio ma non escono
+    $out['media'] = db_tutti("SELECT id, tipo, titolo, didascalia, alt, licenza, attribuzione FROM nn_media m WHERE entita = 'ricetta' AND entita_id = ?
+        AND NOT (archivio LIKE 'piatto-%' AND archivio NOT LIKE 'piatto-ia-%' AND EXISTS (SELECT 1 FROM nn_media i
+                 WHERE i.entita = 'ricetta' AND i.entita_id = m.entita_id AND i.archivio LIKE 'piatto-ia-%'))
+        ORDER BY id", [$r['id']]);
     return $out;
 }
 
