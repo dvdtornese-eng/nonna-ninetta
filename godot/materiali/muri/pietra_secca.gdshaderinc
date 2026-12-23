@@ -87,7 +87,7 @@ void fragment() {
 	// ogni pietra ha il suo tono: grigie di pioggia accanto a quelle color miele
 	c *= mix(vec3(0.9, 0.92, 0.94), vec3(1.1, 1.04, 0.94), smoothstep(0.3, 0.7, texture(rumore, uv * 0.43 + 0.17).g));
 	c = mix(c, vec3(0.25, 0.2, 0.135), 0.08);
-	c *= 0.76 + 0.34 * r.r;
+	c *= 0.7 + 0.32 * r.r;
 	c *= mix(vec3(1.0), COLOR.rgb, 0.25);
 	float fess = 1.0 - smoothstep(0.25, 0.5, alt);
 	float nord = smoothstep(-0.1, 0.7, -nw.z) * (1.0 - cima);
