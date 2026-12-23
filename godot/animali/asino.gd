@@ -1,7 +1,12 @@
 class_name Asino
 extends Bestia
-## L'asino di Martina Franca fra la costa e gli ulivi: bruca, si guarda attorno, fa due passi, raglia se lo si tocca,
-## di notte riposa con la testa bassa e un posteriore sollevato sulla punta.
+## L'asino di Martina Franca al belvedere, accanto al sedile di pietra che guarda il mare: bruca, si guarda attorno, fa
+## due passi, raglia se lo si tocca, di notte riposa con la testa bassa e un posteriore sollevato sulla punta.
+
+## il suo pezzo di prato: di qui si vedono insieme lui, il sedile, il mare e la barchetta, e restano liberi il posto
+## della nonna e le sue strade (le cassette delle olive a ovest, il sedile a sud)
+const CASA := Rect2(2.0, 31.0, 0.75, 0.5)
+const ORIENTATO := 1.5  ## rad: il muso verso chi guarda dal belvedere, sennò finisce dietro la nonna
 
 var corpo: Quadrupede
 var _guarda := 0.0
@@ -12,7 +17,7 @@ var _pausa_saluto := 0.0
 
 func prepara() -> void:
 	specie = &"asino"
-	recinto = Recinto.new(Rect2(12.0, 25.6, 10.0, 5.8), 0.85)  # testa e coda comprese
+	recinto = Recinto.new(CASA, 0.2)
 	largo = 0.55
 	vel_voluta = 0.45
 	giro_max = 1.2
@@ -22,7 +27,7 @@ func prepara() -> void:
 	corpo.passo_lungo = 0.68
 	corpo.alza_piede = 0.11
 	corpo.morbido = 2.2
-	metti(16.0, 28.5, 1.9)
+	metti(2.3, 31.3, ORIENTATO)
 	corpo.pianta()
 	cambia(&"bruca", randf_range(5.0, 9.0))
 
@@ -71,7 +76,7 @@ func entra() -> void:
 			v.beccheggio = -0.22
 			v.allunga = 0.68
 		&"cammina":
-			vai(recinto.a_caso(piano(), 3.5, 0.8), 0.45)
+			vai(recinto.a_caso(piano(), 0.7, 0.3), 0.3)
 		&"guarda":
 			_guarda = randf_range(-0.9, 0.9)
 		&"riposa":
@@ -154,6 +159,10 @@ func anima(dt: float) -> void:
 			v.orecchie = -0.2
 		if distanza_nonna() > 4.0:
 			_resta = minf(_resta, 0.5)
+	# finiti i suoi giri torna di tre quarti, sennò resta di coda a chi guarda o col muso sul sedile
+	if not in_cammino() and stato in [&"bruca", &"guarda", &"riposa"]:
+		guarda_verso(piano() + Vector2(sin(ORIENTATO), cos(ORIENTATO)), dt, 0.5)
+		rotation.y = _yaw
 	# mai una statua: fra una cosa e l'altra si scrolla via le mosche o batte uno zoccolo
 	_vezzo_resta -= dt
 	if _vezzo_resta <= 0.0:

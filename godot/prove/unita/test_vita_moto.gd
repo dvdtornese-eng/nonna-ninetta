@@ -68,7 +68,13 @@ func _scivolo_quadrupede(b: Bestia, secondi: float, evento := Callable()) -> flo
 	return peggio
 
 
+## l'asino vive nel suo fazzoletto di prato accanto al sedile: per misurare il passo lungo serve un campo più largo
+func _campo_largo() -> void:
+	_b(&"asino").recinto = Recinto.new(Rect2(12.0, 25.6, 10.0, 5.8), 0.85)
+
+
 func test_le_zampe_non_scivolano_camminando_girando_e_fermandosi() -> void:
+	_campo_largo()
 	for tipo: Array in [[&"asino", Vector2(14.0, 28.5), Vector2(20.0, 28.0)], [&"cane", Vector2(7.0, -4.0), Vector2(12.0, -3.5)]]:
 		var b := _b(tipo[0])
 		b.metti(tipo[1].x, tipo[1].y, PI * 0.5)
@@ -235,7 +241,10 @@ func test_il_gatto_si_struscia() -> void:
 
 func test_l_asino_le_va_incontro() -> void:
 	var a := _b(&"asino")
-	a.metti(18.0, 28.5, 0.0)
-	nonna.position = Vector3(14.0, 0.3, 28.5)
+	a.metti(1.8, 31.6, 1.6)
+	var lei := Vector2(4.6, 31.3)
+	nonna.position = Vector3(lei.x, -0.6, lei.y)
+	var da := a.piano().distance_to(lei)
 	_passi(12.0)
-	assert_between(a.piano().distance_to(Vector2(14.0, 28.5)), 1.2, 2.6, "si avvicina senza venirle addosso")
+	assert_lt(a.piano().distance_to(lei), da - 0.3, "le fa un passo incontro")
+	assert_gt(a.piano().distance_to(lei), 1.2, "senza venirle addosso")
