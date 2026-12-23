@@ -43,13 +43,17 @@ class Forno(Scena):
         Sx, Dx = self.mano["Left"], self.mano["Right"]; gr = self.sul_grembiule
         stretta = dict(sp=None, dita=0.66, pollice=0.5, allarga=0.0)
         aperta = dict(sp=None, dita=0.2, pollice=0.15, allarga=0.15)
-        polo_s = (0.9, -0.5, -0.3); polo_d = (-0.9, -0.45, -0.35)
+        polo_s = (1.0, 0.0, 0.0); polo_d = (-0.9, -0.45, -0.35)
 
         # ---- gli oggetti
         self.chi = Oggetto("og_chiusino", BOCCA, Q_BOCCA)
 
         # ---- la sinistra: la maniglia presa dall'alto, le dita che girano dietro la staffa
         PRESA = dict(pos=MANIGLIA + SU_ * M(0.024) + DENTRO * M(0.006), f=unita(DENTRO - 0.3 * SU_), n=unita(-SU_ + 0.4 * DENTRO))
+        # la presa girata intorno alla staffa, le nocche verso l'altro fianco: con le dita dritte nel forno il polso
+        # sinistro stava a 90 gradi. Lo sportello non cambia (lo porta dalla posa a posa, qualunque sia la mano)
+        gp = qmul(qasse(Y, -60 * G), qasse(X, 15 * G))
+        PRESA = dict(pos=MANIGLIA + qrot(gp, PRESA["pos"] - MANIGLIA), f=qrot(gp, PRESA["f"]), n=qrot(gp, PRESA["n"]))
         P0 = (BOCCA, Q_BOCCA)
         fuori = chiusino_a(MANIGLIA + FUORI * M(0.075) + SU_ * M(0.012))           # tirato fuori dalla bocca
         # nel gioco il bordo davanti della lastra di pietra è a 0,25 m davanti a lei, alta 1,0 (misurato nella casa di
@@ -75,7 +79,9 @@ class Forno(Scena):
         Sx.k(9.75, **PRESA, polo=polo_s, **aperta).k(9.95, **sopra, polo=polo_s, **aperta)
 
         # ---- la destra: il palmo davanti alla bocca a sentire il caldo, poi sul bordo della lastra
-        caldo = dict(pos=CENTRO_BOCCA + FUORI * M(0.15) + (-0.015, 0, 0), f=unita((-0.12, 1.0, 0.1)), n=DENTRO)
+        # le dita in su e verso l'altra spalla: ritte in su, col gomito basso, il polso stava a 100 gradi
+        dita_c = unita((0.62, 0.62, 0.48))
+        caldo = dict(pos=CENTRO_BOCCA + FUORI * M(0.15) + (-0.015, 0, 0), f=dita_c, n=unita(DENTRO - dita_c * np.dot(dita_c, DENTRO)))
         Dx.k(0, **gr("Right")).k(3.0, **gr("Right"))
         Dx.k(3.65, arco=(-0.05, 0.06, 0.0), **caldo, polo=polo_d, dita=0.12, pollice=0.1, allarga=0.35)
         Dx.k(4.1, **dict(caldo, pos=caldo["pos"] + FUORI * 0.02 + (0.01, 0.01, 0)), polo=polo_d, dita=0.12, pollice=0.1, allarga=0.35)

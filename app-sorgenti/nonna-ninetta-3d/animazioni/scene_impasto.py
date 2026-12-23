@@ -3,7 +3,7 @@ formare (il filone e le orecchiette col pollice), spargere la farina dalla cioto
 Ognuno si riconosce da lontano per l'attrezzo e per il moto delle mani. Sono clip in più del luogo «tavola»: i dati
 che il gioco legge (libera, testa, mira) portano il nome della clip in coda."""
 from scena import *
-from prese import Oggetto, presa_di_lato
+from prese import Oggetto
 from scene_tavola import SU, PASTA
 from scene_focolare import impugna, LUNGO
 import maglie_atti as A
@@ -156,8 +156,12 @@ RC, HC = A.R_CIOTOLA * K, A.ALTA_CIOTOLA * K
 CIOTOLA0 = np.array((0.175, SU, PASTA[2] - 0.045))
 
 def presa_ciotola(centro):
-    """la sinistra intorno alla ciotola, da dietro e di lato"""
-    return presa_di_lato(centro + np.array((0, HC * 0.6, 0)), np.array((-0.55, 0, 1.0)), RC - 0.006, "Left")
+    """la sinistra contro il fianco sinistro della ciotola, le dita in avanti e in basso come la continuazione
+    dell'avambraccio (con le dita rigirate verso di lei il polso stava a 100 gradi, 23/12)"""
+    phi, xi, chino = 80 * G, -20 * G, -30 * G
+    verso = np.array((-np.sin(phi), 0.0, np.cos(phi)))                 # dal palmo alla ciotola
+    f = np.array((np.sin(xi) * np.cos(chino), np.sin(chino), np.cos(xi) * np.cos(chino)))
+    return dict(pos=np.asarray(centro, float) + (0, HC * 0.6, 0) - verso * (RC + 0.008), f=f, n=unita(verso - f * np.dot(verso, f)))
 
 class Spargi(Scena):
     nome = "Spargi"; durata = 9.0; luogo = "tavola"
@@ -222,31 +226,43 @@ class Ciotola(Scena):
         a_mani(self, 0, 0.5, 7.5, 8)
         Sx.k(1.1, arco=(0.05, 0.05, 0), **stretta).k(6.7, **stretta)
         presa, asse = self.paletta(0.6); self.MANO0 = impugna(presa, asse, (0.35, -0.1, 0.93)); self.PRESA0 = presa; self.ASSE0 = asse
+        posato = self.posato()
         pugno = dict(sp=None, polo=(-0.9, -0.4, -0.3), dita=0.86, pollice=0.8, allarga=0.0)
-        Dx.k(1.25, arco=(-0.05, 0.05, 0), **dict(pugno, **self.MANO0, dita=0.3)).k(1.5, **self.MANO0, **pugno)
+        Dx.k(1.25, arco=(-0.05, 0.05, 0), **dict(pugno, **posato, dita=0.3)).k(1.5, **posato, **pugno)
         fine = self.T0 + self.PERIODO * self.GIRI
         n = int(round(self.PERIODO * self.GIRI / 0.095))
         for i in range(n + 1):
             a = 2 * np.pi * self.GIRI * i / n + 0.6
             presa, asse = self.paletta(a)
             Dx.k(self.T0 + (fine - self.T0) * i / n, "io" if i == 0 else "l", **impugna(presa, asse, (0.35, -0.1, 0.93)), **pugno)
-        Dx.k(6.9, **self.MANO0, **pugno)
+        Dx.k(6.95, **posato, **pugno).k(7.08, **posato, **dict(pugno, dita=0.3))
         china(self, (0, 0), (0.5, 0), (1.4, 22), (6.8, 22), (7.6, 0), (8, 0))
         g = self.guarda = Traccia(DAVANTI).k(0.4, DAVANTI).k(1.2, self.C0).k(6.9, self.C0).k(7.6, DAVANTI).k(8, DAVANTI)
         self.guarda_peso = Traccia(1.0); self.fiato = 1.1
 
+    def posato(self):
+        """la destra sul cucchiaio posato: la paletta nella farina e il manico appoggiato all'orlo, verso la sua destra
+        (ritto com'è mentre gira, da solo non poteva stare)"""
+        paletta = self.C0 + (0.022, HC * 0.72, 0.0)
+        asse = unita(self.C0 + (-(RC - 0.004), HC + 0.009, -0.022) - paletta)
+        return impugna(paletta + LUNGO * asse, asse, (0.3, -0.45, 0.85))
+
+    def cucchiaio(self, mano, pos=None):
+        """posa del cucchiaio stretto da una mano col bersaglio (o gli assi) «mano»; pos = il suo palmo"""
+        q = qbasi(self.MANO0["f"], self.MANO0["n"], mano["f"], mano["n"])
+        pos = mano["pos"] if pos is None else pos
+        return pos + qrot(q, self.PRESA0 - self.MANO0["pos"]), qmul(q, qbasi(Y, Z, -self.ASSE0, self.MANO0["f"]))
+
     def oggetti(self, t, S):
-        rot0 = qbasi(Y, Z, -self.ASSE0, self.MANO0["f"])
         if 1.5 <= t < 7.0:
-            f, n, _ = S.assi_mano("Right"); q = qbasi(self.MANO0["f"], self.MANO0["n"], f, n)
-            pos, rot = S.palmo("Right") + qrot(q, self.PRESA0 - self.MANO0["pos"]), qmul(q, rot0)
-        else: pos, rot = self.PRESA0, rot0
-        corto = (K, K, K)
-        return {"og_ciotola_farina": (self.C0, QI, (K, K, K)), "og_cucchiaio": (pos, rot, corto), "og_pasta": (PASTA, QI, NIENTE)}
+            f, n, _ = S.assi_mano("Right")
+            pos, rot = self.cucchiaio(dict(f=f, n=n), S.palmo("Right"))
+        else: pos, rot = self.cucchiaio(self.posato())
+        return {"og_ciotola_farina": (self.C0, QI, (K, K, K)), "og_cucchiaio": (pos, rot, (K, K, K)), "og_pasta": (PASTA, QI, NIENTE)}
 
     def nodi(self):
-        presa, asse = self.paletta(0.6); m = impugna(presa, asse, (0.35, -0.1, 0.93))
-        return [dict(nome="og_cucchiaio", padre="og_tavola", mesh="mestolo", pos=presa, rot=qbasi(Y, Z, -asse, m["f"]), scala=NIENTE)]
+        pos, rot = self.cucchiaio(self.posato())
+        return [dict(nome="og_cucchiaio", padre="og_tavola", mesh="mestolo", pos=pos, rot=rot, scala=NIENTE)]
 
     def dati(self): return dati_di(self.nome, [[0, 0.6], [7.4, 8]])
 
