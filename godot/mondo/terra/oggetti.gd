@@ -41,7 +41,7 @@ static func vaso(f: F, t: Transform3D, r := 0.19, pianta := true, lati := 9) -> 
 	caso.seed = int(t.origin.x * 100.0) * 31 + int(t.origin.z * 100.0)
 	# un cespo a cupola di foglie tonde, piene: punte e schegge da vicino parevano cocci di vetro
 	var cima := t.origin + Vector3(0, r * 1.62, 0)
-	var quante := roundi(46 * f.grana)
+	var quante := roundi(36 * f.grana)
 	for i in quante:
 		var giro := i * 2.39996 + caso.randf_range(-0.3, 0.3)
 		var su := (i + 0.5) / quante  # 0 orlo del vaso … 1 cima
@@ -49,7 +49,7 @@ static func vaso(f: F, t: Transform3D, r := 0.19, pianta := true, lati := 9) -> 
 		var largo := r * 0.95 * sqrt(1.0 - su * su * 0.8)
 		var piede := cima + fuori * largo * caso.randf_range(0.45, 0.8) + Vector3(0, r * (su * 1.05 - 0.05), 0)
 		var lungo := (fuori * (1.0 - su * 0.55) + Vector3(0, su * 0.7 - 0.12 + caso.randf_range(-0.15, 0.25), 0)).normalized()
-		_foglia_tonda(f, piede, lungo, r * caso.randf_range(0.5, 0.68), FOGLIA.darkened(0.22 * (1.0 - su)).lightened(caso.randf_range(0.0, 0.2)))
+		_foglia_tonda(f, piede, lungo, r * caso.randf_range(0.56, 0.74), FOGLIA.darkened(0.22 * (1.0 - su)).lightened(caso.randf_range(0.0, 0.2)))
 
 
 ## Una foglia larga e tonda, un poco a cucchiaio, visibile da sopra e da sotto

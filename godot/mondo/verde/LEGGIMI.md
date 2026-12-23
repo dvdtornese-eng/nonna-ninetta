@@ -20,7 +20,10 @@
 | `../../materiali/vegetazione/` | shader, materiali e tessiture: `foglie.webp`, `basse.webp`, `orto.webp`, corteccia d'olivo (le ridisegna `atlante.py`); `olivi.py` |
 | `../../modelli/vegetazione-ulivi.glb` | tronco e chioma degli ulivi secolari: li scrive `olivi.py`, che cuoce anche gli impostori (serve un Python con bpy, numpy, scipy, Pillow) |
 
-Chiamate: il verde ne fa una per materiale (13 all'arrivo, piena e leggera). Cose nuove a tinta unita vanno nella maglia
+Chiamate: il verde ne fa una per materiale (13 all'arrivo, piena e leggera), più una per i gerani, staccati dalle
+foglie dell'orto perché dal pozzo l'orto alle spalle non si disegni. Nel gioco il montaggio va a pezzi, un po' per
+fotogramma (`verde.gd` → `_respiro`, solo se sta in `Gioco.fuori`): nelle prove è tutto subito. Vasi e agavi hanno
+un'ombra di contatto nella maglia delle macchie degli alberi (scala Y quasi nulla, `ombra.gdshader`). Cose nuove a tinta unita vanno nella maglia
 `sodo`, fogliame nuovo in `chiome`. L'erba non nasce sotto le cose di `mondo/terra/arredi.gd` (`erba.gd`, `nelle_cose`).
 
 Numeri: LOD ulivi 11-14 m e 30-36 m (leggera 9-11 e 20-24), fichi d'India 15-19 m (10-13); pali e ortaggi dell'orto

@@ -226,7 +226,10 @@ func _monta_fissi() -> void:
 	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.22, "tinta": Color(1.1, 1.05, 1.1), "di_taglio": 0.36}
 	_unita("chiome", ["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0", "fico_rami", "mandorlo_rami", "melograno_rami", "macchia0", "macchia1"], _materiale("foglie", albero), true, true)
 	_unita("frutti", ["fico_frutti", "mandorlo_frutti", "melograno_frutti_0", "melograno_fiori", "ficoindia0_frutti", "ficoindia1_frutti", "ficoindia0_fiori", "ficoindia1_fiori"], _materiale("frutti"), false)
-	_unita("orto_foglie", ["orto_{s}_foglie", "geranio_pianta"], _materiale("orto_foglie"), false)
+	_unita("orto_foglie", ["orto_{s}_foglie"], _materiale("orto_foglie"), false)
+	# i gerani a parte (stanno davanti a casa, l'orto a ovest): dal pozzo le verdure alle spalle non si disegnano
+	# più per colpa loro, e sono 11 mila triangoli in meno al prezzo di una chiamata
+	_unita("gerani", ["geranio_pianta"], _materiale("orto_foglie"), false)
 	_unita("orto_solidi", ["orto_{s}_solidi"], _materiale("frutti"), false)
 	# pali e ortaggi da lontano sono pochi punti: restano le porche e le foglie
 	(get_node("unite_orto_solidi") as MeshInstance3D).visibility_range_end = 22.0 if _leggera else 32.0

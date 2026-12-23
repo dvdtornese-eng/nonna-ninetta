@@ -161,7 +161,11 @@ func palla(c: Vector3, r: Vector3, anelli: int, lati: int, c0: Color, c1 := c0, 
 		for i in lati:
 			var q := primo + k * (lati + 1) + i
 			var s := q + lati + 1
-			idx.append_array(PackedInt32Array([q, s + 1, q + 1, q, s, s + 1]))
+			# ai poli un lato del quadrato è un punto: il triangolo senza area non si manda (un quarto in meno)
+			if k > 0:
+				idx.append_array(PackedInt32Array([q, s + 1, q + 1]))
+			if k < anelli - 1:
+				idx.append_array(PackedInt32Array([q, s, s + 1]))
 
 
 func vuoto() -> bool:
