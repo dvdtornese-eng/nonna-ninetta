@@ -13,7 +13,8 @@ stagione, pioggia (`bagnato`) e lampade. `finestre.gd`: i 16 riquadri accesi di 
 | Arredi della masseria (posti, zone, stagioni) | `arredi.gd` (dove), `oggetti.gd` e `vasellame.gd` (come), `forme.gd` (mattoni), `panni.gd` |
 | Parete spezzata, costa ai lati, massi | `costa.gd` |
 
-`cuoci_pietre.py` cuoce `materiali/muri/pietre.webp` e `pietre-n.webp` (colore, normali, in A l'altezza).
+`cuoci_pietre.py` cuoce `materiali/muri/pietre.webp` e `pietre-n.webp` (colore, normali, in A l'altezza);
+`cuoci_suoli.py` cuoce i quattro suoli `modelli/tex/suolo-*.webp` (terra, prato, chianche, sterrato: numpy e Pillow).
 
 `materiali/terreno/{mappa,altezza,rumore}.png` sono cotte da `python3 mondo/terra/cuoci_mappe.py` (rifarle se cambiano
 terreno, edifici, muri, pozzo, alberi o percorsi). R = piede scuro, G = foglie sotto gli alberi, B = sentieri.
@@ -55,6 +56,14 @@ Prova nel browser (WebGL2), su Safari e su telefono vero `[DA VERIFICARE]`.
 - Massi al piede: sempre sotto il cavo dell'onda e più larghi in basso, con un filo di schiuma (`roccia.gdshader`).
 - Gioco intero senza casa, cucina, interfaccia, animali; al pozzo, inverno sereno: piena 1280×800 316 mila triangoli e
   110 chiamate, leggera 390×844 196 mila e 71.
+
+## Sesto giro (livello AAA)
+- Muretti: pietre grandi e piccole a spigoli smussati; `muretti.gd` dà al fianco pance di qualche centimetro al
+  montaggio (normali rifatte: spostarlo nello shader faceva righe d'ombra).
+- Chianche: un giro di tessitura = 4 m (`uv2` in `suolo.gdshaderinc`). L'aia non ha l'orlo sfrangiato, gli altri sì.
+- Campagna: i confini restano quelli del verde entro 95 m; oltre serpeggiano e sfumano in chiazze larghe.
+- Intonaco: filari di tufo sotto la calce, zoccolo a conci, ombre sotto cornici e davanzali. `CORPI` e
+  `SOTTO_CORNICE` nello shader ripetono le misure di `case.py`: se cambiano le case vanno cambiati.
 
 ## Terzo giro
 Calce senza scrostature sopra 1,5 m (sembravano adesivi), terrazzi puliti e caldi; lastre calde e campi d'inverno

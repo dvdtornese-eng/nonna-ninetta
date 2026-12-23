@@ -163,16 +163,22 @@ func resta(anim: RefCounted) -> void:
 			for n: Node3D in _figli[k]:
 				_lasciati[k].pose[n] = [n.position, n.quaternion, n.scale]
 		elif _lasciati.has(k):
-			if not _a_mani_libere(k, _lasciati[k].clip, _lasciati[k].t):
+			var t_via: float = _lasciati[k].t  # −10: un atto in più, di cui non si ricorda niente
+			if not _a_mani_libere(k, _lasciati[k].clip, t_via) and (t_via < 0.0 or anim.tiene(_lasciati[k].clip, t_via)):
 				_lasciati.erase(k)  # le aveva in mano (guarda le mani di chi gioca): tornano al loro posto
 				continue
-			# il miscelatore ha scritto «riposo → clip» pesato w: si aggiunge lo scarto lasciato, pesato 1 − w
+			# il miscelatore ha scritto «riposo → clip» pesato w: si aggiunge lo scarto lasciato, pesato 1 − w.
+			# Solo dove uno scarto c'è: ciò che nessuna clip muove non viene riscritto, e anche il granello di uno
+			# scarto nullo si sommava a ogni fotogramma (dopo qualche visita il cesto dell'orto girava da solo)
 			for n: Node3D in _lasciati[k].pose:
 				var p: Array = _lasciati[k].pose[n]
 				var r: Array = _riposo[n]
-				n.position += ((p[0] as Vector3) - (r[0] as Vector3)) * (1.0 - w)
-				n.quaternion = Quaternion.IDENTITY.slerp((p[1] as Quaternion) * (r[1] as Quaternion).inverse(), 1.0 - w) * n.quaternion
-				n.scale += ((p[2] as Vector3) - (r[2] as Vector3)) * (1.0 - w)
+				if not (p[0] as Vector3).is_equal_approx(r[0]):
+					n.position += ((p[0] as Vector3) - (r[0] as Vector3)) * (1.0 - w)
+				if not (p[1] as Quaternion).is_equal_approx(r[1]):
+					n.quaternion = Quaternion.IDENTITY.slerp((p[1] as Quaternion) * (r[1] as Quaternion).inverse(), 1.0 - w) * n.quaternion
+				if not (p[2] as Vector3).is_equal_approx(r[2]):
+					n.scale += ((p[2] as Vector3) - (r[2] as Vector3)) * (1.0 - w)
 
 
 func _a_mani_libere(luogo: StringName, clip: StringName, t: float) -> bool:

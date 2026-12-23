@@ -13,7 +13,8 @@ static func asino() -> Dictionary:
 		gambe.append({"ossa": ["post_su_" + l, "post_giu_" + l, "post_cannone_" + l, "post_pie_" + l], "polo": 1.0, "fase": FASI["post_" + l], "davanti": false})
 	return {"bacino": "anca", "schiena": ["schiena", "petto"], "collo": ["collo1", "collo2"], "testa": "testa",
 		"coda": ["coda1", "coda2", "coda3"], "orecchie": ["orecchio_L", "orecchio_R"], "gambe": gambe,
-		"centro": Vector3(0, 1.0, 0), "corpo_h": 1.0, "perno_z": 0.36, "sdraio": 0.62, "zampe_avanti": -0.05, "polo_giu": -0.35}
+		# l'asino non si sdraia né si siede: se mai lo farà servono i posti «sdraiato_*» e «seduto_*» come cane e gatto
+		"centro": Vector3(0, 1.0, 0), "corpo_h": 1.0, "perno_z": 0.36}
 
 
 static func gatto() -> Dictionary:
@@ -24,7 +25,12 @@ static func gatto() -> Dictionary:
 	return {"bacino": "anca", "schiena": ["schiena", "petto"], "collo": ["collo1", "collo2"], "testa": "testa",
 		"coda": ["coda1", "coda2", "coda3", "coda4"], "orecchie": ["orecchio_L", "orecchio_R"],
 		"palpebre": ["palpebra_L", "palpebra_R"], "gambe": gambe,
-		"centro": Vector3(0, 0.22, 0), "corpo_h": 0.22, "perno_z": 0.09, "sdraio": 0.55, "seduta": 0.7, "seduta_giu": 0.2, "polo_giu": -0.45}
+		"centro": Vector3(0, 0.22, 0), "corpo_h": 0.22, "perno_z": 0.09, "sdraio": 0.57, "seduta": 0.7, "seduta_giu": 0.06,
+		# a pagnotta: piedi davanti che spuntano dal petto, dietro raccolti lungo i fianchi
+		"sdraiato_davanti": Vector3(0.9, 0.015, 0.045), "raccolto_davanti": Vector3(0.55, 0.012, 0.025),
+		"sdraiato_dietro": Vector3(1.35, 0.016, 0.075), "seduto_davanti": Vector3(1.0, 0.022, 0.012),
+		"seduto_dietro": Vector3(1.4, 0.016, 0.17), "piega_a_terra": 1.1, "curva": 0.38,
+		"polo_sdraiato_davanti": Vector3(0.45, -0.3, -1.0), "polo_sdraiato_dietro": Vector3(0.7, 0.35, 1.0)}
 
 
 static func cane() -> Dictionary:
@@ -35,4 +41,10 @@ static func cane() -> Dictionary:
 		gambe.append({"ossa": ["BackLeg." + l, "BackUpperLeg." + l, "BackLowerLeg." + l], "tre": true, "punta": Vector3(x, 0.03, -0.25), "polo": 1.0, "fase": FASI["post_" + l], "davanti": false})
 	return {"bacino": "Back", "schiena": ["Torso", "Torso3"], "collo": ["Neck1", "Neck2", "Neck3"], "testa": "testa",
 		"coda": ["Tail1", "Tail2", "Tail3"], "orecchie": ["Ear1.L", "Ear1.R"], "gambe": gambe,
-		"centro": Vector3(0, 0.38, 0), "corpo_h": 0.38, "perno_z": 0.22, "sdraio": 0.6, "seduta": 0.65, "seduta_giu": 0.2, "polo_giu": -0.45}
+		"centro": Vector3(0, 0.38, 0), "corpo_h": 0.38, "perno_z": 0.22, "sdraio": 0.72, "sdraio_becco": 0.13,
+		"seduta": 0.82, "seduta_giu": 0.05,
+		# steso da sfinge: le zampe davanti lunghe sul selciato, quelle dietro ripiegate di fianco alle cosce.
+		# Il cane non ha l'osso del piede: a gamba stesa le dita si alzano, perciò il posto sta un filo più giù
+		"sdraiato_davanti": Vector3(1.15, -0.004, 0.11), "sdraiato_dietro": Vector3(1.8, 0.01, 0.1),
+		"seduto_davanti": Vector3(1.0, 0.03, -0.015), "seduto_dietro": Vector3(1.45, 0.012, 0.27), "piega_a_terra": 1.25,
+		"polo_sdraiato_davanti": Vector3(0.4, -0.15, -1.0), "polo_sdraiato_dietro": Vector3(1.0, 0.25, 0.7)}

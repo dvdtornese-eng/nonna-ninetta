@@ -18,6 +18,19 @@ uniform vec4 porte_n[7];                // xyz da che parte guarda, w = altezza
 varying vec3 v_mondo;
 varying vec3 v_nor;
 
+// dove sporgono cornici e copertine (case.py): x0, x1, z0, z1 del corpo e la quota sotto la pietra. Sotto ci va
+// l'ombra che il sole non riesce a disegnare (sporgono 9 cm, meno di un punto dell'ombra vera)
+const vec4 CORPI[8] = { vec4(-9.75, 0.2, -38.0, -9.65), vec4(0.2, 21.4, -38.0, -27.2), vec4(21.4, 31.6, -38.1, -2.8),
+	vec4(27.3, 32.2, -22.4, -11.9), vec4(10.2, 19.4, -38.0, -35.8), vec4(3.25, 7.85, -8.0, -7.5),
+	vec4(18.15, 21.4, -8.0, -7.5), vec4(7.85, 18.15, -8.45, -7.05) };
+const float SOTTO_CORNICE[8] = { 5.13, 7.23, 5.68, 6.88, 8.18, 3.0, 3.0, 5.3 };
+
+// Una riga di fuga antialiasata: 1 sulla fuga, 0 fuori (d = distanza in metri dalla mezzeria, l = mezza larghezza,
+// px = quanto è largo un punto dello schermo, in metri: si misura fuori dai rami, sennò ai bordi sfarfalla)
+float fessura(float d, float l, float px) {
+	return (1.0 - smoothstep(l - px, l + px, d)) * min(1.0, l * 1.6 / max(px, 0.0001));
+}
+
 // Distanza dal bordo di un riquadro (negativa dentro), in metri
 float riquadro(vec2 p, vec2 basso, vec2 alto) {
 	vec2 d = max(basso - p, p - alto);
@@ -145,6 +158,67 @@ void fragment() {
 	// d'estate a mezzogiorno la calce e i terrazzi bruciavano: un tono sotto, con ombre di polvere a chiazze
 	c *= mix(1.0, 0.8 + 0.12 * r_largo.g, polvere * ora_giorno * max(calce, sopra));
 
+	float muratura = calce * parete;
+	float rilievo_y = 0.0;  // smusso delle fughe per la normale
+	float px_su = fwidth(v_mondo.y), px_lungo = fwidth(v_mondo.x + v_mondo.z);
+	if (muratura > 0.3) {
+		// i conci di tufo si indovinano sotto la calce: filari di 27 cm, di più dove l'intonaco è magro
+		float fila = floor(v_mondo.y / 0.27);
+		float lungo = u_muro + n_muro + fila * 0.381 + 0.11 * sin(fila * 7.1);
+		float da_fila = (0.5 - abs(fract(v_mondo.y / 0.27) - 0.5)) * 0.27;
+		float da_testa = (0.5 - abs(fract(lungo / 0.68) - 0.5)) * 0.68;
+		float magro = smoothstep(0.3, 0.75, r_largo.g + (r_medio.r - 0.5) * 0.5);
+		float giunto = max(fessura(da_fila, 0.008, px_su), fessura(da_testa, 0.006, px_lungo)) * (0.1 + 0.9 * magro) * muratura;
+		c *= 1.0 - 0.09 * giunto;
+		// ogni concio beve la calce a modo suo
+		float suo = fract(sin(fila * 12.9898 + floor(lungo / 0.68) * 78.233) * 43758.5453);
+		c *= 1.0 + (suo - 0.5) * 0.065 * magro * muratura;
+		rilievo_y = (fract(v_mondo.y / 0.27) - 0.5 > 0.0 ? 1.0 : -1.0) * fessura(da_fila, 0.02, px_su) * magro;
+	}
+	// lo zoccolo di conci a vista: quello che stacca la casa dalla terra
+	if (muratura > 0.3 && alto < 0.5) {
+		float alt_z = 0.44;
+		float fila = step(0.22, alto);
+		float lungo = u_muro + n_muro + fila * 0.37;
+		float concio = floor(lungo / 0.74);
+		float suo = fract(sin(concio * 41.3 + fila * 9.7) * 43758.5453);
+		vec3 tufo = mix(vec3(0.37, 0.27, 0.15), vec3(0.5, 0.41, 0.27), suo) * (0.6 + 0.8 * d.r) * (0.85 + 0.3 * dl.g);
+		float giunti = max(fessura((0.5 - abs(fract(lungo / 0.74) - 0.5)) * 0.74, 0.008, px_lungo), fessura(abs(alto - 0.22), 0.007, px_su));
+		tufo *= 1.0 - 0.45 * giunti;
+		tufo *= mix(0.62, 1.0, smoothstep(0.0, 0.2, alto + (d.g - 0.5) * 0.12));  // schizzi al piede
+		tufo *= 1.0 + 0.3 * smoothstep(alt_z - 0.035, alt_z - 0.02, alto);        // il filo di luce sullo spigolo
+		float px = max(px_su, 0.002);
+		c = mix(c, tufo, (1.0 - smoothstep(alt_z - px, alt_z + px, alto)) * muratura);
+		// il gradino fa un filo d'ombra sopra, dove la calce gli si appoggia
+		c *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.035, abs(alto - alt_z - 0.02))) * muratura;
+		rilievo_y *= step(alt_z, alto);
+	}
+	// l'ombra sotto cornici e copertine
+	if (parete > 0.3) {
+		for (int i = 0; i < 8; i++) {
+			vec4 b = CORPI[i];
+			float giu = SOTTO_CORNICE[i] - v_mondo.y;
+			if (giu > 0.0 && giu < 0.55 && v_mondo.x > b.x - 0.04 && v_mondo.x < b.y + 0.04 && v_mondo.z > b.z - 0.04 && v_mondo.z < b.w + 0.04) {
+				float k = 1.0 - smoothstep(0.0, 0.55, giu + (d.g - 0.5) * 0.08);
+				c *= 1.0 - (0.34 * k * k + 0.12 * (1.0 - smoothstep(0.05, 0.08, giu))) * parete;
+			}
+		}
+#ifndef LEGGERA
+		// sotto i davanzali: l'ombra della pietra e le lacrime di pioggia
+		for (int i = 0; i < 16; i++) {
+			vec3 dv = v_mondo - finestre[i].xyz;
+			if (dv.y > -0.45 || dv.y < -2.2 || abs(dot(dv, finestre_n[i]) + 0.054) > 0.07) continue;
+			float lato = abs(dv.x * finestre_n[i].z - dv.z * finestre_n[i].x);
+			if (lato > 0.75) continue;
+			float giu = -dv.y - 0.6;
+			c *= 1.0 - 0.24 * (1.0 - smoothstep(0.0, 0.2, giu)) * step(0.0, giu) * (1.0 - smoothstep(0.52, 0.72, lato));
+			float lacrima = smoothstep(0.42, 0.72, textureLod(rumore, vec2(u_muro * 0.9, v_mondo.y * 0.045), 0.0).a);
+			float ai_lati = smoothstep(0.2, 0.55, lato) * (1.0 - smoothstep(0.55, 0.75, lato + (d.g - 0.5) * 0.25));  // dalle punte del davanzale
+			c *= mix(vec3(1.0), vec3(0.82, 0.78, 0.68), lacrima * ai_lati * step(0.0, giu) * (1.0 - smoothstep(0.05, 0.9, giu + (d.r - 0.5) * 0.4)) * calce);
+		}
+#endif
+	}
+
 	float ruvido = mix(0.93, 0.66, persiana);
 	ruvido = mix(ruvido, 0.72, porta);
 	// le porte di legno: dentro il loro vano, sopra la soglia
@@ -198,6 +272,7 @@ void fragment() {
 	float o0 = texture(rumore, faccia / 4.0).g;
 	vec2 onda = vec2(texture(rumore, (faccia + vec2(e, 0.0)) / 4.0).g - o0, texture(rumore, (faccia + vec2(0.0, e)) / 4.0).g - o0);
 	pw -= (tb.x > tb.z ? vec3(0.0, onda.y, onda.x) : vec3(onda.x, onda.y, 0.0)) * 0.1 * calce * parete;
+	pw.y += rilievo_y * 0.55 * muratura;
 	// sulle pareti di taglio al sole (est e ovest a mezzogiorno) una normale mossa accendeva e spegneva a macchie:
 	// il rilievo resta leggero, la grana la porta il colore
 	NORMAL = normalize(NORMAL + mix(0.45, 0.2, tb.x * parete) * (VIEW_MATRIX * vec4(pw, 0.0)).xyz);

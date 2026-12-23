@@ -1,4 +1,5 @@
-"""I mattoni della sintesi e i suoni dei gesti, dei passi e dell'interfaccia. Si esegue sintesi.py, non questo file."""
+"""I mattoni della sintesi e i suoni dei gesti, dei passi e dell'interfaccia. La scrittura sta in sintesi.py:
+`python sintesi.py mestolo_ versa_` rifà solo quei nomi; `python sintesi_gesti.py` rifà i passi (tutte le varianti)."""
 import numpy as np
 from scipy import signal
 
@@ -76,10 +77,12 @@ def ciclo(x, dissolvi=0.5):
     return y
 
 
-def modi(sec, lista):
-    """Un corpo che risuona: (frequenza Hz, ampiezza, caduta s) — legno, terracotta, metallo."""
+def modi(sec, lista, attacco=0.0):
+    """Un corpo che risuona: (frequenza Hz, ampiezza, caduta s) — legno, terracotta, metallo.
+    Con `attacco` (s) il tono entra senza lo scatto del primo campione, che si sente come un clic."""
     x = t(sec)
-    return sum(a * np.sin(2 * np.pi * f * x + rng.uniform(0, 6)) * np.exp(-x / d) for f, a, d in lista)
+    y = sum(a * np.sin(2 * np.pi * f * x + rng.uniform(0, 6)) * np.exp(-x / d) for f, a, d in lista)
+    return y * np.minimum(1, x / attacco) if attacco else y
 
 
 def curva(sec, punti):
@@ -137,10 +140,38 @@ def secchio_su(v):
     return x
 
 
+def pari(x, cresta_db):
+    """Smussa i picchi (senza tagliarli netti) finché fra il picco e i 100 ms più pieni restano `cresta_db` dB.
+    sintesi.scrivi() porta tutti al medesimo picco: così le varianti di uno stesso suono escono anche ugualmente forti."""
+    x = x / (np.abs(x).max() + 1e-9)
+    n = min(len(x), int(0.1 * FREQ))
+    for spinta in np.geomspace(0.3, 12, 60):
+        y = np.tanh(x * spinta)
+        corpo = np.sqrt(np.convolve(y ** 2, np.ones(n) / n, "valid").max())
+        if 20 * np.log10(np.abs(y).max() / corpo) <= cresta_db:
+            break
+    return y
+
+
 def goccia():
     d = 0.07
     f0 = rng.uniform(700, 1700)
     return tono(curva(d, [(0, f0), (1, f0 * 1.7)]), d) * colpo(d, 0.002, 0.015)
+
+
+def bolla(f, caduta, sale=0.35):
+    """Una bolla nel liquido: un tono brevissimo che sale — è questo che fa «glu» e non «fff»."""
+    sec = caduta * 5
+    x = t(sec)
+    fase = 2 * np.pi * np.cumsum(f * (1 + sale * x / sec)) / FREQ
+    return np.sin(fase) * np.exp(-x / caduta) * np.minimum(1, x / 0.0015)
+
+
+def scoppio(f, caduta):
+    """Uno scoppiettio d'olio: uno schiocco secco che risuona appena."""
+    sec = caduta * 6
+    x = t(sec)
+    return (0.6 * np.sin(2 * np.pi * f * x) + 0.4 * rumore(sec)) * np.exp(-x / caduta)
 
 
 def versa_acqua(v):
@@ -162,13 +193,14 @@ def legna(v):
 
 
 def mescola(v):
-    d = 1.1
+    d = 1.1                             # il mestolo che gira nel brodo: l'onda, le bolle, il legno sul coccio
     giro = 0.5 + 0.5 * np.sin(2 * np.pi * (1.8 + 0.2 * v) * t(d) - 1.5)
-    x = banda(rumore(d), 250, 1800) * giro ** 2 * 0.45
-    for q in [0.18, 0.72]:          # il mestolo di legno tocca il coccio
-        metti(x, modi(0.18, [(820 + 60 * v, 0.6, 0.025), (1930, 0.3, 0.015), (340, 0.5, 0.03)]), q + rng.uniform(-0.03, 0.03), 0.6)
-    for _ in range(12):
-        metti(x, goccia(), rng.uniform(0, d - 0.1), 0.12)
+    x = banda(rumore(d), 220, 600) * giro * 0.11 + banda(rumore(d), 600, 1600) * giro ** 3 * 0.14
+    for _ in range(46):
+        q = rng.uniform(0, d - 0.15)
+        metti(x, bolla(rng.uniform(350, 1300), rng.uniform(0.006, 0.018), 0.5), q, 0.02 + rng.uniform(0.02, 0.15) * giro[int(q * FREQ)])
+    for q in [0.18, 0.72]:
+        metti(x, modi(0.18, [(820 + 60 * v, 0.6, 0.022), (1930, 0.3, 0.012), (340, 0.5, 0.03)], 0.0015), q + rng.uniform(-0.03, 0.03), 0.5)
     return x * curva(d, [(0, 0), (0.08, 1), (0.85, 1), (1, 0)])
 
 
@@ -196,21 +228,55 @@ def soffia(v):
 
 
 def passo(v, suolo):
+    """Un passo della nonna: il tacco, poi (un attimo dopo) la punta, ognuno con la grana del terreno. Il colpo basso
+    da solo sul telefono non si sente: c'è sempre anche un corpo a qualche centinaio di hertz."""
     d = 0.3
-    tacco = banda(rumore(d), 60, 350) * colpo(d, 0.003, 0.022) * 2.0
+    x = np.zeros(int(d * FREQ))
+    punta = 0.065 + 0.012 * v
+    tonfo_basso = banda(rumore(0.09), 80, 380) * colpo(0.09, 0.003, 0.018) * 1.6
+    corpo = modi(0.09, [(190 + 18 * v, 0.5, 0.012), (430 + 35 * v, 0.3, 0.008)], 0.002)
+
+    def fruscio(sec, basso, alto, attacco, caduta, grana):
+        """Rumore che si sbriciola: l'ampiezza trema fitta, così non pare un soffio."""
+        return banda(rumore(sec), basso, alto, 1) * colpo(sec, attacco, caduta) * (0.15 + lento(sec, grana) ** 2 * 1.7)
+
     if suolo == "ghiaia":
-        return tacco * 0.5 + granuli(d, 55, 1400, 7000, 0.008, lambda: rng.beta(1.5, 4))
-    if suolo == "terra":
-        return tacco + granuli(d, 18, 500, 2500, 0.012, lambda: rng.beta(1.5, 5)) * 0.35
-    if suolo == "erba":
-        return tacco * 0.6 + banda(rumore(d), 2500, 8000, 1) * colpo(d, 0.035, 0.05) * 0.3
-    if suolo == "foglie":
-        return tacco * 0.4 + granuli(d, 40, 2500, 9000, 0.01, lambda: rng.beta(1.6, 3)) * 0.8
-    if suolo == "bagnato":
-        return tacco + banda(rumore(d), 800, 5000) * colpo(d, 0.02, 0.04) * 0.5 + granuli(d, 10, 2000, 6000, 0.006) * 0.3
-    # pietra e cotto: urto secco della suola e un corpo breve
-    corpo = modi(d, [(230 + 30 * v, 0.6, 0.016), (610 + 40 * v, 0.3, 0.01)]) if suolo == "cotto" else modi(d, [(340 + 40 * v, 0.4, 0.01), (1250, 0.2, 0.005)])
-    return tacco * 0.7 + corpo + banda(rumore(d), 1200, 6000) * colpo(d, 0.001, 0.006) * 0.5
+        metti(x, tonfo_basso + corpo, 0.0, 0.45)
+        metti(x, granuli(0.16, 34, 1300, 7000, 0.008, lambda: rng.beta(1.5, 3)), 0.0)
+        metti(x, granuli(0.18, 28, 1800, 7500, 0.007, lambda: rng.beta(2, 3)), punta, 0.8)
+    elif suolo == "terra":
+        metti(x, tonfo_basso + corpo * 0.8, 0.0)
+        metti(x, fruscio(0.14, 300, 1700, 0.01, 0.028, 110), 0.0, 0.9)
+        metti(x, fruscio(0.14, 500, 2400, 0.018, 0.03, 130), punta, 0.34)
+        metti(x, granuli(0.2, 16, 700, 2800, 0.01, lambda: rng.beta(1.6, 3)), 0.0, 0.3)
+    elif suolo == "erba":
+        metti(x, tonfo_basso + corpo * 0.5, 0.0, 0.5)
+        metti(x, fruscio(0.17, 900, 4500, 0.02, 0.035, 160), 0.0, 0.55)
+        metti(x, fruscio(0.19, 1600, 6500, 0.04, 0.04, 190), punta, 0.4)
+        metti(x, granuli(0.24, 34, 2000, 6500, 0.006, lambda: rng.beta(2, 2.5)), 0.0, 0.22)
+    elif suolo == "foglie":
+        metti(x, tonfo_basso + corpo, 0.0, 0.35)
+        metti(x, granuli(0.2, 26, 2000, 9000, 0.009, lambda: rng.beta(1.6, 3)), 0.0, 0.9)
+        metti(x, granuli(0.19, 22, 1300, 6000, 0.012, lambda: rng.beta(2, 3)), punta, 0.7)
+        metti(x, fruscio(0.2, 1500, 7000, 0.03, 0.045, 90), 0.02, 0.2)
+    elif suolo == "bagnato":
+        metti(x, tonfo_basso + corpo * 0.6, 0.0)
+        metti(x, banda(rumore(0.1), 900, 4500, 1) * colpo(0.1, 0.006, 0.018), 0.004, 0.55)
+        metti(x, fruscio(0.13, 400, 2200, 0.035, 0.025, 120), punta, 0.6)
+        for _ in range(9):
+            metti(x, bolla(rng.uniform(700, 2200), rng.uniform(0.003, 0.008), 0.6), rng.uniform(0.01, 0.17), rng.uniform(0.06, 0.2))
+    else:  # pietra e cotto: la suola sul duro, poi la ciabatta che struscia appena
+        cotto = suolo == "cotto"
+        risuona = ([(240 + 25 * v, 0.8, 0.016), (480 + 30 * v, 0.5, 0.012), (940 + 40 * v, 0.2, 0.007)] if cotto else
+                   [(520 + 45 * v, 0.55, 0.009), (1150 + 60 * v, 0.35, 0.006), (2300 + 90 * v, 0.12, 0.003)])
+        schiocco = banda(rumore(0.03), 1100, 4000 if cotto else 6000) * colpo(0.03, 0.0006, 0.004)
+        metti(x, tonfo_basso, 0.0, 0.55)
+        metti(x, modi(0.09, risuona, 0.001), 0.0, 0.9)
+        metti(x, schiocco, 0.0, 0.45 if cotto else 0.8)
+        metti(x, modi(0.07, risuona, 0.001), punta, 0.22)
+        metti(x, schiocco, punta, 0.14)
+        metti(x, fruscio(0.12, 800 if cotto else 1500, 3000 if cotto else 5500, 0.025, 0.022, 150), punta, 0.1 if cotto else 0.13)
+    return pari(x, 13)
 
 
 def tocco(v):
@@ -240,12 +306,17 @@ def festa():
 
 
 def sfrigolio():
-    d = 2.4
-    x = banda(rumore(d), 3000, 11000, 1) * (0.25 + 0.2 * lento(d, 18))
-    for _ in range(420):
-        k = rng.uniform(0.002, 0.009)
-        metti(x, banda(rumore(k), rng.uniform(1500, 4000), 10000) * colpo(k, 0.0003, k / 4), rng.uniform(0, d - 0.01), rng.random() ** 3 * 1.2)
-    return x * curva(d, [(0, 0), (0.08, 1), (0.6, 0.8), (1, 0)])
+    d = 2.4                             # qualcosa che cala nell'olio: lo «tsss» subito, poi scoppiettii che si diradano
+    forza = curva(d, [(0, 0), (0.02, 1), (0.14, 0.6), (0.45, 0.28), (1, 0)])
+    x = banda(rumore(d), 2000, 8000, 1) * forza * (0.06 + 0.4 * lento(d, 28) ** 2)
+    for _ in range(430):
+        u = rng.beta(1.1, 2.6)
+        metti(x, scoppio(rng.uniform(1400, 6500), rng.uniform(0.0004, 0.002)), u * (d - 0.02),
+              (0.04 + 0.6 * rng.random() ** 4) * (1 - 0.7 * u))
+    for _ in range(60):
+        u = rng.beta(1.2, 3)
+        metti(x, bolla(rng.uniform(850, 1900), rng.uniform(0.004, 0.01)), u * (d - 0.08), 0.22 * (1 - u))
+    return np.tanh(x * 1.5) * curva(d, [(0, 0), (0.01, 1), (0.7, 1), (1, 0)])
 
 
 # ---------- gesti nuovi ----------
@@ -259,12 +330,13 @@ def barattolo(v):
 
 
 def olive(v):
-    x = np.zeros(int(0.8 * FREQ))       # piccoli frutti che cadono nel coccio
-    for _ in range(9 + v * 2):
+    x = np.zeros(int(0.8 * FREQ))       # piccoli frutti che cadono nel coccio, uno dopo l'altro e mai a passo
+    quante = 9 + v * 2
+    for i in range(quante):
         d = 0.1
         g = modi(d, [(rng.uniform(520, 900), 1, 0.012), (rng.uniform(1700, 2600), 0.35, 0.008)]) + banda(rumore(d), 300, 1800) * colpo(d, 0.001, 0.008)
-        metti(x, g, rng.beta(1.6, 2.5) * 0.65, rng.uniform(0.3, 1.0))
-    return x
+        metti(x, g, 0.01 + (i + rng.uniform(0, 0.8)) * 0.62 / quante, rng.uniform(0.55, 1.0))
+    return pari(x, 14)
 
 
 def posa(v):
@@ -289,23 +361,31 @@ def coltello(v):
 
 
 def mestolo():
-    s = 4.0                             # ciclo: tre giri e un terzo di secondo l'uno, il liquido e il legno sul coccio
+    s = 4.0                             # ciclo: tre giri; l'onda che gira, le bolle, il legno che struscia e tocca il coccio
     giro = 0.5 + 0.5 * np.sin(2 * np.pi * (3 / s) * t(s))
-    x = ciclo(banda(rosa(s + 0.4), 200, 1500), 0.4) * (0.08 + 0.2 * giro ** 2)
+    x = ciclo(banda(rosa(s + 0.4), 180, 520), 0.4) * (0.04 + 0.04 * (1 - giro))
+    x += ciclo(banda(rosa(s + 0.4), 520, 1400), 0.4) * (0.01 + 0.13 * giro ** 2)
     for k in range(3):
         q = k * s / 3
-        metti(x, modi(0.16, [(800, 0.6, 0.022), (1900, 0.25, 0.012), (330, 0.5, 0.03)]), q + 0.33 + rng.uniform(-0.05, 0.05), 0.45, giro=True)
-        for _ in range(7):
-            metti(x, goccia(), q + rng.uniform(0, s / 3), rng.uniform(0.04, 0.14), giro=True)
+        strisc = banda(rumore(0.55), 900, 2600) * np.sin(np.pi * t(0.55) / 0.55) ** 2 * (0.2 + lento(0.55, 70) ** 2)
+        metti(x, strisc, q + 0.62, 0.07, giro=True)
+        metti(x, modi(0.16, [(760 + 40 * k, 0.6, 0.02), (1750, 0.25, 0.011), (320, 0.5, 0.028)], 0.0015), q + 0.33 + rng.uniform(-0.05, 0.05), 0.38, giro=True)
+        for _ in range(26):             # le bolle si addensano quando il mestolo passa davanti (s/12 dopo l'inizio del giro)
+            metti(x, bolla(rng.uniform(320, 1200), rng.uniform(0.007, 0.022), 0.5), q + s / 12 + rng.normal(0, 0.24),
+                  rng.uniform(0.025, 0.14), giro=True)
     return x
 
 
 def versa():
-    s = 3.0                             # ciclo: un filo d'acqua che cade in un vaso
-    x = ciclo(banda(rumore(s + 0.3), 600, 4200, 1), 0.3) * (0.11 + 0.05 * lento(s, 14))
-    x += ciclo(banda(rosa(s + 0.3), 180, 700), 0.3) * (0.05 + 0.04 * lento(s, 7))
-    for _ in range(int(s * 75)):
-        metti(x, goccia(), rng.uniform(0, s), rng.uniform(0.02, 0.16), giro=True)
+    s = 3.0                             # ciclo: il filo che cade nel vaso: bolle che cantano, il «glu», pochissimo fruscio
+    x = ciclo(banda(rumore(s + 0.3), 380, 540), 0.3) * (0.04 + 0.05 * lento(s, 9))       # la cassa del vaso
+    x += ciclo(banda(rumore(s + 0.3), 950, 1350), 0.3) * (0.025 + 0.055 * lento(s, 13))
+    x += ciclo(banda(rumore(s + 0.3), 1800, 5000, 1), 0.3) * (0.006 + 0.014 * lento(s, 19))
+    for _ in range(int(s * 230)):       # le bollicine, più fitte in basso
+        metti(x, bolla(550 * 5 ** rng.random() ** 1.3, rng.uniform(0.003, 0.011), rng.uniform(0.15, 0.6)),
+              rng.uniform(0, s), 0.015 + 0.14 * rng.random() ** 3, giro=True)
+    for _ in range(int(s * 7)):         # le bolle grosse
+        metti(x, bolla(rng.uniform(260, 480), rng.uniform(0.016, 0.03), 0.7), rng.uniform(0, s), rng.uniform(0.06, 0.18), giro=True)
     return x
 
 
@@ -412,9 +492,46 @@ def pala(v):
 
 
 def friggere():
-    s = 4.0                             # ciclo: l'olio che frigge, un fruscio fitto con gli scoppiettii
-    x = ciclo(banda(rumore(s + 0.4), 3200, 10000, 1), 0.4) * (0.16 + 0.1 * lento(s, 9))
-    for _ in range(int(s * 140)):
-        k = rng.uniform(0.002, 0.008)
-        metti(x, banda(rumore(k), rng.uniform(1500, 4500), 11000) * colpo(k, 0.0003, k / 4), rng.uniform(0, s), rng.random() ** 3, giro=True)
-    return x
+    s = 4.0                             # ciclo: l'olio che frigge: scoppiettii a grappoli, bollicine e un velo che trema
+    x = ciclo(banda(rumore(s + 0.4), 1800, 7500, 1), 0.4) * (0.012 + 0.08 * lento(s, 23) ** 2) * (0.6 + 0.6 * lento(s, 3))
+    agita = lento(s, 5)                 # dove l'olio si agita, gli scoppiettii si addensano
+    quanti = 0
+    while quanti < int(s * 190):
+        q = rng.uniform(0, s - 0.001)
+        if rng.random() > 0.2 + 0.8 * agita[int(q * FREQ)]:
+            continue
+        metti(x, scoppio(rng.uniform(1400, 6500), rng.uniform(0.0004, 0.0018)), q, 0.05 + 0.6 * rng.random() ** 4, giro=True)
+        quanti += 1
+    for _ in range(int(s * 34)):        # le bollicine attorno ai pezzi
+        metti(x, bolla(rng.uniform(900, 2100), rng.uniform(0.004, 0.009)), rng.uniform(0, s), rng.uniform(0.05, 0.2), giro=True)
+    return np.tanh(x * 1.6)
+
+
+# ---------- scrittura dei passi ----------
+VARIANTI_PASSO = 4  ## il suono più ripetuto del gioco: una variante in più degli altri
+PICCHI_PASSO = {"ghiaia": -8, "terra": -9, "erba": -11, "foglie": -10, "bagnato": -10, "pietra": -9, "cotto": -9}
+
+
+def passi(scrivi):
+    """Tutti i passi, con la scrittura di sintesi.py (stesso seme, stessi file da qualunque parte si parta)."""
+    for suolo, picco in PICCHI_PASSO.items():
+        for v in range(VARIANTI_PASSO):
+            scrivi(f"passo_{suolo}_{v + 1}", lambda: passo(v, suolo), picco)
+
+
+if __name__ == "__main__":  # rifà solo i passi (gli altri suoni di qui: python sintesi.py mestolo_ versa_ …)
+    import shutil
+    import sys
+    import tempfile
+    from pathlib import Path
+
+    sys.dont_write_bytecode = True
+    import sintesi
+
+    vera = sintesi.QUI
+    with tempfile.TemporaryDirectory() as prova:  # il file di passaggio non si incrocia con un altro giro di sintesi.py
+        sintesi.QUI = Path(prova)
+        sintesi.passi(sintesi.scrivi)
+        for f in Path(prova).glob("*.ogg"):
+            shutil.copyfile(f, vera / f.name)
+    print("passi rifatti")

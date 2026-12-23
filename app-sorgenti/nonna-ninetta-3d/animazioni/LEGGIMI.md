@@ -97,6 +97,10 @@ non va nel gioco). Dopo, si passa `quantizza.py` (fai.py esporta tutto in virgol
   di mezzo: `sul_fianco(lato)` di `scena.py` o una posa accanto alla spalla, come in `scene_orto.py` e
   `scene_belvedere.py`; altrimenti l'avambraccio gira di 180° in un fotogramma. Controllo: nessun osso del braccio
   oltre ~30° in un fotogramma e la mano che non salta più di 2 cm (misurare a 240 Hz: a 30 Hz il salto non si vede).
+- **La torsione dell'avambraccio non riparte dall'altra parte** (23/12): `braccio()` la spartisce fra braccio e
+  avambraccio, e passando da +180° a −180° tutto il braccio si rivoltava per un fotogramma (tavola e orecchiette).
+  `cuoci` la rende continua lungo la clip (`srotola` in `gesti.py`). La «Sala» del GLB three.js ha ancora il difetto:
+  `aggiungi_godot.py` la ricuoce per la sola versione Godot (`RIFATTE`).
 - **Le prese si misurano, non si guardano.** Un oggetto che lei prende (`Oggetto.prendi` di `prese.py`) segue il palmo
   vero dal momento della presa a quello in cui lo lascia; `controlla.py <Scena>` misura che nel momento della presa il
   palmo sia sull'oggetto (sotto 1 cm e qualche grado) e che mentre lo tiene non giri rispetto a lui. Le posizioni dei

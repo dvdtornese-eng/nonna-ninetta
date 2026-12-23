@@ -6,7 +6,11 @@ const Luoghi := preload("res://nonna/luoghi.gd")
 const Percorso := preload("res://nonna/percorso.gd")
 
 const BUIO_S := 0.36  ## quanto ci mette il velo a chiudersi
-const ATTESA_MANI_S := 0.35  ## s: chi sceglie un luogo vede la risposta subito; oltre, lascia il gesto anche a mani piene
+const ATTESA_MANI_S := 0.35  ## s: chi sceglie un luogo vede la risposta subito; oltre, lascia il gesto (se non ha niente in mano)
+## per partire si volta a passi un po' più svelti delle clip Gira* (a velocità 1 mezzo giro durava 2,1 s e il primo
+## passo arrivava dopo quasi 3 s); gli ultimi fotogrammi, dove la clip è già ferma, non li aspetta
+const GIRO_SVELTO := 1.15
+const GIRO_FINE := 0.93  ## parte della durata: oltre il profilo del giro è fermo (a 0,86 il piede, ancora in aria, strisciava di 5 cm)
 const ATTESA_CASA_S := 25.0  ## oltre, se gli interni non arrivano, si torna al pozzo
 const GIRO_PRONTO := 5.0  ## 1/s
 const GIRO_MAX := 1.6  ## rad/s
@@ -29,7 +33,8 @@ var piano := Percorso.new()
 
 ## rende true se può lasciare adesso il gesto che sta facendo
 var mani_libere: Callable = func() -> bool: return true
-## rende true se non va interrotta neppure quando l'attesa è finita (un saluto a tutto corpo, che finisce da sé)
+## rende true se non va interrotta neppure quando l'attesa è finita: un saluto a tutto corpo, che finisce da sé, o
+## qualcosa in mano, che prima posa
 var trattenuta: Callable = func() -> bool: return false
 ## rende true se gli interni ci sono
 var casa_pronta: Callable = func() -> bool: return true
@@ -394,9 +399,10 @@ func _muovi(dt: float) -> void:
 	var p := pezzo()
 	if p.tipo == &"gira":
 		v = 0.0
-		p.t += dt
-		faccia = Percorso.avvolgi(p.h0 + p.ang * Percorso.profilo_giro(minf(1.0, p.t / p.dur)))
-		if p.t >= p.dur:
+		p.t += dt * GIRO_SVELTO
+		var finito: bool = p.t >= p.dur * GIRO_FINE
+		faccia = Percorso.avvolgi(p.h0 + p.ang * (1.0 if finito else Percorso.profilo_giro(p.t / p.dur)))
+		if finito:
 			_prossimo()
 		return
 	if p.tipo == &"porta":

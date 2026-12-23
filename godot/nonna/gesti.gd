@@ -25,6 +25,21 @@ const MOMENTI := {
 	&"Aggiungi": [[3.3, &"versa_acqua", "og_filo"], [6.8, &"versa_fine", "og_filo"]],
 }
 
+## quando, in ogni clip, ha in mano qualcosa che lasciato lì tornerebbe al suo posto da solo (il bicchiere in aria, il
+## secchio appeso, il portello del forno): [da, a] in secondi. Misurati sugli oggetti, li controlla
+## test_nonna_gesti.gd: se si rifà una scena, la prova dice dove non tornano.
+const TIENE := {
+	&"Pozzo": [[2.8, 17.8]], &"Orto": [[2.4, 6.2]], &"Focolare": [[2.2, 12.3]], &"Sala": [[2.0, 4.2], [5.7, 7.6]],
+	&"Forno": [[2.0, 9.0]], &"Taglia": [[1.8, 8.9]], &"Cantina": [[1.9, 10.3]], &"Dispensa": [[2.8, 10.0]],
+	&"Uliveto": [[2.1, 10.6]], &"Legna": [[2.6, 4.8]], &"Stendi": [[1.6, 7.6]], &"Forma": [[0.8, 11.2]],
+	&"Spargi": [[1.4, 7.5]], &"Ciotola": [[0.7, 7.2]], &"Assaggia": [[1.6, 7.3]], &"Friggi": [[1.2, 10.5]],
+	&"Aggiungi": [[1.6, 8.3]],
+}
+const POSA_S := 0.9  ## con qualcosa in mano, quanto ci mette a posarlo quando la si manda altrove
+const POSA_VEL := Vector2(2.0, 4.0)  ## quanto va svelta la clip per posarlo: oltre, le mani frullano
+const POSA_AVVIO_S := 0.25  ## in tanto passa dal suo ritmo a quello nuovo, anche invertendolo, senza strappo
+const POSA_MANI := 2.0  ## m/s: oltre, posando, la clip rallenta (nei tratti svelti le mani facevano 13 cm a fotogramma)
+
 var _cammino: Cammino
 var _anim: Animazioni
 var _saluto: Saluto
@@ -40,6 +55,12 @@ var fretta_fino := -1.0  ## tempo fino a cui ci mette lena
 
 const CONGEDO_S := 3.5  ## entro tanto lascia il lavoro quando la si manda altrove
 var _congedo_fino := -1.0  ## tempo entro cui avere le mani libere; −1 = nessuno la aspetta
+var _posa_vel := 0.0  ## velocità (col verso) a cui porta la clip per posare ciò che ha in mano; 0 = non sta posando
+var _posa_da := 0.0  ## tempo in cui ha cominciato a posare
+var _polsi: Array[Vector3] = []  ## dov'erano le mani al fotogramma prima, mentre posa
+var _polsi_t := 0.0
+## rende [mano sinistra, mano destra] nel mondo
+var polsi: Callable = func() -> Array[Vector3]: return []
 var _voce: Dictionary = {}  ## la voce di cui si stanno annunciando i momenti
 var _prima := 0.0
 
@@ -168,6 +189,47 @@ func mani_libere() -> bool:
 	return in_intervallo("libera", _anim.voce().t, 0.0, 0.0)
 
 
+## in quell'istante di quella clip ha in mano qualcosa che non si può lasciare a mezz'aria
+func tiene(clip: StringName, t: float) -> bool:
+	for x: Array in TIENE.get(clip, []):
+		if t > x[0] and t < x[1]:
+			return true
+	return false
+
+
+## ha in mano qualcosa adesso: finché è così non parte, neppure se l'attesa è finita
+func in_mano() -> bool:
+	var g := qui()
+	return g != &"" and _anim.corrente() == g and tiene(g, _anim.voce().t)
+
+
+## quanta clip manca per posare ciò che ha in mano: avanti (positivo) o indietro (negativo), dalla parte più vicina
+func _strada_posa(clip: StringName, t: float) -> float:
+	for x: Array in TIENE.get(clip, []):
+		if t > x[0] and t < x[1]:
+			return float(x[1]) - t + 0.05 if float(x[1]) - t <= t - float(x[0]) else float(x[0]) - t - 0.05
+	return 0.0
+
+
+## a che velocità va la clip per posare: si decide una volta quanta e da che parte, poi la frenano le mani
+func _vel_posa(prima: float, posa: float, tempo: float) -> float:
+	var ora: Array[Vector3] = polsi.call()
+	if _posa_vel == 0.0:
+		_posa_vel = signf(posa) * clampf(absf(posa) / POSA_S, POSA_VEL.x, POSA_VEL.y)
+		_posa_da = tempo
+		_polsi = []
+	var vel := lerpf(1.0, _posa_vel, smoothstep(0.0, POSA_AVVIO_S, tempo - _posa_da))
+	var corsa := 0.0  # m fatti dalla mano più svelta nell'ultimo fotogramma
+	for i in mini(ora.size(), _polsi.size()):
+		corsa = maxf(corsa, ora[i].distance_to(_polsi[i]))
+	if corsa > 0.001:
+		var tetto := maxf(1.0, absf(prima) * POSA_MANI * maxf(0.0, tempo - _polsi_t) / corsa)
+		vel = clampf(vel, -tetto, tetto)
+	_polsi = ora
+	_polsi_t = tempo
+	return vel
+
+
 ## quanta clip manca alle mani libere: andando avanti (positivo) o, se è molto più vicino, tornando indietro e
 ## rimettendo a posto ciò che ha appena preso (negativo)
 func _strada_libera() -> float:
@@ -228,6 +290,12 @@ func scegli(parla: bool, tempo: float, passo: float) -> void:
 	var prima := _anim.corrente()
 	if st != prima:
 		_saluto.interrompi()
+		# mandata via: la clip che sfuma resta ferma dov'è. Lasciata correre alla velocità con cui posava andava oltre
+		# la fine e ricominciava da capo: le olive tornavano sull'albero mentre lei si voltava
+		if (_posa_vel != 0.0 or _congedo_fino >= 0.0) and not _anim.voce().is_empty():
+			_anim.voce().vel = 0.0
+		_posa_vel = 0.0
+		_congedo_fino = -1.0  # se n'è andata: camminata e giri dopo non vanno fermati
 		_anim.suona(st, _sfuma(prima, st) if prima != &"" else 0.0)
 	var v := _anim.voce()
 	if v.is_empty():
@@ -235,14 +303,24 @@ func scegli(parla: bool, tempo: float, passo: float) -> void:
 	# la camminata va al passo della velocità: i piedi non scivolano
 	if v.nome == &"Walking":
 		v.vel = maxf(0.06, _cammino.v / (PASSO_NATURALE * passo))
+	elif v.nome in GIRI and _cammino.in_moto:  # voltandosi per andare, i passi vanno col corpo
+		v.vel = Cammino.GIRO_SVELTO
 	elif tempo < fretta_fino and v.nome == qui() and _cammino.voluto.is_empty():
 		v.vel = FRETTA
 	elif not _saluto.attivo():
 		# aspettando le mani libere, un gesto lungo accelera un poco (mai durante il saluto, che lo ferma)
 		if v.nome != qui() or _cammino.voluto.is_empty():
 			_congedo_fino = -1.0
+			_posa_vel = 0.0
 			v.vel = 1.0
 			return
+		# con qualcosa in mano lo posa alla svelta (o lo rimette dov'era, tornando indietro): prima partiva dopo un
+		# terzo di secondo e bicchiere, brocca e portello del forno tornavano a posto da soli, per aria
+		var posa := _strada_posa(v.nome, v.t)
+		if posa != 0.0:  # la velocità si decide una volta: ricalcolata man mano, gli ultimi centimetri non finivano mai
+			v.vel = _vel_posa(float(v.vel), posa, tempo)
+			return
+		_posa_vel = 0.0
 		if _congedo_fino < 0.0:
 			_congedo_fino = tempo + CONGEDO_S
 		var strada := _strada_libera()

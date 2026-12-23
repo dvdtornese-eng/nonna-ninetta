@@ -3,21 +3,17 @@ extends Node3D
 ## Gli effetti della masseria. Due famiglie:
 ## — a colpi (farina, taglio, acqua, scintille, terra, semi, passi…): ascoltano `Eventi.gesto` e `Eventi.passo_nonna`
 ##   e usano la riserva di `Particelle` (un disegno);
-## — continui (fumo, vapore, pioggia, gocce, polvere al sole, foglie): tutti negli shader, un disegno ciascuno.
-## Qualità leggera: quantità dimezzate. Movimento ridotto (`calmo`): tutto fermo e spento.
+## — continui (fumo, vapore, pioggia, polvere al sole, foglie, petali, lucciole): tutti negli shader, un disegno
+##   ciascuno, montati in `continui.gd`. I lampi (`lampi.gd`) non disegnano niente.
+## Qualità leggera: quantità dimezzate, senza polvere al sole, petali e lucciole. Movimento ridotto (`calmo`):
+## tutto fermo e spento.
 
-## bocche dei comignoli (poco sopra la lastra) e quanto fumano
-const COMIGNOLI := [[Vector3(9.2, 9.68, -35.2), 1.0], [Vector3(20.6, 9.38, -37.4), 0.65]]
-## cornicioni e cime dei muri sul lato sud: x iniziale, x finale, quota, z
-const CORNICI := [[-10.0, -5.6, 6.45, -9.98], [-5.4, -0.8, 6.45, -9.58], [3.0, 7.4, 3.05, -7.4], [9.2, 14.8, 5.95, -7.36], [17.8, 20.4, 3.05, -7.4], [22.0, 25.6, 7.05, -3.13]]
-## chiome che perdono foglie d'autunno: x, z, quota della chioma, raggio
-const CHIOME := [[3.6, 9.5, 2.3, 1.3], [3.9, 15.0, 2.4, 1.3], [3.5, 20.5, 2.2, 1.2], [12.6, 9.0, 2.4, 1.3], [12.8, 17.0, 2.0, 1.1], [-1.6, 29.1, 2.3, 1.3], [12.6, 28.5, 2.2, 1.3], [21.0, 29.0, 2.0, 1.1], [17.7, 6.0, 2.4, 1.4], [-14.0, 29.5, 2.2, 1.2], [-8.0, 6.5, 1.0, 1.6], [-16.0, 6.5, 1.0, 1.6]]
-const AIA := AABB(Vector3(-4.0, 0.2, -8.0), Vector3(18.0, 2.8, 13.0))
 ## punti di casa, in coordinate della stanza: valgono finché non c'è la casa; poi si leggono dal suo modello (`_allinea_casa`)
 const PENTOLA := Vector3(0.1, 0.8, -2.25)
 const BRACE := Vector3(0.09, 0.53, -2.25)
 const BOCCA := Vector3(-2.29, 0.95, -1.2)
 const GestiCasa := preload("res://effetti/gesti_casa.gd")
+const Continui := preload("res://effetti/continui.gd")
 
 ## l'unico in scena: chi vuole un effetto preciso (la cucina) passa da qui e controlla che non sia null
 static var attivo: Effetti
@@ -26,6 +22,7 @@ var particelle := Particelle.new()
 var _fuori := Node3D.new()
 var _dentro := Node3D.new()
 var _q := 1.0  ## quantità: 1 piena, 0,5 leggera
+var _leggera := false  ## in cache: sul web `leggera()` chiede al browser
 var _calmo := false
 var _in_casa := false
 var _getti: Array[Getto] = []
@@ -36,14 +33,23 @@ var _acc_brace := 0.0
 var _acc_scintille := 0.0
 var _acc_addosso := 0.0
 var _controllo := 0.0
+var _da_scaldare := 3  ## fotogrammi iniziali in cui le lucciole si disegnano anche da spente
 
 var _camini: MultiMeshInstance3D
 var _pioggia: MultiMeshInstance3D
-var _schizzi: MultiMeshInstance3D
-var _gocce: MultiMeshInstance3D
+## anelli a terra e gocce dei cornicioni stanno nello stesso disegno della pioggia
+var _schizzi: MultiMeshInstance3D:
+	get:
+		return _pioggia
+var _gocce: MultiMeshInstance3D:
+	get:
+		return _pioggia
 var _polvere: MultiMeshInstance3D
 var _foglie: MultiMeshInstance3D
 var _vapore: MultiMeshInstance3D
+var _petali: MultiMeshInstance3D
+var _lucciole: MultiMeshInstance3D
+var _lampi := preload("res://effetti/lampi.gd").new()
 var _lanterne := preload("res://effetti/lanterne.gd").new()
 
 
@@ -82,6 +88,7 @@ func _ready() -> void:
 		_getti.append(Getto.new())
 	_crea_continui()
 	_fuori.add_child(_lanterne)
+	add_child(_lampi)
 	Eventi.gesto.connect(gesto)
 	Eventi.passo_nonna.connect(_passo)
 	Eventi.dentro_fuori.connect(_dentro_fuori)
@@ -93,6 +100,8 @@ func _ready() -> void:
 
 func _preferenze() -> void:
 	_calmo = Preferenze.calmo()
+	_leggera = Preferenze.leggera()
+	_lampi.calmo = _calmo
 	if _calmo:
 		particelle.svuota()
 		for g in _getti:
@@ -102,6 +111,7 @@ func _preferenze() -> void:
 
 func _dentro_fuori(dentro: bool) -> void:
 	_in_casa = dentro
+	_lampi.in_casa = dentro
 	_dentro.visible = dentro
 	_fuori.visible = not dentro
 	particelle.svuota()
@@ -113,13 +123,27 @@ func _dentro_fuori(dentro: bool) -> void:
 func _aggiorna() -> void:
 	var piove := Ambiente.tempo == &"pioggia" and not _calmo
 	_pioggia.visible = piove
-	_schizzi.visible = piove
-	_gocce.visible = piove
-	_polvere.visible = not piove and not _calmo and Ambiente.giorno_k > 0.15 and Ambiente.stagione != &"inverno"
+	# in leggera la polvere al sole è troppo rada per vedersi: un disegno in meno
+	_polvere.visible = not piove and not _calmo and not _leggera and Ambiente.giorno_k > 0.15 and Ambiente.stagione != &"inverno"
+	_petali.visible = Ambiente.stagione == &"primavera" and Ambiente.tempo != &"pioggia" and not _calmo and not _leggera
+	# le lucciole di primavera, dalla sera (mai all'alba); quelle delle notti d'estate le fa `animali/volanti.gd`
+	var buio := smoothstep(0.08, -0.12, Ambiente.alto) if Ambiente.ora > 0.5 else Ambiente.notte_k  # all'alba svaniscono piano
+	_lucciole.visible = Ambiente.stagione == &"primavera" and Ambiente.tempo != &"pioggia" and not _calmo and not _leggera and buio > 0.02
+	(_lucciole.material_override as ShaderMaterial).set_shader_parameter(&"forza", 1.5 * buio)
 	_foglie.visible = Ambiente.stagione == &"autunno" and not _calmo
 	_camini.visible = not _calmo
 	_vapore.visible = not _calmo
 	_luci()
+
+
+## Dietro la schermata d'attesa le lucciole si disegnano una volta, spente (forza 0): sennò il loro shader si
+## compilerebbe al primo tramonto, con un intoppo
+func _scalda() -> void:
+	_da_scaldare -= 1
+	if _da_scaldare == 0:
+		_aggiorna()
+	elif Ambiente.stagione == &"primavera" and not _calmo and not _leggera:
+		_lucciole.visible = true
 
 
 ## La brace, la pentola sopra e la bocca del forno dove le ha davvero il modello della casa
@@ -146,13 +170,14 @@ func _luci() -> void:
 		c = c.lerp(Color(c.v, c.v, c.v * 1.05) * 0.82, 0.6)
 	particelle.luce_fuori = c
 	(_camini.material_override as ShaderMaterial).set_shader_parameter(&"luce", c)
-	for m: MultiMeshInstance3D in [_pioggia, _schizzi, _gocce]:
-		(m.material_override as ShaderMaterial).set_shader_parameter(&"colore", Color(0.78, 0.85, 0.95) * c.lerp(Color.WHITE, 0.25))
+	(_pioggia.material_override as ShaderMaterial).set_shader_parameter(&"colore", Color(0.78, 0.85, 0.95) * c.lerp(Color.WHITE, 0.25))
 	(_polvere.material_override as ShaderMaterial).set_shader_parameter(&"forza", 0.55 * Ambiente.giorno_k * (1.0 if Ambiente.tempo == &"sereno" else 0.35))
 
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
+	if _da_scaldare > 0:
+		_scalda()
 	_controllo -= dt
 	if _controllo <= 0.0:
 		_controllo = 0.4
@@ -347,97 +372,13 @@ func _passo(p: Vector3, dentro: bool) -> void:
 
 # ---------------------------------------------------------------- continui
 
-func _nuvola(padre: Node3D, shader: String, n: int, parametri: Dictionary, posa: Callable, colori := false) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.use_colors = true  # senza, il renderer Compatibility passa COLOR nero
-	var q := QuadMesh.new()
-	q.size = Vector2.ONE
-	mm.mesh = q
-	mm.instance_count = n
-	var tutto := AABB()
-	for i in n:
-		var d: Array = posa.call(i)
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, d[0]))
-		mm.set_instance_custom_data(i, d[1])
-		mm.set_instance_color(i, d[2] if colori else Color.WHITE)
-		var a := AABB(d[0], Vector3.ZERO)
-		tutto = a if i == 0 else tutto.merge(a)
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://effetti/%s.gdshader" % shader)
-	mat.set_shader_parameter(&"atlante", load(Particelle.ATLANTE))
-	for k: String in parametri:
-		mat.set_shader_parameter(k, parametri[k])
-	var m := MultiMeshInstance3D.new()
-	m.multimesh = mm
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.custom_aabb = tutto.grow(14.0)
-	padre.add_child(m)
-	return m
-
-
 func _crea_continui() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
-	var a_caso := func() -> Color: return Color(r.randf(), r.randf(), r.randf(), r.randf())
-
-	var bocche: Array = []
-	for c: Array in COMIGNOLI:
-		var n := int(26 * float(c[1]) * _q)
-		for i in n:
-			bocche.append([c[0], Color((i + r.randf() * 0.5) / n, r.randf(), c[1])])
-	_camini = _nuvola(_fuori, "fumo", bocche.size(), {"vita": 9.0, "salita": 4.2, "deriva": 5.5, "misura": Vector2(0.55, 3.1),
-		"colore": Color(0.52, 0.48, 0.45), "colore_fine": Color(0.9, 0.89, 0.88), "alfa": 0.34, "agita": 0.75, "entra": 0.015, "slancio": 1.2},
-		func(i: int) -> Array: return [bocche[i][0], bocche[i][1]])
-	_camini.custom_aabb = AABB(Vector3(2, 8, -46), Vector3(28, 12, 18))
-
-	var nv := int(22 * _q)
-	_vapore = _nuvola(_dentro, "fumo", nv, {"vita": 2.2, "salita": 0.6, "deriva": 0.05, "misura": Vector2(0.06, 0.34),
-		"colore": Color(0.92, 0.93, 0.95), "colore_fine": Color(0.85, 0.86, 0.9), "alfa": 0.3, "agita": 0.12, "forma": Vector2(0.72, 1.35), "luce": Color(1.0, 0.9, 0.78)},
-		func(i: int) -> Array: return [PENTOLA + Vector3(r.randf_range(-0.05, 0.05), 0.0, r.randf_range(-0.05, 0.05)), Color(float(i) / nv, r.randf(), 1.0)])
-
-	_pioggia = _nuvola(_fuori, "pioggia", int(1100 * _q), {}, func(_i: int) -> Array: return [Vector3.ZERO, a_caso.call()])
-	_pioggia.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 60, 400))
-	_schizzi = _nuvola(_fuori, "schizzi", int(300 * _q), {"quote": _tessitura_quote(), "plastico": Vector4(Quote.PLASTICO.position.x, Quote.PLASTICO.position.y, Quote.PLASTICO.size.x, Quote.PLASTICO.size.y)},
-		func(_i: int) -> Array: return [Vector3.ZERO, a_caso.call()])
-	_schizzi.custom_aabb = _pioggia.custom_aabb
-
-	var lunghezza := 0.0
-	for c: Array in CORNICI:
-		lunghezza += float(c[1]) - float(c[0])
-	var bordi: Array = []
-	var passo := 0.55 / _q
-	for c: Array in CORNICI:
-		var x := float(c[0]) + r.randf() * passo
-		while x < float(c[1]):
-			var z := float(c[3]) + 0.04
-			bordi.append([Vector3(x, c[2], z), Color(r.randf(), r.randf(), Quote.altezza(x, z + 0.1))])
-			x += passo * r.randf_range(0.6, 1.4)
-	_gocce = _nuvola(_fuori, "gocce", bordi.size(), {}, func(i: int) -> Array: return [bordi[i][0], bordi[i][1]])
-
-	_polvere = _nuvola(_fuori, "polvere", int(220 * _q), {}, func(_i: int) -> Array:
-		return [AIA.position + AIA.size * Vector3(r.randf(), r.randf() * r.randf(), r.randf()), a_caso.call()])
-
-	var gialle := [Color(0.72, 0.5, 0.1), Color(0.6, 0.28, 0.06), Color(0.45, 0.33, 0.08), Color(0.5, 0.16, 0.05)]
-	var foglie: Array = []
-	for c: Array in CHIOME:
-		for i in int(12 * _q):
-			var a := r.randf() * TAU
-			var d := sqrt(r.randf()) * float(c[3])
-			var x := float(c[0]) + cos(a) * d
-			var z := float(c[1]) + sin(a) * d
-			var y := Quote.altezza(x, z)
-			foglie.append([Vector3(x, y + float(c[2]) * r.randf_range(0.7, 1.1), z), Color(r.randf(), r.randf(), y + 0.008), gialle[r.randi() % 4]])
-	_foglie = _nuvola(_fuori, "foglie", foglie.size(), {}, func(i: int) -> Array: return foglie[i], true)
-
-
-## Le altezze del terreno come tessitura, per gli schizzi a terra
-func _tessitura_quote() -> ImageTexture:
-	var img := Image.create(144, 193, false, Image.FORMAT_RF)
-	var p := Quote.PLASTICO
-	for k in 193:
-		for i in 144:
-			img.set_pixel(i, k, Color(Quote.altezza(p.position.x + (i + 0.5) * p.size.x / 144.0, p.position.y + (k + 0.5) * p.size.y / 193.0), 0, 0))
-	return ImageTexture.create_from_image(img)
+	_camini = Continui.camini(_fuori, _q, r)
+	_vapore = Continui.vapore(_dentro, _q, r, PENTOLA)
+	_pioggia = Continui.pioggia(_fuori, _q, r)
+	_polvere = Continui.polvere(_fuori, _q, r)
+	_foglie = Continui.foglie(_fuori, _q, r)
+	_petali = Continui.petali(_fuori, r)
+	_lucciole = Continui.lucciole(_fuori, r)

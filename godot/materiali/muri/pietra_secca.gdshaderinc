@@ -52,7 +52,7 @@ void fragment() {
 		vec3 vt = vec3(dot(vv, tv * sc), dot(vv, bv * sc), dot(vv, nv));
 		float passi = floor(mix(14.0, 6.0, clamp(vt.z, 0.0, 1.0)));
 		float strato = 1.0 / passi;
-		vec2 delta = vt.xy / max(vt.z, 0.45) * (0.014 * kp) * strato;
+		vec2 delta = vt.xy / max(vt.z, 0.45) * (0.024 * kp) * strato;
 		vec2 uc = uv;
 		float prof = 0.0, hm = 1.0 - textureGrad(pietre_n, uc, g1, g2).a, pa = 0.0, ha = hm;
 		for (int i = 0; i < 14; i++) {
@@ -83,21 +83,20 @@ void fragment() {
 	vec4 r = texture(rumore, (v_mondo.xz + v_mondo.y * vec2(0.6, -0.4)) / 7.0);
 	vec4 rf = texture(rumore, (v_mondo.xz + v_mondo.y * vec2(-0.7, 0.9)) / 1.7);
 	// calcare del Salento: bianco sporco, appena caldo; le fughe scure ma mai nere
-	c = c * vec3(1.06, 1.02, 0.93) + vec3(0.012, 0.01, 0.007);
+	c = c * vec3(1.02, 0.99, 0.92) + vec3(0.006, 0.005, 0.004);
 	// ogni pietra ha il suo tono: grigie di pioggia accanto a quelle color miele
 	c *= mix(vec3(0.9, 0.92, 0.94), vec3(1.1, 1.04, 0.94), smoothstep(0.3, 0.7, texture(rumore, uv * 0.43 + 0.17).g));
 	c = mix(c, vec3(0.25, 0.2, 0.135), 0.08);
-	c *= 0.82 + 0.36 * r.r;
-	c *= mix(vec3(1.0), COLOR.rgb, 0.35);
+	c *= 0.7 + 0.32 * r.r;
+	c *= mix(vec3(1.0), COLOR.rgb, 0.25);
 	float fess = 1.0 - smoothstep(0.25, 0.5, alt);
 	float nord = smoothstep(-0.1, 0.7, -nw.z) * (1.0 - cima);
 	float muschio = clamp((nord * (0.3 + 0.7 * fess) + 0.3 * cima * fess) * smoothstep(0.5, 0.82, r.g * 0.6 + rf.g * 0.4) * 1.3, 0.0, 1.0);
 	c = mix(c, vec3(0.04, 0.062, 0.01) * (0.4 + 3.0 * lumin(c)), muschio * 0.75);
 	float licheni = smoothstep(0.82, 0.95, rf.b * 0.7 + r.a * 0.3) * smoothstep(0.45, 0.7, alt);
 	c = mix(c, mix(vec3(0.36, 0.39, 0.28), vec3(0.52, 0.3, 0.05), cima * 0.7), licheni * (0.45 + 0.25 * nord + 0.2 * cima));
-	c = max(c, vec3(0.07, 0.055, 0.036));
-	// nelle fughe resta la terra chiara che le riempie, non un buco
-	c = mix(c, vec3(0.16, 0.125, 0.085) * (0.75 + 0.5 * rf.g), (1.0 - smoothstep(0.24, 0.46, alt)) * 0.4);  // le fughe in ombra non diventano mai buchi neri
+	// i buchi fra le pietre hanno già la loro ombra cotta: qui solo un fondo perché non diventino mai neri
+	c = max(c, vec3(0.07, 0.057, 0.04));
 	// il piede: ombra di contatto e terra rossa schizzata dalla pioggia
 	float h = v_mondo.y - quota_suolo(v_mondo.xz) + (r.b - 0.5) * 0.12;
 	c = mix(c, c * vec3(0.85, 0.74, 0.63), (1.0 - smoothstep(0.05, 0.3, h)) * 0.55);
@@ -114,10 +113,10 @@ void fragment() {
 	ALBEDO = notturno(c * mix(1.0, 0.7, ora_notte));
 	ROUGHNESS = mix(0.94, 0.55, bagnato * (0.4 + cima * 0.6));
 	SPECULAR = 0.2;
-	AO = piede * mix(0.8, 1.0, smoothstep(0.2, 0.55, alt));
-	AO_LIGHT_AFFECT = 0.2;
+	AO = piede * mix(0.85, 1.0, smoothstep(0.15, 0.55, alt));
+	AO_LIGHT_AFFECT = 0.15;
 	// il rimbalzo caldo della terra sulle facce in piedi: senza, le fughe in ombra risultano nere
-	EMISSION = c * (vec3(0.15, 0.122, 0.095) * ora_giorno * (1.0 - cima) + vec3(0.004, 0.008, 0.018) * ora_notte);
+	EMISSION = c * (vec3(0.19, 0.165, 0.14) * ora_giorno * (1.0 - cima * 0.7) + vec3(0.004, 0.008, 0.018) * ora_notte);
 	NORMAL_MAP = nm.rgb;
-	NORMAL_MAP_DEPTH = 0.45 * (1.0 - cima * 0.5);
+	NORMAL_MAP_DEPTH = 0.85 * (1.0 - cima * 0.5);
 }

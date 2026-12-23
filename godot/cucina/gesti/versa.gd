@@ -8,6 +8,9 @@ var modo: StringName = &"pour"  ## pour, water, sprinkle
 var _brocca := Node3D.new()
 var _filo: MeshInstance3D
 var _fondo: MeshInstance3D
+var _onde: Array[MeshInstance3D] = []  ## i cerchi dove cade il filo
+var _t_onda := 0.0
+var _t_polvere := 0.0
 var _pioggia: CPUParticles3D
 var _granelli: MultiMeshInstance3D
 var _china := 0.0
@@ -19,12 +22,12 @@ var _ammollo: Array[MultiMeshInstance3D] = []
 func prepara() -> void:
 	tieni_fermo = true
 	modo = StringName(str(passo.get("azione", "pour")))
-	raggio = 0.22
-	alto = 0.2
+	raggio = 0.19 if modo == &"sprinkle" else 0.205
+	alto = 0.19
 	piano = 0.05
 	elevazione = 46.0
 	centro = Vector3(0, 0.09, 0)
-	istruzione = "Tieni il dito giù e gira: spargi dappertutto" if modo == &"sprinkle" else "Tieni premuto per versare"
+	istruzione = "Tieni il dito giù e gira" if modo == &"sprinkle" else "Tieni premuto per versare"
 	var colore := Color("d6a520")
 	if modo == &"water" or ha_parola(["acqua"]):
 		colore = Color(0.62, 0.8, 0.86)
@@ -114,7 +117,19 @@ func prepara() -> void:
 		_filo.visible = false
 		_fondo = Forme.pezzo(self, Forme.tornio([Vector2(1.0, 0.0), Vector2(0.7, 0.001), Vector2(0.001, 0.002)], 40), liquido, Vector3(0, 0.012, 0))
 		_fondo.visible = false
-		_pioggia = Forme.nuvola(self, 14, 0.3, 0.008, colore.lightened(0.2), Vector3(0, -1.6, 0), 0.22, 60.0)
+		_pioggia = Forme.nuvola(self, 24, 0.36, 0.0105, colore.lightened(0.2), Vector3(0, -1.6, 0), 0.32, 60.0)
+		var cerchio := TorusMesh.new()
+		cerchio.inner_radius = 0.86
+		cerchio.outer_radius = 1.0
+		cerchio.rings = 24
+		cerchio.ring_segments = 3
+		for i in 2:
+			var chiaro := Forme.materiale(Color(colore.lightened(0.45), 0.0), 0.2)
+			chiaro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			chiaro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var o := Forme.pezzo(self, cerchio, chiaro)
+			o.visible = false
+			_onde.append(o)
 	_pioggia.emitting = false
 	_brocca.position = Vector3(0.1, 0.2, -0.01)
 
@@ -187,6 +202,7 @@ func _process(delta: float) -> void:
 		var k := clampf(fatto * 1.4, 0.0, 1.0)
 		var largo := R * (lerpf(0.53, 0.93, k)) * clampf(fatto * 8.0, 0.2, 1.0)
 		_fondo.scale = Vector3(largo, 1.0, largo)
+	_increspa(delta, cola and not calmo, Vector3(bocca.x, livello + 0.003, bocca.z))
 	continuo(&"versa", 0.8 if cola and spruzzo else 0.0)
 	if not cola:
 		return
@@ -196,6 +212,10 @@ func _process(delta: float) -> void:
 		_spruzza(Vector3(bocca.x, livello + 0.004, bocca.z))
 	else:
 		suono(&"spolvera", 450)
+		_t_polvere += delta
+		if _t_polvere > 0.4:
+			_t_polvere = 0.0
+			sbuffo(&"farina", Vector3(bocca.x, 0.03, bocca.z), Color((_granelli.material_override as StandardMaterial3D).albedo_color, 1.0))
 		var mm := _granelli.multimesh
 		var voluti := int(fatto * mm.instance_count)
 		for i in range(maxi(0, mm.visible_instance_count), voluti):
@@ -206,6 +226,19 @@ func _process(delta: float) -> void:
 			t.origin = p.limit_length(R * 0.62)
 			mm.set_instance_transform(i, t)
 		mm.visible_instance_count = maxi(0, voluti)
+
+
+## Due cerchi che si allargano e svaniscono uno dopo l'altro dove arriva il liquido
+func _increspa(delta: float, si: bool, p: Vector3) -> void:
+	_t_onda += delta
+	for i in _onde.size():
+		var o := _onde[i]
+		o.visible = si
+		if si:
+			var u := fmod(_t_onda * 1.7 + i * 0.5, 1.0)
+			o.position = p
+			o.scale = Vector3.ONE * (0.008 + u * 0.032)
+			(o.material_override as StandardMaterial3D).albedo_color.a = (1.0 - u) * 0.6
 
 
 var _ronzio := 0

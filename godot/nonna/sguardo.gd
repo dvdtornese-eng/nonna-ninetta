@@ -12,6 +12,9 @@ const ESTENDE := 1.0  ## rad: di quanto al massimo la testa si alza sopra la chi
 const FLETTE := 0.8  ## …e si abbassa sotto
 const GIU_MAX := 0.6  ## rad: per guardare qualcuno il viso non resta più in giù di così (35°), anche se è piegata in due
 const DAL_PETTO := 1.7  ## rad: di quanto al massimo la testa è girata rispetto al petto, tutto compreso
+## rad: di quanto al massimo è inclinata di lato mentre lavora (nell'orto e con la legna la clip arriva a 37°, e
+## vista dall'alto pare che abbia il collo rotto)
+const INCLINATA := 0.24
 
 var peso := 0.0
 var limite := LIMITE
@@ -88,7 +91,7 @@ func applica(dt: float, vuole: int, occupata: bool, occhio: Vector3, annuisce: f
 		var dir := (avanti * cos(gira) + fianco * sin(gira)) * cos(alza) + Vector3.UP * sin(alza)
 		var orecchio := Vector3.UP.cross(dir).normalized()  # in piano: niente rollio
 		var torso := q_petto * _sk.get_bone_global_rest(_petto).basis.get_rotation_quaternion().inverse()
-		var meta_giro := _entro_il_petto(Basis(orecchio, dir.cross(orecchio), dir).get_rotation_quaternion(), _rif, torso)
+		var meta_giro := _entro_il_petto(Basis(orecchio, dir.cross(orecchio), dir).get_rotation_quaternion(), _livella(_rif), torso)
 		var arco := meta_giro * _rif.inverse()
 		var tutto := Quaternion.IDENTITY.slerp(arco, peso)
 		var parte := Quaternion.IDENTITY.slerp(arco, peso * 0.6)
@@ -98,6 +101,36 @@ func applica(dt: float, vuole: int, occupata: bool, occhio: Vector3, annuisce: f
 	var giu := annuisce * 0.8 * peso + china * 0.8
 	if giu != 0.0:
 		_sk.set_bone_pose_rotation(_testa, _sk.get_bone_pose_rotation(_testa) * Quaternion(Vector3.RIGHT, giu))
+	_raddrizza()
+
+
+## La stessa testa («come» = quanto è girata dal riposo) con le orecchie non più inclinate di INCLINATA: ruota
+## intorno a dove guarda, il viso non si sposta
+func _livella(come: Quaternion) -> Quaternion:
+	var orecchio := (come * Vector3.RIGHT).normalized()
+	var soglia := sin(INCLINATA)
+	if absf(orecchio.y) <= soglia:
+		return come
+	var avanti := (come * Vector3.BACK).normalized()
+	var su := (Vector3.UP - avanti * avanti.y).normalized()  # dove l'orecchio salirebbe di più
+	var piano := su.cross(avanti).normalized()
+	if piano.dot(orecchio) < 0.0:
+		piano = -piano
+	var a := asin(clampf(signf(orecchio.y) * soglia / maxf(su.y, 0.01), -1.0, 1.0))
+	return Quaternion(orecchio, (piano * cos(a) + su * sin(a)).normalized()) * come
+
+
+## Qualunque cosa faccia la clip, la testa non resta coricata
+func _raddrizza() -> void:
+	var come := _sk.get_bone_global_pose(_testa).basis.get_rotation_quaternion() * _riposo_testa.inverse()
+	var dritta := _livella(come)
+	if dritta.is_equal_approx(come):
+		return
+	var collo := _sk.get_bone_global_pose(_collo).basis.get_rotation_quaternion()
+	var torso := _sk.get_bone_global_pose(_petto).basis.get_rotation_quaternion() * _sk.get_bone_global_rest(_petto).basis.get_rotation_quaternion().inverse()
+	# piegata in due, raddrizzandola non deve torcersi rispetto al petto più di quanto si permette allo sguardo
+	dritta = _entro_il_petto(dritta, come, torso)
+	_sk.set_bone_pose_rotation(_testa, (collo.inverse() * (dritta * _riposo_testa)).normalized())
 
 
 ## Se per arrivare a «meta» la testa dovesse torcersi troppo rispetto al petto (china fino a terra), si ferma prima,

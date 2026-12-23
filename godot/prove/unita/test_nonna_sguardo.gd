@@ -130,3 +130,25 @@ func test_non_abbassa_il_viso() -> void:
 		s.prepara(sk)
 		s.applica(1.0, 1, false, occhi + sk.global_transform.basis.orthonormalized() * Vector3(0.3, 0.6, 2.0), 0.0, 0.0, false)
 		assert_gt((_giro(testa) * Vector3.BACK).y, prima - 0.12, "%s t=%.1f: il viso non scende" % caso)
+
+
+## Nell'orto e con la legna la clip teneva la testa coricata di 37°: vista dall'alto, un collo rotto
+func test_al_lavoro_la_testa_non_sta_coricata() -> void:
+	var anim: RefCounted = nonna._anim
+	var inclinata := 0.0
+	var dove := ""
+	var s := Sguardo.new()
+	s.prepara(sk)
+	for clip: StringName in anim.clip:
+		for i in ISTANTI * 4:
+			var t: float = anim.durata(clip) * i / (ISTANTI * 4)
+			anim.ferma_su(clip, t)
+			anim.applica()
+			var occhio := sk.global_transform * sk.get_bone_global_pose(testa).origin + Vector3(0, 0, 2)
+			s.applica(0.1, 0, false, occhio, 0.0, 0.0, false)
+			var r := _rollio(_giro(testa))
+			if r > inclinata:
+				inclinata = r
+				dove = "%s t=%.1f" % [clip, t]
+	gut.p("    inclinazione massima %.0f° (%s)" % [inclinata, dove])
+	assert_lt(inclinata, 16.0, dove)

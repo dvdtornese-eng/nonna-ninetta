@@ -13,8 +13,4 @@ func _init() -> void:
 
 
 func _draw() -> void:
-	var su := Color(CARTA, 0.0)
-	var mezzo := Color(CARTA, 0.75)
-	var a := size.y * 0.55
-	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, a), Vector2(0, a)]), PackedColorArray([su, su, mezzo, mezzo]))
-	draw_polygon(PackedVector2Array([Vector2(0, a), Vector2(size.x, a), Vector2(size.x, size.y), Vector2(0, size.y)]), PackedColorArray([mezzo, mezzo, CARTA, CARTA]))
+	Atlante.sfuma(get_canvas_item(), Rect2(Vector2.ZERO, size), CARTA, 0.55, 0.75)

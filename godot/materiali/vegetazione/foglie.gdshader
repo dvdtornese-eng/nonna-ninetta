@@ -19,6 +19,7 @@ uniform bool orto = false; // tessitura delle piante basse: niente ritocchi per 
 uniform bool a_quattro = true; // le carte sono quadrati di 4 vertici: ognuna ha il suo tono (non le foglie curve)
 uniform bool vigna = false; // le carte di vite (il fico usa le stesse celle ma ha il suo verde) // il rovescio delle foglie d'ulivo
 uniform float cielo = 0.05; // luce di cielo senza direzione: dentro la chioma arriva da ogni parte
+uniform float di_taglio = 0.0; // 0 niente; sopra: le carte viste quasi di taglio (strisce stirate) spariscono
 uniform vec2 lod_entra = vec2(-2.0, -1.0);
 uniform vec2 lod_esce = vec2(100000.0, 100001.0);
 uniform vec3 occhio = vec3(0.0);
@@ -57,6 +58,10 @@ void fragment() {
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
 	ALPHA = t.a * (1.0 + lod * 0.28);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	if (di_taglio > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) { // non nelle ombre del sole (che sono in assonometria)
+		vec3 faccia = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		ALPHA *= smoothstep(di_taglio * 0.4, di_taglio * 1.6, abs(dot(faccia, VIEW)));
+	}
 	vec3 c = t.rgb * COLOR.rgb * tinta;
 	bool riga_ulivo = !orto && UV.y < 0.25;
 	bool riga_vite = vigna && UV.y >= 0.25 && UV.y < 0.5 && UV.x < 0.75;

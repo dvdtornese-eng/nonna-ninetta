@@ -1,7 +1,12 @@
 extends GestoMani
 ## Stendere: il mattarello segue il dito e la sfoglia si allarga nel verso in cui passa.
 
+## la vista parte vicina alla pasta e si allarga una volta sola, quando la sfoglia è cresciuta
+const VICINO := 0.235
+const LARGO := 0.285
+
 var _sfoglia: MeshInstance3D
+var _sotto: MeshInstance3D  ## l'ombra di contatto, che si allarga con la sfoglia
 var _matterello := Node3D.new()
 var _rullo: Node3D
 var _verso := 0.0
@@ -11,9 +16,9 @@ var _tagli: Node3D  ## le strisce, quando il passo dice di tagliare la sfoglia
 
 
 func prepara() -> void:
-	istruzione = "Passa il mattarello sulla pasta, in su e in giù"
-	raggio = 0.35
-	alto = 0.21
+	istruzione = "Stendi: mattarello su e giù"
+	raggio = VICINO
+	alto = 0.19
 	piano = 0.04
 	elevazione = 62.0
 	spianatoia(0.66, 0.5)
@@ -25,6 +30,7 @@ func prepara() -> void:
 	pasta.uv1_triplanar = true
 	pasta.uv1_scale = Vector3.ONE * 5.0
 	pasta.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_sotto = Forme.ombra(self, 0.27, 0.27, Vector3(0.006, 0.0006, 0.006), 0.5)
 	_sfoglia = Forme.pezzo(self, st, pasta, Vector3(0, 0.001, 0))
 	_sfoglia.scale = Vector3(1.0, 1.8, 0.85)
 	add_child(_matterello)
@@ -66,8 +72,10 @@ func muovi(p: Vector3) -> void:
 	_tratto += lungo
 	_largo += Vector2(absf(d.x), absf(d.y)) * 0.45
 	_rullo.rotation.x += d.y / 0.029
-	if _tratto > 0.3:
+	if _tratto > 0.22:
 		_tratto = 0.0
+		# la farina si alza da sotto il mattarello, ora da un capo ora dall'altro
+		sbuffo(&"farina", Vector3(_matterello.position.x + randf_range(-0.13, 0.13), 0.02, _matterello.position.z), Color(1, 0.97, 0.9))
 		suono(&"mattarello", 350)
 		suono(&"spolvera", 900)
 		vibra(8)
@@ -86,6 +94,8 @@ func _process(delta: float) -> void:
 	var forma := _largo / maxf(_largo.x, _largo.y)
 	var voluta := Vector3(k * lerpf(forma.x, 1.0, 0.5 + fatto * 0.5), lerpf(1.8, 0.45, fatto), k * lerpf(forma.y, 1.0, 0.5 + fatto * 0.5) * lerpf(0.85, 1.0, fatto))
 	_sfoglia.scale = _sfoglia.scale.lerp(voluta, 1.0 - exp(-delta * 10.0))
+	_sotto.scale = Vector3(_sfoglia.scale.x, 1.0, _sfoglia.scale.z)
+	raggio = VICINO if fatto < 0.35 else LARGO
 	if fatto >= 1.0:
 		_matterello.position.z = minf(0.19, _matterello.position.z + delta)  # si scosta e fa vedere la sfoglia
 		_affetta()

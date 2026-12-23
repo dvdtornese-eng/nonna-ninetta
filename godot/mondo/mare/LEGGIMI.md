@@ -19,6 +19,8 @@ Se cambiano `muri.glb` (scogliera), `terra.gd` → `_scogliere_lontane`, o `SCOG
 Oltre i 180 m dal pozzo lo shader usa la formula della costa lontana (`da_riva`).
 
 ## Numeri scelti
+Col sole alto la qualità piena aggiunge le scintille dalla parte del sole (lo specchio vero cade sotto la scogliera).
+Scogli e gozzi si disegnano solo se almeno uno è nel campo visivo (`ScogliMare.in_vista`): i loro riquadri sono larghi 140 m.
 Fondale `0,3 + 0,27 × distanza` m; si vede fino a 30 m dalla riva. Mosso: sereno 0,3, nuvoloso 0,48, pioggia 0,72,
 inverno +0,08. Triangoli: acqua ≈ 7.400 (leggera ≈ 3.000), scogli ≤ 9.000, gozzi ≈ 2.000; 3 disegni in tutto.
 

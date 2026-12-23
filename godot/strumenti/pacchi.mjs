@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {mezza} from './mezza-misura.mjs';
+import {fissa} from './numeri-fissi.mjs';
 
 const [PCK, DIP, LAVORO, USCITA] = process.argv.slice(2);
 const PROGETTO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -30,7 +31,7 @@ function leggiPck(file) {
     const nome = b.toString('utf8', p, p + l).replace(/\0+$/, '').replace(/^res:\/\//, ''); p += l;
     const da = Number(b.readBigUInt64LE(p)) + (relativo ? base : 0), lungo = Number(b.readBigUInt64LE(p + 8));
     p += 36; // posizione, lunghezza, md5 e segni
-    voci.set(nome, b.subarray(da, da + lungo));
+    voci.set(nome, fissa(nome, b.subarray(da, da + lungo)));
   }
   return voci;
 }
