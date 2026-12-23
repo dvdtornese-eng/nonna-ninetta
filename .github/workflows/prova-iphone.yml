@@ -124,6 +124,8 @@ jobs:
           PLAYWRIGHT: ${{ runner.temp }}/pw/node_modules/playwright
         run: |
           mkdir -p "$RUNNER_TEMP/foto"
+          node godot/strumenti/prova-nascosta.mjs --massimo 60 --senza-battito || true
+          node godot/strumenti/prova-nascosta.mjs || true
           node godot/strumenti/prova-lenta.mjs --foto "$RUNNER_TEMP/foto/in-vista.png" || true
           node godot/strumenti/prova-lenta.mjs --coperta 40 --senza-correzione || true
           node godot/strumenti/prova-lenta.mjs --coperta 40 --foto "$RUNNER_TEMP/foto/coperta.png" || true

@@ -173,6 +173,8 @@
     },
     // quanti pezzi di grafica il browser sta ancora preparando: lo scrive il motore ridotto (strumenti/motore/)
     daPreparare() { return globalThis.ninettaDaPreparare || 0; },
+    // la masseria è arrivata (o non arriverà): avvio.js smette di tenere vivo il caricamento in secondo piano
+    aperto() { window.dispatchEvent(new CustomEvent("ninetta-aperto")); },
     attesa(quota, testo) {
       const a = $("attesa"); if (!a) return;
       if (quota >= 1) { a.classList.add("via"); setTimeout(() => a.remove(), 700); veloIntero(); return; }

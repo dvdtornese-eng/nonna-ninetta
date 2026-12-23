@@ -10,8 +10,8 @@ signal avanzamento(nome: StringName, quota: float)
 const ELENCO := "res://pacchi.json"
 ## I pacchi che servono prima di vedere la masseria, nell'ordine in cui arrivano, e la barra che riempiono
 const PRIMA_DEL_MONDO: Array[StringName] = [&"fuori", &"nonna"]
-const QUOTA_MOTORE := 0.55  ## la parte di barra già riempita da web/avvio.js
-const QUOTA_PACCHI := 0.8  ## fin qui arrivano i pacchi; il resto è la grafica che si prepara
+const QUOTA_MOTORE := 0.35  ## la parte di barra già riempita da web/avvio.js
+const QUOTA_PACCHI := 0.88  ## fin qui arrivano i pacchi; il resto è la grafica che si prepara
 const TENTATIVI := 3
 const FERMO_S := 20.0  ## se in questo tempo di gioco che gira non arriva neanche un byte, si ricomincia il file
 const PASSO_MAX_MS := 500  ## quanto di una pausa fra due fotogrammi entra nel conto qui sopra
@@ -73,6 +73,7 @@ func apri(nome: StringName) -> bool:
 		# senza la masseria si gioca comunque con le ricette: via la schermata d'attesa
 		_mondo_visto = true
 		Ponte.attesa(1.0)
+		Ponte.aperto()
 	return riuscito
 
 
@@ -206,15 +207,37 @@ func _mondo_pronto() -> void:
 	for i in 2:
 		await get_tree().process_frame
 	Ponte.attesa(1.0)
+	Ponte.aperto()
 
 
 func _barra(nome: StringName, quota: float) -> void:
 	avanzamento.emit(nome, quota)
-	var i := PRIMA_DEL_MONDO.find(nome)
-	if _mondo_visto or i < 0:
+	if _mondo_visto or nome not in PRIMA_DEL_MONDO:
 		return
-	var testo := "Apro la masseria…" if nome == &"fuori" else "La nonna sta arrivando…"
-	Ponte.attesa(QUOTA_MOTORE + (QUOTA_PACCHI - QUOTA_MOTORE) * (i + quota) / PRIMA_DEL_MONDO.size(), testo)
+	var testo := "Apro la masseria… %d%%" if nome == &"fuori" else "La nonna sta arrivando… %d%%"
+	Ponte.attesa(QUOTA_MOTORE + (QUOTA_PACCHI - QUOTA_MOTORE) * _quota_prima(nome, quota), testo % floori(quota * 100.0))
+
+
+## Quanta parte di ciò che serve prima della masseria è arrivata, a peso: il pacco grosso muove la barra più del piccolo
+func _quota_prima(nome: StringName, quota: float) -> float:
+	var fatto := 0.0
+	var tutto := 0.0
+	for p: StringName in PRIMA_DEL_MONDO:
+		var peso := _peso_di(p)
+		tutto += peso
+		if PRIMA_DEL_MONDO.find(p) < PRIMA_DEL_MONDO.find(nome):
+			fatto += peso
+		elif p == nome:
+			fatto += peso * quota
+	return fatto / maxf(1.0, tutto)
+
+
+func _peso_di(nome: StringName) -> float:
+	var voce: Dictionary = _elenco.get(String(nome), {})
+	var somma := 0.0
+	for f: Dictionary in voce.get("comune", []) + voce.get(String(Preferenze.qualita()), []):
+		somma += float(f.peso)
+	return somma
 
 
 func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> bool:

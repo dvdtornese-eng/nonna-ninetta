@@ -112,6 +112,12 @@ static func attesa(quota: float, testo: String = "") -> void:
 		_js.attesa(quota, testo)
 
 
+## La masseria è aperta, o si è rinunciato: la pagina non tiene più vivo il gioco in secondo piano (web/avvio.js)
+static func aperto() -> void:
+	if _ponte():
+		_js.aperto()
+
+
 static func _richiamata(funzione: Callable) -> JavaScriptObject:
 	var r := JavaScriptBridge.create_callback(func(argomenti: Array) -> void:
 		if funzione.is_valid():

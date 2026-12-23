@@ -45,7 +45,7 @@ passo "motore e pagina"
 cp "$LAVORO/web/index.js" "$LAVORO/web"/index.audio*.js "$USCITA/"
 node "$QUI/strumenti/scarico-continuo.mjs" "$USCITA/index.js"  # lo scarico non va al passo dei fotogrammi
 gzip -9 -n -c "$LAVORO/web/index.wasm" > "$USCITA/index.wasm.gz"
-cp "$QUI/web/avvio.js" "$QUI/web/ponte.js" "$QUI/web/stile.css" "$QUI/web/nonna.webmanifest" "$QUI"/web/icona-*.png "$QUI"/web/leggi.{html,css,js} "$USCITA/"
+cp "$QUI/web/avvio.js" "$QUI/web/battito.js" "$QUI/web/ponte.js" "$QUI/web/stile.css" "$QUI/web/nonna.webmanifest" "$QUI"/web/icona-*.png "$QUI"/web/leggi.{html,css,js} "$USCITA/"
 cp "$QUI/../apps/nonna-ninetta/diario.js" "$USCITA/"  # lo stesso diario del gioco di prima
 mkdir -p "$USCITA/terzi" "$USCITA/font"
 cp "$QUI"/web/terzi/* "$USCITA/terzi/"
@@ -69,7 +69,7 @@ sed -e "s/__PESO_WASM__/$(peso "$LAVORO/web/index.wasm")/" -e "s/__PESO_PCK__/$(
     -e "s/__V_WASM__/$(impronta "$USCITA/index.wasm.gz")/" -e "s/__V_PCK__/$(impronta "$USCITA/index.pck")/" \
     -e "s/__V_MOTORE__/$(impronta "$USCITA/index.js")/" -e "s/__V_RIPIEGO__/$(impronta "$USCITA/terzi/fflate.js")/" \
     -e "s/__V_STILE__/$(impronta "$USCITA/stile.css")/" -e "s/__V_PONTE__/$(impronta "$USCITA/ponte.js")/" \
-    -e "s/__V_AVVIO__/$(impronta "$USCITA/avvio.js")/" -e "s/__V_DIARIO__/$(impronta "$USCITA/diario.js")/" "$QUI/web/index.html" > "$USCITA/index.html"
+    -e "s/__V_BATTITO__/$(impronta "$USCITA/battito.js")/" -e "s/__V_AVVIO__/$(impronta "$USCITA/avvio.js")/" -e "s/__V_DIARIO__/$(impronta "$USCITA/diario.js")/" "$QUI/web/index.html" > "$USCITA/index.html"
 sed -i -e "s/__V_LEGGI_CSS__/$(impronta "$USCITA/leggi.css")/" -e "s/__V_LEGGI_JS__/$(impronta "$USCITA/leggi.js")/" "$USCITA/leggi.html"
 if grep -q '__[A-Z_]*__' "$USCITA/index.html" "$USCITA/leggi.html"; then echo "✗ segnaposto rimasti in index.html"; exit 1; fi
 
