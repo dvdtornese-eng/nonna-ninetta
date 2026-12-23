@@ -43,10 +43,21 @@ uniform vec3 stanza_max = vec3(100.0);
 uniform float pavimento_y = -200.0;
 uniform float tempo = 0.0;
 
+// le ombre di contatto sotto e sopra i mobili (le disegna casa/contatto.gd): R pavimento, G ripiani, B la loro quota/2
+uniform sampler2D contatto_tex : filter_linear, repeat_disable, hint_default_black;
+uniform vec3 casa_origine = vec3(0.0, -200.0, 0.0);
+
 varying vec3 mondo;
 varying vec3 normale_mondo;
+#ifdef MURATURA
+varying float tipo_muro;
+#include "muratura.gdshaderinc"
+#endif
 
 void vertex() {
+#ifdef MURATURA
+	tipo_muro = UV2.x;
+#endif
 	VERTEX += NORMAL * gonfia;
 	mondo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	normale_mondo = normalize(mat3(MODEL_MATRIX) * NORMAL);
@@ -106,6 +117,22 @@ void fragment() {
 	float r = clamp(max(ruvido * orm.g, ruvido - 0.7), 0.04, 1.0);
 	float m = metallo * orm.b;
 	vec3 emis = emis_col * texture(emis_tex, UV).rgb * emis_k;
+	vec3 l = mondo - casa_origine;
+	float chiusa = 1.0;   // quanta luce arriva: meno negli angoli e sotto i mobili
+	vec3 piega = vec3(0.0);
+#ifdef MURATURA
+	if (tipo_muro > 0.5) {
+		float cotta = dot(textureLod(albedo_tex, UV, 2.0).rgb, vec3(0.299, 0.587, 0.114));
+		muratura(tipo_muro, l, normale_mondo, alto, cotta, max(fwidth(mondo.x) + fwidth(mondo.y), fwidth(mondo.z)) * 0.7, col, r, piega);
+		chiusa = ombra_angoli(l, normale_mondo, alto);
+	}
+#endif
+	if (normale_mondo.y > 0.7 && alto < 1.15) {
+		vec3 k = texture(contatto_tex, (l.xz - vec2(-8.8, -2.9)) / vec2(18.4, 5.8)).rgb;
+		float giu_k = alto < 0.045 ? k.r : (abs(alto - k.b * 2.0) < 0.03 ? k.g : 0.0);
+		chiusa *= 1.0 - giu_k * 0.8;
+	}
+	col *= mix(1.0, chiusa, 0.85);
 
 	if (fuliggine) {
 		vec3 d = mondo - fuoco_pos;
@@ -153,7 +180,8 @@ void fragment() {
 	ROUGHNESS = r;
 	METALLIC = m * (1.0 - riflesso * 0.55);   // senza cubemap il metallo pieno sarebbe nero
 	SPECULAR = speculare;
-	AO = mix(1.0, orm.r, 0.85);
+	AO = mix(1.0, orm.r, 0.85) * mix(1.0, chiusa, 0.5);
+	if (dot(piega, piega) > 0.0) NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(piega, 0.0)).xyz);
 	if (normali_k > 0.0) {
 		NORMAL_MAP = texture(normali_tex, UV).rgb;
 		NORMAL_MAP_DEPTH = normali_k;
