@@ -863,7 +863,7 @@ func test_il_testo_della_ricetta_si_copia_tutto() -> void:
 	assert_false(testo.contains("<null>"))
 
 
-## Con le ricette vere le categorie sono tante: la riga si trascina col dito (anche partendo da una di loro) e gira con la rotella
+## Con le ricette vere le categorie sono tante: la riga si trascina col dito (anche partendo da una di loro) e gira con Maiusc e rotella
 func test_riga_delle_categorie_con_i_dati_veri() -> void:
 	var prima := {"ricette": Ricettario.ricette, "categorie": Ricettario.categorie}
 	var tocco := Preferenze.tocco
@@ -891,11 +891,73 @@ func test_riga_delle_categorie_con_i_dati_veri() -> void:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_WHEEL_DOWN
 		e.pressed = true
+		e.shift_pressed = true
 		e.position = r.get_center()
 		e.global_position = e.position
 		_finestra.push_input(e, true)
 		await wait_process_frames(2)
-		assert_gt(riga.scroll_horizontal, 0, "con la rotella la riga scorre")
+		assert_gt(riga.scroll_horizontal, 0, "con Maiusc e rotella la riga scorre")
 	Preferenze.tocco = tocco
 	Preferenze.scelte.testo = testo
 	Ricettario.usa(prima)
+
+
+func _rotella_giu(dove: Vector2) -> void:
+	for giu: bool in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		e.pressed = giu
+		e.position = dove
+		e.global_position = dove
+		e.factor = 1.0
+		_finestra.push_input(e, true)
+
+
+func test_al_computer_la_rotella_sulle_categorie_fa_scendere_la_lista() -> void:
+	var tocco := Preferenze.tocco
+	Preferenze.tocco = false
+	var categorie: Array = []
+	for r: Dictionary in _ricette:
+		if not categorie.any(func(c: Dictionary) -> bool: return c.slug == r.categoria):
+			categorie.append({"slug": r.categoria, "nome": String(r.categoria).capitalize()})
+	Ricettario.categorie = categorie
+	await _apri_a(Vector2i(1280, 640))
+	_ui.apri(&"archivio")
+	await wait_process_frames(8)
+	var lista: ScrollContainer = _ui.pannello.scorri
+	var righe := _tutti(lista, []).filter(func(c: Control) -> bool: return c is Scorri and c.orizzontale)
+	assert_eq(righe.size(), 1, "la riga delle categorie")
+	var riga: Scorri = righe[0]
+	var r := riga.get_global_rect()
+	_rotella_giu(r.get_center())
+	await wait_process_frames(2)
+	assert_gt(lista.scroll_vertical, 0, "la lista scende anche col puntatore sulle categorie")
+	assert_eq(riga.scroll_horizontal, 0, "la riga resta dov'è")
+	lista.scroll_vertical = 0
+	riga.scroll_horizontal = 0
+	await wait_process_frames(2)
+	r = riga.get_global_rect()
+	await _trascina(Vector2(r.end.x - 30.0, r.get_center().y), Vector2(r.position.x + 30.0, r.get_center().y))
+	assert_gt(riga.scroll_horizontal, 0, "col mouse la riga si trascina")
+	assert_eq(str(Ricettario.filtri.categoria), "", "trascinando non si sceglie una categoria")
+	riga._ferma()
+	Preferenze.tocco = tocco
+	Ricettario.categorie = []
+
+
+func test_la_rotella_non_chiude_il_menu_dei_luoghi() -> void:
+	var prima := Gioco.nonna
+	var finta := NonnaFinta.new()
+	Gioco.nonna = finta
+	await _apri_a(Vector2i(1280, 800))
+	_ui.barra.luoghi.pressed.emit()
+	await wait_process_frames(4)
+	var menu: MenuLuoghi = get_tree().get_first_node_in_group(&"sopra_tutto")
+	_rotella_giu(menu._carta.get_global_rect().get_center())
+	await wait_process_frames(2)
+	assert_true(get_tree().has_group(&"sopra_tutto"), "il menu resta aperto")
+	if is_instance_valid(menu):
+		menu.chiudi()
+	await wait_process_frames(2)
+	Gioco.nonna = prima
+	finta.free()
