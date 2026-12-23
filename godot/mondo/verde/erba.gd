@@ -31,7 +31,8 @@ var _macchie := FastNoiseLite.new() ## dove l'erba fa gruppo (celle di circa 3 m
 var _specie := FastNoiseLite.new() ## quale forma domina (celle più larghe)
 
 
-func monta(verdi: Array, secchi: Array, leggera: bool) -> void:
+## `respiro`: chiamato fra un pezzo e l'altro per passare al fotogramma dopo (vuoto: tutto subito)
+func monta(verdi: Array, secchi: Array, leggera: bool, respiro := Callable()) -> void:
 	_caso.seed = 3
 	_macchie.seed = 8
 	_macchie.frequency = 0.28
@@ -48,9 +49,17 @@ func monta(verdi: Array, secchi: Array, leggera: bool) -> void:
 	var cartello := G.cartello(mat)
 	var dove: Array[Transform3D] = []
 	var dati := PackedColorArray()
-	_plastico(verdi + secchi, leggera, dove, dati)
+	# a manciate: è il pezzo più lungo del montaggio
+	var suolo := Suolo.new()
+	var posti: Array = verdi + secchi
+	for i in range(0, posti.size(), 500):
+		if respiro.is_valid():
+			await respiro.call()
+		_plastico(suolo, posti.slice(i, i + 500), leggera, dove, dati)
 	_ciuffi(cartello, dove, dati, "erba")
 	_riquadra(dove, dati)
+	if respiro.is_valid():
+		await respiro.call()
 	# la campagna
 	var lontani: Array[Transform3D] = []
 	var dati_lontani := PackedColorArray()
@@ -61,6 +70,8 @@ func monta(verdi: Array, secchi: Array, leggera: bool) -> void:
 		dati_lontani.append(Color(forma, _caso.randf(), _caso.randf_range(0.9, 1.4), 0.6))
 	_ciuffi(cartello, lontani, dati_lontani, "erba_campagna")
 	_riquadra(lontani, dati_lontani)
+	if respiro.is_valid():
+		await respiro.call()
 	_monta_fili(leggera)
 	_papaveri(mat, dove, leggera)
 
@@ -120,7 +131,7 @@ func _monta_fili(leggera: bool) -> void:
 func _process(delta: float) -> void:
 	_attesa -= delta
 	var cam := get_viewport().get_camera_3d()
-	if cam == null or _attesa > 0.0 or not is_visible_in_tree():
+	if cam == null or _attesa > 0.0 or not is_visible_in_tree() or _vicini.size() < 2:  # ancora in montaggio
 		return
 	var p := cam.global_position
 	var g := -cam.global_basis.z
@@ -177,8 +188,7 @@ func _forma(p: Vector3, terra: float) -> float:
 	return 1.0 if s < 0.14 else 0.0
 
 
-func _plastico(posti: Array, leggera: bool, dove: Array[Transform3D], dati: PackedColorArray) -> void:
-	var suolo := Suolo.new()
+func _plastico(suolo: Suolo, posti: Array, leggera: bool, dove: Array[Transform3D], dati: PackedColorArray) -> void:
 	for x: Transform3D in posti:
 		for giro in 3: # il posto del modello, più due compagni dove il prato è fitto
 			var p := x.origin
@@ -211,10 +221,13 @@ func _plastico(posti: Array, leggera: bool, dove: Array[Transform3D], dati: Pack
 ## lì l'erba non nasce, sennò la buca. Il margine è la mezza larghezza di un ciuffo.
 static func nelle_cose(x: float, z: float) -> bool:
 	for c: Array in Arredi.POSTI:
+		# prima la distanza: chiamata per migliaia di ciuffi, il resto su tutte le cose costava un decimo di secondo
+		var d := Vector2(x - float(c[2]), z - float(c[3]))
+		if d.length_squared() > 4.0:
+			continue
 		var cosa: StringName = c[1]
 		if cosa == &"appeso" or cosa == &"graticcio":
 			continue
-		var d := Vector2(x - float(c[2]), z - float(c[3]))
 		if cosa == &"rete":
 			if d.length() < float(c[5].r) * 0.8:
 				return true
@@ -222,8 +235,6 @@ static func nelle_cose(x: float, z: float) -> bool:
 		var mezzo: Vector2 = Arredi.INGOMBRI.get(cosa, Vector2(0.5, 0.5)) * 0.5 + Vector2(0.22, 0.22)
 		if cosa == &"panca":
 			mezzo.x = float(c[5].get("lunga", 1.5)) * 0.5 + 0.22
-		if d.length_squared() > 4.0:
-			continue
 		var qui := Basis(Vector3.UP, float(c[4])).inverse() * Vector3(d.x, 0, d.y)
 		if absf(qui.x) < mezzo.x and absf(qui.z) < mezzo.y:
 			return true

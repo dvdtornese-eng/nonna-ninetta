@@ -6,7 +6,7 @@
 | `cielo.tscn` / `cielo.gd` | `WorldEnvironment` (cielo, ambiente, AgX, bagliore, nebbia, correzione colore) e una sola `DirectionalLight3D`: sole, poi luna. Applica e basta |
 | `tavolozza.gd` | **tutti i colori, le energie e la nebbia**: tabella per altezza del sole (mattino e sera), poi stagione e tempo. Si ritocca qui |
 | `cielo.gdshader` + `cielo_colori.gdshaderinc` | gradiente, alone, sole, luna con la fase di oggi, stelle, Via Lattea, cirri, cumuli, coltre e veli di pioggia. Il gradiente è lo stesso usato dal mare |
-| `luci_festa.gd` | lanterna del portale e lucine (natale, immacolata), accese con `Ambiente.lampade_k` |
+| `luci_festa.gd` | lanterna del portale e lucine (natale, immacolata), accese con `Ambiente.lampade_k`. Con la nonna lontana da portale e pozzo la luce del portale passa a lei (da spenta) |
 | `rumore.gd` | le immagini di rumore fatte all'avvio: `nubi` (frattale), `cumuli` (forme, gobbe, trama), `onde` (mare) |
 | `../mare/` | griglia fitta in riva e rada al largo, onde nel vertice, increspature per pixel, profondità e schiuma |
 

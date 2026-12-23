@@ -106,8 +106,10 @@ const INGOMBRI := {
 	&"graticcio": Vector2(1.55, 0.85),
 }
 
-## Le cose non fanno ombra vera (hanno la macchia di contatto) e ogni zona si disegna fin dove la si distingue:
-## è il tetto dei triangoli (ARCHITETTURA §4)
+## Ogni zona si disegna fin dove la si distingue: è il tetto dei triangoli (ARCHITETTURA §4). Le zone che il gioco
+## guarda da vicino, al pozzo (ali est e ovest), in qualità piena fanno anche l'ombra vera del sole: con la sola macchia
+## di contatto sedie, legnaie e giare parevano incollate al muro. Le altre hanno la macchia e basta.
+const CON_OMBRA := ["est", "ovest"]
 const CORTILE_LEGGERA := [&"carretto", &"legnaia", &"giara"]
 const VISTA := {"est": 52.0, "ovest": 44.0, "cortile": 34.0, "orto": 40.0, "costa": 60.0, "raccolto": 45.0, "estate": 70.0}
 
@@ -162,7 +164,7 @@ func _ready() -> void:
 		var m := MeshInstance3D.new()
 		m.name = "Cose"
 		m.mesh = forme[zona].mesh(materiale)
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if not leggera and zona in CON_OMBRA else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.visibility_range_end = VISTA[zona] * (0.72 if leggera else 1.0)
 		_zone[zona].add_child(m)
 	_ombre_di_contatto(ombre)

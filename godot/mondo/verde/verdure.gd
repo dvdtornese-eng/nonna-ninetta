@@ -193,7 +193,10 @@ static func _rigato(s: C, c: Vector3, r: Vector3, scuro: Color, chiaro: Color, s
 		for i in lati:
 			var q := primo + k * (lati + 1) + i
 			var t := q + lati + 1
-			s.idx.append_array(PackedInt32Array([q, t + 1, q + 1, q, t, t + 1]))
+			if k > 0:  # ai capi niente triangoli senza area
+				s.idx.append_array(PackedInt32Array([q, t + 1, q + 1]))
+			if k < anelli - 1:
+				s.idx.append_array(PackedInt32Array([q, t, t + 1]))
 
 
 ## Il cespo di basilico: foglie larghe a cucchiaio, una per una, verde vivo e più chiaro in cima
