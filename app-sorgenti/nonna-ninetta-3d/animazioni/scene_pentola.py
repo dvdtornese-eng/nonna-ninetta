@@ -85,10 +85,10 @@ class Assaggia(Scena):
 
 # ------------------------------------------------------------------ friggere
 PIATTO0 = SGABELLO + (0, float(M(ALTO_SGABELLO)), 0)
-PIATTO_SU = np.array((0.115, 0.945, 0.40))                                    # il piatto di fianco alla pentola
+PIATTO_SU = np.array((0.17, 0.90, 0.37))                                      # il piatto di fianco, senza coprire la pentola
 OLIO = np.array((PALETTA0[0], BRODO[1] - 0.045, PALETTA0[2]))
-FUORI_ = OLIO + (0, 0.215, -0.015)
-SUL_PIATTO = PIATTO_SU + (-0.05, 0.085, 0.0)
+FUORI_ = OLIO + (0, 0.15, -0.02)                  # la schiumarola esce appena sopra l'orlo: più su il manico le andava al viso
+SUL_PIATTO = PIATTO_SU + (-0.05, 0.075, 0.0)
 CICLI = (2.3, 5.7)
 SPOSTO = (np.array((-0.022, 0.012, 0.012)), np.array((0.030, 0.012, -0.022)))  # dove cadono le due manciate
 
@@ -167,7 +167,7 @@ class Friggi(Scena):
 # ------------------------------------------------------------------ versare
 BROCCA0 = PIATTO0 + (0.02, 0.0, 0.01)
 ORLO_B = np.array((-0.052, 0.262, 0.0)) * K                                   # il labbro, dalla parte opposta all'ansa
-GOCCIA = PENTOLA + (0.035, float(M(1.0)), -0.04)                              # da dove parte il filo
+GOCCIA = PENTOLA + (0.035, float(M(0.90)), -0.04)                             # da dove parte il filo: un palmo sopra l'orlo, non davanti al viso
 
 def inclinata(gradi, labbro):
     """la brocca piegata verso la sua destra, col labbro in «labbro»"""
@@ -205,7 +205,7 @@ class Aggiungi(Scena):
         Dx.k(8.8, **dict(MANO0, pos=VIA), **aperta).k(9.6, arco=(-0.05, 0, 0), **gr("Right")).k(10, **gr("Right"))
         posa(self, 0, 0); posa(self, 0.35, 0); posa(self, 1.2, 12, 0, 7, .025, -.015, .035, 9)
         posa(self, 2.2, 28, -2, 0, .035, -.03, 0, 17); posa(self, 2.5, 28, -2, 0, .035, -.032, 0, 17); posa(self, 3.3, 29, -2, 2, .035, -.03, 0, 18); posa(self, 7.0, 29, -2, 2, .035, -.03, 0, 18)
-        posa(self, 8.2, 26, -2, 2, .03, -.025, .01, 16); posa(self, 8.8, 28, -2, -1, .035, -.03, .005, 17); posa(self, 9.5, 0); posa(self, 10, 0)
+        posa(self, 8.2, 28, -2, 1, .034, -.03, .01, 17); posa(self, 8.8, 28, -2, -1, .035, -.03, .005, 17); posa(self, 9.5, 0); posa(self, 10, 0)
         dentro = BRODO + (0, 0.03, 0)
         g = self.guarda = Traccia(DAVANTI).k(0.25, DAVANTI).k(1.0, BROCCA0 + (0, 0.2, 0)).k(2.4, dentro).k(7.4, dentro).k(8.3, BROCCA0 + (0, 0.2, 0)).k(9.3, DAVANTI).k(10, DAVANTI)
         self.guarda_peso = Traccia(1.0); self.fiato = 1.0

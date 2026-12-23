@@ -38,6 +38,8 @@ lavora non sta coricata di lato più di 14° (nell'orto e con la legna la clip a
 ## Due lavori nello stesso luogo
 Focolare: `Focolare` e `Legna` (atto `wood`). Orto: `Orto` e `Semina` (atto `sow`). Il secondo sta in `luoghi.GESTO_ALTRO`,
 nel giro si alterna col primo e i suoi dati di scena hanno il nome in coda (`libera_Legna`, `mira_Legna`…).
+Allo stesso modo: in cantina `Asciuga` (atto `wait`, solo se il passo dice «asciugare»: le sagne stese sulla botte,
+`gesti.sagne`) e al belvedere `Sera`, che prende il posto di `Belvedere` di notte o col cielo coperto (`gesti.qui`).
 
 ## Un gesto per ogni atto della ricetta
 `luoghi.GESTO_ATTO` dice quale clip fa ogni atto: tavola `roll` → `Stendi`, `shape` → `Forma`, `sprinkle` → `Spargi`,
@@ -65,7 +67,8 @@ porta e finisce a piedi (2-6 s in tutto, prima 10-44). `luogo` e `atto` valgono 
 - La voce non la avvia lei: il reparto del suono ascolti `Eventi.discorso` e fornisca `Suoni.bocca()`.
 
 ## Gesti solo di Godot
-`Dispensa`, `Uliveto`, `Porta` (solo braccia), `Serve` in `app-sorgenti/nonna-ninetta-3d/animazioni/scene_nuove.py`; `Dice1-3`,
+`Dispensa`, `Uliveto`, `Porta` (solo braccia), `Serve` in `app-sorgenti/nonna-ninetta-3d/animazioni/scene_nuove.py`;
+`Asciuga` e `Sera` in `scene_attesa.py`; `Dice1-3`,
 `Ride`, `Spavento`, `Vieni`, `Festa`, `Forza` (e le versioni di tutto il corpo con la `T`) in `scene_parole.py`; `Legna` e `Semina` in `scene_lavori.py`. Dopo ogni riconversione della
 nonna si lancia `python aggiungi_godot.py` (bastano numpy e scipy, non serve Blender; per node i pacchetti `@gltf-transform`,
 `meshoptimizer` e `sharp` in `GLTF_LIB`): lavora su una copia, il GLB del gioco three.js non cambia. Il risultato è identico
@@ -82,7 +85,10 @@ partire i giri vanno 1,15 volte più svelti (`cammino.gd`). Le prove: `test_nonn
   batte le mani appena ricompare.
 - Gli `og_*` restano dove li ha lasciati se se ne va a mani libere (`oggetti.resta`); dietro un salto tornano al loro posto.
 - Gli oggetti ridotti a niente non si disegnano (`oggetti.sfoltisci`): in cucina piena 154 chiamate, leggera 145.
-- Il piatto cresce mentre alza le braccia, resta in tavola finché lei è vicina (4,5 m) e si sparecchia fuori vista.
+- Il piatto cresce mentre alza le braccia, resta in tavola finché lei è vicina (4,5 m) e si sparecchia fuori vista. In
+  tavola sta 6 cm verso di lei e più grande (`piatto.SERVITO_*`): la brocca di fiori della sala lo copriva.
+- Braccia, busto e testa fuori da oggetti e mobili, viso libero, ai lavori: `test_nonna_penetrazioni_lavori.gd` (usa il
+  conto di `penetrazioni.gd`, che resta lanciabile da solo).
 - Le prese si misurano in `prove/unita/test_nonna_mani.gd`: al più 4,2 cm dal centro di un'articolazione alla superficie.
 
 ## Camera e luoghi (terzo giro)

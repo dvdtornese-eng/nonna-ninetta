@@ -52,11 +52,12 @@ class Forno(Scena):
         PRESA = dict(pos=MANIGLIA + SU_ * M(0.024) + DENTRO * M(0.006), f=unita(DENTRO - 0.3 * SU_), n=unita(-SU_ + 0.4 * DENTRO))
         P0 = (BOCCA, Q_BOCCA)
         fuori = chiusino_a(MANIGLIA + FUORI * M(0.075) + SU_ * M(0.012))           # tirato fuori dalla bocca
-        # la lastra di pietra davanti alla bocca arriva a 0,325 m davanti a lei, alta 1,0: lo sportello le passa sopra
-        # (tirato fuori ha il fondo a 1,01) e poi davanti (la lamiera sotto z 0,32), mai attraverso
-        mezzo = chiusino_a(np.array([0.05, 1.20, 0.25]))                           # verso di lei, sopra la lastra
-        fianco = chiusino_a(np.array([0.29, 0.95, 0.27]))                          # tenuto al fianco sinistro
-        china_ = chiusino_a(np.array([0.33, 0.80, 0.24]))                          # più giù mentre lei si china
+        # nel gioco il bordo davanti della lastra di pietra è a 0,25 m davanti a lei, alta 1,0 (misurato nella casa di
+        # Godot; il punto TOCCO dice 0,325): lo sportello le passa sopra (tirato fuori ha il fondo a 1,01) e poi le sta
+        # davanti, con la lamiera (4,7 cm oltre la maniglia) prima del bordo, mai attraverso
+        mezzo = chiusino_a(np.array([0.05, 1.22, 0.19]))                           # verso di lei, sopra la lastra
+        fianco = chiusino_a(np.array([0.30, 0.95, 0.16]))                          # tenuto al fianco sinistro
+        china_ = chiusino_a(np.array([0.36, 0.86, 0.12]))                          # mentre lei si china (il polso lo inclina: la cima va indietro)
         mano = lambda posa: mano_porta(PRESA, P0[0], P0[1], posa[0], posa[1])
         sopra = dict(PRESA, pos=PRESA["pos"] + SU_ * 0.035 + FUORI * 0.03)
         Sx.k(0, **gr("Left")).k(0.6, **gr("Left"))
@@ -81,10 +82,11 @@ class Forno(Scena):
         Dx.k(4.45, **dict(caldo, pos=caldo["pos"] + DENTRO * 0.015), polo=polo_d, dita=0.12, pollice=0.1, allarga=0.35)
         Dx.k(4.7, **dict(caldo, pos=caldo["pos"] + FUORI * 0.07 + (0, -0.02, 0)), polo=polo_d, dita=0.35, pollice=0.3, allarga=0.1)   # scotta: la ritira
         # sul bordo della lastra, a destra della bocca, le dita verso il muretto
-        lastra = dict(pos=np.array([-0.25, PIANO[1] + M(0.014), PIANO[2] + M(0.03)]), f=unita((0.06, -0.05, 1.0)), n=(0.0, -1.0, 0.0))
-        Dx.k(5.4, arco=(0, 0.05, 0), **dict(lastra, pos=lastra["pos"] + SU_ * 0.04), polo=polo_d, dita=0.2, pollice=0.2, allarga=0.2)
-        Dx.k(5.65, **lastra, polo=polo_d, dita=0.18, pollice=0.2, allarga=0.25).k(7.35, **lastra, polo=polo_d, dita=0.18, pollice=0.2, allarga=0.25)
-        Dx.k(7.7, **dict(lastra, pos=lastra["pos"] + SU_ * 0.04), polo=polo_d, dita=0.25, pollice=0.2, allarga=0.15)
+        lastra = dict(pos=np.array([-0.25, PIANO[1] + M(0.035), PIANO[2] - M(0.025)]), f=unita((0.06, -0.05, 1.0)), n=(0.0, -1.0, 0.0))
+        gomito_su = (-0.9, 0.25, -0.35)                       # gomito alto: col gomito basso l'avambraccio tagliava il bordo
+        Dx.k(5.4, arco=(0, 0.05, 0), **dict(lastra, pos=lastra["pos"] + SU_ * 0.04), polo=gomito_su, dita=0.2, pollice=0.2, allarga=0.2)
+        Dx.k(5.65, **lastra, polo=gomito_su, dita=0.18, pollice=0.2, allarga=0.25).k(7.35, **lastra, polo=gomito_su, dita=0.18, pollice=0.2, allarga=0.25)
+        Dx.k(7.7, **dict(lastra, pos=lastra["pos"] + SU_ * 0.04), polo=gomito_su, dita=0.25, pollice=0.2, allarga=0.15)
         Dx.k(8.4, arco=(-0.03, 0.04, 0), **gr("Right"))
 
         # ---- le due mani si puliscono nel grembiule, poi a riposo
