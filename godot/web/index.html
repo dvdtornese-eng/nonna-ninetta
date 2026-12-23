@@ -36,7 +36,7 @@
 	</div>
 	<h1>Cucina di Nonna Ninetta</h1>
 	<div class="barra" role="progressbar" aria-label="Caricamento della masseria" aria-valuemin="0" aria-valuemax="100"><span id="attesa-barra"></span></div>
-	<p id="attesa-testo" role="status">Accendo il focolare…</p>
+	<p><span id="attesa-testo" role="status">Accendo il focolare…</span> <span id="attesa-quota" aria-hidden="true"></span></p>
 	<p id="attesa-lento" class="nota" hidden>Ci sta mettendo un po': la prima volta si scarica tutta la masseria.</p>
 	<p id="attesa-dettagli" class="nota" hidden></p>
 	<div class="azioni">
@@ -45,6 +45,9 @@
 		<a id="prima" href="../prima.html">Gioco di prima</a>
 	</div>
 </main>
+
+<!-- chi legge le ricette mentre arriva la masseria: a che punto è, senza coprire niente (ponte.js) -->
+<div id="filo" aria-hidden="true" hidden><span id="filo-barra"></span><p id="filo-testo"></p></div>
 
 <!-- avvisi a tutto schermo: niente WebGL2, grafica persa, caricamento non riuscito -->
 <div id="guasto" class="velo" role="alertdialog" aria-modal="true" aria-labelledby="guasto-titolo" aria-describedby="guasto-testo" hidden>

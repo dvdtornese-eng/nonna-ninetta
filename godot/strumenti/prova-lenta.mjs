@@ -84,11 +84,12 @@ if (COPERTA) {
   console.log(`${secondi()} s  di nuovo in vista`);
 }
 let ultimo = '', tolto = 0;
-// la masseria è arrivata quando il gioco chiede il pacco dopo (vita): il velo da solo si toglie anche dopo 25 s di attesa
+// la masseria è arrivata quando il gioco chiede il pacco dopo (vita)
 while (Number(secondi()) < 240 && !Object.keys(chiesti).some(n => n.startsWith('vita-'))) {
   await aspetta(500);
   const s = await stato();
-  if (s.velo && s.testo !== ultimo) { ultimo = s.testo; console.log(`${secondi()} s  ${s.testo} (barra ${s.barra}%)`); }
+  const passo = s.testo + Math.floor(s.barra / 5);
+  if (s.velo && passo !== ultimo) { ultimo = passo; console.log(`${secondi()} s  ${s.testo} (barra ${s.barra}%)`); }
   if (!s.velo && !tolto) { tolto = secondi(); console.log(`${tolto} s  schermata d'attesa tolta`); }
 }
 const arrivata = Object.entries(chiesti).find(([n]) => n.startsWith('vita-'));
