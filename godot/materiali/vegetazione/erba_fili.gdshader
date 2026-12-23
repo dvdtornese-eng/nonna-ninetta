@@ -39,8 +39,8 @@ void vertex() {
 
 void fragment() {
 	float h = UV.x;
-	vec3 c = mix(v_suolo, v_punta, smoothstep(0.0, 0.75, h));
-	c *= mix(0.82, 1.08, smoothstep(0.0, 0.35, h)); // ombra di contatto leggera al piede
+	vec3 c = mix(v_suolo, mix(v_punta, v_suolo * 1.5, 0.22), smoothstep(0.0, 0.75, h));
+	c *= mix(0.66, 1.08, smoothstep(0.0, 0.5, h)); // il cuore del cespo in ombra: dà il volume
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}
