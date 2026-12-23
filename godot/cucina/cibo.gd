@@ -203,7 +203,10 @@ static func nastro(passi: int, asse: Callable, traverso: Callable, costa: Color,
 			var p := func(t: float, k: float) -> Vector3:
 				var mezzo: Vector3 = traverso.call(t)
 				return (asse.call(t) as Vector3) + mezzo * k * segno + Vector3(0, absf(k) * mezzo.length() * barca, 0)
-			for v: Array in [[t0, 0.0, costa], [t0, 1.0, bordo], [t1, 0.0, costa], [t1, 0.0, costa], [t0, 1.0, bordo], [t1, 1.0, bordo]]:
+			var giro := [[t0, 0.0, costa], [t0, 1.0, bordo], [t1, 0.0, costa], [t1, 0.0, costa], [t0, 1.0, bordo], [t1, 1.0, bordo]]
+			# le due metà vanno girate nello stesso verso: sennò in mezzo le normali si annullano e resta una riga scura
+			for i_v: int in ([0, 2, 1, 3, 5, 4] if lato == 0 else [0, 1, 2, 3, 4, 5]):
+				var v: Array = giro[i_v]
 				st.set_color(v[2])
 				st.add_vertex(p.call(v[0], v[1]))
 	st.generate_normals()
@@ -248,18 +251,52 @@ static func foglia(lungo: float, largo: float, verde: Color, costa: Color, denti
 	return st.commit()
 
 
-## La sagna 'ncannulata: un nastro che si attorciglia su se stesso (`giri` 0 = ancora disteso). `seme`: tagliata a
-## mano, coi bordi che vanno e vengono e la sua sfumatura di semola
+## La sagna 'ncannulata: un nastro di semola spesso un paio di millimetri che si attorciglia su se stesso (`giri`
+## 0 = ancora disteso). `seme`: tagliata a mano, coi bordi che vanno e vengono e la sua sfumatura di semola
 static func sagna(giri: float, seme: int = 0) -> ArrayMesh:
-	var pasta := Color("e8cf8e").darkened(0.1 * absf(caso(seme, 27)))
+	var pasta := Color("e6c77f").darkened(0.09 * absf(caso(seme, 27)))
 	var ricciolo := 0.0045 * minf(1.0, giri)
+	var grana := _rumore(23 + seme, 190.0)
 	var asse := func(t: float) -> Vector3:
 		var a := t * giri * TAU
-		return Vector3((t - 0.5) * 0.11 * (1.0 - giri * 0.035), 0.002 + 0.009 * minf(1.0, giri) + cos(a) * ricciolo, -sin(a) * ricciolo)
+		return Vector3((t - 0.5) * 0.11 * (1.0 - giri * 0.035), 0.0022 + 0.009 * minf(1.0, giri) + cos(a) * ricciolo, -sin(a) * ricciolo)
 	var traverso := func(t: float) -> Vector3:
-		var largo := 0.0135 * (1.0 + 0.16 * sin(t * 13.0 + seme * 2.1) + 0.09 * sin(t * 31.0 + seme))
+		var largo := 0.0135 * (1.0 + 0.11 * sin(t * 13.0 + seme * 2.1) + 0.07 * sin(t * 31.0 + seme))
 		return Vector3(0, sin(t * giri * TAU), cos(t * giri * TAU)) * largo
-	return nastro(44, asse, traverso, pasta.lightened(0.14), pasta.darkened(0.16))
+	var passi := 34
+	var lati := [-1.0, -0.62, 0.0, 0.62, 1.0]
+	var n := lati.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for faccia in 2:  # sopra e sotto
+		var segno := 1.0 if faccia == 0 else -1.0
+		for i in passi + 1:
+			var t := float(i) / passi
+			var mezzo: Vector3 = traverso.call(t)
+			var avanti: Vector3 = (asse.call(minf(1.0, t + 0.01)) as Vector3) - (asse.call(maxf(0.0, t - 0.01)) as Vector3)
+			var su := mezzo.cross(avanti).normalized()
+			for k: float in lati:
+				# più spesso nel mezzo, sottile sul bordo, dove resta la semola chiara del taglio
+				var p: Vector3 = (asse.call(t) as Vector3) + mezzo * k + su * segno * 0.0013 * (1.0 - 0.6 * k * k)
+				var g := grana.get_noise_3dv(p)
+				var c := pasta.darkened(clampf(g * 0.45, 0.0, 0.17) + (0.08 if faccia == 1 else 0.0)).lightened(clampf(-g * 0.5, 0.0, 0.22))
+				st.set_color(c.lerp(Color("f6e8c2"), 0.45 if absf(k) > 0.9 else 0.0))
+				st.add_vertex(p)
+	for faccia in 2:
+		for i in passi:
+			for j in n - 1:
+				var a := faccia * (passi + 1) * n + i * n + j
+				for v: int in [a, a + 1, a + n, a + 1, a + n + 1, a + n]:
+					st.add_index(v)
+	for lato in [0, n - 1]:  # i due orli
+		for i in passi:
+			var a: int = i * n + lato
+			var b: int = a + (passi + 1) * n
+			for v: int in [a, b, a + n, b, b + n, a + n]:
+				st.add_index(v)
+	st.generate_normals()
+	return st.commit()
 
 
 ## Lo gnocco: un cilindretto; `k` 0 liscio, 1 rigato sulla forchetta e incavato sotto. `seme` lo fa più o meno
