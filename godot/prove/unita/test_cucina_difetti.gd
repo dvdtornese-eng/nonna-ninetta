@@ -181,3 +181,10 @@ func test_il_mestolo_esce_prima_del_filo_d_olio() -> void:
 	g.muovi(Vector3(0.0, g.piano, 0.06))
 	assert_gt((g.get(&"_olio") as MultiMeshInstance3D).multimesh.visible_instance_count, 0, "l'olio scende")
 	_mani.lascia()
+
+
+## la pasta impastata non si buca (LG-01): l'altezza si schiaccia in proporzione, sopra e sotto insieme; togliendo
+## dei metri il sopra passava sotto la pancia e da lì si vedeva il tavolo
+func test_la_pasta_non_si_buca() -> void:
+	var shader := FileAccess.get_file_as_string("res://cucina/pasta.gdshader")
+	assert_false(shader.contains("p.y -="), "nessuna sottrazione dall'altezza")

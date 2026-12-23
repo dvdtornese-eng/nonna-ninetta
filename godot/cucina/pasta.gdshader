@@ -32,6 +32,7 @@ vec3 deforma(vec3 n) {
 	p += n * raggio * (rumore(n * 3.3) - 0.5) * mix(0.26, 0.06, liscio);
 	p += n * raggio * (rumore(n * 9.0) - 0.5) * mix(0.09, 0.0, liscio);
 	// spinta: si allunga e una piega si solleva dietro
+	float solco = 0.0;
 	float lungo = length(spinta);
 	if (lungo > 0.001) {
 		vec2 v = spinta / lungo;
@@ -40,13 +41,13 @@ vec3 deforma(vec3 n) {
 		p.y += lungo * raggio * 0.72 * smoothstep(0.1, 1.0, -a) * step(0.0, n.y);
 		p.y *= 1.0 - lungo * 0.34;
 		// il solco dove la pasta si ripiega su se stessa
-		p.y -= lungo * raggio * 0.3 * exp(-pow((a + 0.15) * 6.0, 2.0)) * step(0.0, n.y);
+		solco = lungo * 0.3 * exp(-pow((a + 0.15) * 6.0, 2.0));
 	}
-	// impronta del dito: un incavo con il bordo che rigonfia
+	// impronta del dito: un incavo con il bordo che rigonfia. Incavo e solco schiacciano l'altezza in proporzione,
+	// uguale sopra e sotto: togliendo metri il sopra passava sotto la pancia e la pasta si bucava
 	float d = distance(p.xz, dito) / raggio;
-	float alto = smoothstep(0.0, raggio * 0.5, p.y);
-	p.y -= premi * raggio * 0.52 * exp(-d * d * 2.4) * alto;
-	p.y += premi * raggio * 0.2 * exp(-pow(d - 0.8, 2.0) * 10.0) * alto;
+	p.y *= 1.0 - min(premi * 0.5 * exp(-d * d * 2.4) + solco, 0.62);
+	p.y *= 1.0 + premi * 0.2 * exp(-pow(d - 0.8, 2.0) * 10.0);
 	p.xz *= 1.0 + premi * 0.18;
 	p.y = max(p.y, 0.001);
 	return p;
