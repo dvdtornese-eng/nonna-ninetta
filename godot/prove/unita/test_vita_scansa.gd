@@ -82,6 +82,35 @@ func test_il_gatto_di_casa_si_toglie_dalla_sua_strada() -> void:
 			animali.passo(PASSO)
 
 
+## Lei al focolare: il gatto di casa può venirle vicino, ma non finisce mai dentro lo sgabello, testa compresa
+func test_il_gatto_di_casa_non_entra_nello_sgabello() -> void:
+	var g := _b(&"gatto", 1)
+	nonna.salta(&"tavola")
+	animali._dentro_fuori(true)
+	nonna.position = Vector3(0.0, Quote.INTERNI_Y, -1.74)
+	var sgabello: Rect2 = preload("res://nonna/luoghi.gd").SGABELLO
+	var peggio := 0.0
+	for i in int(60.0 / PASSO):
+		animali.passo(PASSO)
+		for punto in Ingombro.estremi(g):
+			var vicino := punto.clamp(sgabello.position, sgabello.end)
+			peggio = maxf(peggio, Ingombro.raggio(g) - punto.distance_to(vicino))
+	gut.p("gatto di casa: dentro lo sgabello di %.0f cm" % (peggio * 100.0))
+	assert_lt(peggio, 0.02)
+
+
+func test_il_gatto_toccato_si_toglie_lo_stesso() -> void:
+	var g := _b(&"gatto", 1)
+	nonna.salta(&"tavola")
+	animali._dentro_fuori(true)
+	nonna.position = Vector3(-9.0, Quote.INTERNI_Y, 0.0)
+	animali.passo(PASSO)
+	g.reagisci()
+	assert_gt(g.fermo_per, 0.0, "sta facendo la sua scena")
+	var lui := g.piano()
+	_controlla("gatto toccato", _passa(g, lui + Vector2(0.0, 1.8), lui - Vector2(0.0, 0.8), Quote.INTERNI_Y))
+
+
 func test_il_cane_non_viene_spinto_avanti() -> void:
 	var cane := _b(&"cane")
 	cane.metti(8.0, -3.0, 0.0)

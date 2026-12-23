@@ -67,7 +67,7 @@ func _popola() -> void:
 	rosso._yaw = -0.9
 	rosso.prepara(Color(0.82, 0.52, 0.2), Color(0.52, 0.24, 0.06), Color(0.93, 0.85, 0.72))
 	# dal suo posto al caldo, accanto al focolare, e ritorno (lo sgabello sta fra x 0,6 e 1,4: lì sotto spariva)
-	rosso.posti = PackedVector3Array([Vector3(1.75, 0.0, -1.45), Vector3(1.6, 0.0, -1.1)])
+	rosso.posti = PackedVector3Array([Vector3(1.75, 0.0, -1.45), Vector3(1.75, 0.0, -1.1)])
 
 	# il raggio gonfia muri e cose: sotto i 25 cm (una casella) non gonfierebbe niente
 	var recinto := Recinto.new(GALLINE, 0.26)

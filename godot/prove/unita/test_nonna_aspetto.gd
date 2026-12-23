@@ -1,7 +1,6 @@
 extends GutTest
-## L'aspetto della nonna senza schermo: capelli grigi, niente puntini sul viso, normali lisce (senza, con la luce
-## radente tornano le «cuciture») e immagini compresse non più pesanti di quelle di prima. Se qualcuno riconverte i
-## modelli e non rilancia `nonna/invecchia.py`, qui si vede.
+## L'aspetto della nonna senza schermo: è il modello di Davide (capelli scuri, immagini di Meshy) e le immagini sono
+## compresse per la scheda grafica, non più pesanti di quelle del gioco.
 
 const MODELLO := "res://modelli/nonna-ninetta.glb"
 const TESSITURE := "res://modelli/tex/"
@@ -26,10 +25,6 @@ func _maglia() -> Array:
 	var dati := maglia.mesh.surface_get_arrays(0)
 	scena.free()
 	return dati
-
-
-func _sul_viso(p: Vector3) -> bool:
-	return p.y > 1.45 and p.y < 1.60 and p.z > 0.05 and absf(p.x) < 0.06
 
 
 func test_immagini_compresse_e_non_piu_pesanti() -> void:

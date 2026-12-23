@@ -12,10 +12,11 @@ var _da_quando := 0.0  ## s nello stato: si parte solo dopo essersi alzato
 var _quota_meta := 0.0
 var _toccato := false
 var _pausa_coccole := 3.0
-## in casa il gatto sta sul pavimento libero a destra dello sgabello (x 0,6–1,4, alto 44 cm: ci finiva dentro e lei
-## gli passava attraverso), accanto al focolare; se lei gli arriva addosso scappa anche più in là
-const ZONA_CASA := Rect2(1.45, -1.6, 0.6, 0.6)
-const FUGA_CASA := Rect2(1.45, -1.6, 1.6, 1.25)
+## in casa il gatto sta sul pavimento libero a destra dello sgabello (Luoghi.SGABELLO, fino a x 1,36), accanto al
+## focolare; se lei gli arriva addosso scappa anche più in là. La x parte da 1,65 perché testa e fianco sporgono
+## di quasi 30 cm dal centro: più vicino si strusciava dentro lo sgabello
+const ZONA_CASA := Rect2(1.65, -1.6, 0.4, 0.6)
+const FUGA_CASA := Rect2(1.65, -1.6, 1.4, 1.25)
 var fondo := Color(0.86, 0.55, 0.24)
 var righe := Color(0.55, 0.27, 0.08)
 
@@ -199,7 +200,7 @@ func _coccole(dt: float) -> void:
 		dove = p + (piano() - p).normalized() * 0.62  # accanto alla gonna, non dentro
 		dove = dove.clamp(ZONA_CASA.position, ZONA_CASA.end)
 		_quota_meta = 0.0
-		if dove.distance_to(p) < GONNA + 0.28:
+		if dove.distance_to(p) < GONNA + 0.28 or dove.distance_to(p) > 1.0:  # troppo addosso, o si struscerebbe nel vuoto
 			return
 	_pausa_coccole = 35.0
 	if dove.distance_to(piano()) > 0.1:
@@ -244,6 +245,7 @@ func anima(dt: float) -> void:
 	var v := corpo.voglio
 	corpo.alzata = 0.0
 	if fermo_per > 0.0:
+		_schiva(dt)  # anche mentre fa la sua scena non si lascia attraversare
 		_scena(dt)
 		corpo.velocita = 0.0
 		corpo.aggiorna(dt)
