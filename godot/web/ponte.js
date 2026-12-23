@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const $ = id => document.getElementById(id);
-  let blocco = null, vuoleSveglio = false, voce = null, vivo = 0, ultimaAncora = null;
+  let blocco = null, vuoleSveglio = false, voce = null, vivo = 0, ultimaAncora = null, piena = 0;
 
   async function prendiBlocco() {
     if (!vuoleSveglio || document.hidden || !navigator.wakeLock || (blocco && !blocco.released)) return;
@@ -176,14 +176,14 @@
     daPreparare() { return globalThis.ninettaDaPreparare || 0; },
     // la masseria è arrivata (o non arriverà): avvio.js smette di tenere vivo il caricamento in secondo piano
     aperto() { if ($("filo")) $("filo").remove(); window.dispatchEvent(new CustomEvent("ninetta-aperto")); },
-    // una sola percentuale, quella della barra: due numeri diversi non si capivano
+    // una sola percentuale, quella della barra, che non torna mai indietro: la muovono sia gli scarichi sia il gioco
     attesa(quota, testo) {
       const a = $("attesa");
       if (quota >= 1) {
         if (a) { a.classList.add("via"); setTimeout(() => a.remove(), 700); veloIntero(); }
         return;
       }
-      const q = Math.max(0, Math.min(1, quota)), cento = Math.floor(100 * q);
+      const q = piena = Math.max(piena, Math.min(1, quota)), cento = Math.floor(100 * q);
       if (a) {
         $("attesa-barra").style.transform = "scaleX(" + q + ")";
         $("attesa-barra").parentElement.setAttribute("aria-valuenow", String(cento));

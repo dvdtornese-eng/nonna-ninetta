@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Il caricamento di chi ha la rete lenta e la finestra coperta, in un Chrome vero con la memoria vuota.
-   La rete: ogni file grosso arriva a pezzi di 10 kB, a --banda kB al secondo (900 è quella misurata da chi gioca).
+   La rete: ogni file grosso arriva a pezzi di 10 kB, a --banda kB al secondo per scarico, come fa il server (il diario di
+   chi gioca dà 650-850 kB al secondo a ogni file, anche con più file insieme).
    La finestra coperta: appena parte lo scarico della masseria la pagina smette di ricevere fotogrammi per --coperta
    secondi (è ciò che il browser fa a una finestra coperta; qui si fa dalla pagina, sennò l'automazione la tiene viva).
    Uso: node strumenti/prova-lenta.mjs [--dir esporta] [--coperta 0] [--senza-correzione] [--banda 900] [--foto FILE.png]
@@ -56,6 +57,8 @@ pagina.on('pageerror', e => console.log(secondi() + ' s  ✗ ' + e.message.slice
 pagina.on('console', m => { if (/Pacco|SCRIPT ERROR/.test(m.text())) console.log(secondi() + ' s  ' + m.text().slice(0, 200)); });
 pagina.on('crash', () => console.log(secondi() + ' s  ✗ la pagina si è chiusa'));
 await pagina.addInitScript(() => {
+  addEventListener('ninetta-aperto', () => { window.__aperta = true; });
+  addEventListener('ninetta-scaricati', e => { window.__scaricati = e.detail; });
   const vero = window.requestAnimationFrame.bind(window), tenuti = [];
   window.__copri = si => { window.__coperta = si; if (!si) tenuti.splice(0).forEach(cb => vero(cb)); };
   window.requestAnimationFrame = cb => window.__coperta ? (tenuti.push(cb), 0) : vero(cb);
@@ -66,37 +69,38 @@ const stato = () => pagina.evaluate(() => ({
   velo: !!document.getElementById('attesa') && !document.getElementById('attesa').classList.contains('via'),
   testo: document.getElementById('attesa-testo')?.textContent || '',
   barra: Math.round(1000 * Number(/scaleX\(([\d.]+)\)/.exec(document.getElementById('attesa-barra')?.style.transform || '')?.[1] || 0)) / 10,
-  intero: performance.getEntriesByType('resource').some(r => /fuori-piena/.test(r.name) && r.responseEnd > 0),
+  intero: !!window.__scaricati, aperta: !!window.__aperta,
 }));
 const aspetta = ms => new Promise(si => setTimeout(si, ms));
 let esito = true;
 if (COPERTA) {
-  while (!chiesti['fuori-piena.pck'] && secondi() < 120) await aspetta(100);
+  while (!Object.keys(chiesti).some(n => n.startsWith('fuori-piena')) && secondi() < 120) await aspetta(100);
   await aspetta(1000);
   await pagina.evaluate(() => window.__copri(true));
   const prima = await stato();
   console.log(`${secondi()} s  coperta (barra ${prima.barra}%)`);
   await aspetta(COPERTA * 1000);
   const dopo = await stato();
-  console.log(`${secondi()} s  ancora coperta: barra ${dopo.barra}%, masseria (9 MB) scaricata per intero: ${dopo.intero ? 'sì' : 'NO'}`);
+  console.log(`${secondi()} s  ancora coperta: barra ${dopo.barra}%, ciò che serve alla masseria scaricato per intero: ${dopo.intero ? 'sì' : 'NO'}`);
   if (!dopo.intero) esito = false;
   await pagina.evaluate(() => window.__copri(false));
   console.log(`${secondi()} s  di nuovo in vista`);
 }
 let ultimo = '', tolto = 0;
-// la masseria è arrivata quando il gioco chiede il pacco dopo (vita)
-while (Number(secondi()) < 240 && !Object.keys(chiesti).some(n => n.startsWith('vita-'))) {
+let arrivata = '';
+while (Number(secondi()) < 240 && !arrivata) {
   await aspetta(500);
   const s = await stato();
+  if (s.aperta) arrivata = secondi();
   const passo = s.testo + Math.floor(s.barra / 5);
   if (s.velo && passo !== ultimo) { ultimo = passo; console.log(`${secondi()} s  ${s.testo} (barra ${s.barra}%)`); }
   if (!s.velo && !tolto) { tolto = secondi(); console.log(`${tolto} s  schermata d'attesa tolta`); }
 }
-const arrivata = Object.entries(chiesti).find(([n]) => n.startsWith('vita-'));
+console.log('   scaricato prima della masseria: ' + await pagina.evaluate(() => window.__scaricati));
 await aspetta(8000);
 for (const [n, c] of Object.entries(chiesti)) console.log(`   ${n}: chiesto a ${c.a} s${c.volte > 1 ? `, ${c.volte} VOLTE` : ''}`);
 if (arg('foto', '')) await pagina.screenshot({path: arg('foto'), timeout: 60000}).catch(e => console.log('  foto non riuscita: ' + e.message.split('\n')[0]));
-console.log(arrivata && esito ? `✓ masseria aperta a ${arrivata[1].a} s` : `✗ ${arrivata ? 'da coperta lo scarico si è fermato' : 'la masseria non arriva'}`);
+console.log(arrivata && esito ? `✓ masseria aperta a ${arrivata} s` : `✗ ${arrivata ? 'da coperta lo scarico si è fermato' : 'la masseria non arriva'}`);
 await browser.close();
 server.close();
 process.exit(arrivata && esito ? 0 : 1);
