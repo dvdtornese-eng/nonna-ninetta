@@ -173,14 +173,14 @@ func test_ducking() -> void:
 	Suoni.attenuazione = 0.0
 
 
-func test_musica_per_ora_stagione_e_festa() -> void:
+func test_musica_per_ora_e_stagione() -> void:
 	for fase: StringName in [&"alba", &"giorno", &"tramonto", &"notte"]:
 		for stagione: StringName in [&"primavera", &"estate", &"autunno", &"inverno"]:
-			var lista := Musica.adatti(fase, stagione, &"")
-			assert_false(lista.is_empty())
+			var lista := Musica.adatti(fase, stagione)
+			assert_gt(lista.size(), 1, "un brano solo a %s, %s" % [fase, stagione])
 			for k in lista:
 				assert_true(Musica.BRANI[k].fasi.has(fase), "%s fuori orario a %s" % [k, fase])
-	assert_eq(Musica.adatti(&"giorno", &"inverno", &"natale"), ["calabrese", "zampogna"] as Array[String])
+				assert_false(Musica.BRANI[k].get("a_mano", false), k + " si sceglie solo a mano")
 
 
 func test_ambiente_per_ora_tempo_e_casa() -> void:
@@ -317,4 +317,21 @@ func test_le_frasi_della_cucina_hanno_la_voce() -> void:
 	assert_gt(frasi.size(), 6)
 	for frase: String in frasi:
 		assert_true(INDICE.FRASI.has(VoceNonna.chiave(frase)), frase)
+
+
+## Finito un brano, in «auto» la masseria respira prima del successivo, che non è lo stesso di prima
+func test_respiro_fra_un_brano_e_l_altro() -> void:
+	var prima: Dictionary = Suoni.canali.musica.duplicate()
+	var musica := Suoni.musica
+	Suoni.canali.musica = {"on": true, "vol": 0.6, "modo": "auto"}
+	musica.respiro_s = 0.3
+	musica._suona("alba")
+	musica._finito()
+	assert_eq(musica.corrente, "alba", "durante il respiro non parte niente")
+	await wait_seconds(0.6)
+	assert_ne(musica.corrente, "alba")
+	musica.respiro_s = Musica.RESPIRO_S
+	Suoni.canali.musica = prima
+	musica.corrente = ""
+	musica._motore.ferma(0.1)
 
