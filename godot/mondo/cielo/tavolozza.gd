@@ -173,11 +173,28 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	d.foschia = foschia
 	if foschia > 0.0:
 		d.orizzonte = (d.orizzonte as Color).lerp((d.orizzonte as Color).lerp(Color("e8e4e4"), 0.55), foschia * (1.0 - buio))
-	d.nebbia_colore = (d.orizzonte as Color).lerp(d.orizzonte_sole, 0.3 * crepuscolo)
+	# il lontano vira all'azzurro (prospettiva aerea), al tramonto all'oro
+	d.nebbia_colore = (d.orizzonte as Color).lerp(d.zenit, 0.2 * netto).lerp(d.orizzonte_sole, 0.3 * crepuscolo)
 	# estate afosa e lontano chiaro, inverno e primavera tersi; la nebbiolina del mattino avvicina tutto
 	var afa: float = {&"estate": 0.75, &"autunno": 0.7, &"inverno": 1.2}.get(Ambiente.stagione, 1.0)
-	d.nebbia_inizio = lerpf(28.0, 10.0, velo) * afa * (1.0 - 0.65 * foschia)
+	d.nebbia_inizio = lerpf(20.0, 10.0, velo) * afa * (1.0 - 0.65 * foschia)
 	d.nebbia_fine = lerpf(520.0, 260.0, velo) * afa * (1.0 - 0.55 * foschia)
+	# sotto 1 la velatura sale presto e poi piano: gli ulivi a cento metri stanno già dietro quelli a dieci
+	d.nebbia_curva = lerpf(0.65, 0.85, velo)
 	d.nebbia_sole = 0.25 * crepuscolo * (1.0 - velo)
 	d.saturazione = 1.14 - 0.16 * velo - 0.2 * buio - 0.05 * crepuscolo
-	d.bagliore = lerpf(0.35, 0.7, Ambiente.lampade_k)
+	d.bagliore = lerpf(0.4, 0.95, Ambiente.lampade_k)
+	d.gradazione = _gradazione(netto, dorata, buio, velo)
+
+
+## La correzione colore, una curva per canale a passi di un quarto (nero, ombre, mezzi toni, luci, bianco): ombre
+## fredde e luci calde col sole, viola e ambra al tramonto, blu di notte (le lampade restano calde), piatta e fredda
+## col cielo coperto. I mezzi toni non si toccano: l'esposizione resta quella.
+static func _gradazione(netto: float, dorata: float, buio: float, velo: float) -> PackedColorArray:
+	var scuri := Color(0.25, 0.25, 0.25).lerp(Color(0.228, 0.238, 0.264), netto).lerp(Color(0.238, 0.224, 0.272), dorata)
+	var chiari := Color(0.75, 0.75, 0.75).lerp(Color(0.774, 0.762, 0.736), netto).lerp(Color(0.79, 0.755, 0.71), dorata)
+	scuri = scuri.lerp(Color(0.228, 0.24, 0.276), buio)
+	chiari = chiari.lerp(Color(0.772, 0.752, 0.735), buio)
+	scuri = scuri.lerp(Color(0.246, 0.25, 0.262), velo * (1.0 - buio))
+	chiari = chiari.lerp(Color(0.748, 0.754, 0.762), velo * (1.0 - buio))
+	return PackedColorArray([Color(0.0, 0.0, 0.008), scuri, Color(0.5, 0.5, 0.5), chiari, Color.WHITE])

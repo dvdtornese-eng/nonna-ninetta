@@ -37,6 +37,9 @@ void fragment() {
 	c = mix(c, vec3(0.035, 0.055, 0.02), (1.0 - smoothstep(-0.02, 0.14, su)) * 0.85);
 	float grigio = dot(c, vec3(0.299, 0.587, 0.114));
 	c = mix(c, vec3(grigio * 0.9, grigio, grigio * 1.25), ora_notte * 0.7);
+	// il calcare è mangiato a buchi e creste: la luce lo prende a grana, non a facce piatte
+	vec3 mossa = vec3(fine.r - 0.5, fine.g - 0.5, fine.b - 0.5) * 0.9 + (r.rgb - 0.5) * 0.9;
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * mossa);
 	ALBEDO = c;
 	ROUGHNESS = mix(0.95, 0.38, bagnato);
 	SPECULAR = mix(0.2, 0.42, bagnato);

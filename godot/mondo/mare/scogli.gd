@@ -53,7 +53,7 @@ func _ready() -> void:
 				continue
 			var nor := (c - a).cross(b - a).normalized()
 			for i in 3:
-				st.set_normal((nor * 0.65 + tondi[t + i] * 0.35).normalized())
+				st.set_normal((nor * 0.4 + tondi[t + i] * 0.6).normalized())  # spigoli smussati dal mare
 				st.add_vertex(punti[t + i])
 	mesh = st.commit()
 
