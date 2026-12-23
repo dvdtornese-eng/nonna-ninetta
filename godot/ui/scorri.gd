@@ -44,7 +44,8 @@ func _input(evento: InputEvent) -> void:
 	var bottone := evento as InputEventMouseButton
 	if bottone and bottone.button_index == MOUSE_BUTTON_LEFT:
 		if bottone.pressed:
-			var dito := Preferenze.tocco or bottone.device == InputEvent.DEVICE_ID_EMULATION
+			# la riga di lato si trascina anche col mouse: la rotella dentro una lista è della lista
+			var dito := orizzontale or Preferenze.tocco or bottone.device == InputEvent.DEVICE_ID_EMULATION
 			if not dito or not get_global_rect().has_point(bottone.position) or get_tree().has_group(&"sopra_tutto"):
 				return
 			_giu = true
@@ -77,6 +78,25 @@ func _input(evento: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif _preso and evento is InputEventScreenDrag:
 		get_viewport().set_input_as_handled()
+
+
+## La rotella (o due dita) su una riga di lato muove la lista che la contiene, non la riga: sennò col puntatore lì sopra
+## il menu non scende. Di lato: trackpad, Maiusc + rotella o trascinando. Se la lista non ha da scorrere, resta alla riga
+func _gui_input(evento: InputEvent) -> void:
+	var b := evento as InputEventMouseButton
+	if not orizzontale or not b or not b.pressed or b.shift_pressed or not b.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		return
+	var sopra := get_parent()
+	while sopra and not sopra is ScrollContainer:
+		sopra = sopra.get_parent()
+	if not sopra:
+		return
+	var barretta: VScrollBar = sopra.get_v_scroll_bar()
+	if barretta.max_value <= barretta.page:
+		return
+	var verso := -1.0 if b.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0
+	barretta.value += verso * barretta.page / 8.0 * (b.factor if b.factor > 0.0 else 1.0)  # il passo del motore
+	accept_event()
 
 
 func _segui_fuoco(c: Control) -> void:

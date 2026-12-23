@@ -21,5 +21,8 @@ Sono sintetici anche la porta, il secchio al pozzo, le rondini, la civetta e la 
 
 ## Musica
 
-I brani sono quelli del gioco three.js e si scaricano da lì (`../musica/`): autori, fonti e licenze (CC0 e pubblico
-dominio) in `apps/nonna-ninetta/musica/CREDITS.md`.
+I brani si scaricano da `../musica/` (`apps/nonna-ninetta/musica/`): autori, fonti e licenze in quel `CREDITS.md`.
+
+Quattro sono composti per questo gioco (le note sono in `audio/brani.py`, che li rifà) e suonati con il soundfont
+**FluidR3 GM** di Frank Wen (licenza MIT) tramite fluidsynth, usato solo per generare. Gli altri sei sono in CC0 o
+pubblico dominio.

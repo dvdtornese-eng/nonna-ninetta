@@ -90,7 +90,8 @@ func _posa() -> void:
 
 
 func _gui_input(evento: InputEvent) -> void:
-	if evento is InputEventMouseButton and evento.pressed:
+	# un clic fuori chiude; la rotella no: scorrendo sul menu spariva
+	if evento is InputEventMouseButton and evento.pressed and evento.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		accept_event()
 		chiudi()
 
