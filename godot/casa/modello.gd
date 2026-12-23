@@ -55,6 +55,7 @@ func passi() -> Array[Callable]:
 ## Il forno, la ciotola e i ricordi, che hanno un modello loro
 func _aggiungi() -> void:
 	pannelli.shader = VISTA
+	pannelli.set_shader_parameter("ricca", not _leggera)
 	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
 	_togli("piatto_pizza-margherita")
 	var ricordi := "interni-ricordi-leggera" if _leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
@@ -253,6 +254,7 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 		p["solo_grana"] = true
 		p["rimbalzo"] = 0.6
 		p["calce_forno"] = nome == "forno_pietra"
+		p["calce_rilievo"] = not _leggera
 		match nome:
 			"forno_camera":
 				p["bagliore"] = 2.4

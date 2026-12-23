@@ -27,10 +27,11 @@ const LUOGHI: Array[StringName] = [&"tavola", &"focolare", &"forno", &"dispensa"
 
 var ambiente: Environment
 var taglio := true  ## le prove lo spengono per confrontare le foto
-## in gioco la casa si monta un passo per fotogramma (tutta in uno fermava il gioco); le prove senza schermo,
-## che la interrogano appena aggiunta, la vogliono intera subito
+## in gioco la casa si monta un passo per fotogramma (tutta in uno fermava il gioco) mentre la nonna è fuori: chi entra
+## prima la trova finita in quell'istante. Le prove senza schermo, che la interrogano appena aggiunta, la vogliono intera
 var a_rate := DisplayServer.get_name() != "headless"
 var pronta := false
+var _passi: Array[Callable] = []  ## ciò che resta da montare
 var _contatto: ImageTexture
 var _fuochi_voluti: Dictionary = {}  ## chiesti prima che il fuoco ci fosse
 var _modello: ModelloCasa
@@ -77,17 +78,24 @@ func _ready() -> void:
 
 ## Il resto della casa, a passi
 func _monta() -> void:
-	var passi: Array[Callable] = _modello.passi()
-	passi.append_array([_appoggia, _unisci])
+	_passi = _modello.passi()
+	_passi.append_array([_appoggia, _unisci])
 	for stanza: StringName in DettagliCasa.STANZE:
-		passi.append(func() -> void: _dettagli.costruisci_stanza(_modello.radice, stanza))
-	passi.append(_accendi)
-	for passo in passi:
-		if a_rate:
+		_passi.append(func() -> void: _dettagli.costruisci_stanza(_modello.radice, stanza))
+	_passi.append(_accendi)
+	while not _passi.is_empty():
+		if a_rate and not _dentro:
 			await get_tree().process_frame
-		passo.call()
-	pronta = true
-	montata.emit()
+			if _passi.is_empty():  # finita intanto, perché qualcuno è entrato
+				return
+		_passo()
+
+
+func _passo() -> void:
+	_passi.pop_front().call()
+	if _passi.is_empty():
+		pronta = true
+		montata.emit()
 
 
 func _appoggia() -> void:
@@ -191,6 +199,8 @@ func _dentro_fuori(dentro: bool) -> void:
 	_dentro = dentro
 	_taglio_k = 0.0
 	_metti_ambiente(dentro)
+	while dentro and not _passi.is_empty():
+		_passo()
 
 
 func _metti_ambiente(si: bool) -> void:

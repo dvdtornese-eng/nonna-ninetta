@@ -14,6 +14,7 @@ uniform float coperto = 0.0;      // 0 sereno, 1 pioggia
 uniform float quota_terra = -200.0;
 uniform float piove = 0.0;
 uniform int stagione = 2;         // 0 inverno, 1 primavera, 2 estate, 3 autunno
+uniform bool ricca = true;        // falso sui telefoni deboli: una fila di ulivi sola, niente fichi d'India
 
 varying vec3 mondo;
 void vertex() { mondo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -192,7 +193,7 @@ void fragment() {
 	// --- due file di ulivi, la seconda più sbiadita
 	float t2 = 17.0 / dz;
 	vec3 p2 = mondo + d * t2;
-	if (t2 < tg) {
+	if (ricca && t2 < tg) {
 		vec4 u = ulivi(p2.xz.x * vec2(1.0, 0.0) + vec2(0.0, p2.y - quota_terra), 5.1, 0.37, 0.9, luce, px * t2);
 		c = mix(c, mix(u.rgb, aria, 0.38), u.a);
 	}
@@ -208,7 +209,7 @@ void fragment() {
 	float ym = pm.y - quota_terra;
 	float mm = px * tm;
 	// i fichi d'India spuntano da dietro
-	if (tm < tg && ym > 0.6 && ym < 2.1) {
+	if (ricca && tm < tg && ym > 0.6 && ym < 2.1) {
 		float cella = floor(pm.x / 4.7 + 0.2);
 		float x0 = (cella + 0.3) * 4.7 + (h(vec2(cella, 21.0)) - 0.5) * 1.5;
 		if (h(vec2(cella, 22.0)) > 0.3) {

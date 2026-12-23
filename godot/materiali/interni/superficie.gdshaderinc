@@ -24,6 +24,7 @@ uniform bool brace = false;
 uniform bool solo_grana = false;      // albedo_tex è la grana a tre canali: si usa solo il blu (pietra, calce)
 uniform float bagliore = 0.0;         // il colore dei vertici fa luce col fuoco (la camera del forno)
 uniform bool calce_forno = false;    // la cupola del forno: calce a mano, mattoni che affiorano, fumo sopra la bocca
+uniform bool calce_rilievo = true;   // falso sui telefoni deboli: la calce senza bozze
 // la grana che si vede da vicino, stesa in metri sulle facce in piano: R venature e tagli, G farina, B pietra
 uniform sampler2D grana_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float grana_k = 0.0;
@@ -110,9 +111,11 @@ vec3 cupola(vec3 col, vec3 l, float grana, inout float r, inout vec3 piega) {
 	c = mix(c, c * vec3(0.48, 0.39, 0.3), smoothstep(0.0, 0.6, fumo));
 	c = mix(c, vec3(0.07, 0.05, 0.036), smoothstep(0.55, 1.2, fumo) * 0.7);
 	r = 0.95;
-	vec3 passo = vec3(0.02, 0.0, 0.0);
-	piega += (vec3(rumore3((l + passo.xyy) * 9.0), rumore3((l + passo.yxy) * 9.0), rumore3((l + passo.yyx) * 9.0))
-		- vec3(rumore3(l * 9.0))) * 1.0;
+	if (calce_rilievo) {
+		vec3 passo = vec3(0.02, 0.0, 0.0);
+		piega += vec3(rumore3((l + passo.xyy) * 9.0), rumore3((l + passo.yxy) * 9.0), rumore3((l + passo.yyx) * 9.0))
+			- vec3(rumore3(l * 9.0));
+	}
 	return c;
 }
 

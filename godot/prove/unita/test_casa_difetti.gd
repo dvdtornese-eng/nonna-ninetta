@@ -171,3 +171,18 @@ func test_montata_a_rate_la_casa_e_la_stessa() -> void:
 	assert_eq(casa._dettagli.pezzi.size(), 6)
 	for d in casa._modello.arredi.filter(func(d: Dictionary) -> bool: return d.gruppo == &"panini"):
 		assert_false((d.nodo as Node3D).visible, "ciò che era stato tolto resta tolto")
+
+
+## A casa non ancora montata chi entra la trova intera: sennò vedrebbe la nonna sul nero
+func test_chi_entra_mentre_si_monta_trova_la_casa_intera() -> void:
+	var casa: Casa = (load("res://casa/casa.tscn") as PackedScene).instantiate()
+	casa.a_rate = true
+	add_child_autofree(casa)
+	var volte := [0]
+	casa.montata.connect(func() -> void: volte[0] += 1)
+	Eventi.dentro_fuori.emit(true)
+	assert_true(casa.pronta)
+	for i in 3:
+		await get_tree().process_frame
+	assert_eq(volte[0], 1, "montata una volta sola")
+	Eventi.dentro_fuori.emit(false)
