@@ -90,8 +90,24 @@ jobs:
       - name: Prove senza schermo
         run: godot/strumenti/unita.sh
 
+      # stesso motore della pubblicazione: il tetto del peso vale per quello che scarica chi gioca
+      - name: Cerca il motore ridotto
+        id: profilo
+        run: |
+          node godot/strumenti/profilo-motore.mjs > "$RUNNER_TEMP/profilo.gdbuild"
+          echo "impronta=$(cat "$RUNNER_TEMP/profilo.gdbuild" godot/strumenti/motore/*.patch | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # c'è solo se godot-motore.yml l'ha compilato per questo stesso profilo; sennò si usa quello ufficiale
+      - name: Riprendi il motore ridotto
+        uses: actions/cache/restore@v5
+        with:
+          path: .motore-ridotto
+          key: godot-motore-4.8-${{ steps.profilo.outputs.impronta }}
+
       - name: Esporta per il web
-        run: godot/strumenti/pubblica.sh
+        run: |
+          if [ -f .motore-ridotto/web_nothreads_release.zip ]; then export MODELLO_WEB="$PWD/.motore-ridotto/web_nothreads_release.zip"; fi
+          godot/strumenti/pubblica.sh
 
       - name: Prova nel browser
         run: |
