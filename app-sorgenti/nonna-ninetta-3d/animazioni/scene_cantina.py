@@ -170,7 +170,8 @@ class Cantina(Scena):
         g.k(9.15, al_naso[0] + SU_ * 0.16).k(9.35, al_naso[0] + SU_ * 0.22)                 # annuisce: buono
         g.k(9.9, SOPRA + SU_ * 0.1).k(10.9, SOPRA + SU_ * 0.1).k(11.6, (0.0, 0.9, 0.5)).k(12.8, (0.0, 0.9, 0.5))
         g.k(13.5, davanti).k(T_DURATA, davanti)
-        self.guarda_peso = Traccia(1.0)
+        # mentre spilla, gli occhi scendono più della testa: col mento sul petto sembrava raggomitolata (23/12)
+        self.guarda_peso = Traccia(1.0).k(0, 1.0).k(2.4, 1.0).k(3.1, 0.45).k(6.8, 0.45).k(7.6, 1.0).k(T_DURATA, 1.0)
         self.fiato = 1.0
 
     # ---- quanto è girata la chiave: dalla mano sinistra vera, finché la stringe (0 = chiusa, 90 = aperta)
