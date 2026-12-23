@@ -27,7 +27,8 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 
 ## Sguardo
 La testa va verso chi gioca con le orecchie in piano (mai girata attorno agli assi del petto: china si coricava). Limiti in
-`sguardo.gd`; prova `prove/unita/test_nonna_sguardo.gd` (rollio e angoli di testa e collo in tutte le clip).
+`sguardo.gd`; prova `prove/unita/test_nonna_sguardo.gd` (rollio e angoli di testa e collo in tutte le clip). Anche mentre
+lavora non sta coricata di lato più di 14° (nell'orto e con la legna la clip arriva a 37°).
 
 ## Con la pioggia
 - All'aperto porta il fazzoletto (in casa no). Il giro e il riposo non la portano fuori (riposa in sala); se sta fuori e
@@ -111,7 +112,8 @@ richiesta. La prova è `test_e_il_modello_di_davide` in `prove/unita/test_nonna_
 - La luce è la `light()` di `viso.gdshader`: la stessa della luce standard (Burley e GGX) con il confine dell'ombra
   sfumato. Nel rendering Compatibility la luce che porta le ombre si somma in sRGB e il confine netto ritagliava sul viso
   macchie a poligoni (le «cuciture»): non erano la mappa delle normali né le ombre proiettate.
-- Sguardo curioso: ferma e con la camera entro 3,6 m, ogni 10 s alza la testa per 4 s (massimo 35°).
+- Sguardo curioso: ferma e con la camera entro 11 m (la vista di partenza sta a 9,5), ogni 11 s guarda chi gioca per 3,5 s
+  e sorride. Al pozzo il gesto non le tiene la testa (`nonna.OCCHIATA`).
 - Il portello del forno (`og_chiusino`) sta a terra; va sulla bocca solo durante la clip `Forno` (`oggetti.riponi`).
 - `rifai()` («Fammi vedere») ricomincia il gesto del passo, anche senza un gesto proprio del luogo.
 - Foto nel gioco intero: `{"mostra":"res://nonna/inquadra.tscn"}`, poi `chiama ["Principale/Inquadra","viso"|"gesto"|"posto"|"dove",[…]]`.

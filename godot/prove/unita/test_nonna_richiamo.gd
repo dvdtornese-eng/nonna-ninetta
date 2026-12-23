@@ -1,6 +1,7 @@
 extends GutTest
 ## La risposta che si vede da lontano: toccata (o al timer) mentre ha le mani sul lavoro alza la mano libera, l'altra
-## resta dov'è. Prima: la mano saliva fino alla testa 16 volte su 70.
+## resta dov'è, e ogni tanto guarda chi gioca anche dalla vista di partenza (9,5 m). Prima: la mano saliva fino alla
+## testa 16 volte su 70, e al pozzo non alzava mai gli occhi su chi gioca.
 
 const Luoghi := preload("res://nonna/luoghi.gd")
 const DT := 1.0 / 60.0
@@ -134,3 +135,31 @@ func test_il_timer_la_fa_voltare_e_chiamare() -> void:
 	gut.p("    al timer il polso a %.0f cm dalla testa" % (alta * 100.0))
 	assert_gte(alta, ALLA_TESTA)
 
+
+## dove guarda il viso, nel mondo
+func _faccia() -> Vector3:
+	var testa := sk.find_bone("mixamorig_Head")
+	var giro := sk.get_bone_global_pose(testa).basis.get_rotation_quaternion() * sk.get_bone_global_rest(testa).basis.get_rotation_quaternion().inverse()
+	return sk.global_transform.basis.orthonormalized() * (giro * Vector3.BACK)
+
+
+func test_al_pozzo_ogni_tanto_guarda_chi_gioca_anche_da_lontano() -> void:
+	var camera := CameraNonna.new()
+	add_child_autofree(camera)
+	camera.set_process(false)
+	_al_lavoro(&"pozzo", 1.0)
+	# dove sta la vista di partenza: 9,5 m, di fianco (79°), più in alto
+	camera.global_position = nonna.to_global(Vector3(sin(1.38) * 9.0, 3.6, cos(1.38) * 9.0))
+	var sguardi := 0
+	var guarda := false
+	var vicino := 180.0
+	for i in int(34.0 / DT):
+		nonna.passo_mondo(DT)
+		var a := rad_to_deg(_faccia().angle_to(camera.global_position - _osso("Head")))
+		vicino = minf(vicino, a)
+		if a < 55.0 and not guarda:
+			sguardi += 1
+		guarda = a < (70.0 if guarda else 55.0)
+	gut.p("    occhiate in 34 s: %d, il viso arriva a %.0f° da chi gioca" % [sguardi, vicino])
+	assert_between(sguardi, 2, 4, "ogni tanto, non di continuo")
+	assert_lt(vicino, 50.0, "gira il viso verso chi gioca (gli occhi fanno il resto)")
