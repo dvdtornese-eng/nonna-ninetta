@@ -5,8 +5,9 @@ extends Node3D
 
 const DURATA_TOCCO := 6.5  ## s in cui chi è stato toccato resta fermo e si fa guardare
 const GONNA := 0.29  ## m: il raggio della nonna all'altezza degli animali
-const ANTICIPO := 0.55  ## s: ci si scansa guardando dove sarà, sennò si è già sotto la gonna
-const SCANSO := 2.4  ## m/s al massimo per togliersi di mezzo (lei va a 1,3)
+const ANTICIPO := 0.9  ## s: ci si scansa guardando dove sarà, sennò si è già sotto la gonna
+const PREAVVISO := 1.6  ## s: chi è seduto o sdraiato si alza quando lei sta per arrivargli addosso
+const GIRO_SCANSO := 7.0  ## rad/s: togliendosi di mezzo ci si volta da quella parte, come chi trotta via
 
 ## da quanto la nonna non si muove (s), uguale per tutti: la aggiorna `animali.gd`
 static var nonna_ferma_da := 0.0
@@ -26,6 +27,8 @@ var altri: Array = []  ## le altre bestie, per non pestarsi
 var fermo_per := 0.0  ## s che restano dell'esibizione dopo un tocco
 var guarda_chi := Vector3.INF  ## dov'era la camera al tocco
 var largo := 0.3  ## spazio che lascia alla nonna
+var vel_scanso := 2.4  ## m/s al massimo per togliersi di mezzo: oltre, le zampe non starebbero al passo
+var in_scanso := 0.0  ## s per cui resta in piedi perché lei sta passando
 
 var _resta := 0.0
 var _strada := PackedVector2Array()
@@ -139,6 +142,7 @@ func anima(_dt: float) -> void:
 func aggiorna(dt: float) -> void:
 	_t += dt
 	_resta -= dt
+	in_scanso = maxf(0.0, in_scanso - dt)
 	if fermo_per > 0.0:
 		fermo_per = maxf(0.0, fermo_per - dt)
 		fermati()
@@ -192,18 +196,58 @@ func _muovi(dt: float) -> void:
 	position.y = _quota(position.x, position.z)
 
 
-## La nonna non si attraversa: se lei arriva addosso (lei non schiva nessuno) l'animale si toglie, anche da fermo
+## La nonna non si attraversa: se lei arriva addosso (lei non schiva nessuno) l'animale si toglie, anche da fermo.
+## Chi è seduto o sdraiato prima si alza e poi si sposta: spinto com'è scivolava sul sedere, come trascinato
 func _fai_largo(dt: float) -> void:
 	var n := dov_e_la_nonna()
 	if n == Vector3.INF or recinto == null:
 		return
-	var passo := scansata(Vector2(n.x, n.z), dt)
+	var lei := Vector2(n.x, n.z)
+	if in_arrivo(lei):
+		alzati()
+	var passo := scansata(lei, dt)
 	if passo == Vector2.ZERO:
 		return
+	alzati()
+	passo *= ritta()
 	var prima := piano()
 	scosta(passo)
 	if piano().distance_to(prima) < passo.length() * 0.3:
 		scosta(passo.orthogonal())  # di là c'è un muro: scivola di lato
+	volta_scansando(passo, dt)
+
+
+## Lei sta camminando proprio verso il suo posto?
+func in_arrivo(lei: Vector2) -> bool:
+	if nonna_va.length() <= 0.2 or piano().distance_to(lei) > 3.0:
+		return false
+	var e := Ingombro.estremi(self)
+	var v := Geometry2D.get_closest_points_between_segments(lei, lei + nonna_va * PREAVVISO, e[0], e[1])
+	return v[0].distance_to(v[1]) < GONNA + Ingombro.raggio(self) + 0.08
+
+
+## Si mette (e resta) in piedi per lasciare il posto
+func alzati() -> void:
+	in_scanso = 1.2
+	if fermo_per > 0.0:
+		return  # la scena del tocco va avanti, ma in piedi
+	if stato == &"scansa":
+		_resta = maxf(_resta, 1.0)
+	elif ritta() < 0.9:
+		cambia(&"scansa", 1.2)
+
+
+## Da estendere: quanto è ritta sulle zampe (0 = seduta o sdraiata, 1 = in piedi)
+func ritta() -> float:
+	return 1.0
+
+
+## Voltarsi verso dove si sta scappando, se non sta già andando per conto suo
+func volta_scansando(passo: Vector2, dt: float) -> void:
+	if in_cammino() or fermo_per > 0.0 or passo.length() < 0.4 * dt:
+		return
+	_yaw += clampf(angle_difference(_yaw, atan2(passo.x, passo.y)), -GIRO_SCANSO * dt, GIRO_SCANSO * dt)
+	rotation.y = _yaw
 
 
 ## Di quanto deve spostarsi in questo passo per non trovarsi sotto la gonna di «lei». Se lei cammina ci si toglie solo
@@ -232,7 +276,7 @@ func scansata(lei: Vector2, dt: float) -> Vector2:
 		via = lato
 	elif via.length() < 0.001:
 		via = Vector2.RIGHT
-	return via.normalized() * minf(manca, SCANSO * dt)
+	return via.normalized() * minf(manca, vel_scanso * dt)
 
 
 ## Ci si può mettere lì?
