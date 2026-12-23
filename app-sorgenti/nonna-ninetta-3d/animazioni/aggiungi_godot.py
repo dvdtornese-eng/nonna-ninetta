@@ -11,11 +11,12 @@ from nucleo import *
 from gesti import cuoci
 from impacchetta import Pacco, tolleranze
 import scene_nuove as N
-import maglie_atti, scene_focolare, scene_pentola, scene_sala, scene_cantina, scene_orto, scene_pozzo
+import maglie_atti, scene_focolare, scene_forno, scene_pentola, scene_sala, scene_cantina, scene_orto, scene_pozzo
 
 # gesti del gioco three.js da rifare anche qui: nel GLB di partenza l'avambraccio di Sala si rovescia (gesti.srotola);
-# in cantina si accovacciava a palla contro la botte, nell'orto la mano le spuntava da dentro il grembiule (23/12)
-RIFATTE = scene_sala.SCENE + scene_cantina.SCENE + scene_orto.SCENE + scene_pozzo.SCENE
+# in cantina si accovacciava a palla contro la botte, nell'orto la mano le spuntava da dentro il grembiule, al forno
+# sportello e braccio destro attraversavano la lastra di pietra (23/12)
+RIFATTE = scene_sala.SCENE + scene_cantina.SCENE + scene_orto.SCENE + scene_pozzo.SCENE + scene_forno.SCENE
 
 RADICE = os.path.normpath(os.path.join(QUI, "../../.."))
 ORIGINE = os.path.join(RADICE, "apps/nonna-ninetta/assets/models/nonna-ninetta.glb")
