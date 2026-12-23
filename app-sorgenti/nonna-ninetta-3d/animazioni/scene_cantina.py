@@ -1,18 +1,18 @@
 """Il gesto della cantina (14 secondi, poi ricomincia): spilla il vino dalla botte nella brocca e ne sente il profumo.
 
 I passi di ricetta che chiedono il vino mandano la nonna in cantina (l'atto «pour»). Davanti a lei c'è la botte ritta;
-dal fianco, a 55 cm da terra, esce la cannella di legno con la chiave a T; sul coperchio della botte aspetta la brocca
+dal fianco, a 70 cm da terra, esce la cannella di legno con la chiave a T; sul coperchio della botte aspetta la brocca
 di terracotta, con l'ansa verso la sua destra.
 
-Con la destra prende la brocca per l'ansa, la solleva oltre l'orlo del coperchio e, china in due, la porta giù davanti
-alla botte, di fianco alla cannella; la fa scivolare sotto la bocca della cannella e la tiene lì. Con la sinistra
-stringe la chiave e la gira di un quarto: il vino scende. Mentre la brocca si riempie la tiene un poco inclinata e la
-raddrizza piano; richiude la chiave, il filo di vino si stacca e cade. Si rialza con la brocca, la porta sotto il naso
-e ne sente il profumo, annuisce; la rimette sul coperchio della botte e si pulisce le mani nel grembiule.
+Con la destra prende la brocca per l'ansa, la solleva oltre l'orlo del coperchio e, china dalle anche, la porta giù
+davanti alla botte, di fianco alla cannella; la fa scivolare sotto la bocca della cannella e la tiene lì. Con la
+sinistra stringe la chiave e la gira di un quarto: il vino scende. Mentre la brocca si riempie la tiene un poco inclinata
+e la raddrizza piano; richiude la chiave, il filo di vino si stacca e cade. Si rialza con la brocca, la porta sotto il
+naso e ne sente il profumo, annuisce; la rimette sul coperchio della botte e si pulisce le mani nel grembiule.
 
-La brocca non si posa a terra: la cannella sta a 55 cm (la bocca a 50) e la brocca, alta 26 cm, sta sospesa sotto
-il getto con il fondo a circa 24 cm da terra; per arrivarci la nonna si accovaccia davanti alla botte (CHINATA, D-60).
-Con la cannella più bassa il braccio non ci arrivava: le spalle non scendono sotto i 90 cm. La chiave non segue il palmo: gira intorno al suo perno, di quanto si è girata
+La brocca non si posa a terra: sta sospesa sotto il getto. Con la cannella a 55 cm (com'era fino al 23/12) la nonna
+doveva accovacciarsi a palla contro la botte, la testa nel petto: ora la spina sta 15 cm sopra il suo Empty (CHINATA).
+La chiave non segue il palmo: gira intorno al suo perno, di quanto si è girata
 la mano vera (così non si stacca mai dalla cannella). I punti vengono dagli Empty TOCCO_cantina_* di
 interni-arredi.glb (tocchi_arredi.py); `controlla.py Cantina` misura le prese.
 """

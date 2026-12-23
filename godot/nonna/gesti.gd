@@ -49,6 +49,8 @@ var _oggetti: Oggetti
 var osserva := false
 ## clip che tiene una volta arrivata, al posto del gesto del luogo (servire il piatto); «» = il gesto del luogo
 var al_posto: StringName = &""
+## il passo di adesso fa asciugare la pasta: in cantina ci sono le sagne stese (altrimenti in cantina aspetta e basta)
+var sagne := false
 
 const FRETTA := 1.8  ## quanto va più svelta quando ci mette lena («sprona»)
 var fretta_fino := -1.0  ## tempo fino a cui ci mette lena
@@ -81,7 +83,10 @@ func qui() -> StringName:
 		return suo
 	for tabella: Dictionary in [Luoghi.GESTO, Luoghi.GESTO_ALTRO]:
 		var g: Array = tabella.get(_cammino.luogo, [])
-		if not g.is_empty() and g[1].has(_cammino.atto) and _anim.clip.has(g[0]):
+		if not g.is_empty() and g[1].has(_cammino.atto) and _anim.clip.has(g[0]) and (g[0] != &"Asciuga" or sagne):
+			# di notte o col brutto tempo al belvedere non si ripara gli occhi dal sole
+			if g[0] == &"Belvedere" and _anim.clip.has(&"Sera") and (Ambiente.tempo != &"sereno" or Ambiente.notte_k > 0.5):
+				return &"Sera"
 			return g[0]
 	return &""
 

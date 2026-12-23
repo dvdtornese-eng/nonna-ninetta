@@ -75,7 +75,12 @@ const GESTO := {
 	&"dispensa": [&"Dispensa", [&"touch", &"wait"]], &"uliveto": [&"Uliveto", [&"pick"]],
 }
 ## il secondo lavoro di un luogo: [clip, atti]; i suoi dati (libera, testa, mira) hanno il nome della clip in coda
-const GESTO_ALTRO := {&"focolare": [&"Legna", [&"wood"]], &"orto": [&"Semina", [&"sow"]]}
+## «Asciuga» c'è solo quando il passo parla di asciugare, «Sera» (senza atti suoi) prende il posto di «Belvedere»
+## quando non c'è sole: lo decide gesti.qui()
+const GESTO_ALTRO := {
+	&"focolare": [&"Legna", [&"wood"]], &"orto": [&"Semina", [&"sow"]],
+	&"cantina": [&"Asciuga", [&"wait"]], &"belvedere": [&"Sera", []],
+}
 ## gli atti che in un luogo hanno una clip tutta loro, al posto di quella del luogo: impastare non è stendere,
 ## mescolare non è assaggiare. I dati di scena portano il nome della clip in coda (libera_Stendi…).
 const GESTO_ATTO := {

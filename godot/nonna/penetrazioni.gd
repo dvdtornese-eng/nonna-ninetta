@@ -45,13 +45,23 @@ func _atti(luogo: StringName) -> Array:
 
 
 func _prova(n: Nonna, luogo: StringName, atto: StringName) -> void:
+	var colpi := conta(n, luogo, atto, get_tree().root)
+	var clip: StringName = n._anim.corrente()
+	for chiave: String in colpi:
+		if colpi[chiave][0] >= 0.04:
+			var p := chiave.split("|")
+			print("PEN %s/%s (%s) %s dentro %s: %d%% del tempo, da %.1f s" % [luogo, atto, clip, p[0], p[1], roundi(colpi[chiave][0] * 100.0), colpi[chiave][1]])
+
+
+## un gesto intero: {"parte|oggetto": [quota del tempo, primo istante]}. «radice» è dove cercare i mobili: la usa
+## anche la prova GUT (test_nonna_penetrazioni_lavori.gd), che non fa girare questa scena.
+func conta(n: Nonna, luogo: StringName, atto: StringName, radice: Node) -> Dictionary:
 	n.attivita()
 	n.salta(luogo, atto)
 	for i in 30:
 		n._process(DT)
-	var clip: StringName = n._anim.corrente()
-	var durata := clampf(n._anim.durata(clip), 2.0, 16.0)
-	var fissi := _intorno(n)
+	var durata := clampf(n._anim.durata(n._anim.corrente()), 2.0, 16.0)
+	var fissi := _intorno(n, radice)
 	var colpi := {}  # "parte|oggetto" → [campioni, primo istante]
 	var campioni := 0
 	var passi := int(durata / DT)
@@ -81,10 +91,8 @@ func _prova(n: Nonna, luogo: StringName, atto: StringName) -> void:
 				colpi[chiave] = [0, i * DT]
 			colpi[chiave][0] += 1
 	for chiave: String in colpi:
-		var quota := float(colpi[chiave][0]) / campioni
-		if quota >= 0.04:
-			var p := chiave.split("|")
-			print("PEN %s/%s (%s) %s dentro %s: %d%% del tempo, da %.1f s" % [luogo, atto, clip, p[0], p[1], roundi(quota * 100.0), colpi[chiave][1]])
+		colpi[chiave][0] = float(colpi[chiave][0]) / campioni
+	return colpi
 
 
 ## ogni parte è un fascio di cinque segmenti: l'asse e quattro sul bordo, per contare lo spessore
@@ -116,10 +124,10 @@ func _triangoli(m: MeshInstance3D) -> PackedVector3Array:
 
 
 ## mobili, muri e cose ferme attorno a lei (una volta per gesto)
-func _intorno(n: Nonna) -> Array:
+func _intorno(n: Nonna, radice: Node) -> Array:
 	var zona := AABB(n.global_position - Vector3(VICINO, -0.15, VICINO), Vector3(VICINO * 2.0, 2.0, VICINO * 2.0))
 	var esito: Array = []
-	for x in get_tree().root.find_children("*", "MeshInstance3D", true, false):
+	for x in radice.find_children("*", "MeshInstance3D", true, false):
 		var m := x as MeshInstance3D
 		if m.mesh == null or not m.is_visible_in_tree() or n.is_ancestor_of(m) or String(m.name).begins_with("og_"):
 			continue

@@ -7,6 +7,7 @@ from scene_parole import PARLANDO, REAZIONI
 from scene_lavori import SCENE as LAVORI, R_LEGNO, L_LEGNO, IN_CIMA
 from scene_impasto import SCENE as IMPASTO
 from scene_pentola import SCENE as PENTOLA
+from scene_attesa import SCENE as ATTESA
 
 # ------------------------------------------------------------------ dispensa
 VICINO_DISPENSA = 0.2                                      # la postazione si accosta alla credenza (luoghi.gd VICINO)
@@ -80,8 +81,9 @@ class Dispensa(Scena):
 
 # ------------------------------------------------------------------ uliveto
 CAPO = np.array([0.135, 1.40, 0.43])                        # il capo del ramo, a riposo
-TIRATO = np.array([0.10, 1.19, 0.31])                      # dove lo porta la mano sinistra
 NODO = np.array([0.24, 1.30, 1.02])                        # dove il ramo esce dal tronco
+# il ramo si piega, non si allunga: stessa distanza dal tronco del capo a riposo (se no restava 12 cm prima della mano)
+TIRATO = NODO + unita(np.array([0.10, 1.19, 0.31]) - NODO) * np.linalg.norm(CAPO - NODO)     # dove lo porta la sinistra
 OLIVE = [np.array(p) for p in ((-0.06, -0.05, 0.0), (-0.10, -0.035, 0.035), (-0.02, -0.06, 0.05), (-0.13, -0.05, -0.005))]   # rispetto al capo
 GREMBO = np.array([-0.03, 0.94, 0.22])
 CESTA = np.array([-0.42, 0.024, 0.28])
@@ -179,7 +181,7 @@ class Serve(Scena):
         for lato, m in (("Left", Sx), ("Right", Dx)):
             s = 1.0 if lato == "Left" else -1.0
             tiene = _tiene(lato, TENUTA)
-            giu = dict(_tiene(lato, (0, 0.86, 0.40)), sp=None)
+            giu = dict(_tiene(lato, (0, 0.86, 0.335)), sp=None)          # dove piatto.gd lo tiene in tavola
             invito = dict(sp="Spine2", pos=(s * 0.23, 1.02, 0.30), f=(s * 0.45, -0.1, 0.9), n=(-s * 0.1, 1.0, -0.1), polo=(s * 0.8, -0.6, -0.4), dita=0.12, pollice=0.1, allarga=0.3)
             m.k(0, **tiene).k(0.8, **_tiene(lato, TENUTA + (0, 0.03, 0.03))).k(2.3, **giu).k(2.6, **giu)
             m.k(3.0, arco=(s * 0.06, 0.02, 0), **dict(giu, pos=np.array(giu["pos"]) + (s * 0.07, 0.03, -0.04)))
@@ -193,4 +195,4 @@ class Serve(Scena):
         self.guarda_peso = Traccia(1.0)
         self.testa.k(0, (0, 0, 0)).k(3.7, (0, 0, 0)).k(4.05, (0, 9 * G, 0)).k(4.4, (0, -1 * G, 0)).k(4.8, (0, 5 * G, 0)).k(5.2, (0, 0, 0)).k(6, (0, 0, 0))
 
-SCENE = [Dispensa, Uliveto, Porta, Serve] + PARLANDO + REAZIONI + LAVORI + IMPASTO + PENTOLA
+SCENE = [Dispensa, Uliveto, Porta, Serve] + PARLANDO + REAZIONI + LAVORI + IMPASTO + PENTOLA + ATTESA

@@ -55,6 +55,27 @@ def foglie(centri, rng, lunga=0.055, larga=0.011):
         I += [k, k + 1, k + 2, k, k + 2, k + 3]
     return np.array(P), np.array(No), np.array(I)
 
+def nastro(centro, verso, lungo, largo, giri, passi=12):
+    """Una sagna: nastro di pasta attorcigliato, a due facce (il materiale «pasta» ne ha una sola)."""
+    d = unita(np.asarray(verso, float)); lato = unita(np.cross(d, [0.0, 1.0, 0.0])); su = np.cross(lato, d)
+    P, No, I = [], [], []
+    for i in range(passi + 1):
+        u = i / passi; a = giri * 2 * np.pi * u
+        c = np.asarray(centro, float) + d * lungo * (u - 0.5); t = lato * np.cos(a) + su * np.sin(a) * 0.55
+        n = unita(np.cross(t, d)); n = n if n[1] >= 0 else -n
+        P += [c - t * largo, c + t * largo]; No += [n, n]
+    for i in range(passi):
+        k = 2 * i; I += [k, k + 1, k + 3, k, k + 3, k + 2]
+    m = len(P); I = np.array(I)
+    return np.array(P + P), np.array(No + [-n for n in No]), np.concatenate([I, I[::-1] + m])
+
+def telo(r, rng, lati=20):
+    """un telo tondo infarinato, un po' irregolare"""
+    P = [(0.0, 0.002, 0.0)] + [(np.cos(f) * r * k, 0.0, np.sin(f) * r * k) for f, k in
+                               zip(np.linspace(0, 2 * np.pi, lati, endpoint=False), rng.uniform(0.9, 1.06, lati))]
+    I = [x for j in range(lati) for x in (0, 1 + (j + 1) % lati, 1 + j)]
+    return np.array(P), np.tile((0.0, 1.0, 0.0), (lati + 1, 1)), np.array(I)
+
 def sfera(c, r, allunga=1.3, n=6, m=5):
     P, No, I = [], [], []
     for i in range(m + 1):
@@ -179,20 +200,29 @@ def maglie_nuove(p):
     out["tronco"] = maglia("tronco", [(unisci(*pezzi), legno), (unisci(*carte), verde)])
     # il ramo basso che la nonna tira: origine nel punto del tronco, capo dove la mano lo prende, carico di olive
     c = N.CAPO - T
-    # la punta oltre la presa sale: dritta verso di lei le attraversava polso e avambraccio (23/12)
-    asse = [np.zeros(3), c * 0.35 + (0, 0.07, 0), c * 0.7 + (0, 0.045, 0), c, c + (-0.08, 0.06, 0.03)]
-    legni = [legno_uv(asse, [0.026, 0.018, 0.013, 0.009, 0.004], 7)]
+    # oltre la presa il rametto passa fra le dita e poi sale: verso di lei le foglie le attraversavano l'avambraccio (23/12)
+    asse = [np.zeros(3), c * 0.35 + (0, 0.07, 0), c * 0.7 + (0, 0.045, 0), c, c + (-0.06, -0.012, -0.018), c + (-0.095, 0.03, 0.0)]
+    legni = [legno_uv(asse, [0.026, 0.018, 0.013, 0.009, 0.006, 0.003], 7)]
     basi, punta = [], []
     for u in (0.3, 0.45, 0.62, 0.78, 0.9):
         base = c * u + (0, 0.07 * max(0, 1 - u), 0); fine = base + rng.normal(size=3) * (0.07, 0.035, 0.05) + (0, 0.035, 0)
         if u > 0.7: fine[2] = max(fine[2], base[2])            # vicino alla mano i rametti vanno verso il tronco
         legni.append(legno_uv([base, (base + fine) / 2 + (0, 0.015, 0), fine], [0.006, 0.0045, 0.002], 4))
         (punta if u > 0.7 else basi).extend(base + (fine - base) * rng.uniform(0.1, 1.0) for _ in range(6))
-    punta += [c + (-0.08, 0.06, 0.03) * np.array(rng.uniform(0.4, 1.0)) for _ in range(6)]
+    punta += [c + np.array((-0.095, 0.03, 0.0)) + rng.normal(size=3) * 0.012 for _ in range(6)]
     ferme = unisci(*[sfera(c + rng.normal(size=3) * (0.09, 0.03, 0.04) + (0.02, -0.035, 0.05), 0.0105) for _ in range(12)])
     # le foglie in punta si aprono in su e indietro: il loro «centro» sta sotto la mano, dalla parte della nonna
     foglie_ramo = unisci(rametti(np.array(basi), c * 0.6, rng, (0.10, 0.15), 0.5), rametti(np.array(punta), c * 1.25 - (0, 0.12, 0), rng, (0.08, 0.12), 0.5))
     out["ramo"] = maglia("ramo", [(unisci(*legni), legno), (foglie_ramo, verde), (ferme, oliva)])
+    # le sagne stese ad asciugare in cantina: un telo e una decina di nastri (più uno, quello che lei prende)
+    lino = mat("lino", (0.42, 0.37, 0.30), 0.95); pasta = mat("pasta", (0.8, 0.66, 0.4), 0.82)     # lino scuro: la pasta si vede
+    stese = []
+    for x, z, giro in ((-0.062, -0.028, 0.15), (-0.01, -0.02, -0.1), (0.046, -0.012, 0.2), (-0.055, 0.03, -0.25), (0.005, 0.035, 0.05),
+                       (0.06, 0.04, -0.2), (-0.03, 0.078, 0.1), (0.03, 0.08, -0.05), (-0.07, -0.072, 0.35)):
+        stese.append(nastro((x, 0.009, z), (np.sin(giro), 0.0, np.cos(giro)) if z > 0.06 else (np.cos(giro), 0.0, np.sin(giro)),
+                            0.095 * rng.uniform(0.9, 1.1), 0.0125, 1.25 + rng.uniform(-0.2, 0.2)))
+    out["sagne"] = maglia("sagne", [(telo(0.125, rng), lino), (unisci(*stese), pasta)])
+    out["sagna"] = maglia("sagna", [(nastro((0, 0, 0), (1.0, 0.0, 0.1), 0.105, 0.013, 1.25), pasta)])
     out["oliva"] = maglia("oliva", [(sfera((0, 0, 0), 0.0115), oliva)])
     out["mucchio"] = maglia("mucchio", [(unisci(*[sfera((rng.uniform(-0.12, 0.12), rng.uniform(-0.012, 0.012), rng.uniform(-0.12, 0.12)), 0.0125) for _ in range(90)]), oliva)])
     return out
