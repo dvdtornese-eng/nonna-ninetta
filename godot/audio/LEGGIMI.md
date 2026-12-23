@@ -30,6 +30,9 @@ Al pozzo `versa_acqua` apre il ciclo `secchiata` (stesso meccanismo, `EffettiSon
 
 Effetti in più: `foglio` (il pannello cambia altezza), `voltapagina` (cambio pagina, piano), `pala` (forno).
 
+Brani nuovi: note in `brani.py` (`python3 brani.py` rifà gli mp3; `--controlla` guarda solo le note). Finito un brano,
+in «auto» passano 12 s di soli suoni (`RESPIRO_S`); i dischi del 1917 e 1923 suonano solo scelti a mano.
+
 ## La tua canzone
 `Suoni.musica.scegli_canzone()` apre il selettore (`web/ponte.js`); il file resta nel browser (blob:), modo `file`,
 `musica.ripeti` acceso di partenza; spento, finita la canzone si torna ad «auto».

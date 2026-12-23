@@ -2,74 +2,14 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0f3646">
 <title>Cucina di Nonna Ninetta</title>
-<link rel="stylesheet" href="stile.css?v=2026-12-22-verifica">
+<script src="vai.js"></script>
 </head>
 <body>
-
-<!-- un solo punto di riferimento principale per chi usa il lettore di schermo (blocco D-103) -->
-<main id="gioco">
-<h1 class="sr">Nonna Ninetta</h1>
-<canvas id="c" aria-label="La masseria di Nonna Ninetta in 3D: trascina per girare, pizzica per avvicinarti, tocca la nonna per parlarle"></canvas>
-<div id="load">Nonna Ninetta sta aprendo la masseria…<small>Un momento, sto accendendo il focolare</small></div>
-
-<div id="hud">
-  <div class="hud-l">
-    <a class="chip home" id="home" href="/dashboard" aria-label="Torna a tornil" hidden><span aria-hidden="true">←</span><span class="home-testo" aria-hidden="true">tornil</span></a>
-    <!-- la fase: nel telefono si vede solo «Giorno · 13:50»; il resto (vento, stagione, tempo) sta nel nome per il lettore di schermo e nel title (gioco.js) -->
-    <button class="chip" id="phase" type="button" title="Fai passare il tempo nella masseria" aria-label="Fai passare il tempo nella masseria"><span class="dot" id="pdot"></span><span id="ptxt"><span id="pnome">Giorno</span><span id="pvento"></span></span></button>
-    <span class="chip" id="meteo" title="Il tempo della masseria è inventato dal gioco: non è il meteo vero"></span>
-  </div>
-  <div class="hud-r">
-    <!-- «Solo nonna» chiude il pannello e inquadra la nonna; «Ricette» lo riapre (blocco 6, D-84) -->
-    <button class="chip" id="solonna" type="button" aria-label="Solo nonna: chiudi il pannello e guarda la nonna" title="Solo nonna"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="testo">Solo nonna</span></button>
-    <button class="chip" id="riapri" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Apri ricette</button>
-    <button class="chip" id="btnAudio" type="button" aria-label="Suoni e voce">♪ <span id="mtxt">Suoni</span></button>
-    <button class="chip" id="fs" type="button" title="Schermo intero (F)" aria-label="Schermo intero" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
-  </div>
-</div>
-
-<div id="veil" hidden><div><b>Cucina di Nonna Ninetta</b><span>Tocca per giocare a schermo intero</span></div></div>
-<div id="avviso" role="status" aria-live="polite"></div>
-
-<!-- il fumetto sta sopra la scena, vicino alla testa della nonna (gioco.js lo sposta con mondo.js) -->
-<div id="fumetto" data-posto="alto">
-  <!-- il testo che si scrive lettera per lettera è nascosto al lettore di schermo (aria-hidden): legge #sayLetto (role=status), che nonna.js riempie con la frase intera, una volta; «avanti» è un tasto vero, trasparente, sopra tutto il fumetto -->
-  <div class="bubble" id="bubble"><span class="who" id="who">Nonna Ninetta</span><p id="say" aria-hidden="true"></p><span class="sr" id="sayLetto" role="status" aria-live="polite"></span><span id="pg" aria-hidden="true"></span><button type="button" class="avanti" id="avanti" aria-label="Avanti: la nonna continua a parlare" title="Avanti"></button></div>
-</div>
-
-<div id="sheet" data-stato="ridotto">
-  <div id="bordo" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Larghezza del pannello: trascina o usa le frecce"></div>
-  <div class="barra">
-    <button id="grip" type="button" aria-label="Allarga o stringi il pannello" aria-expanded="false"></button>
-    <div class="barra-riga">
-      <nav class="schede" id="schede" aria-label="Sezioni del gioco">
-        <button type="button" data-v="casa">Casa</button>
-        <button type="button" data-v="archivio">Ricette</button>
-        <button type="button" data-v="quaderno">Quaderno</button>
-        <button type="button" data-v="impostazioni">Impostazioni</button>
-      </nav>
-      <button class="tondo" id="chiedi" type="button" aria-label="Chiedi alla nonna" title="Chiedi alla nonna"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
-    </div>
-  </div>
-  <div id="pannello" tabindex="-1"></div>
-  <form id="chat"><input id="q" autocomplete="off" placeholder="Chiedi alla nonna…" maxlength="400" aria-label="Domanda per la nonna"><button class="btn" id="send" type="submit">Chiedi</button></form>
-</div>
-</main>
-
-<!-- il diario dell'apertura va per primo, così vede anche gli errori di ciò che segue -->
-<script src="diario.js?v=2026-12-22-diario3"></script>
-<script src="three.min.js"></script>
-<script src="gltf-loader.js?v=2026-12-12-arredi"></script>
-<script src="meshopt-decoder.js?v=2026-12-12-arredi"></script>
-<script src="ktx2/ktx2.js?v=2026-12-13-ktx2"></script>
-<script src="audio.js?v=2026-12-16-swarm2-d108"></script>
-<script src="dialoghi.js?v=2026-12-12-arredi"></script>
-<script src="nonna.js?v=2026-12-16-swarm-d105"></script>
-<script src="effetti.js?v=2026-12-16-b10"></script>
-<script src="mondo.js?v=2026-12-16-swarm3-d110"></script>
-<script src="gioco.js?v=2026-12-16-swarm2-d108"></script>
+<h1>Cucina di Nonna Ninetta</h1>
+<p><a href="godot/">Entra nella masseria</a></p>
+<p><a href="godot/leggi.html">Leggi le ricette senza 3D</a></p>
 </body>
 </html>
