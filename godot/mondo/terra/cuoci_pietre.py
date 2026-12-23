@@ -77,8 +77,8 @@ def main():
     quanti = len(S)
     zeppa = np.array([s[3] for s in S])[chi]
     caso = rg.uniform(size=(quanti, 6))
-    fuga = 0.0022 + 0.0085 * np.clip(rumore(N, 34, 5) * 0.8 + 0.45, 0, 1)    # fughe ora chiuse ora larghe
-    dentro = np.clip((bordo - fuga) / 0.0022, 0, 1)        # 0 nella fuga, 1 sulla pietra (bordo netto, non seghettato)
+    fuga = 0.0009 + 0.0038 * np.clip(rumore(N, 34, 5) * 0.8 + 0.45, 0, 1)    # fughe strette, ora chiuse ora più aperte
+    dentro = np.clip((bordo - fuga) / 0.0034, 0, 1)        # 0 nella fuga, 1 sulla pietra (bordo netto, non seghettato)
     bombato = np.clip((bordo - fuga) / 0.030, 0, 1)
     bombato = 1 - (1 - bombato) ** 2
 
@@ -87,7 +87,7 @@ def main():
     inclina = (caso[chi, 1] - 0.5) * (gx - ax) * 3.2 + (caso[chi, 2] - 0.5) * (gy - ay) * 4.5
     spacco = np.abs(rumore(N, 22, 6)) * 0.1 + rumore(N, 5, 7) * 0.03
     h = (alta + inclina) * (0.55 + 0.45 * bombato) + spacco
-    h_fuga = 0.08 + 0.09 * np.clip(rumore(N, 6, 8), 0, 1)
+    h_fuga = 0.24 + 0.14 * np.clip(rumore(N, 6, 8), 0, 1)     # in fondo alle fughe ci sono scaglie e terra: non sono crepe profonde
     h = np.clip(h_fuga + (h - h_fuga) * dentro, 0, 1)
 
     # il colore: calcare bianco sporco, grigio di pioggia, miele
@@ -98,7 +98,7 @@ def main():
     c *= (1 + np.clip(rumore(N, 2.2, 11), -0.6, 0.6) * 0.1)[..., None]     # grana
     buchi = np.clip((rumore(N, 4, 12) - 0.42) * 4, 0, 1)
     c *= (1 - 0.32 * buchi)[..., None]
-    c *= (0.72 + 0.28 * np.clip((bordo - fuga) / 0.017, 0, 1))[..., None]  # lo spigolo sporco e in ombra
+    c *= (0.8 + 0.2 * np.clip((bordo - fuga) / 0.017, 0, 1))[..., None]  # lo spigolo sporco e in ombra
     macchie = np.clip(rumore(N, 16, 20) * 1.6 - 0.25, 0, 1) * 0.55 + np.clip(rumore(N, 46, 21) * 1.4 - 0.2, 0, 1) * 0.35
     c = c + (np.array((108, 104, 92), float) - c) * (macchie * (0.35 + 0.65 * caso[chi, 5]))[..., None]   # la patina grigia delle piogge
     # sotto ogni pietra l'ombra di quella sopra, in cima la luce: il muro ha volume anche da lontano
@@ -109,8 +109,8 @@ def main():
     giallo = rumore(N, 80, 15) > 0.25
     colore_lic = np.where(giallo[..., None], np.array((186, 152, 70), float), np.array((218, 216, 198), float))
     c = c + (colore_lic - c) * (lic * dentro * 0.75)[..., None]
-    # nelle fughe c'è vuoto e ombra, con un po' di terra solo a tratti
-    terra = np.array((38, 30, 22), float) + (np.array((112, 86, 58), float) - (38, 30, 22)) * np.clip(rumore(N, 20, 16) * 1.3 - 0.1, 0, 1)[..., None]
+    # nelle fughe ombra calda e, a tratti, scaglie chiare e terra (mai righe nere: sembrava fango screpolato)
+    terra = np.array((112, 96, 72), float) + (np.array((178, 160, 126), float) - (112, 96, 72)) * np.clip(rumore(N, 20, 16) * 1.3 - 0.1, 0, 1)[..., None]
     terra *= (1 + rumore(N, 3, 17) * 0.25)[..., None]
     c = terra + (c - terra) * dentro[..., None]
     colore = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8), "RGB").resize((512, 512), Image.LANCZOS)
@@ -118,7 +118,7 @@ def main():
 
     # normali: dalla pendenza dell'altezza (verso OpenGL: il verde punta in su nell'immagine)
     hs = np.asarray(Image.fromarray((h * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS), float) / 255
-    forza = 7.0
+    forza = 4.6
     dx = (np.roll(hs, -1, 1) - np.roll(hs, 1, 1)) * forza
     dy = (np.roll(hs, -1, 0) - np.roll(hs, 1, 0)) * forza
     n = np.stack([-dx, dy, np.ones_like(dx)], -1)
