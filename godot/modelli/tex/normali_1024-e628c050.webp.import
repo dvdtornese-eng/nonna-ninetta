@@ -2,23 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdfrm1le5guso"
-path="res://.godot/imported/normali_anziana_512-b14c12ab.webp-e224cba630fd1ee90ee8e84dc0eca371.ctex"
+uid="uid://chpxi3nueww0k"
+path="res://.godot/imported/normali_1024-e628c050.webp-41d1fac4ab7392e06c64482b2c4dc307.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://modelli/tex/normali_anziana_512-b14c12ab.webp"
-dest_files=["res://.godot/imported/normali_anziana_512-b14c12ab.webp-e224cba630fd1ee90ee8e84dc0eca371.ctex"]
+source_file="res://modelli/tex/normali_1024-e628c050.webp"
+dest_files=["res://.godot/imported/normali_1024-e628c050.webp-41d1fac4ab7392e06c64482b2c4dc307.ctex"]
 
 [params]
 
 compress/mode=4
 compress/high_quality=false
 compress/high_quality_mode=0
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/uastc_level=1
 compress/rdo_quality_loss=2.0
 compress/hdr_compression=1

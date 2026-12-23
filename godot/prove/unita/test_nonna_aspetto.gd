@@ -44,60 +44,21 @@ func test_immagini_compresse_e_non_piu_pesanti() -> void:
 		assert_true(normali.get_image().is_compressed(), "compressa: %s" % m.normali)
 
 
-func test_capelli_grigi() -> void:
+## È il modello di Davide: capelli scuri e le immagini di Meshy, non ritoccate (23/12/2026)
+func test_e_il_modello_di_davide() -> void:
+	assert_string_starts_with(String(_materiale("nonna-ninetta.json").colore), "Image_0-", "l'immagine del suo GLB")
+	assert_string_starts_with(String(_materiale("nonna-ninetta-hd.json").colore), "colore_2048-", "l'immagine del suo GLB")
 	var dati := _maglia()
 	var punti: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
 	var uv: PackedVector2Array = dati[Mesh.ARRAY_TEX_UV]
 	for q: Array in QUALITA:
 		var img := _immagine(_materiale(q[0]).colore)
 		var chiaro := 0.0
-		var colorato := 0.0
 		var quanti := 0
 		for i in punti.size():
 			if punti[i].y < 1.64:  # la cima della testa: solo capelli
 				continue
-			var c := img.get_pixelv(Vector2i(uv[i] * float(img.get_width() - 1)))
-			chiaro += c.get_luminance()
-			colorato += c.s
+			chiaro += img.get_pixelv(Vector2i(uv[i] * float(img.get_width() - 1))).get_luminance()
 			quanti += 1
 		assert_gt(quanti, 100, "punti in cima alla testa")
-		assert_gt(chiaro / quanti, 0.45, "capelli chiari (neri davano 0,1) in %s" % q[0])
-		assert_lt(colorato / quanti, 0.2, "grigi, non tinti, in %s" % q[0])
-
-
-func test_niente_puntini_bianchi_sul_viso() -> void:
-	var dati := _maglia()
-	var punti: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
-	var uv: PackedVector2Array = dati[Mesh.ARRAY_TEX_UV]
-	var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]
-	var img := _immagine(_materiale("nonna-ninetta-hd.json").colore)
-	var massimo := 0.0
-	for t in range(0, indici.size(), 3):
-		var a := indici[t]
-		var b := indici[t + 1]
-		var c := indici[t + 2]
-		if not _sul_viso((punti[a] + punti[b] + punti[c]) / 3.0):
-			continue
-		# una griglia dentro il triangolo, bordi compresi: le schegge pescavano il bianco del grembiule accanto
-		for i in 9:
-			for j in 9 - i:
-				var p := uv[a].lerp(uv[b], i / 8.0) + (uv[c] - uv[a]) * (j / 8.0)
-				massimo = maxf(massimo, img.get_pixelv(Vector2i(p * float(img.get_width())).mini(img.get_width() - 1)).get_luminance())
-	assert_lt(massimo, 0.8, "il punto più chiaro del viso (i puntini stavano a 0,9)")
-
-
-func test_viso_senza_sfaccettature() -> void:
-	var dati := _maglia()
-	var punti: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
-	var normali: PackedVector3Array = dati[Mesh.ARRAY_NORMAL]
-	var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]
-	var somma := 0.0
-	var quanti := 0
-	for t in range(0, indici.size(), 3):
-		if not (_sul_viso(punti[indici[t]]) and _sul_viso(punti[indici[t + 1]]) and _sul_viso(punti[indici[t + 2]])):
-			continue
-		for k in 3:
-			somma += normali[indici[t + k]].angle_to(normali[indici[t + (k + 1) % 3]])
-			quanti += 1
-	assert_gt(quanti, 500, "lati dei triangoli del viso")
-	assert_lt(rad_to_deg(somma / quanti), 12.0, "gradi medi fra normali vicine (17 con quelle di Meshy)")
+		assert_lt(chiaro / quanti, 0.3, "capelli scuri in %s" % q[0])
