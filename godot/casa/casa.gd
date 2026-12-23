@@ -10,6 +10,8 @@ extends Node3D
 ##   punto(&"SPIANATOIA"|&"TAGLIERE"|&"PENTOLA"), posto(nome) -> Transform3D, camera_mani(nome) -> Transform3D
 ##   nascondi(&"SPIANATOIA"|&"TAGLIERE"|&"panini"|&"ciotola"|&"tagliere"|&"pentola", si)
 
+signal montata  ## la casa è tutta montata (luci, dettagli, materiali)
+
 static var attiva: Casa
 
 const AMBIENTE := preload("res://casa/ambiente_casa.tres")
@@ -25,6 +27,13 @@ const LUOGHI: Array[StringName] = [&"tavola", &"focolare", &"forno", &"dispensa"
 
 var ambiente: Environment
 var taglio := true  ## le prove lo spengono per confrontare le foto
+## in gioco la casa si monta un passo per fotogramma (tutta in uno fermava il gioco) mentre la nonna è fuori: chi entra
+## prima la trova finita in quell'istante. Le prove senza schermo, che la interrogano appena aggiunta, la vogliono intera
+var a_rate := DisplayServer.get_name() != "headless"
+var pronta := false
+var _passi: Array[Callable] = []  ## ciò che resta da montare
+var _contatto: ImageTexture
+var _fuochi_voluti: Dictionary = {}  ## chiesti prima che il fuoco ci fosse
 var _modello: ModelloCasa
 var _luci: LuciCasa
 var _fuoco: FuocoCasa
@@ -54,18 +63,53 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
-	var leggera := Preferenze.leggera()
-	_leggera = leggera
+	_leggera = Preferenze.leggera()
 	ambiente = AMBIENTE.duplicate()
-	ambiente.glow_enabled = not leggera
-	_modello = ModelloCasa.new(leggera)
+	ambiente.glow_enabled = not _leggera
+	# subito il modello coi suoi segni: gli altri reparti chiedono posti e camere appena la casa è in scena
+	_modello = ModelloCasa.new(_leggera, false)
+	_modello.radice.visible = false  # non si disegna a metà: compilerebbe shader che poi non servono
 	add_child(_modello.radice)
 	_leggi_punti()
+	Eventi.dentro_fuori.connect(_dentro_fuori)
+	_dentro_fuori(Gioco.nonna != null and Gioco.nonna.dentro)
+	_monta()
+
+
+## Il resto della casa, a passi
+func _monta() -> void:
+	_passi = _modello.passi()
+	_passi.append_array([_appoggia, _unisci])
+	for stanza: StringName in DettagliCasa.STANZE:
+		_passi.append(func() -> void: _dettagli.costruisci_stanza(_modello.radice, stanza))
+	_passi.append(_accendi)
+	while not _passi.is_empty():
+		if a_rate and not _dentro:
+			await get_tree().process_frame
+			if _passi.is_empty():  # finita intanto, perché qualcuno è entrato
+				return
+		_passo()
+
+
+func _passo() -> void:
+	_passi.pop_front().call()
+	if _passi.is_empty():
+		pronta = true
+		montata.emit()
+
+
+func _appoggia() -> void:
 	_sistema_arredi()
-	var contatto := ContattoCasa.disegna(_modello.radice)
+	_contatto = ContattoCasa.disegna(_modello.radice)
+
+
+func _unisci() -> void:
 	_modello.unisci_arredi()
 	_dettagli = DettagliCasa.new()
-	_dettagli.costruisci(_modello.radice)
+
+
+## Ultimo passo: dettagli in scena, luci, fuoco, aria, lampade e i valori dei materiali
+func _accendi() -> void:
 	_modello.arredi.append_array(_dettagli.pezzi)
 	_modello.materiali.append_array([_dettagli.opaco, _dettagli.lucido])
 	add_child(_dettagli)
@@ -75,13 +119,14 @@ func _ready() -> void:
 	var bocca := _punto_locale("TOCCO_forno_bocca", Vector3(-2.29, 0.95, -1.2))
 	var fuori := _punto_locale("ST_forno", Vector3(-2.0, 0.0, -0.7)) - bocca
 	fuori.y = 0.0
-	_fuoco = FuocoCasa.new(brace, bocca, fuori.normalized(), leggera)
+	_fuoco = FuocoCasa.new(brace, bocca, fuori.normalized(), _leggera)
+	_fuoco.intensita.merge(_fuochi_voluti, true)
 	add_child(_fuoco)
-	_aria = AriaCasa.new(leggera)
+	_aria = AriaCasa.new(_leggera)
 	add_child(_aria)
 	var rame := _materiale(&"rame")
 	_lampade = LampadeCasa.new({StanzeCasa.CUCINA: [Vector3(0.0, 2.5, 0.35), 3.95], StanzeCasa.SALA: [Vector3(6.7, 2.3, -0.3), 3.75],
-		StanzeCasa.CANTINA: [Vector3(-6.3, 2.3, 0.0), 3.6]}, rame, leggera)
+		StanzeCasa.CANTINA: [Vector3(-6.3, 2.3, 0.0), 3.6]}, rame, _leggera)
 	add_child(_lampade)
 	_lucine = LucineCasa.new()
 	add_child(_lucine)
@@ -91,14 +136,16 @@ func _ready() -> void:
 		m.set_shader_parameter("fuoco_pos", global_position + brace)
 		m.set_shader_parameter("pavimento_y", global_position.y)
 		m.set_shader_parameter("casa_origine", global_position)
-		m.set_shader_parameter("contatto_tex", contatto)
+		m.set_shader_parameter("contatto_tex", _contatto)
 	_soglia()
 	add_child(ManiCasa.spianatoia(_modello.materiale_legno(Color(0.62, 0.45, 0.24))))
-	Eventi.dentro_fuori.connect(_dentro_fuori)
+	for d in _modello.arredi:
+		if _tolti.get(d.gruppo, false):  # tolti mentre si montava
+			(d.nodo as Node3D).visible = false
+	_modello.radice.visible = true
 	_ombre.call_deferred()
 	ChiusinoCasa.vesti.call_deferred(_dettagli.lucido)
 	scalda.call_deferred()
-	_dentro_fuori(Gioco.nonna != null and Gioco.nonna.dentro)
 
 
 ## La pietra della soglia, nello spessore del muro della porta (lì il modello lascia un vuoto nero)
@@ -128,17 +175,15 @@ func scalda() -> void:
 	if _scaldata:  # la chiama anche nucleo/pacchi.gd a caricamento finito: due insieme raddoppierebbero il peso
 		return
 	_scaldata = true
+	if not pronta:
+		await montata
 	await ScaldaCasa.fai(self)
 
 
-## Ombre di contatto sotto la nonna e sotto il gatto del focolare
+## Ombra di contatto sotto la nonna (il gatto del focolare ha già la sua)
 func _ombre() -> void:
 	if Gioco.nonna != null:
 		add_child(OmbraContatto.new(Gioco.nonna, 0.48, global_position.y))
-	if Gioco.dentro != null:
-		for n in Gioco.dentro.find_children("*", "Node3D", true, false):
-			if n is Gatto:
-				add_child(OmbraContatto.new(n as Node3D, 0.34, global_position.y))
 
 
 ## Quali muri devono aprirsi: quelli oltre i quali si trova la camera (coordinate globali)
@@ -150,6 +195,8 @@ func _dentro_fuori(dentro: bool) -> void:
 	_dentro = dentro
 	_taglio_k = 0.0
 	_metti_ambiente(dentro)
+	while dentro and not _passi.is_empty():
+		_passo()
 
 
 func _metti_ambiente(si: bool) -> void:
@@ -281,7 +328,9 @@ func varchi() -> Array[Dictionary]:
 
 
 func fuoco(nome: StringName, intensita: float) -> void:
-	if _fuoco and _fuoco.intensita.has(nome):
+	if _fuoco == null:
+		_fuochi_voluti[nome] = clampf(intensita, 0.0, 1.0)
+	elif _fuoco.intensita.has(nome):
 		_fuoco.intensita[nome] = clampf(intensita, 0.0, 1.0)
 
 
@@ -292,7 +341,7 @@ func stanze_visibili() -> Array[StringName]:
 # --- ogni fotogramma -----------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree() or _modello == null:
+	if not pronta or not is_visible_in_tree():
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:

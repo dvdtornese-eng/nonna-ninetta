@@ -130,10 +130,10 @@ static func _scopa(o: F, piede: Vector3) -> void:
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 5
 	var paglia := Color(0.84, 0.68, 0.34)
-	for k in 64:
-		var q := (k % 16) / 15.0 - 0.5  # da un lato all'altro: la scopa è piatta
+	for k in 56:
+		var q := (k % 14) / 13.0 - 0.5  # da un lato all'altro: la scopa è piatta
 		@warning_ignore("integer_division")
-		var fila := k / 16
+		var fila := k / 14
 		var su: Vector3 = p.call(q * 0.04, 0.29 + caso.randf() * 0.03, (fila - 1.5) * 0.008)
 		var giu: Vector3 = p.call(q * 0.27 + caso.randf_range(-0.012, 0.012), 0.0, (fila - 1.5) * 0.022 + caso.randf_range(-0.008, 0.008))
 		giu.y = 0.004 + caso.randf() * 0.012
@@ -271,8 +271,8 @@ static func _collane(o: F, l: F) -> void:
 			var p1 := p0 + d * 0.04
 			var p2 := p1 + (d + Vector3(0, -0.8, 0)).normalized() * (0.04 + caso.randf() * 0.015)
 			var rosso := Color(0.66, 0.07, 0.04).lerp(Color(0.85, 0.22, 0.05), caso.randf() * 0.55)
-			l.tubo(PackedVector3Array([p0 + d * 0.008, p1, p2]), PackedFloat32Array([0.013, 0.016, 0.0022]), F.LISCIO, rosso, 6)
-			o.tubo(PackedVector3Array([p0, p0 + d * 0.012]), PackedFloat32Array([0.005, 0.01]), F.LISCIO, Color(0.35, 0.42, 0.16), 5)
+			l.tubo(PackedVector3Array([p0 + d * 0.008, p1, p2]), PackedFloat32Array([0.013, 0.016, 0.0022]), F.LISCIO, rosso, 5)
+			o.tubo(PackedVector3Array([p0, p0 + d * 0.012]), PackedFloat32Array([0.005, 0.01]), F.LISCIO, Color(0.35, 0.42, 0.16), 4)
 	# aglio: le teste infilate nella treccia delle foglie secche
 	var za := 2.12
 	var treccia := PackedVector3Array()
@@ -293,6 +293,6 @@ static func _collane(o: F, l: F) -> void:
 		var an := k * 2.4
 		var fuori := 0.018 + 0.028 * sin(PI * (k + 2.0) / 33.0)
 		var p := Vector3(3.52 - absf(cos(an)) * fuori, y, zp + sin(an) * fuori * 1.3)
-		C.pomodoro(o, l, p, 0.02 + caso.randf() * 0.004, Color(0.75, 0.13, 0.05).lerp(Color(0.9, 0.4, 0.06), caso.randf() * 0.5))
+		C.pomodoro(o, l, p, 0.02 + caso.randf() * 0.004, Color(0.75, 0.13, 0.05).lerp(Color(0.9, 0.4, 0.06), caso.randf() * 0.5), 7, 4)
 	for k: Array in [[1.78, 2.36], [1.45, 2.36], [2.12, 2.36], [1.12, 2.36]]:
 		o.scatola(Vector3(3.57, k[1] + 0.005, k[0]), Vector3(0.06, 0.016, 0.014), F.LISCIO, C.FERRO)

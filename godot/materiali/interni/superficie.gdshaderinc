@@ -23,6 +23,8 @@ uniform bool fuliggine = false;
 uniform bool brace = false;
 uniform bool solo_grana = false;      // albedo_tex è la grana a tre canali: si usa solo il blu (pietra, calce)
 uniform float bagliore = 0.0;         // il colore dei vertici fa luce col fuoco (la camera del forno)
+uniform bool calce_forno = false;    // la cupola del forno: calce a mano, mattoni che affiorano, fumo sopra la bocca
+uniform bool calce_rilievo = true;   // falso sui telefoni deboli: la calce senza bozze
 // la grana che si vede da vicino, stesa in metri sulle facce in piano: R venature e tagli, G farina, B pietra
 uniform sampler2D grana_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float grana_k = 0.0;
@@ -71,6 +73,50 @@ float rumore3(vec3 x) {
 	vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
 		mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+
+// Il forno (`l` = punto in casa): calce chiara sulla cupola e sul muretto della bocca, con qualche mattone dove è
+// caduta e il fumo che sfuma sopra l'arco; i conci dell'arco diventano mattoni di cotto. Il resto non si tocca.
+// Le misure sono quelle di casa/strumenti/forno.py.
+vec3 cupola(vec3 col, vec3 l, float grana, inout float r, inout vec3 piega) {
+	vec2 verso = vec2(0.54, 0.84);                 // dal centro della cupola alla bocca
+	vec2 q = l.xz - vec2(-2.7, -1.84);
+	float u = dot(q, verso);                       // in avanti, verso la bocca
+	float v = dot(q, vec2(verso.y, -verso.x));     // di lato
+	float guscio = length(vec2(length(q) / 0.74, (l.y - 0.9) / 0.77));
+	bool muretto = u > 0.52 && u < 0.815 && abs(v) < 0.37 && l.y < 1.52;
+	float arco = l.y > 1.1 ? length(vec2(v, l.y - 1.1)) : abs(v);
+	float minuto = rumore3(l * 14.0);
+	if (u > 0.795 && u < 0.9 && arco > 0.165 && arco < 0.3 && l.y > 0.96) {
+		float concio = l.y > 1.1 ? floor(atan(l.y - 1.1, v) / 0.349) : floor(l.y / 0.075) + 20.0 * sign(v);
+		vec3 cotto = mix(vec3(0.36, 0.17, 0.08), vec3(0.55, 0.31, 0.15), h3(vec3(concio, 3.0, 1.0)));
+		return cotto * (0.78 + 0.3 * minuto + 0.2 * grana) * (1.0 - 0.45 * smoothstep(1.26, 1.36, l.y) * smoothstep(0.55, 0.8, rumore3(l * 17.0)));
+	}
+	if (!muretto && abs(guscio - 1.0) > 0.09) return col;
+	float grosso = rumore3(l * 4.3);
+	vec3 c = vec3(0.66, 0.6, 0.48) * (0.78 + 0.26 * grosso + 0.12 * minuto) * (0.72 + 0.56 * grana);
+	c *= 0.66 + 0.34 * smoothstep(0.93, 1.12, l.y);   // l'ombra al piede
+	// un paio di toppe dove si vedono i mattoni, a file sfalsate
+	float fila = floor(l.y / 0.055);
+	float lungo = atan(q.y, q.x) * 6.0 + 0.5 * mod(fila, 2.0);
+	float dove = rumore3(l * 2.3 + 19.0) + 0.1 * minuto;
+	float caduta = smoothstep(0.83, 0.855, dove) * (muretto ? 0.0 : 1.0);
+	float fuga = step(0.16, fract(l.y / 0.055)) * step(0.08, fract(lungo));
+	vec3 mattone = mix(vec3(0.42, 0.35, 0.25), mix(vec3(0.36, 0.19, 0.1), vec3(0.5, 0.31, 0.16), h3(vec3(floor(lungo), fila, 2.0))), fuga);
+	c = mix(c, mattone * (0.8 + 0.4 * minuto), caduta);
+	c *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.025, abs(dove - 0.83))) * (muretto ? 0.0 : 1.0 - caduta);
+	// il fumo: nero sopra la chiave dell'arco, poi bruno, poi niente, a lingue
+	float lingue = rumore3(l * vec3(13.0, 4.0, 13.0)) - 0.5;
+	float fumo = (1.0 - smoothstep(0.3, 1.25, length(vec2(v / 0.27, (l.y - 1.36) / 0.3)) + lingue * 0.9)) * smoothstep(0.2, 0.55, u);
+	c = mix(c, c * vec3(0.48, 0.39, 0.3), smoothstep(0.0, 0.6, fumo));
+	c = mix(c, vec3(0.07, 0.05, 0.036), smoothstep(0.55, 1.2, fumo) * 0.7);
+	r = 0.95;
+	if (calce_rilievo) {
+		vec3 passo = vec3(0.02, 0.0, 0.0);
+		piega += vec3(rumore3((l + passo.xyy) * 9.0), rumore3((l + passo.yxy) * 9.0), rumore3((l + passo.yyx) * 9.0))
+			- vec3(rumore3(l * 9.0));
+	}
+	return c;
 }
 
 // il punto appartiene al muro di quel lato? (`d` = dove sta rispetto al filo del muro)
@@ -132,6 +178,7 @@ void fragment() {
 		float giu_k = alto < 0.045 ? k.r : (abs(alto - k.b * 2.0) < 0.03 ? k.g : 0.0);
 		chiusa *= 1.0 - giu_k * 0.8;
 	}
+	if (calce_forno && alto > 0.96 && alto < 1.8 && l.x < -1.9) col = cupola(col, l, texture(albedo_tex, UV).b, r, piega);
 	col *= mix(1.0, chiusa, 0.85);
 
 	if (fuliggine) {

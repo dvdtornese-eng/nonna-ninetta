@@ -95,20 +95,20 @@ static func orcio(o: F, l: F, dove: Vector3, r: float, h: float, smalto: Color) 
 ## Il barattolo di vetro pieno di conserva, col cappuccio di stoffa legato con lo spago
 static func barattolo(o: F, l: F, dove: Vector3, r: float, h: float, dentro: Color, stoffa: Color) -> void:
 	var t := Transform3D(Basis.IDENTITY, dove)
-	l.tornio(profilo([[0, 0], [r * 0.9, 0], [r, h * 0.06], [r, h * 0.66]]), t, F.VIMINI, dentro, 14)
-	l.tornio(profilo([[r, h * 0.66], [r, h * 0.74], [r * 0.8, h * 0.84], [r * 0.8, h * 0.9]]), t, F.LISCIO, dentro.lerp(Color(0.82, 0.9, 0.86), 0.6), 14)
-	o.tornio(profilo([[r * 0.97, h * 0.84], [r * 0.93, h * 0.93], [r * 0.6, h * 1.0], [0, h * 1.02]]), t, F.JUTA, stoffa, 14)
-	o.tornio(profilo([[r * 0.93, h * 0.875], [r * 0.96, h * 0.885], [r * 0.93, h * 0.9]]), t, F.PAGLIA, SPAGO, 14)
+	l.tornio(profilo([[0, 0], [r * 0.9, 0], [r, h * 0.06], [r, h * 0.66]]), t, F.VIMINI, dentro, 11)
+	l.tornio(profilo([[r, h * 0.66], [r, h * 0.74], [r * 0.8, h * 0.84], [r * 0.8, h * 0.9]]), t, F.LISCIO, dentro.lerp(Color(0.82, 0.9, 0.86), 0.6), 11)
+	o.tornio(profilo([[r * 0.97, h * 0.84], [r * 0.93, h * 0.93], [r * 0.6, h * 1.0], [0, h * 1.02]]), t, F.JUTA, stoffa, 11)
+	o.tornio(profilo([[r * 0.93, h * 0.875], [r * 0.96, h * 0.885], [r * 0.93, h * 0.9]]), t, F.PAGLIA, SPAGO, 11)
 
 
 static func bottiglia(o: F, l: F, dove: Vector3, h: float, vetro: Color, carta := true) -> void:
 	var t := Transform3D(Basis.IDENTITY, dove)
 	var r := h * 0.12
 	l.tornio(profilo([[0, 0], [r * 0.95, 0], [r, h * 0.04], [r, h * 0.56], [r * 0.82, h * 0.66], [r * 0.34, h * 0.76], [r * 0.3, h * 0.96], [r * 0.38, h * 0.97]]),
-		t, F.LISCIO, vetro, 10)
-	o.tornio(profilo([[r * 0.38, h * 0.97], [r * 0.34, h], [0, h]]), t, F.COTTO, Color(0.5, 0.12, 0.08), 10)
+		t, F.LISCIO, vetro, 8)
+	o.tornio(profilo([[r * 0.38, h * 0.97], [r * 0.34, h], [0, h]]), t, F.COTTO, Color(0.5, 0.12, 0.08), 8)
 	if carta:
-		o.tornio(profilo([[r * 1.03, h * 0.2], [r * 1.03, h * 0.44]]), t, F.MAIOLICA, Color(0.9, 0.84, 0.68), 10)
+		o.tornio(profilo([[r * 1.03, h * 0.2], [r * 1.03, h * 0.44]]), t, F.MAIOLICA, Color(0.9, 0.84, 0.68), 8)
 
 
 ## Il fiasco impagliato: corpo di paglia, spalla e collo di vetro verde, turacciolo
@@ -167,13 +167,13 @@ static func cesto(o: F, dove: Vector3, r: float, h: float, fondo: float, manici 
 static func aglio(o: F, dove: Vector3, r: float, giro: Basis) -> void:
 	var t := Transform3D(giro, dove)
 	var carta := Color(0.93, 0.89, 0.82)
-	o.tornio(profilo([[0, -0.78], [0.55, -0.72], [0.98, -0.3], [0.96, 0.12], [0.62, 0.55], [0.24, 0.8], [0.13, 1.25], [0, 1.28]], r), t, F.AGLIO, carta, 10, 2.0)
+	o.tornio(profilo([[0, -0.78], [0.55, -0.72], [0.98, -0.3], [0.96, 0.12], [0.62, 0.55], [0.24, 0.8], [0.13, 1.25], [0, 1.28]], r), t, F.AGLIO, carta, 8, 2.0)
 	o.tornio(profilo([[0, -0.9], [0.22, -0.82], [0.1, -0.74]], r), t, F.PAGLIA, Color(0.6, 0.48, 0.3), 7)
 
 
 ## Il pomodoro tondo col picciolo a stella
-static func pomodoro(o: F, l: F, dove: Vector3, r: float, rosso: Color) -> void:
-	l.palla(dove, Vector3(r, r * 0.88, r), F.LISCIO, rosso, 10, 6)
+static func pomodoro(o: F, l: F, dove: Vector3, r: float, rosso: Color, lati := 10, fasce := 6) -> void:
+	l.palla(dove, Vector3(r, r * 0.88, r), F.LISCIO, rosso, lati, fasce)
 	for k in 5:
 		var an := TAU * k / 5.0 + dove.x * 37.0
 		var d := Vector3(cos(an), 0.15, sin(an))
