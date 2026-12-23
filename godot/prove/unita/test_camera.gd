@@ -520,3 +520,22 @@ func test_partendo_dal_pozzo_l_arco_non_le_copre_il_viso() -> void:
 	get_tree().root.size = Vector2i(390, 844)
 	gut.p("    fotogrammi col ferro davanti: %d" % coperta)
 	assert_lt(coperta, 8, "al più un passaggio di un quarto di secondo")
+
+
+## Con la pioggia, sulla strada del pozzo, scansare la chioma di un albero muoveva la camera di 1,5 m in un fotogramma
+func test_scansando_una_chioma_la_camera_non_salta() -> void:
+	nonna.salta(&"pozzo")
+	camera.salta_dietro()
+	var testa := nonna.testa()
+	# un posto da cui la chioma la farebbe correre via di almeno mezzo metro
+	var dentro := Vector3.INF
+	for x in range(-16, 17):
+		for z in range(-16, 17):
+			var q := testa + Vector3(x * 0.5, 0.2, z * 0.5)
+			if dentro == Vector3.INF and camera.ostacoli.fuori_dalle_chiome(testa, q).distance_to(q) > 0.5:
+				dentro = q
+	assert_ne(dentro, Vector3.INF, "intorno al pozzo c'è un albero da scansare")
+	camera.set("_pos", dentro)
+	camera.call(&"_verso", dentro, 0.1, DT)
+	var passo: float = (camera.get("_pos") as Vector3).distance_to(dentro)
+	assert_lt(passo, CameraNonna.PASSO_MAX * DT + 0.001, "un poco per fotogramma, non tutto insieme: %.2f m" % passo)

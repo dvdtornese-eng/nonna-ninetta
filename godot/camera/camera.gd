@@ -491,7 +491,9 @@ func _verso(voluta: Vector3, k: float, dt: float) -> void:
 		_pos = prima.move_toward(_pos, PASSO_MAX * dt)
 	var testa := nonna.testa()
 	if not nonna.dentro:
-		_pos = ostacoli.fuori_dalle_chiome(testa, _pos)
+		var libera := ostacoli.fuori_dalle_chiome(testa, _pos)
+		# anche scansando una chioma niente salti: entrandoci ci si tira fuori in pochi fotogrammi, non in uno
+		_pos = libera if lontanissima or _dito.attivo() else prima.move_toward(libera, PASSO_MAX * dt)
 		return
 	# in casa gli spazi sono stretti: se lei le viene addosso si scosta, senza uscire dalle mura
 	var via := Vector3(_pos.x - testa.x, 0, _pos.z - testa.z)
