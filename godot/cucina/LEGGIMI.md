@@ -20,7 +20,7 @@
 - Telefono sdraiato (basso e largo): targhetta a sinistra, tasto a destra (`di_lato`), in mezzo solo il lavoro.
 - La camera sta in asse col tavolo e col camino (`FRONTE`): di sbieco il piano e i muri venivano storti. Il lavoro
   riempie circa 60–85% della larghezza (`raggio` di ogni gesto). Attorno i bordi si scuriscono (`_penombra`, strato -1)
-  e al tavolo c'è una lucetta calda senza ombre.
+  e solo al tavolo c'è una lucetta calda senza ombre.
 - Il «succo» (niente col movimento ridotto): rimbalzo degli oggetti all'ingresso; `sbuffo()` (farina, gocce, stelle) e
   `pezzo_fatto()` nella base `gesto.gd`; stelline, colpetto alla targhetta e vibrazione a ogni quarto; alla fine due
   scoppi di faville e la vista che fa un passo indietro.

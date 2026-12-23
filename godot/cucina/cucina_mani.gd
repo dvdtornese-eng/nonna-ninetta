@@ -211,7 +211,7 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 		_campo = 44.0
 	if _posto == &"":
 		_banco = (load("res://cucina/banco.gd") as GDScript).call(&"fai", self, RIPIEGO)
-	if _posto != &"PENTOLA" and _posto != &"FORNO":  # lì il fuoco c'è già
+	if _posto == &"SPIANATOIA" or _posto == &"TAGLIERE":  # solo al tavolo: altrove c'è già il fuoco o il sole
 		_fai_luce()
 	_abbassa_pannello()
 	_fai_penombra()
@@ -369,7 +369,7 @@ func _nascondi_casa(si: bool) -> void:
 
 ## Al pozzo: un banchetto d'ulivo su due fianchi, sotto la terrina (la pietra chiara al sole veniva bianca)
 func _pila() -> void:
-	Forme.pezzo(gesto, Forme.lastra(0.66, 0.46, 0.05, 0.03), Forme.legno(), Vector3(0, -0.036, 0))
+	Forme.pezzo(gesto, Forme.lastra(0.66, 0.46, 0.05, 0.03), Forme.legno(false), Vector3(0, -0.036, 0))  # al sole il chiaro sbiancava
 	var alti := ALTA_PILA - 0.06
 	for x: float in [-0.24, 0.24]:
 		Forme.pezzo(gesto, Forme.lastra(0.06, 0.36, alti, 0.015), Forme.legno(false), Vector3(x, -0.06 - alti / 2.0, 0))
