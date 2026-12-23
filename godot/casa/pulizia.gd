@@ -32,14 +32,17 @@ const SCATOLE := {
 	"capasone": [-6.5, -0.01, -2.75, -5.6, 1.0, -1.85],
 	"capasa_cantina": [-4.85, -0.01, 2.0, -4.25, 0.5, 2.65],
 	"damigiana": [-4.6, -0.01, -2.65, -4.05, 0.6, -2.1],
+	# il fondo scuro sotto il vecchio cesto accanto alla legna, e i ciocchi piatti a stella nel focolare
+	"fondo_cesta": [2.34, -0.02, -2.18, 2.86, 0.03, -1.65],
+	"ceppi_fuoco": [-0.45, 0.44, -2.75, 0.7, 0.59, -1.84],
 	# i due battenti della porta: due lastre turchesi lisce, di taglio verso la tavola
 	"anta_ovest": [-0.88, -0.01, 2.22, -0.63, 2.2, 2.88],
 	"anta_est": [0.63, -0.01, 2.22, 0.88, 2.2, 2.88],
 }
 
 
-## I triangoli da togliere: indice del triangolo -> nome della scatola
-static func da_togliere(v: PackedVector3Array, ind: PackedInt32Array, t: Transform3D) -> Dictionary:
+## I triangoli da togliere: indice del triangolo -> nome della scatola (`scatole`: di norma quelle del guscio)
+static func da_togliere(v: PackedVector3Array, ind: PackedInt32Array, t: Transform3D, scatole: Dictionary = SCATOLE) -> Dictionary:
 	# si uniscono i vertici che stanno nello stesso punto (al millimetro): un oggetto è un pezzo staccato
 	var posti := {}
 	var di := PackedInt32Array()
@@ -69,8 +72,8 @@ static func da_togliere(v: PackedVector3Array, ind: PackedInt32Array, t: Transfo
 	var scelti := {}  ## radice -> nome della scatola
 	for r: int in casse:
 		var cassa: AABB = casse[r]
-		for nome: String in SCATOLE:
-			if scatola(nome).encloses(cassa):
+		for nome: String in scatole:
+			if scatola(nome, scatole).encloses(cassa):
 				scelti[r] = nome
 				break
 	var via := {}
@@ -82,8 +85,8 @@ static func da_togliere(v: PackedVector3Array, ind: PackedInt32Array, t: Transfo
 	return via
 
 
-static func scatola(nome: String) -> AABB:
-	var s: Array = SCATOLE[nome]
+static func scatola(nome: String, scatole: Dictionary = SCATOLE) -> AABB:
+	var s: Array = scatole[nome]
 	var a := Vector3(s[0], s[1], s[2])
 	return AABB(a, Vector3(s[3], s[4], s[5]) - a)
 

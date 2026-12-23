@@ -8,7 +8,8 @@ const C := preload("res://mondo/verde/costruttore.gd")
 const VECCHIA := Color(0.56, 0.53, 0.39)
 const ADULTA := Color(0.47, 0.6, 0.47)
 const NUOVA := Color(0.58, 0.7, 0.42)
-const FRUTTI: Array[Color] = [Color(0.93, 0.5, 0.08), Color(0.72, 0.12, 0.16), Color(0.82, 0.68, 0.14), Color(0.86, 0.3, 0.1)]
+# i colori veri dei fichi d'India maturi: arancio spento, porpora, giallo paglia e qualcuno ancora verde
+const FRUTTI: Array[Color] = [Color(0.76, 0.62, 0.36), Color(0.58, 0.32, 0.40), Color(0.74, 0.70, 0.40), Color(0.56, 0.64, 0.36)]
 
 
 ## → {"pale", "lontane", "frutti", "fiori"}
@@ -114,8 +115,8 @@ static func _frutti(st: C, p: Dictionary, caso: RandomNumberGenerator) -> void:
 		var fuori := (q - (p.base + p.su * p.l * 0.55) as Vector3).normalized()
 		var assi := Basis(Vector3.UP.cross(fuori).normalized() if absf(fuori.y) < 0.98 else Vector3.RIGHT, acos(clampf(fuori.y, -1.0, 1.0)))
 		var c := colore.lerp(FRUTTI[caso.randi() % FRUTTI.size()], caso.randf() * 0.5)
-		c.a = 0.5
-		st.palla(q + fuori * 0.04, Vector3(0.029, 0.047, 0.029), 3, 5, c.darkened(0.14), c.lightened(0.1), 0, 0.0, assi)
+		c.a = 0.66
+		st.palla(q + fuori * 0.04, Vector3(0.029, 0.047, 0.029), 3, 5, c.darkened(0.06), c.lerp(Color(0.74, 0.66, 0.36), 0.3), 0, 0.0, assi)
 
 
 static func _fiori(st: C, p: Dictionary, caso: RandomNumberGenerator) -> void:

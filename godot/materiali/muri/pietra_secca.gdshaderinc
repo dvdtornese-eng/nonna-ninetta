@@ -20,7 +20,13 @@ void fragment() {
 	{
 		vec3 px = dFdx(v_mondo), py = dFdy(v_mondo);
 		vec2 ux = dFdx(UV), uy = dFdy(UV);
-		if (abs(ux.x * uy.y - ux.y * uy.x) < 0.02 * length(cross(px, py))) {
+		// quanto è tirata: i due allungamenti della mappa (autovalori della metrica UV rispetto a quella vera)
+		float gxx = dot(px, px), gxy = dot(px, py), gyy = dot(py, py);
+		float dg = gxx * gyy - gxy * gxy;
+		float dh = ux.x * uy.y - ux.y * uy.x;
+		float bb = dot(ux, ux) * gyy + dot(uy, uy) * gxx - 2.0 * dot(ux, uy) * gxy;
+		float radice = sqrt(max(bb * bb - 4.0 * dg * dh * dh, 0.0));
+		if (bb - radice < 0.2 * (bb + radice)) {   // uno più di 2,2 volte l'altro
 			// il piano vero della faccia: la normale dei vertici è lisciata coi fianchi, e proiettando con quella
 			// le testate venivano a righe verticali, come tronchi segati
 			vec3 piano = normalize(cross(px, py));
@@ -46,7 +52,7 @@ void fragment() {
 		vec3 vt = vec3(dot(vv, tv * sc), dot(vv, bv * sc), dot(vv, nv));
 		float passi = floor(mix(14.0, 6.0, clamp(vt.z, 0.0, 1.0)));
 		float strato = 1.0 / passi;
-		vec2 delta = vt.xy / max(vt.z, 0.45) * (0.022 * kp) * strato;
+		vec2 delta = vt.xy / max(vt.z, 0.45) * (0.014 * kp) * strato;
 		vec2 uc = uv;
 		float prof = 0.0, hm = 1.0 - textureGrad(pietre_n, uc, g1, g2).a, pa = 0.0, ha = hm;
 		for (int i = 0; i < 14; i++) {
@@ -70,7 +76,7 @@ void fragment() {
 		pc = vec2(pc.x * 0.8 + pc.y * 0.6, pc.y * 0.8 - pc.x * 0.6) + 0.37;
 		vec3 cc = texture(pietre, pc).rgb;
 		float hc = texture(pietre_n, pc).a;
-		cc = mix(cc * vec3(0.7, 0.52, 0.36), cc, smoothstep(0.2, 0.55, hc));
+		cc = mix(cc * vec3(0.78, 0.66, 0.52), cc, smoothstep(0.3, 0.6, hc));
 		c = mix(c, cc, cima);
 		alt = mix(alt, hc, cima);
 	}
@@ -83,15 +89,15 @@ void fragment() {
 	c = mix(c, vec3(0.25, 0.2, 0.135), 0.08);
 	c *= 0.82 + 0.36 * r.r;
 	c *= mix(vec3(1.0), COLOR.rgb, 0.35);
-	float fess = 1.0 - smoothstep(0.1, 0.42, alt);
+	float fess = 1.0 - smoothstep(0.25, 0.5, alt);
 	float nord = smoothstep(-0.1, 0.7, -nw.z) * (1.0 - cima);
 	float muschio = clamp((nord * (0.3 + 0.7 * fess) + 0.3 * cima * fess) * smoothstep(0.5, 0.82, r.g * 0.6 + rf.g * 0.4) * 1.3, 0.0, 1.0);
 	c = mix(c, vec3(0.04, 0.062, 0.01) * (0.4 + 3.0 * lumin(c)), muschio * 0.75);
 	float licheni = smoothstep(0.82, 0.95, rf.b * 0.7 + r.a * 0.3) * smoothstep(0.45, 0.7, alt);
 	c = mix(c, mix(vec3(0.36, 0.39, 0.28), vec3(0.52, 0.3, 0.05), cima * 0.7), licheni * (0.45 + 0.25 * nord + 0.2 * cima));
-	c = max(c, vec3(0.038, 0.029, 0.018));
+	c = max(c, vec3(0.07, 0.055, 0.036));
 	// nelle fughe resta la terra chiara che le riempie, non un buco
-	c = mix(c, vec3(0.075, 0.055, 0.034) * (0.75 + 0.5 * rf.g), (1.0 - smoothstep(0.1, 0.36, alt)) * 0.45);  // le fughe in ombra non diventano mai buchi neri
+	c = mix(c, vec3(0.16, 0.125, 0.085) * (0.75 + 0.5 * rf.g), (1.0 - smoothstep(0.24, 0.46, alt)) * 0.4);  // le fughe in ombra non diventano mai buchi neri
 	// il piede: ombra di contatto e terra rossa schizzata dalla pioggia
 	float h = v_mondo.y - quota_suolo(v_mondo.xz) + (r.b - 0.5) * 0.12;
 	c = mix(c, c * vec3(0.85, 0.74, 0.63), (1.0 - smoothstep(0.05, 0.3, h)) * 0.55);
@@ -108,7 +114,7 @@ void fragment() {
 	ALBEDO = notturno(c * mix(1.0, 0.7, ora_notte));
 	ROUGHNESS = mix(0.94, 0.55, bagnato * (0.4 + cima * 0.6));
 	SPECULAR = 0.2;
-	AO = piede * mix(0.72, 1.0, smoothstep(0.05, 0.5, alt));
+	AO = piede * mix(0.8, 1.0, smoothstep(0.2, 0.55, alt));
 	AO_LIGHT_AFFECT = 0.2;
 	// il rimbalzo caldo della terra sulle facce in piedi: senza, le fughe in ombra risultano nere
 	EMISSION = c * (vec3(0.15, 0.122, 0.095) * ora_giorno * (1.0 - cima) + vec3(0.004, 0.008, 0.018) * ora_notte);
