@@ -42,8 +42,8 @@ func _ready() -> void:
 	Spogli.viti(_maglie)
 	_frutti_appesi()
 	_fichi_india()
-	if _leggera: # in leggera tronchi degli alberi da frutto e fico d'India lontano con meno triangoli
-		for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0", "ficoindia0_lontane"]:
+	if _leggera: # in leggera i tronchi degli alberi da frutto con meno triangoli
+		for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"]:
 			var intera: Mesh = _maglie[nome][0]
 			var poca := G.semplifica(intera, 0.07)
 			poca.surface_set_material(0, intera.surface_get_material(0))
