@@ -148,8 +148,8 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	# col sereno il sole comanda e il cielo riempie poco: senza questo stacco le ombre non si vedono e tutto pare
 	# appoggiato nel vuoto (il riempimento scende qui sotto, in `amb_energia`)
 	var netto := smoothstep(0.0, 0.3, h) * (1.0 - velo)
-	d.luce_energia *= 1.0 + SOLE_NETTO * netto
-	d.ombra_opacita = lerpf(0.93, 0.84, Ambiente.notte_k) - 0.6 * velo  # sotto la luna il fondo non si chiude
+	d.luce_energia = minf(float(d.luce_energia) * (1.0 + SOLE_NETTO * netto), 1.6)  # oltre 1,6 la calce brucia
+	d.ombra_opacita = lerpf(0.9, 0.84, Ambiente.notte_k) - 0.6 * velo  # sotto la luna il fondo non si chiude
 	# il disco e l'alone hanno il colore del sole, anche quando la luce accesa è la luna
 	d.sole_colore = Color("ff7a30").lerp(Color("fff0d0"), smoothstep(0.0, 0.35, h))
 	d.terra = Color("17181f").lerp(Color("8c7254"), Ambiente.giorno_k).lerp(Color("8a5c48"), crepuscolo * 0.5)
