@@ -45,6 +45,7 @@ const TUONO_DB := -3.0
 const TUONO_IN_CASA_DB := -4.0  ## in più: il file è già ovattato
 const VICINO_S := 1.5  ## un tuono che arriva prima di così ha lo schiocco; più tardi è solo brontolio
 
+var _caricati: Dictionary = {}  ## percorso → suono singolo già caricato
 var _cicli: Dictionary = {}  ## nome → Array di lettori
 var _adesso: Dictionary = {}  ## nome → livello lineare attuale
 var _attese: Dictionary = {}
@@ -253,7 +254,7 @@ func _batti(delta: float, si: bool) -> void:
 		return
 	_al_rintocco += RINTOCCO_S
 	_suono(&"campana", 1, CAMPANE_DB + (CAMPANE_IN_CASA_DB if Suoni.dentro else 0.0), _rintocchi.pop_front(),
-		CAMPANE_DA, 40.0)
+		CAMPANE_DA + Vector3(0.0, Quote.INTERNI_Y if Suoni.dentro else 0.0, 0.0), 40.0)  # in casa la camera è sotto
 
 
 func _tuoni_in_arrivo(delta: float, si: bool) -> void:
@@ -281,12 +282,14 @@ func _scoppia(forza: float, vicino: bool) -> void:
 ## taglio dei 70 m.
 func _suono(nome: StringName, n: int, volume_db: float, tono: float, dove: Variant = null, portata := 0.0) -> void:
 	var percorso := "%s%s_%d.ogg" % [CARTELLA, nome, n]
-	if not ResourceLoader.exists(percorso):
-		return  # il pacco deve ancora arrivare
+	if not _caricati.has(percorso):
+		if not ResourceLoader.exists(percorso):
+			return  # il pacco deve ancora arrivare
+		_caricati[percorso] = load(percorso)  # tenuti: sul web ogni ricarica si decodifica da capo
 	var fila: Array = _in_cielo if dove == null else _nel_mondo
 	var p: Node = fila.pop_front()
 	fila.push_back(p)
-	p.stream = load(percorso)
+	p.stream = _caricati[percorso]
 	p.volume_db = volume_db
 	p.pitch_scale = tono
 	if dove != null:

@@ -61,11 +61,11 @@ func rispondi(si: bool) -> void:
 		remove_from_group(&"invito_voce")  # sennò il fumetto aspetta ancora l'invito e tace
 		if Gioco.nonna:
 			Gioco.nonna.di("Eccomi, ora mi senti?")
-		var ui: Variant = Gioco.interfaccia
-		if ui and ui.vista() == &"impostazioni":
-			ui.nodo_vista().mostra("")  # gli interruttori mostrano subito la scelta
 	else:
 		Suoni.imposta("ambiente", "on", false)
 		Suoni.imposta("effetti", "on", false)
 		Eventi.avviso.emit("Va bene. La voce si accende quando vuoi dal tasto dei suoni, in alto.")
+	var ui: Variant = Gioco.interfaccia
+	if ui and ui.vista() == &"impostazioni":
+		ui.nodo_vista().mostra("")  # gli interruttori mostrano subito la scelta
 	queue_free()

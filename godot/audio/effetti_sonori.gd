@@ -251,7 +251,11 @@ func _carica(nome: StringName) -> Array:
 
 ## Il livello di un nome, o di una sua variante (da 1)
 static func livello(nome: StringName, variante: int = 0) -> float:
-	return LIVELLO_DB.get(StringName("%s_%d" % [nome, variante]), LIVELLO_DB.get(nome, 0.0))
+	if variante > 0:  # i cicli chiedono il livello a ogni fotogramma: la chiave con la variante si compone solo se serve
+		var chiave := StringName("%s_%d" % [nome, variante])
+		if LIVELLO_DB.has(chiave):
+			return LIVELLO_DB[chiave]
+	return LIVELLO_DB.get(nome, 0.0)
 
 
 func _tono(nome: StringName) -> float:

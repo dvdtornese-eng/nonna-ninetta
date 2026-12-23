@@ -127,7 +127,7 @@ func _aggiorna() -> void:
 	_polvere.visible = not piove and not _calmo and not _leggera and Ambiente.giorno_k > 0.15 and Ambiente.stagione != &"inverno"
 	_petali.visible = Ambiente.stagione == &"primavera" and Ambiente.tempo != &"pioggia" and not _calmo and not _leggera
 	# le lucciole di primavera, dalla sera (mai all'alba); quelle delle notti d'estate le fa `animali/volanti.gd`
-	var buio := smoothstep(0.08, -0.12, Ambiente.alto) if Ambiente.ora > 0.5 or Ambiente.notte_k > 0.5 else 0.0
+	var buio := smoothstep(0.08, -0.12, Ambiente.alto) if Ambiente.ora > 0.5 else Ambiente.notte_k  # all'alba svaniscono piano
 	_lucciole.visible = Ambiente.stagione == &"primavera" and Ambiente.tempo != &"pioggia" and not _calmo and not _leggera and buio > 0.02
 	(_lucciole.material_override as ShaderMaterial).set_shader_parameter(&"forza", 1.5 * buio)
 	_foglie.visible = Ambiente.stagione == &"autunno" and not _calmo
