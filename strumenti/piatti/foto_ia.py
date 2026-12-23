@@ -30,8 +30,8 @@ descrizioni = dict(r.split('\t', 1) for r in open(os.path.join(QUI, 'descrizioni
                    if '\t' in r and not r.endswith('\t-'))
 os.makedirs(a.uscita, exist_ok=True)
 torch.set_num_threads(os.cpu_count())
-# solo pesi safetensors: niente file che possano eseguire codice
-pipe = AutoPipelineForText2Image.from_pretrained(a.modello, torch_dtype=torch.float32, variant='fp16', use_safetensors=True)
+# bfloat16 per stare nei 15 GB di memoria; solo pesi safetensors, niente file che possano eseguire codice
+pipe = AutoPipelineForText2Image.from_pretrained(a.modello, torch_dtype=torch.bfloat16, variant='fp16', use_safetensors=True)
 for slug in (a.slug or list(descrizioni)):
     meta = os.path.join(a.uscita, slug + '.webp')
     if os.path.exists(meta) and not a.slug:
