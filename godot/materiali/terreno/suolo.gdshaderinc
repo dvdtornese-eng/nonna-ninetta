@@ -28,6 +28,10 @@ uniform vec4 chiarori[12];
 uniform int chiarori_n = 0;
 uniform float lampade = 0.0;
 
+// il cielo che le pozze rispecchiano: orizzonte e zenit di adesso (li scrive terra.gd quando piove)
+uniform vec3 cielo_basso : source_color = vec3(0.68, 0.72, 0.77);
+uniform vec3 cielo_alto : source_color = vec3(0.42, 0.5, 0.62);
+
 const vec2 RETT_O = vec2(-31.75, -50.5);
 const vec2 RETT_L = vec2(71.5, 96.0);
 
@@ -270,8 +274,8 @@ void fragment() {
 		float orlo = smoothstep(0.685, 0.768, conca) * (1.0 - pozza) * quanto * (1.0 - 0.6 * fuori);
 		c *= mix(vec3(1.0), vec3(0.74, 0.68, 0.64) + 0.12 * b.y, bagnato);
 		c *= 1.0 - 0.22 * orlo;
-		// nell'acqua resta un velo di cielo: vista dall'alto non deve sembrare un buco
-		c = mix(c, c * 0.55 + vec3(0.02, 0.028, 0.04), pozza);
+		// sott'acqua si vede il fondo, più scuro: il chiaro lo fa il cielo riflesso (in fondo)
+		c = mix(c, c * 0.68 + vec3(0.012, 0.016, 0.022), pozza);
 		ruvido = mix(ruvido, mix(0.66, 0.5, b.z), bagnato);
 		ruvido = mix(ruvido, 0.28, orlo);
 		ruvido = mix(ruvido, 0.07, pozza);
@@ -324,4 +328,19 @@ void fragment() {
 	}
 #endif
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	if (pozza > 0.01) {
+		// lo specchio dell'acqua: dall'alto si vede il fondo, di taglio il cielo (Schlick), con le nuvole e, basso
+		// sull'orizzonte, il profilo scuro di ciò che sta intorno. Il grigio tutto uguale pareva vernice.
+		vec3 occhio = normalize(CAMERA_POSITION_WORLD - v_mondo);
+		vec3 r = reflect(-occhio, nw);
+		float su = clamp(r.y, 0.0, 1.0);
+		float f = 0.3 + 0.62 * pow(1.0 - clamp(dot(occhio, nw), 0.0, 1.0), 2.0);
+		float nube = textureLod(rumore, r.xz / (su + 0.2) * 0.21 + xz / 23.0 + TIME * 0.004, 0.0).r;
+		vec3 cielo = mix(cielo_basso, cielo_alto, su) * (0.62 + 0.8 * smoothstep(0.32, 0.72, nube));
+		float profilo = 0.04 + 0.22 * smoothstep(0.35, 0.7, textureLod(rumore, vec2(atan(r.z, r.x) * 0.477, 0.31), 0.0).r);
+		cielo *= mix(0.68, 1.0, smoothstep(profilo - 0.05, profilo + 0.05, su));
+		ALBEDO *= 1.0 - pozza * f;
+		SPECULAR = mix(SPECULAR, 0.1, pozza);
+		EMISSION = mix(EMISSION, EMISSION + cielo * f, pozza);
+	}
 }

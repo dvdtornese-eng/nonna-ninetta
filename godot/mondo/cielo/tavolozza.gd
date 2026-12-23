@@ -161,7 +161,7 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	var colore := (d.zenit as Color).lerp(d.orizzonte, 0.5).lerp(chiaro, 0.35 + 0.3 * dorata)
 	# di notte il riempimento è freddo ma poco saturo (la calce resta calce, non blu elettrico); al crepuscolo
 	# tiene il viola del cielo, poi si spegne piano fino alla notte fonda
-	var notturno := Color("6a5e86").lerp(Color("58627c"), smoothstep(0.25, 0.65, -h))
+	var notturno := Color("6a5e86").lerp(Color("5f5f78"), smoothstep(0.25, 0.65, -h))
 	d.amb_colore = colore.lerp(notturno, buio)
 	d.amb_cielo = lerpf(0.55 - 0.25 * dorata, 0.3, buio)
 	# di giorno meno riempimento, così la calce tiene la grana; di notte di più, o fuori non si vede la nonna

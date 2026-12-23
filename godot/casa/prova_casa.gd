@@ -26,6 +26,7 @@ func _ready() -> void:
 	for og: Node3D in figura.find_children("og_*", "Node3D", true, false):
 		og.visible = false
 	casa = (load("res://casa/casa.tscn") as PackedScene).instantiate()
+	casa.a_rate = false  # le foto partono subito: la casa serve intera
 	dentro.add_child(casa)
 	nonna.dentro = true
 	Eventi.dentro_fuori.emit(true)

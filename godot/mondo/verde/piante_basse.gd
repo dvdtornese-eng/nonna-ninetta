@@ -84,7 +84,7 @@ static func _geranio(st: C, caso: RandomNumberGenerator, vaso: Transform3D, colo
 	var p := vaso.origin + Vector3(0, TERRA, 0)
 	var scala := vaso.basis.get_scale().x
 	var foglia := Verdure.cella(FOGLIA)
-	var quante := 22 if leggera else 38
+	var quante := 22 if leggera else 34
 	for i in quante: # la cupola di foglie tonde, che trabocca dal vaso
 		var a := i * 2.39996 + caso.randf_range(-0.3, 0.3)
 		var d := sqrt((i + 0.5) / quante) # 0 al centro, 1 all'orlo
@@ -106,7 +106,7 @@ static func _geranio(st: C, caso: RandomNumberGenerator, vaso: Transform3D, colo
 		for lato: Vector3 in [Vector3(0.0045, 0, 0), Vector3(0, 0, 0.0045)]:
 			st.carta((base + cima) * 0.5, lato, (cima - base) * 0.5, fuori + Vector3.UP, bianco, Color(0.12, 0.2, 0.035))
 		var asse := (Vector3.UP + fuori * d * 3.0).normalized()
-		_ombrella(st, caso, cima, asse, 0.058 * scala, colore, 9 if leggera else 15, bianco)
+		_ombrella(st, caso, cima, asse, 0.058 * scala, colore, 9 if leggera else 13, bianco)
 
 
 ## Una palla schiacciata di fiorellini intorno a `asse`: ognuno ha cinque petali, il cuore più scuro
@@ -171,7 +171,9 @@ static func agave(leggera: bool) -> ArrayMesh:
 		for k in tratti:
 			for c in 2:
 				var q := base + k * 3 + c
-				st.idx.append_array(PackedInt32Array([q, q + 1, q + 4, q, q + 4, q + 3]))
+				st.idx.append_array(PackedInt32Array([q, q + 1, q + 4]))
+				if k < tratti - 1:  # in punta i tre vertici coincidono
+					st.idx.append_array(PackedInt32Array([q, q + 4, q + 3]))
 		var punta := fuori * 0.04 + asse * lunga + Vector3.UP * lunga * 0.16
 		var verso := (asse + Vector3.UP * 0.3).normalized()
 		var spina := Color(0.26, 0.13, 0.06, 0.5)
