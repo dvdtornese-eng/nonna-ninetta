@@ -56,7 +56,9 @@ func _popola() -> void:
 	nero.position = Vector3(-3.9, 1.45, 4.8)
 	nero.rotation.y = PI * 0.5
 	nero._yaw = PI * 0.5
-	nero.prepara(Color(0.2, 0.18, 0.17), Color(0.09, 0.08, 0.075), Color(0.36, 0.33, 0.3))
+	# nero con pettorina, muso, pancia e calzini bianchi e gli occhi gialli che si vedono anche di sera: tutto nero
+	# sul muretto era una macchia senza forma
+	nero.prepara(Color(0.23, 0.22, 0.25), Color(0.09, 0.085, 0.1), Color(0.9, 0.87, 0.81), Color(0.93, 0.85, 0.22), 0.3)
 	# passeggia sulla cima del muretto (misurata: 1,47-1,55 m fra x -6 e -3,8)
 	nero.posti = PackedVector3Array([Vector3(-3.9, 1.45, 4.8), Vector3(-6.0, 1.47, 4.8)])
 	var rosso := Gatto.new()
