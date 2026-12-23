@@ -12,7 +12,7 @@ var _fase := 0  ## 0 dentro, 1 fuori la pala, 2 chiusino
 
 
 func prepara() -> void:
-	istruzione = "Spingi la pala nel forno: trascina in su"
+	istruzione = "Inforna: trascina in su"
 	raggio = 0.255
 	alto = 0.27
 	piano = 0.04
@@ -124,7 +124,7 @@ func muovi(p: Vector3) -> void:
 			fatto = maxf(fatto, 0.45 * (FUORI - _pala.position.z) / (FUORI - DENTRO))
 			if _pala.position.z <= DENTRO:
 				_fase = 1
-				istruzione = "Ora tira fuori la pala: trascina in giù"
+				istruzione = "Via la pala: trascina in giù"
 				suono(&"tonfo")
 				vibra(25)
 		1:
@@ -138,7 +138,7 @@ func muovi(p: Vector3) -> void:
 				# bocca e chiusino di fianco: la vista si allarga da quella parte
 				centro = Vector3(0.17, 0.08, 0.1)
 				raggio = 0.41
-				istruzione = "Chiudi il forno: trascina il chiusino verso sinistra"
+				istruzione = "Chiudi: chiusino a sinistra"
 				vibra(20)
 		2:
 			_chiusino.position.x = clampf(_chiusino.position.x + minf(d.x, 0.0) * 0.8, 0.0, PARTENZA_CHIUSINO)

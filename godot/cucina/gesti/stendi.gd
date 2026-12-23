@@ -15,7 +15,7 @@ var _tagli: Node3D  ## le strisce, quando il passo dice di tagliare la sfoglia
 
 
 func prepara() -> void:
-	istruzione = "Passa il mattarello sulla pasta, in su e in giù"
+	istruzione = "Stendi: mattarello su e giù"
 	raggio = VICINO
 	alto = 0.19
 	piano = 0.04

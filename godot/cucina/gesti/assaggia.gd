@@ -14,7 +14,7 @@ var _strada := 0.0
 
 
 func prepara() -> void:
-	istruzione = "Affonda il cucchiaio nel tegame e gira piano"
+	istruzione = "Gira piano il cucchiaio"
 	raggio = 0.23
 	alto = 0.19
 	piano = 0.08
@@ -86,7 +86,7 @@ func muovi(p: Vector3) -> void:
 			if _strada >= 1.4:
 				_fase = 2
 				_vapore.emitting = false
-				istruzione = "Ora porgi il cucchiaio alla nonna: trascina in su"
+				istruzione = "Porgilo alla nonna: trascina in su"
 				vibra(20)
 		2:
 			fatto = maxf(fatto, 0.8 + 0.2 * clampf((SOFFIO.z + 0.08 - p.z) / 0.24, 0.0, 1.0))

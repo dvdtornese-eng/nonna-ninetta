@@ -18,7 +18,7 @@ var _pollice: MeshInstance3D
 
 
 func prepara() -> void:
-	istruzione = "Premi un pezzetto e trascinalo col pollice"
+	istruzione = "Premi e trascina col pollice"
 	raggio = 0.215
 	alto = 0.15
 	piano = 0.015
@@ -109,9 +109,9 @@ func _prepara_pezzi() -> void:
 	_fatti.resize(PEZZI)
 	_a_che_punto.resize(PEZZI)
 	if tipo == &"sagne":
-		istruzione = "Passa il dito su ogni nastro e attorciglialo"
+		istruzione = "Passa il dito: attorciglia i nastri"
 	else:
-		istruzione = "Premi ogni gnocco e trascinalo sulla forchetta"
+		istruzione = "Trascina gli gnocchi sulla forchetta"
 		_fai_forchetta()
 	for i in PEZZI:
 		Forme.ombra(self, 0.14 if tipo == &"sagne" else 0.065, 0.045 if tipo == &"sagne" else 0.055, posto(i) + Vector3(0, 0.001, 0), 0.5)

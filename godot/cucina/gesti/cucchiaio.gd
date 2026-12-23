@@ -10,7 +10,7 @@ var _china := 0.0  ## quanto resta del colpo di polso
 
 func prepara() -> void:
 	super()
-	istruzione = "Porta il cucchiaio sull'olio: ogni tocco lascia cadere una pittula"
+	istruzione = "Sull'olio: ogni tocco, una pittula"
 	for n in _schiumarola.get_children():
 		n.queue_free()
 	var legno := Forme.legno()

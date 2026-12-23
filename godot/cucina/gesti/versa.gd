@@ -24,7 +24,7 @@ func prepara() -> void:
 	piano = 0.05
 	elevazione = 46.0
 	centro = Vector3(0, 0.09, 0)
-	istruzione = "Tieni il dito giù e gira: spargi dappertutto" if modo == &"sprinkle" else "Tieni premuto per versare"
+	istruzione = "Tieni il dito giù e gira" if modo == &"sprinkle" else "Tieni premuto per versare"
 	var colore := Color("d6a520")
 	if modo == &"water" or ha_parola(["acqua"]):
 		colore = Color(0.62, 0.8, 0.86)

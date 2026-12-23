@@ -12,7 +12,7 @@ var _sotto := -1
 
 
 func prepara() -> void:
-	istruzione = "Passa le dita sulla carne e rigirala nel condimento"
+	istruzione = "Passa le dita e rigira la carne"
 	raggio = 0.24
 	alto = 0.17
 	piano = 0.035

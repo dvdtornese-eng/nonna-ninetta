@@ -51,7 +51,10 @@ var _finito := Callable()
 var _strato: CanvasLayer
 var _area: Control
 var _anello: Control
+var _targa: PanelContainer  ## la targhetta col filo di quanto manca e la scritta del gesto
 var _scritta: Label
+var _nota: Label  ## la riga dello Spazio, solo col mouse
+var _larga_targa := 300.0
 var _esci: Button
 var _camera: Camera3D
 var _prima: Camera3D
@@ -406,17 +409,7 @@ func _fai_strato() -> void:
 	_area.mouse_filter = Control.MOUSE_FILTER_STOP
 	_area.gui_input.connect(_su_area)
 	_strato.add_child(_area)
-	_scritta = Pezzi.testo(parole(gesto.istruzione, Preferenze.tocco), &"Forte")
-	_scritta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_scritta.add_theme_color_override(&"font_color", Color("fff6e4"))
-	_scritta.add_theme_color_override(&"font_outline_color", Color("2a1c10"))
-	_scritta.add_theme_constant_override(&"outline_size", 8)
-	_scritta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_area.add_child(_scritta)
-	_anello = (load("res://cucina/anello.gd") as GDScript).new()
-	_anello.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_anello.size = Vector2(200, 28)
-	_area.add_child(_anello)
+	_fai_targa()
 	_ombra_dito = (load("res://cucina/ombra_dito.gd") as GDScript).new()
 	_ombra_dito.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_area.add_child(_ombra_dito)
@@ -428,6 +421,39 @@ func _fai_strato() -> void:
 	_sicuri_di = Vector2.ZERO
 	_giri = 0
 	_disponi()
+
+
+## La targhetta: chiara e tonda come il resto del gioco, così si legge sopra qualsiasi scena
+func _fai_targa() -> void:
+	_targa = PanelContainer.new()
+	_targa.theme_type_variation = &"Fumetto"
+	_targa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var colonna := VBoxContainer.new()
+	colonna.add_theme_constant_override(&"separation", 6)
+	colonna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_targa.add_child(colonna)
+	_anello = (load("res://cucina/anello.gd") as GDScript).new()
+	_anello.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_anello.custom_minimum_size = Vector2(120, 24)
+	_anello.size_flags_horizontal = Control.SIZE_FILL
+	colonna.add_child(_anello)
+	_scritta = Pezzi.testo("", &"Forte")
+	_scritta.add_theme_font_size_override(&"font_size", 17)
+	_nota = Pezzi.testo("", &"Piccolo")
+	for l: Label in [_scritta, _nota]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		colonna.add_child(l)
+	_scrivi(parole(gesto.istruzione, Preferenze.tocco))
+	_area.add_child(_targa)
+
+
+## La prima riga è il gesto, in grande; la seconda (se c'è) dice dello Spazio
+func _scrivi(testo: String) -> void:
+	var righe := testo.split("\n")
+	_scritta.text = righe[0]
+	_nota.text = righe[1] if righe.size() > 1 else ""
+	_nota.visible = righe.size() > 1
 
 
 ## La parte dello schermo per il gesto: quella che l'interfaccia lascia libera, sotto la barra in alto
@@ -458,23 +484,28 @@ func _disponi() -> void:
 	_area.position = r.position
 	_area.size = r.size
 	_ombra_dito.size = r.size
-	_scritta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_esci.custom_minimum_size = Vector2(180, 48)
+	# mai sotto la tacca, anche se la barra in alto è nascosta
+	var cima := maxf(8.0, sicuri.y + 8.0 - r.position.y)
 	if di_lato(r.size):
-		# telefono sdraiato: scritta e anello in una colonna a sinistra, il tasto in basso a destra;
+		# telefono sdraiato: la targhetta in una colonna a sinistra, il tasto in basso a destra;
 		# in mezzo resta solo il lavoro, che così si vede grande
-		var colonna := minf(230.0, r.size.x * 0.27)
-		_scritta.position = Vector2(14 + sicuri.x, 64)
-		_scritta.size = Vector2(colonna - 14, 0)
-		_anello.size = Vector2(colonna - 28.0, 28)
-		_anello.position = Vector2(14 + sicuri.x, 18)
+		_larga_targa = minf(230.0, r.size.x * 0.27)
+		_targa.position = Vector2(12 + sicuri.x, cima + 6.0)
+		_misura_targa()
 		_esci.position = Vector2(r.size.x - 192 - sicuri.z, r.size.y - 48 - sotto)
 		return
-	_scritta.position = Vector2(16, 64)
-	_scritta.size = Vector2(r.size.x - 32, 0)
-	_anello.size = Vector2(clampf(r.size.x - 120.0, 120.0, 220.0), 28)
-	_anello.position = Vector2((r.size.x - _anello.size.x) / 2.0, 24)
+	# stretta quanto basta a lasciare libero il tasto dell'aiuto nell'angolo
+	_larga_targa = clampf(r.size.x - 112.0, 240.0, 330.0)
+	_targa.position = Vector2((r.size.x - _larga_targa) / 2.0, cima)
+	_misura_targa()
 	_esci.position = Vector2((r.size.x - 180) / 2.0, r.size.y - 48 - sotto)
+
+
+## Larga com'è stabilito e alta quanto il testo chiede (l'andata a capo si sa solo un fotogramma dopo)
+func _misura_targa() -> void:
+	_targa.size = Vector2(_larga_targa, 0)
+	_targa.pivot_offset = _targa.size / 2.0
 
 
 func _gia_nel_pannello(pannello: Control) -> bool:
@@ -593,9 +624,9 @@ func _process(delta: float) -> void:
 	_anello.quota = gesto.fatto
 	_mostra_fumetto(false)  # una battuta nuova lo riaccenderebbe sopra il lavoro
 	_passo_accenno(delta)
-	var detto := parole(gesto.istruzione, Preferenze.tocco)
-	if _scritta.text != detto and _chiude < 0.0:
-		_scritta.text = detto
+	if _chiude < 0.0:
+		_scrivi(parole(gesto.istruzione, Preferenze.tocco))
+	_misura_targa()
 	if gesto.fatto >= 1.0 and _chiude < 0.0:
 		_compiuto()
 	elif _chiude >= 0.0:
@@ -634,7 +665,7 @@ func _compiuto() -> void:
 	gesto.rilascia()
 	_tastiera = false
 	var frase: String = gesto.frase_fine if gesto.frase_fine else FRASI[randi() % FRASI.size()]
-	_scritta.text = frase
+	_scrivi(frase)
 	_esci.text = "Torna alla ricetta"
 	_luccichio()
 	gesto.vibra(60)

@@ -20,7 +20,7 @@ var _riga: Array = []  ## la riga del piatto (vedi portata.gd)
 
 
 func prepara() -> void:
-	istruzione = "Porta il mestolo sopra il piatto e tieni premuto"
+	istruzione = "Mestolo sul piatto: tieni premuto"
 	sola_andata = true
 	raggio = 0.22
 	alto = 0.17

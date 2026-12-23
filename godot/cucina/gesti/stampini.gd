@@ -11,7 +11,7 @@ var _sotto := -1
 
 
 func prepara() -> void:
-	istruzione = "Copri ogni stampino: gira col dito sul bordo per sigillare"
+	istruzione = "Sigilla: gira col dito sul bordo"
 	raggio = 0.235
 	alto = 0.16
 	piano = 0.03

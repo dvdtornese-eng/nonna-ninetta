@@ -46,7 +46,7 @@ static func scegli(testo: String) -> StringName:
 
 
 func prepara() -> void:
-	istruzione = "Passa il coltello sull'ortaggio, avanti e indietro"
+	istruzione = "Taglia: coltello avanti e indietro"
 	alto = 0.135
 	elevazione = 55.0
 	piano = 0.04

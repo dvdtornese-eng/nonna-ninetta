@@ -18,7 +18,7 @@ var _sopra := -1  ## il pezzo sotto la schiumarola
 
 
 func prepara() -> void:
-	istruzione = "Tocca l'olio e trascina: cala i pezzi uno a uno"
+	istruzione = "Tocca l'olio: cala i pezzi"
 	raggio = 0.22
 	alto = 0.17
 	piano = 0.055
@@ -91,7 +91,7 @@ func _cala(p: Vector3) -> void:
 	vibra(15)
 	fatto = 0.3 * _posti.size() / PEZZI
 	if _posti.size() == PEZZI and fatto < 1.0:
-		istruzione = "Ora girali: passaci sopra con la schiumarola, due volte"
+		istruzione = "Girali due volte con la schiumarola"
 
 
 ## Le bolle stanno tutt'attorno ai pezzi

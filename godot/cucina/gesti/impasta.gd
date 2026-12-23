@@ -13,7 +13,7 @@ var _lavoro := 0.0  ## metri di dito sulla pasta
 
 
 func prepara() -> void:
-	istruzione = "Premi la pasta e spingila col dito"
+	istruzione = "Premi e spingi la pasta"
 	raggio = 0.172
 	alto = 0.15
 	piano = 0.08
