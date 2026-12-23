@@ -24,6 +24,7 @@ var frase_fine := ""  ## se vuota, la nonna ne dice una delle solite
 var tieni_fermo := false  ## il gesto è tenere premuto: un dito fermo non va sostituito
 var sola_andata := false  ## la mano che fa vedere va da qui a lì (freccia sola), non avanti e indietro
 var _suonato: Dictionary = {}
+var _sbuffi: Dictionary = {}  ## i soffi (farina, gocce, stelle): uno per tipo e colore, riacceso dove serve
 
 
 ## Costruisce gli oggetti
@@ -79,6 +80,32 @@ func momento(nome: StringName, p: Vector3, ms: int = 300) -> void:
 func vibra(ms: int = 15) -> void:
 	if not calmo:
 		Ponte.vibra(ms)
+
+
+## Uno sbuffo breve in un punto del gesto: &"farina" (nuvola che si posa), &"gocce" (schizzo che ricade),
+## &"stelle" (scintille dorate). Col movimento ridotto niente.
+func sbuffo(tipo: StringName, p: Vector3, colore: Color = Color(1.0, 0.8, 0.35)) -> void:
+	if calmo or not is_inside_tree():
+		return
+	var chiave := String(tipo) + colore.to_html()
+	var n: CPUParticles3D = _sbuffi.get(chiave)
+	if n == null:
+		match tipo:
+			&"farina":
+				n = Forme.nuvola(self, 9, 0.8, 0.055, Color(colore, 0.5), Vector3(0, -0.03, 0), 0.13, 85.0, true)
+			&"gocce":
+				n = Forme.nuvola(self, 14, 0.42, 0.009, colore, Vector3(0, -1.7, 0), 0.4, 55.0)
+			_:
+				n = Forme.nuvola(self, 10, 0.65, 0.036, colore, Vector3(0, -0.25, 0), 0.24, 75.0)
+				Forme.stellata(n)
+		_sbuffi[chiave] = Forme.scoppio(n)
+	n.position = p
+	n.restart()
+
+
+## Un pezzo è finito (un'orecchietta, uno stampino, una foglia nella ciotola): due scintille proprio lì
+func pezzo_fatto(p: Vector3) -> void:
+	sbuffo(&"stelle", p + Vector3(0, 0.03, 0))
 
 
 ## Il testo del passo, per scegliere ortaggio o liquido (non si inventa niente: si legge)

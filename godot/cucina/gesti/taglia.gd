@@ -46,9 +46,8 @@ static func scegli(testo: String) -> StringName:
 
 
 func prepara() -> void:
-	istruzione = "Passa il coltello sull'ortaggio, avanti e indietro"
-	raggio = 0.27
-	alto = 0.16
+	istruzione = "Taglia: coltello avanti e indietro"
+	alto = 0.135
 	elevazione = 55.0
 	piano = 0.04
 	quale = scegli(testo_passo())
@@ -58,8 +57,12 @@ func prepara() -> void:
 	var d: Array = ORTAGGI[quale]
 	_lungo = d[1]
 	_r = d[2]
-	Forme.pezzo(self, Forme.lastra(0.48, 0.3, 0.035, 0.035, 0.008), Forme.legno(), Vector3(0, -0.0175, 0))
-	Forme.ombra(self, 0.58, 0.4, Vector3(0, -0.034, 0))
+	# la vista sta su quello che succede: l'ortaggio e le fette che si coricano alla sua destra (fino a x = 0,19)
+	var da := -_lungo / 2.0 - 0.02
+	centro = Vector3((da + 0.2) / 2.0, 0.035, 0.0)
+	raggio = (0.2 - da) / 2.0 + 0.032
+	Forme.pezzo(self, Forme.lastra(0.48, 0.3, 0.035, 0.035, 0.008), Forme.legno(), Vector3(0.02, -0.0175, 0))
+	Forme.ombra(self, 0.58, 0.4, Vector3(0.02, -0.034, 0))
 	_ombra = Forme.ombra(self, _lungo * 1.3, _r * 2.6, Vector3(-0.01, 0.001, 0), 0.5)
 	var mat := Forme.materiale(Color.WHITE, 0.42)
 	mat.vertex_color_use_as_albedo = true
@@ -75,7 +78,7 @@ func prepara() -> void:
 	_unisci()
 	_fai_coltello()
 	# pochi schizzi piccoli della polpa: le briciole del mondo, così da vicino, sembravano coriandoli
-	_succo = Forme.nuvola(self, 9, 0.35, 0.0045, Color(str(d[4])), Vector3(0, -1.4, 0), 0.28, 70.0)
+	_succo = Forme.nuvola(self, 14, 0.42, 0.0065, Color(str(d[4])), Vector3(0, -1.5, 0), 0.36, 70.0)
 	_succo.one_shot = true
 	_succo.explosiveness = 1.0
 
@@ -220,8 +223,13 @@ func taglia() -> void:
 		_posata(f)
 	else:
 		var t := create_tween().set_parallel()
-		t.tween_property(f, "position", meta, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		t.tween_property(f, "rotation", giro, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		var da := f.position
+		# la fetta salta un poco, si corica e rimbalza
+		var salto := func(u: float) -> void: f.position = da.lerp(meta, u) + Vector3(0, sin(u * PI) * 0.045, 0)
+		t.tween_method(salto, 0.0, 1.0, 0.34).set_trans(Tween.TRANS_SINE)
+		t.tween_property(f, "rotation", giro, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.chain().tween_property(f, "position:y", meta.y + 0.008, 0.07)
+		t.chain().tween_property(f, "position:y", meta.y, 0.07)
 		t.chain().tween_callback(_posata.bind(f))
 		_succo.position = Vector3(_taglio_x() + passo_x, _r, 0)
 		_succo.restart()

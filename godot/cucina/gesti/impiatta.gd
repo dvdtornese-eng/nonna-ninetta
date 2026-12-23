@@ -20,7 +20,7 @@ var _riga: Array = []  ## la riga del piatto (vedi portata.gd)
 
 
 func prepara() -> void:
-	istruzione = "Porta il mestolo sopra il piatto e tieni premuto"
+	istruzione = "Mestolo sul piatto: tieni premuto"
 	sola_andata = true
 	raggio = 0.22
 	alto = 0.17
@@ -54,6 +54,16 @@ func prepara() -> void:
 	_mestolo.position = Vector3(-0.12, 0.12, 0.08)
 	if sopra_cosa != "":
 		_prepara_sopra()
+
+
+## Dal piatto caldo sale il vapore (la frisa e i carciofi canditi si mangiano freddi)
+func _fuma() -> void:
+	if calmo or _riga[0] in ["fris", "carciof"]:
+		return
+	var vapore := Forme.nuvola(self, 9, 2.2, 0.07, Color(1, 0.97, 0.92, 0.15), Vector3(0, 0.015, 0), 0.05, 16.0, true)
+	vapore.emission_sphere_radius = 0.055
+	vapore.position = Vector3(0, 0.07, -0.02)
+	vapore.emitting = true
 
 
 func _prepara_sopra() -> void:
@@ -170,7 +180,7 @@ func _process(delta: float) -> void:
 		_goccia.visible = _fase == 1 and premuto
 		continuo(&"versa", 0.35 if _goccia.visible and sopra_cosa == "olio" else 0.0)
 		_goccia.position = Vector3(dito.x, 0.11, dito.z)
-	var meta := Vector3(-0.11, 0.05, 0.2)
+	var meta := Vector3(-0.152, 0.05, 0.115)  # di fianco al piatto: più avanti, col telefono sdraiato usciva dallo schermo
 	if _fase == 0:
 		if premuto:
 			meta = Vector3(dito.x, 0.12, dito.z)
@@ -186,6 +196,8 @@ func _process(delta: float) -> void:
 				if k >= 1.0:
 					_fase = 1
 					sola_andata = false
+					pezzo_fatto(Vector3(0, 0.03, 0))
+					_fuma()
 					if sopra_cosa != "":
 						istruzione = Portata.SOPRA[sopra_cosa][0]
 					vibra(20)

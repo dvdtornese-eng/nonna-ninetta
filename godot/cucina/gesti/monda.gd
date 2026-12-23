@@ -32,7 +32,7 @@ func prepara() -> void:
 	PEZZI = COSE[cosa][0]
 	istruzione = COSE[cosa][2]
 	sola_andata = true
-	raggio = 0.245
+	raggio = 0.265
 	alto = 0.17
 	piano = 0.03
 	elevazione = 62.0
@@ -208,6 +208,7 @@ func _metti(i: int) -> void:
 		_muovi_pezzo(i, Transform3D((giro * scala).scaled_local(Cibo.misura(i, 0.7)), dentro))
 	_fatti += 1
 	fatto = float(_fatti) / PEZZI
+	pezzo_fatto(dentro)
 	suono(&"posa", 150)
 	vibra(18)
 
