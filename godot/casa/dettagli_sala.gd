@@ -155,11 +155,11 @@ static func _pianta(o: F, terra: Vector3) -> void:
 static func _tegame(o: F, l: F, dove: Vector3) -> void:
 	var t := Transform3D(Basis.IDENTITY, dove)
 	var coccio := Color(0.56, 0.27, 0.13)
-	var smalto := Color(0.45, 0.2, 0.07)
+	var smalto := Color(0.6, 0.3, 0.11)
 	o.tornio(C.profilo([[0, 0], [0.098, 0], [0.126, 0.012], [0.138, 0.036]]), t, F.COTTO, coccio, 30)
 	l.tornio(C.profilo([[0.138, 0.036], [0.143, 0.047], [0.134, 0.053], [0.122, 0.048]]), t, F.LISCIO, smalto.lightened(0.16), 30)
-	l.tornio(C.profilo([[0.122, 0.048], [0.112, 0.022], [0.09, 0.013], [0, 0.012]]), t, F.LISCIO, smalto, 30)
-	l.disco(C.a(dove.x, dove.y + 0.02, dove.z), 0.117, F.LISCIO, Color(0.95, 0.6, 0.2), 30)
+	l.tornio(C.profilo([[0.122, 0.048], [0.112, 0.02], [0.094, 0.004], [0, 0.003]]), t, F.LISCIO, smalto, 30)
+	l.disco(C.a(dove.x, dove.y + 0.0045, dove.z), 0.095, F.LISCIO, Color(0.9, 0.55, 0.14), 30)
 	for sg: float in [-1.0, 1.0]:
 		var p := PackedVector3Array()
 		for k in 7:
@@ -169,7 +169,9 @@ static func _tegame(o: F, l: F, dove: Vector3) -> void:
 	# due fette di pane abbrustolito sull'orlo
 	for an: float in [2.3, 2.9]:
 		var giro := Basis(Vector3.UP, -an) * Basis(Vector3.FORWARD, 0.28)
-		o.scatola(dove + Vector3(cos(an) * 0.116, 0.058, sin(an) * 0.116), Vector3(0.055, 0.018, 0.072), F.PAGLIA, Color(0.9, 0.66, 0.34), giro)
+		var posto := dove + Vector3(cos(an) * 0.116, 0.056, sin(an) * 0.116)
+		o.scatola(posto, Vector3(0.05, 0.011, 0.07), F.COTTO, Color(0.66, 0.4, 0.16), giro)
+		o.scatola(posto + giro.y * 0.0065, Vector3(0.038, 0.004, 0.058), F.JUTA, Color(0.98, 0.84, 0.54), giro)
 
 
 ## La cartina appesa stava come un cartoncino per aria: ora ha la sua cornice e posa sul ripiano

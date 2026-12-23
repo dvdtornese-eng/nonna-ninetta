@@ -354,9 +354,10 @@ def ripieno_zuppa(pos, ind):
     centro = (pos.max(0) + pos.min(0)) / 2
     mezzo = (pos.max(0) - pos.min(0)) / 2
     # il tegame ha i manici lungo x: il cerchio del ripieno è largo quanto è fondo il piatto
-    raggio = mezzo[2] * 0.86
+    raggio = mezzo[2] * 0.84
     c = pos[ind].mean(1) - centro
-    dentro = (np.hypot(c[:, 0], c[:, 2]) < raggio) & (c[:, 1] > -mezzo[1] * 0.1)
+    # il brodo sta in basso (fra -0,8 e -0,4 della mezza altezza): va tenuto insieme a cozze e pesce
+    dentro = (np.hypot(c[:, 0], c[:, 2]) < raggio) & (c[:, 1] > -mezzo[1] * 0.85)
     return ind[dentro]
 
 
