@@ -39,18 +39,33 @@ static func vaso(f: F, t: Transform3D, r := 0.19, pianta := true, lati := 9) -> 
 		return
 	var caso := RandomNumberGenerator.new()
 	caso.seed = int(t.origin.x * 100.0) * 31 + int(t.origin.z * 100.0)
-	var cima := t.origin + Vector3(0, r * 1.75, 0)
-	for i in roundi(34 * f.grana):
-		var d := Vector3(caso.randf_range(-1, 1), caso.randf_range(-0.2, 1.0), caso.randf_range(-1, 1)).normalized()
-		var p0 := cima + d * r * caso.randf_range(0.5, 1.25)
-		var lato := d.cross(Vector3.UP).normalized() * r * 0.3
-		if lato.length_squared() < 0.0001:
-			lato = Vector3.RIGHT * r * 0.3
-		var colore := FOGLIA.lightened(caso.randf_range(0.0, 0.3))
-		var punta := p0 + d * r * 0.55
-		# due versi: la foglia si vede da tutte e due le parti
-		f.triangolo(p0 - lato, punta, p0 + lato, colore, F.VERDURA)
-		f.triangolo(p0 + lato, punta, p0 - lato, colore, F.VERDURA)
+	# un cespo a cupola di foglie tonde, piene: punte e schegge da vicino parevano cocci di vetro
+	var cima := t.origin + Vector3(0, r * 1.62, 0)
+	var quante := roundi(46 * f.grana)
+	for i in quante:
+		var giro := i * 2.39996 + caso.randf_range(-0.3, 0.3)
+		var su := (i + 0.5) / quante  # 0 orlo del vaso … 1 cima
+		var fuori := Vector3(cos(giro), 0.0, sin(giro))
+		var largo := r * 0.95 * sqrt(1.0 - su * su * 0.8)
+		var piede := cima + fuori * largo * caso.randf_range(0.45, 0.8) + Vector3(0, r * (su * 1.05 - 0.05), 0)
+		var lungo := (fuori * (1.0 - su * 0.55) + Vector3(0, su * 0.7 - 0.12 + caso.randf_range(-0.15, 0.25), 0)).normalized()
+		_foglia_tonda(f, piede, lungo, r * caso.randf_range(0.5, 0.68), FOGLIA.darkened(0.22 * (1.0 - su)).lightened(caso.randf_range(0.0, 0.2)))
+
+
+## Una foglia larga e tonda, un poco a cucchiaio, visibile da sopra e da sotto
+static func _foglia_tonda(f: F, piede: Vector3, lungo: Vector3, l: float, colore: Color) -> void:
+	var lato := lungo.cross(Vector3.UP).normalized()
+	if lato.length_squared() < 0.5:
+		lato = Vector3.RIGHT
+	var dorso := lato.cross(lungo).normalized() * l * 0.14
+	var a := piede + lungo * l * 0.28 - lato * l * 0.36 + dorso * 0.6
+	var b := piede + lungo * l * 0.28 + lato * l * 0.36 + dorso * 0.6
+	var c := piede + lungo * l * 0.74 - lato * l * 0.34 + dorso
+	var d := piede + lungo * l * 0.74 + lato * l * 0.34 + dorso
+	var punta := piede + lungo * l
+	for tri: Array in [[piede, a, b], [a, c, d], [a, d, b], [c, punta, d]]:
+		f.triangolo(tri[0], tri[1], tri[2], colore, F.VERDURA)
+		f.triangolo(tri[0], tri[2], tri[1], colore.darkened(0.12), F.VERDURA)
 
 
 ## Il sedile di pietra: una lastra su due appoggi, lungo X

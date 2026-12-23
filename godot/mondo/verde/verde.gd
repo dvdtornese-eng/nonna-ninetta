@@ -169,6 +169,11 @@ func _monta_alberi() -> void:
 	for i in 2:
 		for x: Transform3D in _maglie["macchia%d" % i][1]:
 			ombre.append(_ombra(x, 1.15))
+	# vasi e agavi senza un'ombra ai piedi parevano sospesi: stessa maglia, nessuna chiamata in più
+	for x: Transform3D in _maglie["geranio_vaso"][1]:
+		ombre.append(_contatto(x, 0.36))
+	for x: Transform3D in _maglie["agave"][1]:
+		ombre.append(_contatto(x, 0.85))
 	_alberi.ombre(ombre, Vector2(-1, 0) if _leggera else Vector2(26.0, 36.0))
 
 
@@ -176,6 +181,14 @@ func _ombra(x: Transform3D, raggio: float) -> Transform3D:
 	var p := x.origin
 	var y := maxf(Campagna.quota(p.x, p.z), Quote.TERRA_Y - 0.05) + 0.07
 	return Transform3D(Basis.from_scale(Vector3.ONE * raggio * x.basis.get_scale().x), Vector3(p.x, y, p.z))
+
+
+## L'ombra di contatto (scala Y quasi nulla: lo shader la distingue da quella di un albero)
+func _contatto(x: Transform3D, raggio: float) -> Transform3D:
+	var r := raggio * x.basis.get_scale().x
+	var p := x.origin
+	p.y = maxf(p.y, Quote.altezza(p.x, p.z)) + 0.018
+	return Transform3D(Basis.from_scale(Vector3(r, 0.01, r)), p)
 
 
 ## Le piante che non cambiano livello, unite per materiale
