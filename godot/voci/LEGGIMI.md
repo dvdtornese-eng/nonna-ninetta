@@ -1,25 +1,17 @@
 # Voci registrate
 
-    TORNIL_UTENTE=… TORNIL_PASSWORD=… nice -n 15 /home/claude/voci/v/bin/python genera.py
-    /home/claude/voci/v/bin/python verifica.py --ricette ricettario.json
+La nonna parla con **VoxCPM2** (Apache 2.0): la voce è `riferimento.flac`, nata da una descrizione scritta (nessuna
+persona copiata), scelta da Davide il 23/12 («C: voce alta»). Il gioco deve dire che è generata da un'IA.
 
-`genera.py` legge `dati/dialoghi.json` e il ricettario dell'anteprima e rifà solo ciò che è cambiato (`cache/`).
-Va rilanciato quando la redazione cambia un testo: fino ad allora quel testo lo dice la voce del dispositivo.
-
-- `../audio/voci_fisse.mp3` (nel pck) e `ricette/<slug>.mp3` (**fuori dal pck**, da pubblicare in `voci/` accanto alla
-  pagina): un MP3 mono 32 kbps per frase, uno dopo l'altro. Il file intero si ascolta; il gioco taglia il pezzo
-  (posizione in byte e istanti in `../audio/indice_voce.gd`) e decodifica solo quello.
-- Pronuncia: `testi.py` (riscritture per dialetto e unità, correzioni sui fonemi).
-- Trattamento (`trattamento.py`, `NONNA`): passo di Kokoro 0,93; tono ×0,92 (F0 da circa 224 a circa 205 Hz); tremolio
-  e grana leggeri; calore a 230 Hz; compressione 2,5:1; −18 LUFS. Confrontate quattro ricette su cinque frasi: tutte
-  capite allo stesso modo da Whisper (le differenze erano solo sul dialetto), scelta una via di mezzo fra quelle provate.
-
-## Tutte le ricette
-Il gioco mostra solo le «pubblicata» (50: tutte con la voce). I semi ne contengono 150; le altre 100 sono in «revisione»
-e si registrano in anticipo. Registrate finora 89; per finire (riprende da `cache/`, circa 20 minuti):
-
-    mkdir -p /tmp/nn-semi/_privato/dati && cp /percorso/di/tornil/server/_privato/*.php /tmp/nn-semi/_privato/   # codice di tornil, dati/ vuota
-    php semi.php /tmp/nn-semi/_privato /tmp/nn-semi/tutte.json
-    nice -n 15 /home/claude/voci/v/bin/python genera.py --ricette /tmp/nn-semi/tutte.json
-
-`--pronte` chiude il giro con ciò che c'è già (indice coerente). Frasi con grafia o passo propri: `SPECIALI` in `testi.py`.
+- `genera.py` legge `dati/dialoghi.json` e il ricettario (`--ricette file.json`, vedi `semi.php`), registra ogni frase,
+  la riascolta con Whisper e, se non si capisce, la rifà con un altro seme (fino a 3; ciò che resta sotto soglia si
+  stampa «da riascoltare»). Serve `voxcpm==2.0.3 torch==2.8.0 faster-whisper num2words` e circa 20 s di calcolo per
+  secondo di voce: tutto il ricettario sono circa 35 ore, quindi si divide con `--parte N --di M` su più macchine e poi
+  si rilancia senza `--parte` con tutti i `cache/*.flac` insieme (non serve il modello). Sulle CPU senza istruzioni
+  bfloat16 il modello va tenuto in float32 (lo fa già il programma).
+- `../audio/voci_fisse.mp3` (nel pck) e `ricette/<slug>.mp3` (**fuori dal pck**, scaricati ricetta per ricetta): un MP3
+  mono 48 kbps per frase, uno dopo l'altro. Il gioco taglia il pezzo (posizione in byte e istanti in
+  `../audio/indice_voce.gd`) e decodifica solo quello.
+- Va rilanciato quando la redazione cambia un testo: fino ad allora quel testo lo dice la voce del dispositivo.
+- Pronuncia: `testi.py`. Rifiniture (silenzi ai bordi, −18 LUFS, bocca): `trattamento.py`.
+- Controllo: `verifica.py --ricette file.json [--trascrivi MODELLO_SHERPA]`.

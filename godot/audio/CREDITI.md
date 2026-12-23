@@ -2,17 +2,17 @@
 
 ## Voce della nonna
 
-È una **voce sintetica**: non imita e non riproduce nessuna persona reale scelta da noi.
+È una **voce sintetica, generata da un'intelligenza artificiale**: nasce da una descrizione scritta e non imita né
+riproduce nessuna persona reale.
 
 | Che cosa | Autore | Licenza | Fonte |
 |---|---|---|---|
-| Modello di sintesi Kokoro-82M, voce italiana `if_sara` | hexgrad | Apache 2.0 | https://huggingface.co/hexgrad/Kokoro-82M |
-| kokoro-onnx (programma che lo esegue) | thewh1teagle | MIT | https://github.com/thewh1teagle/kokoro-onnx |
-| eSpeak NG (dal testo ai suoni, usato solo per generare) | progetto eSpeak NG | GPL 3 | https://github.com/espeak-ng/espeak-ng |
+| Modello di sintesi VoxCPM2 | OpenBMB | Apache 2.0 | https://huggingface.co/openbmb/VoxCPM2 |
+| Whisper «small» con faster-whisper, solo per riascoltare le frasi | OpenAI, SYSTRAN | MIT | https://github.com/SYSTRAN/faster-whisper |
 
 Il modello e i programmi servono solo a generare i file: **non** sono nel gioco. Nel gioco ci sono gli MP3 prodotti,
-dopo il trattamento di `voci/trattamento.py` (tono più basso, ritmo più lento, grana, compressione, −18 LUFS).
-Per i testi senza registrazione si usa la voce del dispositivo di chi gioca.
+portati tutti a −18 LUFS. La voce di riferimento è `voci/riferimento.flac`. Per i testi senza registrazione si usa la
+voce del dispositivo di chi gioca.
 
 ## Ambiente ed effetti
 
