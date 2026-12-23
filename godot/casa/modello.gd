@@ -51,7 +51,7 @@ func _init(leggera: bool) -> void:
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		_vesti(nodo)
 	_rifatti()
-	_dividi_guscio()
+	_dividi_guscio(leggera)
 
 
 ## La botte e il rame rifatti a mano (un disegno ciascuno, come quelli che c'erano) e i pomodori nella ciotola
@@ -247,7 +247,7 @@ func materiale_legno(colore: Color) -> ShaderMaterial:
 
 
 ## Il guscio (muri, volte, pavimenti) è una maglia sola: tre pezzi, uno per stanza, così quelle lontane si spengono
-func _dividi_guscio() -> void:
+func _dividi_guscio(leggera: bool) -> void:
 	var casa := radice.find_child("casa", true, false) as MeshInstance3D
 	if casa == null:
 		return
@@ -263,6 +263,7 @@ func _dividi_guscio() -> void:
 	muro.resource_name = "muratura"
 	muro.shader = MURATURA
 	muro.set_shader_parameter("grana_k", 0.0)
+	muro.set_shader_parameter("grana_muri", 0.0 if leggera else 1.0)
 	materiali.append(muro)
 	for i in range(0, ind.size(), 3):
 		var c := t * ((v[ind[i]] + v[ind[i + 1]] + v[ind[i + 2]]) / 3.0)

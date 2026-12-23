@@ -2,6 +2,8 @@
 // basole in cantina, conci di tufo, calce tirata a mano e le ombre negli angoli. Dall'atlante si prende solo
 // l'ombra cotta (livello sfocato): così può stare a 1024 pixel. UV2.x: 0 oggetto, 1 pavimento, 2 muro o volta, 3 camino.
 
+uniform float grana_muri = 1.0;   // 0 sui telefoni deboli: niente pori né rilievo, meno conti per punto
+
 vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
 float h21(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -83,7 +85,7 @@ float ombra_angoli(vec3 l, vec3 n, float alto) {
 void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, inout vec3 col, inout float r, inout vec3 piega) {
 	bool cantina = l.x < -3.775;
 	bool sala = l.x > 3.775;
-	float fine = 1.0 - smoothstep(0.008, 0.025, aa);   // la grana minuta sparisce da lontano, sennò sfarfalla
+	float fine = (1.0 - smoothstep(0.008, 0.025, aa)) * grana_muri;   // da lontano sparisce, sennò sfarfalla
 	float tono;
 	vec2 bordo;
 	if (tipo > 0.5 && tipo < 1.5 && n.y > 0.7) {
@@ -99,7 +101,7 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 			if (tono > 0.88) base *= vec3(1.0, 0.9, 0.82);
 			float chiazze = macchia(l.xz * 3.1 + tono * 17.0) * 0.6 + macchia(l.xz * 13.0) * 0.4;
 			base *= 0.87 + 0.26 * chiazze;
-			base *= 1.0 - 0.15 * smoothstep(0.74, 0.95, macchia(l.xz * 57.0)) * fine;
+			if (fine > 0.0) base *= 1.0 - 0.15 * smoothstep(0.74, 0.95, macchia(l.xz * 57.0)) * fine;
 			float giunto = 1.0 - smoothstep(0.003, 0.004 + aa, d);
 			float smusso = 1.0 - smoothstep(0.0, 0.028, d);
 			col = mix(base * (1.0 - 0.14 * smusso), lin(vec3(0.46, 0.39, 0.30)), giunto);
@@ -119,7 +121,7 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 		float giunto = 1.0 - smoothstep(0.002, 0.003 + aa, min(y, 0.45 - y));
 		vec3 base = lin(vec3(0.88, 0.77, 0.56));
 		base *= 0.86 + 0.16 * macchia(p * vec2(2.5, 15.0)) + 0.12 * macchia(p * 7.0);
-		base *= 1.0 - 0.09 * smoothstep(0.72, 0.95, macchia(p * 61.0)) * fine;
+		if (fine > 0.0) base *= 1.0 - 0.09 * smoothstep(0.72, 0.95, macchia(p * 61.0)) * fine;
 		col = mix(base, lin(vec3(0.58, 0.49, 0.36)), giunto * 0.85 * (1.0 - step(0.7, abs(n.y))));
 		col *= clamp(cotta / 0.34, 0.6, 1.12);
 		r = 0.82;
@@ -131,7 +133,7 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 			vec3 base = mix(lin(vec3(0.83, 0.73, 0.55)), lin(vec3(0.79, 0.68, 0.50)), smoothstep(0.15, 0.85, tono));
 			if (tono > 0.93) base = lin(vec3(0.86, 0.78, 0.62));
 			base *= 0.89 + 0.12 * macchia(vec2(p.x * 2.0, p.y * 17.0)) + 0.12 * macchia(p * 6.0);
-			base *= 1.0 - 0.18 * smoothstep(0.72, 0.95, macchia(p * 63.0)) * fine;
+			if (fine > 0.0) base *= 1.0 - 0.18 * smoothstep(0.72, 0.95, macchia(p * 63.0)) * fine;
 			float giunto = 1.0 - smoothstep(0.004, 0.005 + aa, d);
 			float smusso = 1.0 - smoothstep(0.0, 0.028, d);
 			base *= 1.0 + 0.16 * smusso * bordo.y;
@@ -149,8 +151,7 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 			col *= vec3(1.0, 0.95, 0.87);
 			float m = macchia(p * 1.3) * 0.45 + macchia(p.yx * 3.7 + 11.0) * 0.35 + macchia(p * 11.0) * 0.2;
 			col *= 0.91 + 0.17 * m;
-			float g = macchia(p * 14.0) - macchia((p + vec2(0.0, 0.012)) * 14.0);
-			col *= 1.0 + g * 0.3 * fine;
+			if (fine > 0.0) col *= 1.0 + (macchia(p * 14.0) - macchia((p + vec2(0.0, 0.012)) * 14.0)) * 0.3 * fine;
 			float segni = (1.0 - smoothstep(0.05, 0.55, alto)) * smoothstep(0.35, 0.8, macchia(p * vec2(4.0, 6.0)));
 			col = mix(col, col * vec3(0.66, 0.56, 0.45), segni * 0.8);
 			r = 0.9;
