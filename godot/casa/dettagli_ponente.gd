@@ -17,7 +17,7 @@ static func formaggio(o: F, dove: Vector3) -> void:
 ## Una fetta di forma fra gli angoli `da` e `a` (x = cos, z = sin), alta 13 cm, coi due tagli
 static func _fetta(o: F, t: Transform3D, r: float, da: float, a: float) -> void:
 	var alto := 0.13
-	var n := maxi(int((a - da) / TAU * 84.0), 9) + 1
+	var n := maxi(int((a - da) / TAU * 60.0), 9) + 1
 	var profilo := PackedVector2Array([Vector2(0, 0.93), Vector2(0.008, 0.975), Vector2(0.02, 1.0), Vector2(0.04, 1.015), Vector2(0.046, 0.985),
 		Vector2(0.052, 1.02), Vector2(0.078, 1.02), Vector2(0.084, 0.985), Vector2(0.09, 1.015), Vector2(0.11, 1.0), Vector2(0.122, 0.975), Vector2(alto, 0.93)])
 	var quote := PackedFloat32Array()

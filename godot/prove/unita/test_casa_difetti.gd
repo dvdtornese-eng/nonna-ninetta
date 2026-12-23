@@ -94,3 +94,95 @@ func test_in_leggera_niente_fasci_con_la_pioggia_e_niente_aloni_di_giorno() -> v
 	assert_true(lampade._nodi_alone[0].visible, "la sera l'alone c'è")
 	Ambiente.tempo = tempo
 	Ambiente.lampade_k = lk
+
+
+func test_di_notte_la_casa_e_piu_buia_che_di_giorno() -> void:
+	var ora := Ambiente.ora
+	var env := Environment.new()
+	var luci := LuciCasa.new(env)
+	add_child_autofree(luci)
+	var tutte: Array[StringName] = [StanzeCasa.CUCINA]
+	Ambiente.imposta_ora(0.5)
+	luci.aggiorna(1.0, 1.0, tutte)
+	var giorno := env.ambient_light_energy * env.ambient_light_color.get_luminance()
+	var fuoco_giorno := luci.fuoco.light_energy
+	Ambiente.imposta_ora(0.0)
+	luci.aggiorna(1.0, 1.0, tutte)
+	var notte := env.ambient_light_energy * env.ambient_light_color.get_luminance()
+	assert_lt(notte, giorno * 0.45, "buio, non una stanza illuminata pari")
+	assert_gt(notte, 0.08, "ma non nera")
+	assert_gt(luci.fuoco.light_energy, fuoco_giorno * 1.8, "di notte la luce la fa il fuoco")
+	assert_gt(luci.porta.light_color.b, luci.porta.light_color.r * 2.0, "dalla porta entra la luna")
+	Ambiente.imposta_ora(ora)
+
+
+## L'ombra a terra (canale R della piantina) nel punto (x, z) della casa
+func _ombra_a(img: Image, x: float, z: float) -> float:
+	var p := (Vector2(x, z) - ContattoCasa.DA) / ContattoCasa.LATI * Vector2(ContattoCasa.PUNTI)
+	return img.get_pixel(int(p.x), int(p.y)).r
+
+
+func test_anche_i_pezzi_fatti_a_mano_hanno_l_ombra_di_contatto() -> void:
+	var m := ModelloCasa.new(true)
+	var img := ContattoCasa.disegna(m.radice).get_image()
+	assert_gt(_ombra_a(img, 3.18, 2.42), 0.7, "l'orcio")
+	assert_gt(_ombra_a(img, -2.2, 2.56), 0.7, "la pila sotto la finestra")
+	assert_lt(_ombra_a(img, 0.0, 2.1), 0.1, "davanti alla porta il pavimento resta chiaro")
+	m.radice.free()
+
+
+func test_in_tavola_pane_e_olive_al_posto_dei_panini() -> void:
+	const Pane := preload("res://casa/dettagli_pane.gd")
+	for leggera: bool in [false, true]:
+		var m := ModelloCasa.new(leggera)
+		for nome: StringName in Pane.POSTI:
+			var nodo := m.radice.find_child(nome, true, false) as Node3D
+			assert_not_null(nodo, str(nome))
+			var maglie := nodo.find_children("*", "MeshInstance3D", true, false)
+			if nodo is MeshInstance3D:
+				maglie.append(nodo)
+			assert_eq(maglie.size(), 1, "un disegno solo: " + str(nome))
+			var maglia := maglie[0] as MeshInstance3D
+			var c := m._verso_radice(maglia) * maglia.mesh.get_aabb()
+			var posto: Vector3 = Pane.POSTI[nome]
+			assert_lt(Vector2(c.get_center().x - posto.x, c.get_center().z - posto.z).length(), 0.12, "sul tavolo al suo posto")
+			assert_almost_eq(c.position.y, Pane.PIANO, 0.02, "posato sul piano")
+		m.radice.free()
+
+
+func test_montata_a_rate_la_casa_e_la_stessa() -> void:
+	var casa: Casa = (load("res://casa/casa.tscn") as PackedScene).instantiate()
+	casa.a_rate = true
+	add_child_autofree(casa)
+	assert_false(casa.pronta, "non tutto in un fotogramma")
+	# ciò che gli altri reparti chiedono appena la casa è in scena
+	assert_eq(casa.stanza_di(casa.ancora(&"sala").origin), StanzeCasa.SALA)
+	assert_gt(casa.to_local(casa.punto(&"brace_cima")).length(), 0.1)
+	casa.nascondi(&"SPIANATOIA", true)
+	casa.fuoco(&"forno", 0.25)
+	var fotogrammi := 0
+	while not casa.pronta and fotogrammi < 60:
+		await get_tree().process_frame
+		fotogrammi += 1
+	assert_true(casa.pronta)
+	assert_between(fotogrammi, 8, 20, "un passo per fotogramma")
+	assert_eq(casa._fuoco.intensita[&"forno"], 0.25)
+	assert_true(casa._modello.radice.visible)
+	assert_eq(casa._dettagli.pezzi.size(), 6)
+	for d in casa._modello.arredi.filter(func(d: Dictionary) -> bool: return d.gruppo == &"panini"):
+		assert_false((d.nodo as Node3D).visible, "ciò che era stato tolto resta tolto")
+
+
+## A casa non ancora montata chi entra la trova intera: sennò vedrebbe la nonna sul nero
+func test_chi_entra_mentre_si_monta_trova_la_casa_intera() -> void:
+	var casa: Casa = (load("res://casa/casa.tscn") as PackedScene).instantiate()
+	casa.a_rate = true
+	add_child_autofree(casa)
+	var volte := [0]
+	casa.montata.connect(func() -> void: volte[0] += 1)
+	Eventi.dentro_fuori.emit(true)
+	assert_true(casa.pronta)
+	for i in 3:
+		await get_tree().process_frame
+	assert_eq(volte[0], 1, "montata una volta sola")
+	Eventi.dentro_fuori.emit(false)

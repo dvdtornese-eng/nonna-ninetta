@@ -3,6 +3,7 @@ extends RefCounted
 ## Prepara il modello degli interni (già alleggerito da strumenti/cuoci.mjs e ripulito da strumenti/togli.py): il guscio diviso per stanza, i materiali del modello portati nel nostro shader di superficie.
 
 const F := preload("res://casa/forme.gd")
+const Pane := preload("res://casa/dettagli_pane.gd")
 const SUPERFICIE := preload("res://materiali/interni/superficie.gdshader")
 const SUPERFICIE_DUE := preload("res://materiali/interni/superficie_due.gdshader")
 const VISTA := preload("res://materiali/interni/vista.gdshader")
@@ -31,27 +32,44 @@ var pannelli: ShaderMaterial  ## porta e finestre
 var arredi: Array[Dictionary] = []  ## {nodo, stanza, gruppo}: il gruppo è ciò che si può togliere
 var _fatti: Dictionary = {}
 var _nascoste: Array = []  ## [nodo, superficie] da non disegnare
+var _leggera := false
 
 
-func _init(leggera: bool) -> void:
+## `subito` falso: solo il modello coi suoi segni; il resto a passi (`passi()`), uno per fotogramma
+func _init(leggera: bool, subito := true) -> void:
+	_leggera = leggera
 	var nome := "interni-leggera" if leggera else "interni"
 	radice = (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate() as Node3D
 	radice.name = "Modello"
 	pannelli = ShaderMaterial.new()
+	if subito:
+		for passo in passi():
+			passo.call()
+
+
+## Ciò che resta da fare dopo aver letto il modello, nell'ordine
+func passi() -> Array[Callable]:
+	return [_aggiungi, _vesti_tutto, _rifatti, _dividi_guscio.bind(_leggera)]
+
+
+## Il forno, la ciotola e i ricordi, che hanno un modello loro
+func _aggiungi() -> void:
 	pannelli.shader = VISTA
+	pannelli.set_shader_parameter("ricca", not _leggera)
 	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
 	_togli("piatto_pizza-margherita")
-	var ricordi := "interni-ricordi-leggera" if leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
+	var ricordi := "interni-ricordi-leggera" if _leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
 	for nome_glb: String in ["interni-forno", "interni-oggetti", ricordi]:
 		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
 	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
 	_togli("forno_ferro")
+
+
+func _vesti_tutto() -> void:
 	_togli_legnaia()
 	_gira_cassettone()
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		_vesti(nodo)
-	_rifatti()
-	_dividi_guscio(leggera)
 
 
 ## La botte e il rame rifatti a mano (un disegno ciascuno, come quelli che c'erano) e i pomodori nella ciotola
@@ -59,8 +77,9 @@ func _rifatti() -> void:
 	var botte := F.new()
 	botte.appoggia(0.0, 0.14)
 	RifattiCasa.botte(botte)
-	_pezzo("botte", botte.maglia(), _materiale_rifatto("botte", SUPERFICIE_DUE,
-		{"albedo_tex": load(DettagliCasa.ATLANTE), "ruvido": 0.7, "speculare": 0.35, "riflesso": 0.1, "rimbalzo": 0.8}))
+	var botte_mat := _materiale_rifatto("botte", SUPERFICIE_DUE,
+		{"albedo_tex": load(DettagliCasa.ATLANTE), "ruvido": 0.7, "speculare": 0.35, "riflesso": 0.1, "rimbalzo": 0.8})
+	_pezzo("botte", botte.maglia(), botte_mat)
 	var rame := F.new()
 	RifattiCasa.rame(rame)
 	_pezzo("rame", rame.maglia(), _materiale_rifatto("rame", SUPERFICIE, {"ruvido": 0.42, "metallo": 0.55, "riflesso": 0.6, "rimbalzo": 0.85}))
@@ -69,6 +88,29 @@ func _rifatti() -> void:
 		var mat := ciotola.get_surface_override_material(0)
 		ciotola.mesh = RifattiCasa.ciotola(ciotola.mesh)
 		ciotola.set_surface_override_material(0, mat)
+	_apparecchia(botte_mat)
+
+
+## Al posto dei due panini, pane e olive: stesso nodo (così il gruppo si toglie come prima), stesso materiale della botte
+func _apparecchia(materiale: ShaderMaterial) -> void:
+	for nome: StringName in Pane.POSTI:
+		var nodo := radice.find_child(nome, true, false) as Node3D
+		if nodo == null:
+			continue
+		for figlio: Node in nodo.find_children("*", "MeshInstance3D", true, false):
+			figlio.get_parent().remove_child(figlio)
+			figlio.free()
+		var n := MeshInstance3D.new()
+		if nodo is MeshInstance3D:
+			(nodo as MeshInstance3D).mesh = Pane.maglia(nome)
+			(nodo as MeshInstance3D).set_surface_override_material(0, materiale)
+			nodo.transform = _verso_radice(nodo.get_parent() as Node3D).affine_inverse() if nodo.get_parent() != radice else Transform3D.IDENTITY
+			n.free()
+			continue
+		n.mesh = Pane.maglia(nome)
+		n.set_surface_override_material(0, materiale)
+		n.transform = _verso_radice(nodo).affine_inverse()  # la maglia è già in misure della casa
+		nodo.add_child(n)
 
 
 func _materiale_rifatto(nome: String, shader: Shader, valori: Dictionary) -> ShaderMaterial:
@@ -211,6 +253,8 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 		p["albedo_tex"] = load(DETTAGLIO)
 		p["solo_grana"] = true
 		p["rimbalzo"] = 0.6
+		p["calce_forno"] = nome == "forno_pietra"
+		p["calce_rilievo"] = not _leggera
 		match nome:
 			"forno_camera":
 				p["bagliore"] = 2.4
