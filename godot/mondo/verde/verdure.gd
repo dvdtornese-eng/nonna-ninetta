@@ -16,7 +16,6 @@ const POMODORO := Vector2i(0, 2)
 const ZUCCHINA := Vector2i(1, 2)
 const FIORE := Vector2i(2, 2)
 const CICORIA := Vector2i(3, 2)
-const BASILICO := Vector2i(2, 3)
 const BIANCO_FOGLIE := Vector2i(3, 3)
 
 const LEGNO := Color(0.58, 0.44, 0.24, 0.85)
@@ -197,14 +196,16 @@ static func _rigato(s: C, c: Vector3, r: Vector3, scuro: Color, chiaro: Color, s
 			s.idx.append_array(PackedInt32Array([q, t + 1, q + 1, q, t, t + 1]))
 
 
+## Il cespo di basilico: foglie larghe a cucchiaio, una per una, verde vivo e più chiaro in cima
 static func _basilico(p: Vector3, caso: RandomNumberGenerator, f: C) -> void:
-	for i in 5:
-		var h := 0.06 + i * 0.045
-		var a := i * 2.4 + caso.randf()
-		var r := 0.13 - i * 0.012
-		var c := p + Vector3(cos(a) * 0.04, h, sin(a) * 0.04)
-		var dx := _verso(a, 0.1) * r
-		f.carta(c, dx, dx.cross(Vector3.UP).normalized() * r, Vector3.UP, cella(BASILICO), _tono(caso, 0.1))
+	for i in 36:
+		var t := (i + 0.5) / 36.0 # dal basso, largo, alla cima
+		var a := i * 2.39996 + caso.randf_range(-0.3, 0.3)
+		var fuori := _verso(a, 0.0)
+		var da := p + fuori * 0.09 * (1.0 - t * 0.85) + Vector3(0, 0.02 + t * 0.2 + caso.randf_range(-0.015, 0.015), 0)
+		var lungo := lerpf(0.145, 0.08, t) * caso.randf_range(0.85, 1.15)
+		var luce := lerpf(0.66, 1.0, t) * caso.randf_range(0.85, 1.0)
+		f.foglia_curva(da, fuori + Vector3.UP * lerpf(0.1, 1.1, t), lungo, lungo * 1.05, cella(OVALE), Color(0.58 * luce, luce, 0.24 * luce), 0.18, 0.3, 2)
 
 
 static func _verza(p: Vector3, caso: RandomNumberGenerator, f: C, s: C) -> void:
