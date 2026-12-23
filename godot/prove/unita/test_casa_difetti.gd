@@ -114,3 +114,37 @@ func test_di_notte_la_casa_e_piu_buia_che_di_giorno() -> void:
 	assert_gt(luci.fuoco.light_energy, fuoco_giorno * 1.8, "di notte la luce la fa il fuoco")
 	assert_gt(luci.porta.light_color.b, luci.porta.light_color.r * 2.0, "dalla porta entra la luna")
 	Ambiente.imposta_ora(ora)
+
+
+## L'ombra a terra (canale R della piantina) nel punto (x, z) della casa
+func _ombra_a(img: Image, x: float, z: float) -> float:
+	var p := (Vector2(x, z) - ContattoCasa.DA) / ContattoCasa.LATI * Vector2(ContattoCasa.PUNTI)
+	return img.get_pixel(int(p.x), int(p.y)).r
+
+
+func test_anche_i_pezzi_fatti_a_mano_hanno_l_ombra_di_contatto() -> void:
+	var m := ModelloCasa.new(true)
+	var img := ContattoCasa.disegna(m.radice).get_image()
+	assert_gt(_ombra_a(img, 3.18, 2.42), 0.7, "l'orcio")
+	assert_gt(_ombra_a(img, -2.2, 2.56), 0.7, "la pila sotto la finestra")
+	assert_lt(_ombra_a(img, 0.0, 2.1), 0.1, "davanti alla porta il pavimento resta chiaro")
+	m.radice.free()
+
+
+func test_in_tavola_pane_e_olive_al_posto_dei_panini() -> void:
+	const Pane := preload("res://casa/dettagli_pane.gd")
+	for leggera: bool in [false, true]:
+		var m := ModelloCasa.new(leggera)
+		for nome: StringName in Pane.POSTI:
+			var nodo := m.radice.find_child(nome, true, false) as Node3D
+			assert_not_null(nodo, str(nome))
+			var maglie := nodo.find_children("*", "MeshInstance3D", true, false)
+			if nodo is MeshInstance3D:
+				maglie.append(nodo)
+			assert_eq(maglie.size(), 1, "un disegno solo: " + str(nome))
+			var maglia := maglie[0] as MeshInstance3D
+			var c := m._verso_radice(maglia) * maglia.mesh.get_aabb()
+			var posto: Vector3 = Pane.POSTI[nome]
+			assert_lt(Vector2(c.get_center().x - posto.x, c.get_center().z - posto.z).length(), 0.12, "sul tavolo al suo posto")
+			assert_almost_eq(c.position.y, Pane.PIANO, 0.02, "posato sul piano")
+		m.radice.free()
