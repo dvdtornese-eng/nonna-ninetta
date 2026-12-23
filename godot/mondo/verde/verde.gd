@@ -180,7 +180,8 @@ func _ombra(x: Transform3D, raggio: float) -> Transform3D:
 
 ## Le piante che non cambiano livello, unite per materiale
 func _monta_fissi() -> void:
-	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.1, "tinta": Color(0.96, 0.95, 0.9)}
+	# verde oliva chiaro anche dentro la chioma, e niente carte di taglio
+	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.22, "tinta": Color(1.1, 1.05, 1.1), "di_taglio": 0.36}
 	_unita("chiome", ["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0", "fico_rami", "mandorlo_rami", "melograno_rami", "macchia0", "macchia1"], _materiale("foglie", albero), true, true)
 	_unita("frutti", ["fico_frutti", "mandorlo_frutti", "melograno_frutti_0", "melograno_fiori", "ficoindia0_frutti", "ficoindia1_frutti", "ficoindia0_fiori", "ficoindia1_fiori"], _materiale("frutti"), false)
 	_unita("orto_foglie", ["orto_{s}_foglie", "geranio_pianta"], _materiale("orto_foglie"), false)
