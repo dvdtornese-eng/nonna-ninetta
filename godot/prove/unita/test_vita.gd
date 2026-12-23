@@ -34,7 +34,7 @@ func test_la_griglia_conosce_muri_e_pozzo() -> void:
 	assert_true(Recinto.ostacolo(10.0, 24.5), "il muretto verso il mare")
 	assert_true(Recinto.ostacolo(10.0, 60.0), "il mare")
 	assert_false(Recinto.ostacolo(6.0, 1.0), "l'aia")
-	assert_false(Recinto.ostacolo(17.0, 28.5), "il prato dell'asino")
+	assert_false(Recinto.ostacolo(2.1, 31.4), "il prato dell'asino, al belvedere")
 
 
 func test_cinque_minuti_nel_recinto() -> void:
@@ -70,6 +70,8 @@ func test_cinque_minuti_nel_recinto() -> void:
 
 
 func test_piedi_che_non_scivolano() -> void:
+	# l'asino vive nel suo fazzoletto di prato accanto al sedile: per il passo lungo gli serve un campo più largo
+	(_bestia(&"asino")).recinto = Recinto.new(Rect2(12.0, 25.6, 10.0, 5.8), 0.85)
 	for tipo: Array in [[&"asino", Vector2(14.0, 28.5), Vector2(20.0, 28.0)], [&"cane", Vector2(7.0, -4.0), Vector2(12.0, -3.5)]]:
 		var b: Bestia
 		for x: Bestia in animali.bestie:

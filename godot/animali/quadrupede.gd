@@ -30,6 +30,7 @@ var voglio := {
 	"zampa": 0.0,  ## la zampa davanti sinistra alzata che saluta
 }
 var morbido := 4.0  ## quanto in fretta si raggiunge la posa
+var alzata := 0.0  ## m: di quanto il corpo è in aria (il saltino di chi è toccato), zampe comprese
 
 var scheletro: Skeleton3D
 var gambe: Array[Dictionary] = []
@@ -40,6 +41,8 @@ var passo_lungo := 0.8  ## m percorsi in un ciclo
 var alza_piede := 0.1
 
 var _cfg: Dictionary
+var _modello: Node3D
+var _base_y := 0.0
 var _xf := Transform3D.IDENTITY  ## dallo scheletro al nodo
 var _nomi: Dictionary[StringName, int] = {}
 var _rp: PackedVector3Array = []  ## posizione di riposo di ogni osso, nello spazio del nodo
@@ -62,6 +65,8 @@ enum { R_NIENTE, R_COLLO, R_TESTA, R_CODA, R_ORECCHIO, R_PALPEBRA, R_SCHIENA, R_
 ##   gambe:[{ossa:[su,giu,(cannone),(piede)], punta:Vector3, polo:±1, fase:0..1, davanti:bool}]}
 func prepara(modello: Node3D, ricetta: Dictionary) -> void:
 	_cfg = ricetta
+	_modello = modello
+	_base_y = modello.position.y
 	add_child(modello)
 	var anim := modello.find_child("AnimationPlayer", true, false)
 	if anim:
@@ -165,6 +170,7 @@ func aggiorna(dt: float) -> void:
 	for k: String in voglio:
 		var r := morbido * (3.0 if k == "occhi" else 1.0)
 		_adesso[k] = lerpf(_adesso[k], voglio[k], 1.0 - exp(-r * dt))
+	_modello.position.y = _base_y + alzata
 	_posa()
 
 

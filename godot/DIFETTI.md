@@ -13,7 +13,8 @@ già a posto basta dirlo nella consegna. Il divario dal gioco di prima è piccol
 7. Il tasto audio non dice il brano; il vento si vede solo da 1100 punti (prima 600); il testo della ricetta non si copia; l'invito alla voce finisce sotto il menu «Dove va la nonna».
 
 ## personaggi e animali
-1. Non sembra una nonna (capelli neri, circa 40 anni), cuciture e puntini bianchi sul viso, vestito rumoroso, scritta del grembiule sfocata.
+1. Deciso da Davide (23/12): «deve rispettare il modello che ti ho dato». Resta il suo modello, senza ritocchi di età.
+   Da guardare: vestito rumoroso e scritta del grembiule sfocata.
 2. Va piano fra le stazioni: ferma dopo 3,5 s, ancora fuori dopo 9 s mentre il passo dice «al focolare».
 3. Un solo gesto «Parla», nessuno camminando o alla stazione (prima 6); impastare, stendere, formare e spargere hanno la stessa clip, come soffriggere, mescolare, assaggiare e versare.
 4. Dispensa e uliveto senza gesti propri; il riposo dopo 180 s non parte mai (D-12).

@@ -55,6 +55,8 @@ const PORTA := ["porta_fuori", "porta_dentro"]
 ## la bacinella di terracotta accanto al pozzo (og_conca, nel mondo): le strade le girano attorno (MAC-12)
 const BACINELLA := Vector2(0.446, 0.614)
 const BACINELLA_R := 0.212  ## m
+## lo sgabello di casa accanto al focolare, visto dall'alto (x, z)
+const SGABELLO := Rect2(0.65, -1.74, 0.71, 0.7)
 ## le stanze in fila lungo x (per tenere la camera dentro i muri)
 const STANZE := [Vector2(-3.6, 3.6), Vector2(3.95, 9.4), Vector2(-8.6, -3.95)]
 

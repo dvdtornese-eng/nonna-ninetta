@@ -21,7 +21,7 @@ const CICLI := {
 const SPARSE := {
 	&"uccello": [4, 4.0, 14.0, Vector3(-4, 4.0, -8), 16.0, -12.0],
 	&"gallina": [3, 7.0, 25.0, Vector3(7, 0.4, 0), 3.0, -10.0],
-	&"asino": [2, 70.0, 200.0, Vector3(16, 1.2, 28.5), 0.5, -4.0],
+	&"asino": [2, 70.0, 200.0, Vector3(2.3, 1.2, 31.3), 0.5, -4.0],
 	&"rondine": [3, 7.0, 20.0, Vector3(5, 8.0, -9), 8.0, -10.0],  # dove volano le rondini (animali/volanti.gd)
 	&"civetta": [2, 30.0, 80.0, Vector3(3, 4.0, 30), 8.0, -3.0],  # fra gli ulivi
 	&"gallo": [1, 12.0, 40.0, Vector3(-30, 1.5, 12), 4.0, -5.0],  # uno lontano risponde a quello dell'aia

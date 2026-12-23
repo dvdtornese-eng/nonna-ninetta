@@ -31,8 +31,9 @@ static func posto(punto: Vector3, qui: Vector2, luogo: StringName, faccia: float
 		lati.sort_custom(func(a: Vector2, b: Vector2) -> bool: return _fuori(a, punto, cam) > _fuori(b, punto, cam))
 	if dentro:
 		var r := Luoghi.stanza(qui.x)
-		if lati[0].x < r.x + 0.35 or lati[0].x > r.y - 0.35:
-			return lati[1]
+		var sgabello := Luoghi.SGABELLO.grow(PIEDI)
+		if lati[0].x < r.x + 0.35 or lati[0].x > r.y - 0.35 or (sgabello.has_point(lati[0]) and not sgabello.has_point(lati[1])):
+			return lati[1]  # di là c'è il muro, o ci finirebbe dentro lo sgabello
 	elif _sfiora_bacinella(qui, lati[0]) and not _sfiora_bacinella(qui, lati[1]):
 		return lati[1]  # di là, andando o tornando, pesterebbe la bacinella del pozzo
 	return lati[0]
