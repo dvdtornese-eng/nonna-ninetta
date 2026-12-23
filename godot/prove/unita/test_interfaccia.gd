@@ -692,6 +692,13 @@ func test_fumetto_gira_intorno_a_cio_che_e_occupato() -> void:
 	var occupato := Rect2(8, 60, 374, 100)
 	var r := Rect2(Fumetto.posizione(limiti, m, Vector2(195, 200), Rect2(), [occupato] as Array[Rect2]), m)
 	assert_false(r.intersects(occupato), "%s" % r)
+	# telefono basso (390×664): né sopra né sotto c'è posto. Si copre il collo, mai la fronte né il «?»
+	var bassi := Rect2(8, 58, 374, 214)
+	var aiuto := Rect2(8, 60, 44, 44)
+	var testa := Vector2(193.7, 135.5)
+	var fumetto := Rect2(Fumetto.posizione(bassi, Vector2(322, 90), testa, Rect2(), [aiuto] as Array[Rect2], 137.0, 27.3), Vector2(322, 90))
+	assert_false(fumetto.intersects(Rect2(testa.x - 26.0, 137.0, 52.0, 27.3)), "il viso vero resta libero: %s" % fumetto)
+	assert_false(fumetto.intersects(aiuto), "e anche il «?»: %s" % fumetto)
 	# la nonna lontana: le mani non salgono sopra la testa
 	var mani := Fumetto.zona_mani(Vector2(200, 610), 195.0, 600.0)
 	assert_gte(mani.position.y, 606.0)
