@@ -28,7 +28,7 @@ func prepara() -> void:
 	var pasta := Forme.materiale(Color.WHITE, 0.86)
 	pasta.vertex_color_use_as_albedo = true
 	pasta.vertex_color_is_srgb = true
-	pasta.albedo_texture = Forme.tessitura("sfoglia", Color("d2c29e"), Color.WHITE, Vector2.ONE, 0.13)
+	pasta.albedo_texture = Forme.grana("sfoglia")
 	pasta.uv1_triplanar = true
 	pasta.uv1_scale = Vector3.ONE * 7.0
 	pasta.cull_mode = BaseMaterial3D.CULL_DISABLED

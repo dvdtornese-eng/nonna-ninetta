@@ -18,6 +18,8 @@ const ORTAGGI := {
 const FETTE := 18
 const SEME := Color("f6dc92")
 
+static var _gia: Dictionary = {}  ## le fette già fatte, per ortaggio: rifarle costa un decimo di secondo
+
 var quale: StringName = &"ortaggio"
 var _fette: Array[MeshInstance3D] = []
 var _coltello := Node3D.new()
@@ -45,15 +47,45 @@ static func scegli(testo: String) -> StringName:
 	return primo
 
 
+## «tagliale per il lungo»: di che cosa lo dice la ricetta
+static func di_che_cosa(testo: String, nome: String, ingredienti_ricetta: String) -> StringName:
+	var trovato := scegli(testo)
+	for altro: String in [nome, ingredienti_ricetta]:
+		if trovato == &"ortaggio":
+			trovato = scegli(altro)
+	return trovato
+
+
+## La fetta `i` di quell'ortaggio (fatta una volta, poi tenuta)
+static func fetta(nome: StringName, i: int) -> ArrayMesh:
+	if not _gia.has(nome):
+		var vuote: Array[ArrayMesh] = []
+		vuote.resize(FETTE)
+		_gia[nome] = vuote
+	var fette: Array[ArrayMesh] = _gia[nome]
+	if fette[i] == null:
+		var d: Array = ORTAGGI[nome]
+		var passo_x: float = d[1] / FETTE
+		var x: float = -d[1] / 2.0 + passo_x * i
+		fette[i] = _fetta(x, x + passo_x, d, nome)
+	return fette[i]
+
+
+## Una fetta alla volta, in anticipo (vedi scalda.gd): rende vero quando ci sono tutte
+static func scalda(nome: StringName) -> bool:
+	for i in FETTE:
+		if not _gia.has(nome) or (_gia[nome] as Array)[i] == null:
+			fetta(nome, i)
+			return i == FETTE - 1
+	return true
+
+
 func prepara() -> void:
 	istruzione = "Taglia: coltello avanti e indietro"
 	alto = 0.135
 	elevazione = 55.0
 	piano = 0.04
-	quale = scegli(testo_passo())
-	for altro: String in [ricetta_nome, ingredienti]:  # «tagliale per il lungo»: di che cosa lo dice la ricetta
-		if quale == &"ortaggio":
-			quale = scegli(altro)
+	quale = di_che_cosa(testo_passo(), ricetta_nome, ingredienti)
 	var d: Array = ORTAGGI[quale]
 	_lungo = d[1]
 	_r = d[2]
@@ -68,12 +100,10 @@ func prepara() -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var x := -_lungo / 2.0
 	for i in FETTE:
 		var passo_x := _lungo / FETTE
-		var m := Forme.pezzo(self, _fetta(x, x + passo_x, d), mat, Vector3(x + passo_x / 2.0, 0, 0))
+		var m := Forme.pezzo(self, fetta(quale, i), mat, Vector3(-_lungo / 2.0 + passo_x * (i + 0.5), 0, 0))
 		_fette.append(m)
-		x += passo_x
 	_ferme = _fette.duplicate()
 	_unisci()
 	_fai_coltello()
@@ -84,15 +114,17 @@ func prepara() -> void:
 
 
 ## Raggio dell'ortaggio alla posizione t (0 punta, 1 coda)
-func _profilo(t: float, forma: int) -> float:
+static func _profilo(t: float, forma: int, r_max: float) -> float:
 	var k := clampf(t, 0.0, 1.0) * 2.0 - 1.0
 	if forma == 0:
-		return _r * sqrt(maxf(0.06, 1.0 - k * k * 0.93))
-	return _r * (0.45 + 0.55 * pow(maxf(0.0, 1.0 - pow(absf(k), 4.0)), 0.5)) * (1.0 - 0.14 * maxf(0.0, k))
+		return r_max * sqrt(maxf(0.06, 1.0 - k * k * 0.93))
+	return r_max * (0.45 + 0.55 * pow(maxf(0.0, 1.0 - pow(absf(k), 4.0)), 0.5)) * (1.0 - 0.14 * maxf(0.0, k))
 
 
 ## Una fetta fra x0 e x1: buccia fuori, le due facce tagliate con gli anelli. Colori nei vertici: un solo disegno.
-func _fetta(x0: float, x1: float, d: Array) -> ArrayMesh:
+static func _fetta(x0: float, x1: float, d: Array, nome: StringName) -> ArrayMesh:
+	var lungo: float = d[1]
+	var alto_r: float = d[2]
 	var buccia := Color(str(d[3]))
 	var polpa := Color(str(d[4]))
 	var cuore := Color(str(d[5]))
@@ -103,15 +135,15 @@ func _fetta(x0: float, x1: float, d: Array) -> ArrayMesh:
 	var meta := (x0 + x1) / 2.0
 	var spicchi := 30
 	var punto := func(x: float, a: float, k: float) -> Vector3:
-		var r := _profilo(x / _lungo + 0.5, forma) * k
+		var r := _profilo(x / lungo + 0.5, forma, alto_r) * k
 		var schiaccia := 1.0
 		if forma == 2:
 			# un mazzo di foglie: bordo frastagliato e basso
 			r *= 0.78 + 0.3 * absf(sin(a * 4.0 + x * 60.0))
 			schiaccia = 0.6
-		elif quale == &"peperone":
+		elif nome == &"peperone":
 			r *= 1.0 + 0.09 * cos(a * 4.0)
-		return Vector3(x - meta, _r * schiaccia * (1.0 if forma != 2 else 1.0) + sin(a) * r * schiaccia, cos(a) * r)
+		return Vector3(x - meta, alto_r * schiaccia + sin(a) * r * schiaccia, cos(a) * r)
 	var tri := func(c: Color, a: Vector3, b: Vector3, e: Vector3) -> void:
 		for v: Vector3 in [a, b, e]:
 			st.set_color(c)
@@ -126,10 +158,10 @@ func _fetta(x0: float, x1: float, d: Array) -> ArrayMesh:
 			tri.call(tinta, punto.call(u, a0, 1.0), punto.call(u, a1, 1.0), punto.call(w, a0, 1.0))
 			tri.call(tinta, punto.call(w, a0, 1.0), punto.call(u, a1, 1.0), punto.call(w, a1, 1.0))
 		for x: float in [x0, x1]:
-			var anelli := [[0.0, cuore], [0.28, polpa], [0.47, cuore if quale in [&"cipolla", &"cicoria"] else polpa], [0.56, polpa], [0.73, cuore], [0.82, polpa], [0.91, buccia], [1.0, buccia]]
+			var anelli := [[0.0, cuore], [0.28, polpa], [0.47, cuore if nome in [&"cipolla", &"cicoria"] else polpa], [0.56, polpa], [0.73, cuore], [0.82, polpa], [0.91, buccia], [1.0, buccia]]
 			for n in anelli.size() - 1:
 				var c: Color = anelli[n][1]
-				if quale == &"pomodoro":
+				if nome == &"pomodoro":
 					c = _colore_pomodoro(n, j, polpa, cuore, buccia)
 				if forma == 2:
 					c = [polpa, cuore, buccia.lightened(0.2), buccia][(j * 3 + n * 5) % 4]

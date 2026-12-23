@@ -188,3 +188,35 @@ func test_il_mestolo_esce_prima_del_filo_d_olio() -> void:
 func test_la_pasta_non_si_buca() -> void:
 	var shader := FileAccess.get_file_as_string("res://cucina/pasta.gdshader")
 	assert_false(shader.contains("p.y -="), "nessuna sottrazione dall'altezza")
+
+
+## il primo «Lo faccio io» andava a scatto: grane, maglie e script si preparano prima, un poco a fotogramma (AP-2)
+func test_la_cucina_si_scalda_prima() -> void:
+	_apri(Vector2i(390, 844))
+	var scalda := _mani.get_node(^"Scalda")
+	assert_false(scalda.is_processing(), "senza niente da preparare sta spento")
+	var dati: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prove/dati/ricettario.json"))
+	for r: Dictionary in dati.ricette:
+		if r.slug == "pasticciotto":
+			scalda.ricetta(r)
+	var giri := 0
+	while not scalda.coda.is_empty() and giri < 2000:
+		scalda._process(0.016)
+		giri += 1
+	assert_true(scalda.coda.is_empty(), "la coda si svuota")
+	assert_false(scalda.is_processing(), "e poi si spegne")
+	for chiave: String in Forme.GRANE:
+		assert_true(Forme._tessiture.has(chiave), "grana %s" % chiave)
+
+
+## la grana fatta a fette è la stessa di quella fatta in una volta
+func test_la_grana_a_fette_e_la_stessa() -> void:
+	var colori := [Color("8f6338"), Color("b98d58")]
+	Forme._tessiture.erase("ulivo")
+	var fette := 0
+	while not Forme.tessitura_a_fette("ulivo", colori[0], colori[1], Vector2(0.12, 1.6), 0.09, 200):
+		fette += 1
+	assert_gt(fette, 2, "in più volte")
+	var a := Forme.grana("ulivo").get_image().get_data()
+	Forme._tessiture.erase("ulivo")
+	assert_eq(Forme.grana("ulivo").get_image().get_data(), a)

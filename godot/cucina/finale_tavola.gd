@@ -12,7 +12,7 @@ const ELEVAZIONE_GRADI := 41.0
 static func apparecchia(tavola: Node3D) -> MeshInstance3D:
 	Forme.pezzo(tavola, Forme.lastra(1.4, 0.9, 0.04, 0.02), Forme.legno(false), Vector3(0, -0.03, 0))
 	var telo := Forme.materiale(Color("e9dcc0"), 0.95)
-	telo.albedo_texture = Forme.tessitura("tela", Color("d8d0c0"), Color.WHITE, Vector2.ONE, 0.4)
+	telo.albedo_texture = Forme.grana("tela")
 	telo.uv1_triplanar = true
 	telo.uv1_scale = Vector3.ONE * 9.0
 	var tovagliolo := Node3D.new()

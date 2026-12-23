@@ -136,14 +136,19 @@ static func su(riga: Array, r: float) -> float:
 	return maxf(0.008, 0.048 - r * r * 4.6)
 
 
+## La grana del sugo di quel colore, come gli argomenti di `Forme.tessitura` (la prepara in anticipo anche scalda.gd)
+static func grana_fondo(esadecimale: String) -> Array:
+	var colore := Color(esadecimale)
+	return ["cibo" + esadecimale, colore.darkened(0.22), colore.lightened(0.22), Vector2.ONE, 0.13]
+
+
 ## Il cibo nel piatto. Rende {"fondo": il mucchio o il sugo (o null), "materiale": il suo, "pezzi": i mucchi}
 static func porzione(padre: Node3D, riga: Array) -> Dictionary:
 	var fondo: MeshInstance3D = null
 	var m: StandardMaterial3D = null
 	if str(riga[1]) != "":
-		var colore := Color(str(riga[1]))
 		m = Forme.materiale(Color.WHITE, 0.3)
-		m.albedo_texture = Forme.tessitura("cibo" + str(riga[1]), colore.darkened(0.22), colore.lightened(0.22), Vector2.ONE, 0.13)
+		m.albedo_texture = Forme.tessitura.callv(grana_fondo(str(riga[1])))
 		m.uv1_triplanar = true
 		m.uv1_scale = Vector3.ONE * 6.0
 		var mucchio: Array = [Vector2(0.104, 0.006), Vector2(0.095, 0.015), Vector2(0.082, 0.022), Vector2(0.064, 0.031), Vector2(0.046, 0.039), Vector2(0.03, 0.044), Vector2(0.015, 0.047), Vector2(0.001, 0.048)]

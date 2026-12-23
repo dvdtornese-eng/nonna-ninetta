@@ -20,7 +20,7 @@ func prepara() -> void:
 	var latta := Forme.materiale(Color("b9b4a8"), 0.35, 0.8)
 	var crema := Forme.materiale(Color("f2cf6a"), 0.3)
 	var frolla := Forme.materiale(Color("e8c57a"), 0.75)
-	frolla.albedo_texture = Forme.tessitura("frolla", Color("dccca6"), Color.WHITE, Vector2.ONE, 0.12)
+	frolla.albedo_texture = Forme.grana("frolla")
 	frolla.uv1_triplanar = true
 	frolla.uv1_scale = Vector3.ONE * 8.0
 	var forma := Forme.tornio([Vector2(0.001, 0.0), Vector2(0.034, 0.0), Vector2(0.047, 0.026), Vector2(0.051, 0.028), Vector2(0.046, 0.029), Vector2(0.041, 0.026), Vector2(0.031, 0.007), Vector2(0.001, 0.007)], 30)

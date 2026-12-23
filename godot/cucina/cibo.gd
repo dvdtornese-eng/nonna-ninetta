@@ -579,7 +579,7 @@ static func _pasticciotto_aperto() -> ArrayMesh:
 static func crosta() -> StandardMaterial3D:
 	if not _materiali.has(&"crosta"):
 		var m := materiale(0.34).duplicate() as StandardMaterial3D
-		m.albedo_texture = Forme.tessitura("crosta", Color("cfc0a4"), Color.WHITE, Vector2.ONE, 0.16)
+		m.albedo_texture = Forme.grana("crosta")
 		m.uv1_triplanar = true
 		m.uv1_scale = Vector3.ONE * 11.0
 		_materiali[&"crosta"] = m
