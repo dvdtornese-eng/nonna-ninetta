@@ -151,7 +151,7 @@ func _pasta() -> void:
 func _scodella(dentro: Color) -> void:
 	_tronco(Vector3(0, FONDO - 0.004, 0), 0.055, 0.088, 0.038, COCCIO, false)
 	_ciambella(Vector3(0, FONDO + 0.034, 0), 0.088, 0.0045, COCCIO.lightened(0.15))
-	_tronco(Vector3(0, FONDO + 0.016, 0), 0.07, 0.077, 0.008, dentro)
+	_tronco(Vector3(0, FONDO + 0.022, 0), 0.076, 0.082, 0.008, dentro)  # quasi fino all'orlo: in tavola si deve vedere
 
 func _zuppa() -> void:
 	if _dice(["fave e cicor", "fave-e-cicor"]):
@@ -174,17 +174,17 @@ func _zuppa() -> void:
 	var brodo := _colore(0, "#c99a4a").darkened(0.12)
 	_scodella(brodo)
 	for i in 26:
-		_palla(_sparso(0.064, 0.026), grosso, _colore_vario(legume), _caso.randf() * TAU)
+		_palla(_sparso(0.068, 0.032), grosso, _colore_vario(legume), _caso.randf() * TAU)
 	if _dice(["tria"]):
 		for i in 5:
-			_ciambella(_sparso(0.04, 0.027), 0.022, 0.0035, PASTA.lightened(0.2), 0.25)
+			_ciambella(_sparso(0.04, 0.033), 0.022, 0.0035, PASTA.lightened(0.2), 0.25)
 		for i in 7:  # la tria fritta, dorata scura
-			_palla(_sparso(0.05, 0.034), Vector3(0.019, 0.0028, 0.005), _colore_vario(Color("b56a22")), _caso.randf() * TAU, 0.5)
-	_foglie(5, 0.052, 0.033)
+			_palla(_sparso(0.05, 0.04), Vector3(0.019, 0.0028, 0.005), _colore_vario(Color("b56a22")), _caso.randf() * TAU, 0.5)
+	_foglie(5, 0.052, 0.039)
 
 func _ciotola() -> void:
 	_scodella(_colore(0, "#b83a22"))
-	_foglie(3, 0.03, 0.027)
+	_foglie(3, 0.03, 0.033)
 
 func _riso() -> void:
 	var c := _colore(0, "#efe3bb")

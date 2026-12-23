@@ -11,10 +11,11 @@ from nucleo import *
 from gesti import cuoci
 from impacchetta import Pacco, tolleranze
 import scene_nuove as N
-import maglie_atti, scene_focolare, scene_pentola, scene_sala
+import maglie_atti, scene_focolare, scene_pentola, scene_sala, scene_cantina, scene_orto, scene_pozzo
 
-# gesti del gioco three.js da rifare anche qui: nel GLB di partenza l'avambraccio di Sala si rovescia (gesti.srotola)
-RIFATTE = scene_sala.SCENE
+# gesti del gioco three.js da rifare anche qui: nel GLB di partenza l'avambraccio di Sala si rovescia (gesti.srotola);
+# in cantina si accovacciava a palla contro la botte, nell'orto la mano le spuntava da dentro il grembiule (23/12)
+RIFATTE = scene_sala.SCENE + scene_cantina.SCENE + scene_orto.SCENE + scene_pozzo.SCENE
 
 RADICE = os.path.normpath(os.path.join(QUI, "../../.."))
 ORIGINE = os.path.join(RADICE, "apps/nonna-ninetta/assets/models/nonna-ninetta.glb")
@@ -53,6 +54,27 @@ def foglie(centri, rng, lunga=0.055, larga=0.011):
         P += [c, c + d * h * 0.5 + l * larga, c + d * h, c + d * h * 0.5 - l * larga]; No += [n] * 4
         I += [k, k + 1, k + 2, k, k + 2, k + 3]
     return np.array(P), np.array(No), np.array(I)
+
+def nastro(centro, verso, lungo, largo, giri, passi=12):
+    """Una sagna: nastro di pasta attorcigliato, a due facce (il materiale «pasta» ne ha una sola)."""
+    d = unita(np.asarray(verso, float)); lato = unita(np.cross(d, [0.0, 1.0, 0.0])); su = np.cross(lato, d)
+    P, No, I = [], [], []
+    for i in range(passi + 1):
+        u = i / passi; a = giri * 2 * np.pi * u
+        c = np.asarray(centro, float) + d * lungo * (u - 0.5); t = lato * np.cos(a) + su * np.sin(a) * 0.55
+        n = unita(np.cross(t, d)); n = n if n[1] >= 0 else -n
+        P += [c - t * largo, c + t * largo]; No += [n, n]
+    for i in range(passi):
+        k = 2 * i; I += [k, k + 1, k + 3, k, k + 3, k + 2]
+    m = len(P); I = np.array(I)
+    return np.array(P + P), np.array(No + [-n for n in No]), np.concatenate([I, I[::-1] + m])
+
+def telo(r, rng, lati=20):
+    """un telo tondo infarinato, un po' irregolare"""
+    P = [(0.0, 0.002, 0.0)] + [(np.cos(f) * r * k, 0.0, np.sin(f) * r * k) for f, k in
+                               zip(np.linspace(0, 2 * np.pi, lati, endpoint=False), rng.uniform(0.9, 1.06, lati))]
+    I = [x for j in range(lati) for x in (0, 1 + (j + 1) % lati, 1 + j)]
+    return np.array(P), np.tile((0.0, 1.0, 0.0), (lati + 1, 1)), np.array(I)
 
 def sfera(c, r, allunga=1.3, n=6, m=5):
     P, No, I = [], [], []
@@ -178,18 +200,42 @@ def maglie_nuove(p):
     out["tronco"] = maglia("tronco", [(unisci(*pezzi), legno), (unisci(*carte), verde)])
     # il ramo basso che la nonna tira: origine nel punto del tronco, capo dove la mano lo prende, carico di olive
     c = N.CAPO - T
-    asse = [np.zeros(3), c * 0.35 + (0, 0.07, 0), c * 0.7 + (0, 0.045, 0), c, c + (-0.09, -0.03, -0.035)]
-    legni = [legno_uv(asse, [0.026, 0.018, 0.013, 0.009, 0.004], 7)]
-    basi = []
-    for u in (0.3, 0.45, 0.62, 0.78, 0.9, 1.0, 1.08):
+    # oltre la presa il rametto passa fra le dita e poi sale: verso di lei le foglie le attraversavano l'avambraccio (23/12)
+    asse = [np.zeros(3), c * 0.35 + (0, 0.07, 0), c * 0.7 + (0, 0.045, 0), c, c + (-0.06, -0.012, -0.018), c + (-0.095, 0.03, 0.0)]
+    legni = [legno_uv(asse, [0.026, 0.018, 0.013, 0.009, 0.006, 0.003], 7)]
+    basi, punta = [], []
+    for u in (0.3, 0.45, 0.62, 0.78, 0.9):
         base = c * u + (0, 0.07 * max(0, 1 - u), 0); fine = base + rng.normal(size=3) * (0.07, 0.035, 0.05) + (0, 0.035, 0)
+        if u > 0.7: fine[2] = max(fine[2], base[2])            # vicino alla mano i rametti vanno verso il tronco
         legni.append(legno_uv([base, (base + fine) / 2 + (0, 0.015, 0), fine], [0.006, 0.0045, 0.002], 4))
-        basi += [base + (fine - base) * rng.uniform(0.1, 1.0) for _ in range(6)]
-    ferme = unisci(*[sfera(c + rng.normal(size=3) * (0.09, 0.03, 0.05) + (0.02, -0.03, 0.02), 0.0105) for _ in range(12)])
-    out["ramo"] = maglia("ramo", [(unisci(*legni), legno), (rametti(np.array(basi), c * 0.6, rng, (0.10, 0.15), 0.5), verde), (ferme, oliva)])
+        (punta if u > 0.7 else basi).extend(base + (fine - base) * rng.uniform(0.1, 1.0) for _ in range(6))
+    punta += [c + np.array((-0.095, 0.03, 0.0)) + rng.normal(size=3) * 0.012 for _ in range(6)]
+    ferme = unisci(*[sfera(c + rng.normal(size=3) * (0.09, 0.03, 0.04) + (0.02, -0.035, 0.05), 0.0105) for _ in range(12)])
+    # le foglie in punta si aprono in su e indietro: il loro «centro» sta sotto la mano, dalla parte della nonna
+    foglie_ramo = unisci(rametti(np.array(basi), c * 0.6, rng, (0.10, 0.15), 0.5), rametti(np.array(punta), c * 1.25 - (0, 0.12, 0), rng, (0.08, 0.12), 0.5))
+    out["ramo"] = maglia("ramo", [(unisci(*legni), legno), (foglie_ramo, verde), (ferme, oliva)])
+    # le sagne stese ad asciugare in cantina: un telo e una decina di nastri (più uno, quello che lei prende)
+    lino = mat("lino", (0.42, 0.37, 0.30), 0.95); pasta = mat("pasta", (0.8, 0.66, 0.4), 0.82)     # lino scuro: la pasta si vede
+    stese = []
+    for x, z, giro in ((-0.062, -0.028, 0.15), (-0.01, -0.02, -0.1), (0.046, -0.012, 0.2), (-0.055, 0.03, -0.25), (0.005, 0.035, 0.05),
+                       (0.06, 0.04, -0.2), (-0.03, 0.078, 0.1), (0.03, 0.08, -0.05), (-0.07, -0.072, 0.35)):
+        stese.append(nastro((x, 0.009, z), (np.sin(giro), 0.0, np.cos(giro)) if z > 0.06 else (np.cos(giro), 0.0, np.sin(giro)),
+                            0.095 * rng.uniform(0.9, 1.1), 0.0125, 1.25 + rng.uniform(-0.2, 0.2)))
+    out["sagne"] = maglia("sagne", [(telo(0.125, rng), lino), (unisci(*stese), pasta)])
+    out["sagna"] = maglia("sagna", [(nastro((0, 0, 0), (1.0, 0.0, 0.1), 0.105, 0.013, 1.25), pasta)])
     out["oliva"] = maglia("oliva", [(sfera((0, 0, 0), 0.0115), oliva)])
     out["mucchio"] = maglia("mucchio", [(unisci(*[sfera((rng.uniform(-0.12, 0.12), rng.uniform(-0.012, 0.012), rng.uniform(-0.12, 0.12)), 0.0125) for _ in range(90)]), oliva)])
     return out
+
+def riposo_e_dati(p, s, nodi, cotta):
+    """Il riposo lo dà il primo istante solo agli oggetti che la scena porta in proprio e sempre in vista: quelli degli
+    altri (la pasta, il mestolo) restano com'erano, gli attrezzi nati nascosti restano nascosti. Poi i dati del luogo."""
+    in_vista = {n["nome"] for n in nodi if max(n.get("scala", (1, 1, 1))) > 0.002}
+    for nome, (po, ro, sc) in cotta["oggetti"].items():
+        if nome not in in_vista: continue
+        nd = p.g["nodes"][p.nodo[nome]]
+        nd["translation"] = [float(x) for x in po[0]]; nd["rotation"] = [float(x) for x in ro[0]]; nd["scale"] = [float(x) for x in sc[0]]
+    if s.dati() and s.luogo: p.g["nodes"][p.nodo["og_" + s.luogo]].setdefault("extras", {}).update(s.dati())
 
 def main():
     lavoro = tempfile.mkdtemp(prefix="nonna-godot-")
@@ -214,18 +260,13 @@ def main():
             mesh = esistenti[n["mesh"]] if n.get("mesh") else None
             p.aggiungi_nodo(n["nome"], n.get("padre"), n.get("pos"), n.get("rot"), n.get("scala"), mesh)
         cotta = cuoci(rig, s)
-        # il riposo lo dà il primo istante solo agli oggetti che la scena porta in proprio e sempre in vista: quelli
-        # degli altri (la pasta, il mestolo) restano com'erano, gli attrezzi nati nascosti restano nascosti
-        in_vista = {n["nome"] for n in nodi if max(n.get("scala", (1, 1, 1))) > 0.002}
-        for nome, (po, ro, sc) in cotta["oggetti"].items():
-            if nome not in in_vista: continue
-            nd = g["nodes"][p.nodo[nome]]
-            nd["translation"] = [float(x) for x in po[0]]; nd["rotation"] = [float(x) for x in ro[0]]; nd["scale"] = [float(x) for x in sc[0]]
+        riposo_e_dati(p, s, nodi, cotta)
         p.aggiungi_clip(cotta, tol_rot=TOL, solo=s.ossa_solo)
-        if s.dati() and s.luogo: g["nodes"][p.nodo["og_" + s.luogo]].setdefault("extras", {}).update(s.dati())
-    for classe in RIFATTE:                                # oggetti e dati ci sono già: si cambia solo la clip
+    for classe in RIFATTE:           # gli oggetti ci sono già: si cambiano la clip, dove stanno fermi e i dati (mira)
         s = classe(rig)
-        p.togli_clip({s.nome}); p.aggiungi_clip(cuoci(rig, s), tol_rot=TOL, solo=s.ossa_solo)
+        cotta = cuoci(rig, s)
+        riposo_e_dati(p, s, s.nodi(), cotta)
+        p.togli_clip({s.nome}); p.aggiungi_clip(cotta, tol_rot=TOL, solo=s.ossa_solo)
     p.scrivi(uscita)
     subprocess.run(["node", os.path.join(strum, "converti.mjs"), "nonna-ninetta"], check=True, env=env)
     fatti = os.path.join(lavoro, "godot/modelli"); meta = os.path.join(RADICE, "godot/modelli")

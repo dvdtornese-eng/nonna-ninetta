@@ -11,6 +11,9 @@ const Pietanza := preload("res://nonna/pietanza.gd")
 
 const POSA_S := 2.45  ## istante di «Serve» in cui le mani lasciano il piatto sul tavolo
 const SOPRA_LE_MANI := 0.018  ## m dal polso al fondo del piatto
+## in tavola sta 6 cm più verso di lei e un filo più grande: dalla camera la brocca di fiori della sala lo copriva (23/12)
+const SERVITO_SPOSTA := Vector3(0.0, 0.0, 0.06)
+const SERVITO_GRANDE := 1.18
 const LONTANA_M := 4.5  ## m: oltre, il piatto lasciato in tavola è fuori vista e si sparecchia
 const VIA_S := 0.3  ## s per farlo rientrare se lei va altrove col piatto in mano
 
@@ -115,8 +118,9 @@ func segui(dt: float) -> void:
 	_vuoto(false)  # il piatto apparecchiato lascia il posto solo quando il suo arriva lì
 	var tavola := _oggetti.nodo("og_piatto")
 	if tavola:
-		var meta := tavola.global_position
-		piatto.global_position = piatto.global_position.lerp(meta, minf(1.0, dt * 14.0)) if dt > 0.0 else meta
-		piatto.global_basis = Basis.IDENTITY
+		var meta := tavola.global_position + SERVITO_SPOSTA
+		var q := minf(1.0, dt * 14.0) if dt > 0.0 else 1.0
+		piatto.global_position = piatto.global_position.lerp(meta, q)
+		piatto.global_basis = Basis.IDENTITY.scaled(Vector3.ONE * lerpf(piatto.global_basis.get_scale().x, SERVITO_GRANDE, q))
 	if fase == &"resta" and _sk.global_position.distance_to(piatto.global_position) > LONTANA_M:
 		togli(true)

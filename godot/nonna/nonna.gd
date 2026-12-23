@@ -717,6 +717,7 @@ func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 	attivita()
 	var dove := StringName(str(passo.get("stazione", passo.get("luogo", ""))))
 	var che_cosa := StringName(str(passo.get("atto", passo.get("azione", "wait"))))
+	gesti.sagne = "asciug" in str(passo.get("testo", "")).to_lower()
 	if dove == &"":
 		return
 	if Preferenze.calmo():

@@ -33,6 +33,9 @@ H0 = np.array([0.05, 0.98, 0.27])                              # la presa bassa:
 R_ = unita(T_TIRA - H0)                                        # la corda dalle mani alla carrucola
 SU = 0.436                                                     # una bracciata: quanta corda passa (e quanto sale il secchio)
 def PL(s): return H0 + R_ * s                                  # un punto della corda, s metri sopra la presa bassa
+# la corsa delle mani è più corta della corda che passa (il secchio sale di SU): con la stessa le mani le arrivavano
+# in faccia a ogni bracciata (23/12); ora si fermano al petto
+MANI = 0.30
 
 # il gancio sulla cimasa alla sua sinistra, la corda avanzata a terra lì sotto
 A_GANCIO = 32
@@ -87,21 +90,21 @@ class Pozzo(Scena):
         Sx.k(4.8, **c("Left", PL(0.04), 0.85)).k(6.0, **c("Left", PL(0.04))).k(6.25, **c("Left", PL(0.0)))
         # ---------------- la destra: aiuta con la corda, poi è la mano del secchio
         Dx.k(0, **self.sul_grembiule("Right")).k(1.3, **self.sul_grembiule("Right"))
-        Dx.k(2.3, arco=(-0.05, 0.03, 0.06), **c("Right", PL(0.34), 0.35)).k(2.5, **c("Right", PL(0.34)))
+        Dx.k(2.3, arco=(-0.05, 0.03, 0.06), **c("Right", PL(0.24), 0.35)).k(2.5, **c("Right", PL(0.24)))
         for i, t in enumerate(np.arange(2.75, 4.7, 0.5)):
-            Dx.k(t, **c("Right", PL(0.34 + (-0.02 if i % 2 else 0.035)), 0.72))
-        Dx.k(4.78, **c("Right", PL(0.34), 0.9))
-        Dx.k(4.98, "o", **c("Right", PL(0.30) + (-0.10, 0.02, -0.02))).k(5.25, **c("Right", PL(0.36) + (0.02, 0, 0))).k(5.6, **c("Right", PL(0.34)))
-        Dx.k(6.0, **c("Right", PL(0.34), 0.6)).k(6.25, **c("Right", PL(SU)))
+            Dx.k(t, **c("Right", PL(0.24 + (-0.02 if i % 2 else 0.035)), 0.72))
+        Dx.k(4.78, **c("Right", PL(0.24), 0.9))
+        Dx.k(4.98, "o", **c("Right", PL(0.21) + (-0.10, 0.02, -0.02))).k(5.25, **c("Right", PL(0.26) + (0.02, 0, 0))).k(5.6, **c("Right", PL(0.24)))
+        Dx.k(6.0, **c("Right", PL(0.24), 0.6)).k(6.25, **c("Right", PL(MANI)))
         self.presa = {"Left": Traccia(0.0).k(1.35, 0).k(1.5, 1), "Right": Traccia(0.0).k(2.35, 0).k(2.5, 1)}
         for i, (lato, t0) in enumerate(self.tirate):
             tira, altra = self.mano[lato], self.mano["Left" if lato == "Right" else "Right"]
             nl = "Left" if lato == "Right" else "Right"; s2 = 1.0 if nl == "Left" else -1.0
-            tira.k(t0, **c(lato, PL(SU))).k(t0 + dt, **c(lato, PL(0.0)))
+            tira.k(t0, **c(lato, PL(MANI))).k(t0 + dt, **c(lato, PL(0.0)))
             self.presa[nl].k(t0, 1).k(t0 + 0.1, 0)
             if i < 3:                                                          # l'altra lascia, risale aperta, stringe in alto
                 altra.k(t0, **c(nl, PL(0.0))).k(t0 + 0.14, **c(nl, PL(0.03) + (s2 * 0.03, 0, -0.03), 0.4))
-                altra.k(t0 + dt - 0.12, arco=(s2 * 0.07, 0, -0.07), **c(nl, PL(SU) + (s2 * 0.012, 0.01, -0.012), 0.35)).k(t0 + dt + 0.03, **c(nl, PL(SU)))
+                altra.k(t0 + dt - 0.12, arco=(s2 * 0.07, 0, -0.07), **c(nl, PL(MANI) + (s2 * 0.012, 0.01, -0.012), 0.35)).k(t0 + dt + 0.03, **c(nl, PL(MANI)))
                 self.presa[nl].k(t0 + dt - 0.06, 0).k(t0 + dt + 0.04, 1)
         # dopo l'ultima bracciata la sinistra tiene la corda (e la molla quanto serve: vedi molla()), la destra va al secchio
         Sx.k(17.25, **c("Left", PL(0.0))).k(17.95, **c("Left", GH + (0, 0.03, 0), 0.78))
