@@ -106,28 +106,90 @@ static func _conserve(o: F, l: F) -> void:
 	o.appoggia(-1000.0)
 
 
-## La pertica appesa alla volta: coppie di salsicce e di caciocavalli
-static func _pertica(o: F, l: F) -> void:
+## La pertica appesa alla volta: tre filze di salsicce a rocchi e due coppie di caciocavalli legati per il collo
+static func _pertica(o: F, _l: F) -> void:
 	var x := -7.85
 	var y := 2.42
 	o.tubo(PackedVector3Array([Vector3(x, y, 0.05), Vector3(x, y, 1.65)]), PackedFloat32Array([0.022]), F.CORTECCIA, C.LEGNO_CHIARO.darkened(0.2), 8)
 	for z: float in [0.12, 1.58]:
 		o.tubo(PackedVector3Array([Vector3(x, y, z), Vector3(x, 3.45, z)]), PackedFloat32Array([0.005]), F.PAGLIA, C.SPAGO, 4)
-	for z: float in [0.28, 0.46, 0.64]:
+	var seme := 0
+	for z: float in [0.27, 0.47, 0.67]:
+		_salsiccia(o, Vector3(x, y, z), 7 - seme % 2, seme)
+		seme += 1
+	for z: float in [0.98, 1.36]:
 		for sg: float in [-1.0, 1.0]:
-			var p := PackedVector3Array()
-			for k in 9:
-				var t := k / 8.0
-				p.append(Vector3(x + sg * (0.025 + 0.05 * sin(PI * t)), y - 0.02 - 0.34 * t, z + sg * 0.012 * t))
-			l.tubo(p, PackedFloat32Array([0.008, 0.019, 0.021, 0.022, 0.022, 0.022, 0.021, 0.019, 0.008]), F.LISCIO,
-				Color(0.45, 0.12, 0.08).lerp(Color(0.6, 0.22, 0.12), absf(sin(z * 20.0 + sg))), 8)
-	for z: float in [0.95, 1.33]:
-		for sg: float in [-1.0, 1.0]:
-			var giu := 0.24 + 0.05 * sg
-			var c := Vector3(x + sg * 0.085, y - giu, z + 0.02 * sg)
-			o.tubo(PackedVector3Array([Vector3(x, y + 0.022, z), Vector3(x + sg * 0.04, y, z), c + Vector3(0, 0.1, 0)]), PackedFloat32Array([0.004]), F.PAGLIA, C.SPAGO, 4)
-			l.tornio(C.profilo([[0, -0.11], [0.05, -0.095], [0.082, -0.05], [0.082, 0.0], [0.05, 0.05], [0.022, 0.068], [0.03, 0.09], [0.024, 0.108], [0, 0.112]]),
-				Transform3D(Basis.IDENTITY, c), F.LISCIO, Color(0.9, 0.68, 0.3), 14)
+			var giu := 0.27 + 0.045 * sg * (1.0 if z < 1.2 else -1.0)
+			var c := Vector3(x + sg * 0.092, y - giu, z + 0.015 * sg)
+			o.tubo(PackedVector3Array([Vector3(x, y + 0.025, z), Vector3(x + sg * 0.038, y + 0.008, z), c + Vector3(-sg * 0.012, 0.09, 0)]),
+				PackedFloat32Array([0.0045]), F.PAGLIA, C.SPAGO, 5)
+			_caciocavallo(o, c, seme)
+			seme += 1
+
+
+## La pera di pasta filata: la pancia, il collo strozzato dallo spago e la testina
+static func _caciocavallo(o: F, dove: Vector3, seme: int) -> void:
+	var profilo := PackedVector2Array([Vector2(-0.125, 0.0), Vector2(-0.118, 0.042), Vector2(-0.095, 0.072), Vector2(-0.058, 0.088), Vector2(-0.02, 0.084),
+		Vector2(0.018, 0.064), Vector2(0.05, 0.04), Vector2(0.072, 0.02), Vector2(0.082, 0.017), Vector2(0.092, 0.026), Vector2(0.108, 0.033),
+		Vector2(0.123, 0.024), Vector2(0.132, 0.0)])
+	var quote := PackedFloat32Array()
+	for p in profilo:
+		quote.append(p.x)
+	var fase := seme * 1.7
+	var paglia := Color(0.95, 0.79, 0.45).darkened(0.05 * (seme % 3))
+	o.rivoluzione(Transform3D(Basis(Vector3.UP, fase), dove), quote, F.angoli(16),
+		func(q: float, a: float) -> float: return F.curva(q, profilo) * (1.0 + 0.045 * sin(a * 2.0 + fase) * float(q < 0.02) + 0.05 * sin(a * 9.0) * float(q > 0.04 and q < 0.1)),
+		func(q: float, a: float) -> Color:
+			var c := paglia.lerp(Color(0.7, 0.45, 0.17), smoothstep(-0.02, 0.09, q) * 0.7)
+			return c.darkened(0.16 * RifattiCasa.caso(a * 3.0, q * 30.0, fase) + (0.1 if q < -0.1 else 0.0)),
+		F.COTTO)
+	var nodo := PackedVector3Array()
+	for k in 9:
+		nodo.append(dove + Vector3(cos(TAU * k / 8.0) * 0.022, 0.08, sin(TAU * k / 8.0) * 0.022))
+	o.tubo(nodo, PackedFloat32Array([0.0055]), F.PAGLIA, C.SPAGO, 4)
+
+
+## Una filza a ferro di cavallo sulla pertica: rocchi opachi, grana di grasso, legati uno all'altro con lo spago
+static func _salsiccia(o: F, sopra: Vector3, rocchi: int, seme: int) -> void:
+	var passo := 0.098
+	var lungo := passo * rocchi
+	# il cammino: su da un lato, sopra la pertica, giù dall'altro
+	var in_punto := func(s: float) -> Vector3:
+		var mezzo := s - lungo * 0.5
+		var colmo := 0.052
+		var arco := PI * colmo * 0.5
+		var lato := signf(mezzo)
+		if absf(mezzo) < arco:
+			var a := mezzo / colmo
+			return sopra + Vector3(sin(a) * colmo, cos(a) * 0.048, 0.0)
+		var giu := absf(mezzo) - arco
+		return sopra + Vector3(lato * (colmo + 0.012 * sin(giu * 9.0 + seme)), -giu, 0.012 * sin(giu * 13.0 + lato + seme))
+	for k in rocchi:
+		var a: Vector3 = in_punto.call(passo * k + 0.006)
+		var b: Vector3 = in_punto.call(passo * (k + 1) - 0.006)
+		var y := (b - a).normalized()
+		var x := y.cross(Vector3.BACK).normalized()
+		var l := a.distance_to(b)
+		var r := 0.024 - 0.002 * RifattiCasa.caso(k, seme)
+		var pancia: Vector3 = (in_punto.call(passo * (k + 0.5)) as Vector3) - (a + b) * 0.5
+		var t := Transform3D(Basis(x, y, x.cross(y)), a)
+		var profilo := PackedVector2Array([Vector2(0.0, 0.004), Vector2(l * 0.06, r * 0.72), Vector2(l * 0.18, r), Vector2(l * 0.82, r), Vector2(l * 0.94, r * 0.72), Vector2(l, 0.004)])
+		var quote := PackedFloat32Array([0.0, l * 0.07, l * 0.2, l * 0.5, l * 0.8, l * 0.93, l])
+		var prima := o.vertici.size()
+		o.rivoluzione(t, quote, F.angoli(9),
+			func(q: float, g: float) -> float: return F.curva(q, profilo) * (1.0 + 0.07 * sin(g * 3.0 + q * 130.0 + k)),
+			func(q: float, g: float) -> Color:
+				var carne := Color(0.72, 0.26, 0.15).lerp(Color(0.5, 0.15, 0.1), RifattiCasa.caso(k, seme, 3.0))
+				var h := RifattiCasa.caso(g * 7.0, q * 300.0, k + seme * 9.0)
+				return Color(0.84, 0.66, 0.54) if h > 0.86 else carne.darkened(0.25 * RifattiCasa.caso(q * 80.0, g * 2.0)),
+			F.JUTA)
+		# il rocchio segue la curva
+		for i in range(prima, o.vertici.size()):
+			var s := clampf((o.vertici[i] - a).dot(y) / l, 0.0, 1.0)
+			o.vertici[i] += pancia * sin(PI * s)
+		var legatura: Vector3 = in_punto.call(passo * k)
+		o.palla(legatura, Vector3(0.011, 0.006, 0.011), F.PAGLIA, C.SPAGO, 6, 3)
+	o.palla(in_punto.call(lungo), Vector3(0.01, 0.012, 0.01), F.PAGLIA, C.SPAGO, 6, 3)
 
 
 ## Lo scaffale del modello, che era vuoto

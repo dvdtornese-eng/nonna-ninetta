@@ -18,6 +18,8 @@ static func costruisci(o: F, l: F) -> void:
 	_lampada(o, l, LAMPADA)
 	_cesto_pomodori(o, l, Vector3(8.0, 0.0, 1.9))
 	_friselle(o, l, Vector3(7.19, 0.768, -0.1))
+	_tegame(o, l, Vector3(6.199, 0.766, -0.117))
+	_cornice_mappa(o, Vector3(9.121, 0.849, 0.888))
 	# due quadri sul muro dell'arco: la masseria a sud, la natura morta a nord (la faccia guarda +x)
 	C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.66, 1.65)), 0.66, 0.48, F.PAESAGGIO)
 	C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.62, -1.65)), 0.4, 0.46, F.NATURA)
@@ -147,3 +149,34 @@ static func _pianta(o: F, terra: Vector3) -> void:
 			var d := Vector3(cos(g), 0.25 + 0.3 * caso.randf(), sin(g)).normalized()
 			var lf := 0.04 + caso.randf() * 0.022
 			o.foglia(p, d, d.cross(Vector3.UP), lf, lf * 0.34, Color(0.27, 0.5, 0.17).lerp(Color(0.5, 0.68, 0.24), caso.randf()))
+
+
+## Il tegame di coccio della zuppa di pesce (il ripieno è quello del modello): invetriato dentro, due orecchie
+static func _tegame(o: F, l: F, dove: Vector3) -> void:
+	var t := Transform3D(Basis.IDENTITY, dove)
+	var coccio := Color(0.56, 0.27, 0.13)
+	var smalto := Color(0.45, 0.2, 0.07)
+	o.tornio(C.profilo([[0, 0], [0.098, 0], [0.126, 0.012], [0.138, 0.036]]), t, F.COTTO, coccio, 30)
+	l.tornio(C.profilo([[0.138, 0.036], [0.143, 0.047], [0.134, 0.053], [0.122, 0.048]]), t, F.LISCIO, smalto.lightened(0.16), 30)
+	l.tornio(C.profilo([[0.122, 0.048], [0.112, 0.022], [0.09, 0.013], [0, 0.012]]), t, F.LISCIO, smalto, 30)
+	l.disco(C.a(dove.x, dove.y + 0.02, dove.z), 0.117, F.LISCIO, Color(0.95, 0.6, 0.2), 30)
+	for sg: float in [-1.0, 1.0]:
+		var p := PackedVector3Array()
+		for k in 7:
+			var a := -PI / 2.0 + PI * k / 6.0
+			p.append(dove + Vector3(sg * (0.133 + 0.034 * cos(a)), 0.04, sin(a) * 0.045))
+		l.tubo(p, PackedFloat32Array([0.0095]), F.LISCIO, smalto.lightened(0.1), 8)
+	# due fette di pane abbrustolito sull'orlo
+	for an: float in [2.3, 2.9]:
+		var giro := Basis(Vector3.UP, -an) * Basis(Vector3.FORWARD, 0.28)
+		o.scatola(dove + Vector3(cos(an) * 0.116, 0.058, sin(an) * 0.116), Vector3(0.055, 0.018, 0.072), F.PAGLIA, Color(0.9, 0.66, 0.34), giro)
+
+
+## La cartina appesa stava come un cartoncino per aria: ora ha la sua cornice e posa sul ripiano
+static func _cornice_mappa(o: F, dove: Vector3) -> void:
+	var mezzo_z := 0.082
+	var mezzo_y := 0.111
+	for listello: Array in [[Vector3(0, mezzo_y, 0), Vector3(0.022, 0.014, 2.0 * mezzo_z + 0.014)], [Vector3(0, -mezzo_y, 0), Vector3(0.022, 0.014, 2.0 * mezzo_z + 0.014)],
+			[Vector3(0, 0, mezzo_z), Vector3(0.022, 2.0 * mezzo_y, 0.014)], [Vector3(0, 0, -mezzo_z), Vector3(0.022, 2.0 * mezzo_y, 0.014)]]:
+		o.scatola(dove + (listello[0] as Vector3), listello[1], F.LEGNO, C.LEGNO_CHIARO.darkened(0.2))
+	o.scatola(dove + Vector3(0.009, 0, 0), Vector3(0.006, 2.0 * mezzo_y, 2.0 * mezzo_z), F.JUTA, Color(0.62, 0.52, 0.36))

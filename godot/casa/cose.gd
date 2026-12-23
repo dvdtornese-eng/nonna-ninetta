@@ -78,34 +78,46 @@ static func fiasco(o: F, l: F, dove: Vector3) -> void:
 		o.tornio(profilo([[0.052, y], [0.058, y + 0.006], [0.05, y + 0.012]]), t, F.PAGLIA, Color(0.6, 0.16, 0.1), 14)
 
 
-## La damigiana: vimini fin sopra la spalla, collo di vetro verde
+## La damigiana: vimini chiaro fin sopra la spalla, coi due manici, collo di vetro verde
 static func damigiana(o: F, l: F, dove: Vector3) -> void:
 	var t := Transform3D(Basis.IDENTITY, dove)
-	o.tornio(profilo([[0, 0], [0.17, 0], [0.215, 0.07], [0.232, 0.2], [0.2, 0.33], [0.13, 0.39]]), t, F.VIMINI, VIMINE, 20, 3.0)
-	o.tornio(profilo([[0.14, 0.385], [0.15, 0.4], [0.12, 0.41]]), t, F.VIMINI, VIMINE.darkened(0.2), 20, 3.0)
+	var paglia := Color(0.9, 0.82, 0.56)
+	o.tornio(profilo([[0, 0], [0.17, 0], [0.215, 0.07], [0.232, 0.2], [0.2, 0.33], [0.13, 0.39]]), t, F.VIMINI, paglia, 20, 3.0)
+	for y: float in [0.035, 0.2, 0.385]:
+		var r := 0.2 if y < 0.1 else (0.235 if y < 0.3 else 0.138)
+		var fascia := PackedVector3Array()
+		for k in 17:
+			fascia.append(dove + Vector3(cos(TAU * k / 16.0) * r, y, sin(TAU * k / 16.0) * r))
+		o.tubo(fascia, PackedFloat32Array([0.011]), F.PAGLIA, paglia.darkened(0.3), 4)
+	for sg: float in [-1.0, 1.0]:
+		var p := PackedVector3Array()
+		for k in 7:
+			var an := PI * k / 6.0
+			p.append(dove + Vector3(sg * (0.19 + 0.06 * sin(an)), 0.29 + k * 0.016, cos(an) * 0.05))
+		o.tubo(p, PackedFloat32Array([0.01]), F.PAGLIA, paglia.darkened(0.15), 6)
 	l.tornio(profilo([[0.125, 0.395], [0.06, 0.43], [0.035, 0.45], [0.034, 0.53], [0.047, 0.545], [0.04, 0.555]]), t, F.LISCIO, VETRO_VERDE, 14)
 	o.tornio(profilo([[0.037, 0.555], [0.035, 0.58], [0, 0.582]]), t, F.LEGNO, LEGNO_CHIARO, 10)
 
 
 ## Cesto di vimini intrecciato, con l'orlo a treccia; il fondo di dentro sta a `fondo`
-static func cesto(o: F, dove: Vector3, r: float, h: float, fondo: float, manici := true) -> void:
+static func cesto(o: F, dove: Vector3, r: float, h: float, fondo: float, manici := true, tinta := VIMINE) -> void:
 	var t := Transform3D(Basis.IDENTITY, dove)
-	o.tornio(profilo([[0, 0], [r * 0.74, 0], [r * 0.86, h * 0.2], [r, h * 0.95]]), t, F.VIMINI, VIMINE, 22, 3.0)
-	o.tornio(profilo([[r * 0.92, h * 0.96], [r * 0.82, fondo], [0, fondo]]), t, F.VIMINI, VIMINE.darkened(0.3), 22, 3.0)
+	o.tornio(profilo([[0, 0], [r * 0.74, 0], [r * 0.86, h * 0.2], [r, h * 0.95]]), t, F.VIMINI, tinta, 22, 3.0)
+	o.tornio(profilo([[r * 0.92, h * 0.96], [r * 0.82, fondo], [0, fondo]]), t, F.VIMINI, tinta.darkened(0.3), 22, 3.0)
 	var orlo := PackedVector3Array()
 	var spire := PackedFloat32Array()
 	for k in 45:
 		var an := TAU * k / 44.0
 		orlo.append(dove + Vector3(cos(an) * r * 0.97, h * 0.97 + 0.004 * sin(an * 22.0), sin(an) * r * 0.97))
 		spire.append(r * 0.085)
-	o.tubo(orlo, spire, F.PAGLIA, VIMINE.lightened(0.08), 6)
+	o.tubo(orlo, spire, F.PAGLIA, tinta.lightened(0.08), 6)
 	if manici:
 		for sg: float in [-1.0, 1.0]:
 			var p := PackedVector3Array()
 			for k in 7:
 				var an := PI * k / 6.0
 				p.append(dove + Vector3(sg * (r * 0.98 + sin(an) * r * 0.16), h * 0.95 + sin(an) * h * 0.22, cos(an) * r * 0.34))
-			o.tubo(p, PackedFloat32Array([r * 0.055]), F.PAGLIA, VIMINE, 6)
+			o.tubo(p, PackedFloat32Array([r * 0.055]), F.PAGLIA, tinta, 6)
 
 
 ## La testa d'aglio, con le radichette e il collo secco

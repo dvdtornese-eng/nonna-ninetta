@@ -14,6 +14,11 @@ static func costruisci(o: F, l: F) -> void:
 	_soglia(o)
 	_scopa(o, Vector3(-1.3, 0.012, 2.5))
 	_catasta(o)
+	_cesta_legna(o, Vector3(2.6, 0.0, -1.9))
+	_ceppi_fuoco(o)
+	_legnaia(o)
+	_formaggio(o, Vector3(-3.19, 1.182, 0.94))
+	_lavello(o, l)
 	_secchio(o, l, Vector3(1.45, 0.0, 2.42 * -1.0))
 	_soffietto(o)
 	_mestoli(o)
@@ -289,3 +294,220 @@ static func _collane(o: F, l: F) -> void:
 		C.pomodoro(o, l, p, 0.02 + caso.randf() * 0.004, Color(0.75, 0.13, 0.05).lerp(Color(0.9, 0.4, 0.06), caso.randf() * 0.5))
 	for k: Array in [[1.78, 2.36], [1.45, 2.36], [2.12, 2.36], [1.12, 2.36]]:
 		o.scatola(Vector3(3.57, k[1] + 0.005, k[0]), Vector3(0.06, 0.016, 0.014), F.LISCIO, C.FERRO)
+
+
+## Il cesto tondo delle fascine accanto alla catasta: rametti di traverso e qualche pigna
+static func _cesta_legna(o: F, dove: Vector3) -> void:
+	o.appoggia(0.0, 0.12)
+	C.cesto(o, dove, 0.235, 0.21, 0.05, true, Color(0.9, 0.72, 0.44))
+	o.appoggia(-1000.0)
+	var caso := RandomNumberGenerator.new()
+	caso.seed = 12
+	for k in 18:
+		var an := caso.randf() * TAU
+		var mezzo := dove + Vector3(caso.randf_range(-0.07, 0.07), 0.075 + 0.14 * k / 18.0, caso.randf_range(-0.07, 0.07))
+		var verso := Vector3(cos(an), caso.randf_range(-0.12, 0.22), sin(an)).normalized() * caso.randf_range(0.1, 0.16)
+		o.tubo(PackedVector3Array([mezzo - verso, mezzo + Vector3(0, caso.randf_range(-0.012, 0.012), 0), mezzo + verso]),
+			PackedFloat32Array([0.011, 0.009, 0.006]), F.CORTECCIA, Color(0.86, 0.72, 0.5).darkened(caso.randf() * 0.3), 4)
+	for k in 2:
+		_pigna(o, dove + Vector3(cos(k * 2.6 + 0.4) * 0.09, 0.235 - 0.012 * k, sin(k * 2.6 + 0.4) * 0.09), Basis(Vector3(cos(k), 0, sin(k)), 0.7), k)
+
+
+static func _pigna(o: F, dove: Vector3, giro: Basis, seme: int) -> void:
+	var profilo := PackedVector2Array([Vector2(-0.05, 0.004), Vector2(-0.035, 0.032), Vector2(-0.01, 0.036), Vector2(0.015, 0.028),
+		Vector2(0.038, 0.016), Vector2(0.055, 0.002)])
+	var quote := PackedFloat32Array()
+	for k in 13:
+		quote.append(lerpf(-0.05, 0.055, k / 12.0))
+	o.rivoluzione(Transform3D(giro, dove), quote, F.angoli(14),
+		func(y: float, a: float) -> float: return F.curva(y, profilo) * (0.82 + 0.34 * fposmod(y * 90.0 + 0.5 * cos(a * 5.0 + seme), 1.0)),
+		func(y: float, a: float) -> Color: return Color(0.66, 0.42, 0.2).lightened(0.35 * fposmod(y * 90.0 + 0.5 * cos(a * 5.0 + seme), 1.0)),
+		F.CORTECCIA)
+
+
+## I quattro ciocchi a raggiera sotto la pentola: corteccia fuori, la punta verso il fuoco carbonizzata
+static func _ceppi_fuoco(o: F) -> void:
+	var sotto := Vector3(0.1, 0.45, -2.25)
+	var k := 0
+	for gradi: float in [160.0, 215.0, 95.0, 20.0]:
+		var d := Vector3(cos(deg_to_rad(gradi)), 0.0, -sin(deg_to_rad(gradi)))
+		var r := 0.047 + 0.01 * (k % 2)
+		var lungo := 0.4 - 0.02 * k
+		var x := d.cross(Vector3.UP).normalized()
+		var t := Transform3D(Basis(x, d, x.cross(d)), sotto + d * 0.06 + Vector3(0, r + 0.004, 0))
+		var quote := PackedFloat32Array([0.0, 0.015, 0.07, 0.13, 0.19, 0.27, lungo - 0.012, lungo])
+		var storto := float(k) * 2.3
+		var raggio := func(y: float, a: float) -> float:
+			var base := r * (0.55 if y < 0.01 else (0.82 if y < 0.02 else 1.0))
+			return base * (1.0 + 0.09 * sin(a * 3.0 + y * 21.0 + storto) + 0.05 * sin(a * 7.0 - y * 40.0))
+		var tinta := func(y: float, a: float) -> Color:
+			var scorza := Color(0.5, 0.36, 0.24).darkened(0.25 * RifattiCasa.caso(y * 9.0, a * 4.0, storto))
+			var carbone := Color(0.09, 0.075, 0.07)
+			if y < 0.075 and RifattiCasa.caso(a * 9.0, y * 70.0) > 0.72:
+				carbone = Color(0.75, 0.22, 0.04)  # la brace fra le crepe
+			return scorza.lerp(carbone, 1.0 - smoothstep(0.08, 0.2, y + 0.03 * sin(a * 4.0)))
+		o.rivoluzione(t, quote, F.angoli(17), raggio, tinta, F.CORTECCIA)
+		o.disco(Transform3D(t.basis, t * Vector3(0, lungo, 0)), r * 0.99, F.ANELLI, Color(0.85, 0.66, 0.42), 14)
+		o.disco(Transform3D(Basis(x, -d, -x.cross(d)), t.origin), r * 0.55, F.LISCIO, Color(0.3, 0.09, 0.03), 10)
+		k += 1
+
+
+## La legna sotto il forno: ciocchi tondi e spaccati, di misure diverse, con le teste verso la stanza
+static func _legnaia(o: F) -> void:
+	var caso := RandomNumberGenerator.new()
+	caso.seed = 31
+	o.appoggia(0.0, 0.1)
+	var y := 0.0
+	for fila in 4:
+		var x := -3.08 + 0.03 * (fila % 2)
+		var alta := 0.0
+		while x < -2.34:
+			var r := caso.randf_range(0.045, 0.064) * (0.9 if fila == 3 else 1.0)
+			if x + 2.0 * r > -2.31:
+				break
+			var centro := Vector3(x + r, y + r, -1.35 + caso.randf_range(-0.025, 0.025))
+			var asse := Vector3(caso.randf_range(-0.05, 0.05), 0.0, 1.0)
+			if caso.randf() < 0.42:
+				_spaccato(o, centro, asse, 0.43, r * 1.12, caso.randf() * TAU, caso.randf_range(0.85, 1.1))
+			else:
+				C.ciocco(o, centro, asse, 0.43, r, caso.randf_range(0.82, 1.08))
+			x += 2.0 * r + 0.004
+			alta = maxf(alta, r)
+		y += alta * 1.72
+	o.appoggia(-1000.0)
+
+
+## Un quarto di ciocco: due facce di legno chiaro, la schiena di corteccia
+static func _spaccato(o: F, centro: Vector3, asse: Vector3, lungo: float, r: float, giro: float, tinta: float) -> void:
+	var z := asse.normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	var u := x * cos(giro) + z.cross(x) * sin(giro)
+	var v := z.cross(u)
+	var legno := Color(0.9, 0.72, 0.46) * Color(tinta, tinta, tinta)
+	var scorza := Color(0.6, 0.48, 0.36) * Color(tinta, tinta, tinta)
+	var spigolo := -(u + v) * r * 0.42
+	var sezione := PackedVector3Array([spigolo])
+	for k in 5:
+		var a := PI * 0.5 * k / 4.0
+		sezione.append(spigolo + (u * cos(a) + v * sin(a)) * r * 1.32)
+	var dietro := centro - z * lungo * 0.5
+	var davanti := centro + z * lungo * 0.5
+	for i in sezione.size():
+		var a := sezione[i]
+		var b := sezione[(i + 1) % sezione.size()]
+		var spacco := i == 0 or i == sezione.size() - 1
+		o.quadro(dietro + a, dietro + b, davanti + b, davanti + a, F.LEGNO if spacco else F.CORTECCIA, legno if spacco else scorza)
+	for i in range(1, sezione.size() - 1):
+		o.quadro(davanti + sezione[0], davanti + sezione[i], davanti + sezione[i + 1], davanti + sezione[0], F.ANELLI, legno.lightened(0.08),
+			Rect2(0.3, 0.3, 0.4, 0.4))
+
+
+## La forma di pecorino nel canestro sulla credenza: la crosta rigata, uno spicchio tagliato e messo accanto
+static func _formaggio(o: F, dove: Vector3) -> void:
+	o.appoggia(dove.y, 0.04)
+	_fetta(o, Transform3D(Basis.IDENTITY, dove), 0.168, 0.52 + 0.4, 0.52 - 0.4 + TAU)
+	# lo spicchio, staccato e girato
+	_fetta(o, Transform3D(Basis(Vector3.UP, -0.9), dove + Vector3(0.085, 0.0, 0.245)), 0.15, -0.34, 0.34)
+	o.appoggia(-1000.0)
+
+
+## Una fetta di forma fra gli angoli `da` e `a` (x = cos, z = sin), alta 13 cm, coi due tagli
+static func _fetta(o: F, t: Transform3D, r: float, da: float, a: float) -> void:
+	var alto := 0.13
+	var n := maxi(int((a - da) / TAU * 84.0), 9) + 1
+	var profilo := PackedVector2Array([Vector2(0, 0.93), Vector2(0.008, 0.975), Vector2(0.02, 1.0), Vector2(0.04, 1.015), Vector2(0.046, 0.985),
+		Vector2(0.052, 1.02), Vector2(0.078, 1.02), Vector2(0.084, 0.985), Vector2(0.09, 1.015), Vector2(0.11, 1.0), Vector2(0.122, 0.975), Vector2(alto, 0.93)])
+	var quote := PackedFloat32Array()
+	for p in profilo:
+		quote.append(p.x)
+	var crosta := Color(0.93, 0.76, 0.43)
+	o.rivoluzione(t, quote, F.angoli(n, da, a),
+		func(y: float, g: float) -> float: return r * F.curva(y, profilo) * (1.0 + 0.012 * absf(sin(g * 18.0)) * float(y > 0.015 and y < 0.115)),
+		func(y: float, g: float) -> Color: return crosta.darkened(0.16 * (1.0 - absf(sin(g * 18.0))) + 0.1 * RifattiCasa.caso(g * 13.0, y * 90.0)),
+		F.LISCIO)
+	# la faccia di sopra, coi giri del canestro
+	var giri := PackedFloat32Array()
+	for k in 9:
+		giri.append(k / 8.0)
+	var n2 := maxi(n / 2, 7)
+	for k in 8:
+		var r0 := r * 0.93 * (1.0 - giri[k])
+		var r1 := r * 0.93 * (1.0 - giri[k + 1])
+		var tono := crosta.lightened(0.1 if k % 3 == 1 else 0.05).darkened(0.05 if k % 3 == 2 else 0.0)
+		for j in n2 - 1:
+			var g0 := lerpf(da, a, float(j) / (n2 - 1))
+			var g1 := lerpf(da, a, float(j + 1) / (n2 - 1))
+			var h0 := alto + 0.004 * sin(k * PI / 3.0)
+			var h1 := alto + 0.004 * sin((k + 1) * PI / 3.0)
+			o.quadro(t * Vector3(cos(g0) * r0, h0, sin(g0) * r0), t * Vector3(cos(g1) * r0, h0, sin(g1) * r0),
+				t * Vector3(cos(g1) * r1, h1, sin(g1) * r1), t * Vector3(cos(g0) * r1, h1, sin(g0) * r1), F.LISCIO, tono)
+	# i due tagli: la pasta paglierina con gli occhi, orlata di crosta
+	var pasta := Color(0.97, 0.89, 0.63)
+	for capo: Array in [[da, -1.0], [a, 1.0]]:
+		var g: float = capo[0]
+		var verso: float = capo[1]
+		var fuori := Vector3(cos(g), 0, sin(g))
+		var p := func(q: float, y: float) -> Vector3: return t * (fuori * q + Vector3(0, y, 0))
+		var tratti: Array = [[0.0, r * 0.93, 0.008, alto - 0.008, pasta], [r * 0.93, r, 0.008, alto - 0.008, crosta.darkened(0.08)],
+			[0.0, r * 0.95, 0.0, 0.008, crosta], [0.0, r * 0.95, alto - 0.008, alto, crosta]]
+		for q: Array in tratti:
+			var v: Array = [p.call(q[0], q[2]), p.call(q[1], q[2]), p.call(q[1], q[3]), p.call(q[0], q[3])]
+			if verso < 0.0:
+				o.quadro(v[0], v[1], v[2], v[3], F.LISCIO, q[4])
+			else:
+				o.quadro(v[1], v[0], v[3], v[2], F.LISCIO, q[4])
+		var normale := t.basis * Vector3(-sin(g), 0, cos(g)) * verso
+		for k in 6:
+			var occhio: Vector3 = p.call(r * (0.14 + 0.72 * RifattiCasa.caso(k, g)), 0.02 + 0.09 * RifattiCasa.caso(g, k, 2.0))
+			var su := normale
+			var lato := su.cross(Vector3.UP).normalized()
+			o.disco(Transform3D(Basis(lato, su, lato.cross(su)), occhio + normale * 0.0012), 0.0045 + 0.004 * RifattiCasa.caso(k, 3.0), F.LISCIO, pasta.darkened(0.22), 9)
+
+
+## La pila di pietra sotto la finestra: l'orlo di lastre, l'acqua col suo scarico, le riggiole al muro, il rubinetto
+## d'ottone, lo straccio buttato sull'orlo e il sapone
+static func _lavello(o: F, l: F) -> void:
+	var pietra := Color(0.83, 0.81, 0.76)
+	var x0 := -2.72
+	var x1 := -1.68
+	var y := 0.862
+	for lastra: Array in [[Vector3(-2.2, y, 2.315), Vector3(x1 - x0, 0.046, 0.1)], [Vector3(-2.2, y, 2.765), Vector3(x1 - x0, 0.046, 0.07)],
+			[Vector3(x0 + 0.06, y, 2.55), Vector3(0.12, 0.046, 0.37)], [Vector3(x1 - 0.06, y, 2.55), Vector3(0.12, 0.046, 0.37)]]:
+		o.scatola(lastra[0], lastra[1], F.LISCIO, pietra)
+	# il toro arrotondato davanti
+	o.tubo(PackedVector3Array([Vector3(x0, y, 2.265), Vector3(x1, y, 2.265)]), PackedFloat32Array([0.023]), F.LISCIO, pietra.darkened(0.06), 10)
+	l.quadro(Vector3(-2.6, 0.705, 2.72), Vector3(-1.8, 0.705, 2.72), Vector3(-1.8, 0.705, 2.36), Vector3(-2.6, 0.705, 2.36), F.LISCIO, Color(0.2, 0.27, 0.26))
+	o.disco(C.a(-2.2, 0.707, 2.52), 0.032, F.LISCIO, Color(0.1, 0.09, 0.08), 14)
+	_anello(o, Vector3(-2.2, 0.709, 2.52), 0.036, 0.005, Color(0.5, 0.38, 0.18))
+	for k in 8:
+		for f in 2:
+			var x := x0 + 0.02 + 0.125 * k
+			var yb := 0.888 + 0.115 * f
+			o.quadro(Vector3(x + 0.121, yb, 2.788), Vector3(x, yb, 2.788), Vector3(x, yb + 0.111, 2.788), Vector3(x + 0.121, yb + 0.111, 2.788),
+				F.MAIOLICA if f == 1 else F.LISCIO, Color(0.95, 0.93, 0.86).darkened(0.05 * ((k + f) % 3)))
+	o.scatola(Vector3(-2.2, 1.124, 2.785), Vector3(x1 - x0, 0.018, 0.03), F.LEGNO, C.LEGNO_SCURO)
+	var ottone := Color(0.82, 0.62, 0.26)
+	l.tubo(PackedVector3Array([Vector3(-2.2, 1.03, 2.79), Vector3(-2.2, 1.04, 2.66), Vector3(-2.2, 1.03, 2.6), Vector3(-2.2, 0.985, 2.585)]),
+		PackedFloat32Array([0.018, 0.017, 0.015, 0.013]), F.LISCIO, ottone, 9)
+	l.tubo(PackedVector3Array([Vector3(-2.2, 1.05, 2.7), Vector3(-2.2, 1.1, 2.7)]), PackedFloat32Array([0.008]), F.LISCIO, ottone, 6)
+	l.tubo(PackedVector3Array([Vector3(-2.245, 1.102, 2.7), Vector3(-2.155, 1.102, 2.7)]), PackedFloat32Array([0.01]), F.LISCIO, ottone, 7)
+	l.palla(Vector3(-2.2, 1.03, 2.782), Vector3(0.032, 0.032, 0.01), F.LISCIO, ottone.darkened(0.1), 10, 4)
+	# lo straccio a righe
+	var tela := Color(0.86, 0.8, 0.68)
+	for tratto: Array in [[2.36, 2.3, 0.889, 0.889], [2.3, 2.245, 0.889, 0.87], [2.245, 2.236, 0.87, 0.62]]:
+		for k in 5:
+			var xa := -2.55 + 0.045 * k
+			var za: float = tratto[0]
+			var zb: float = tratto[1]
+			var onda := 0.006 * sin(k * 1.9)
+			var tinta := Color(0.62, 0.2, 0.14) if k == 1 or k == 3 else tela
+			o.quadro(Vector3(xa, tratto[3], zb - onda * 0.5), Vector3(xa + 0.045, tratto[3], zb + onda * 0.5), Vector3(xa + 0.045, tratto[2], za),
+				Vector3(xa, tratto[2], za), F.JUTA, tinta)
+	l.palla(Vector3(-1.8, 0.9, 2.33), Vector3(0.055, 0.022, 0.036), F.LISCIO, Color(0.72, 0.74, 0.45), 14, 6)
+
+
+static func _anello(o: F, centro: Vector3, r: float, spesso: float, colore: Color) -> void:
+	var p := PackedVector3Array()
+	for k in 17:
+		p.append(centro + Vector3(cos(TAU * k / 16.0) * r, 0, sin(TAU * k / 16.0) * r))
+	o.tubo(p, PackedFloat32Array([spesso]), F.LISCIO, colore, 5)
