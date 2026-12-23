@@ -152,16 +152,18 @@ class Festa(_Reazione):
         self.pronta()
 
 class Forza(_Reazione):
-    """«forza, che ci siamo!»: il pugno destro che spinge in su due volte, la sinistra sul fianco, il capo che fa sì"""
+    """«forza, che ci siamo!»: il pugno destro alzato all'altezza del viso che spinge in su due volte, la sinistra sul
+    fianco, il capo che fa sì (basso fra fianco e petto non si leggeva, 23/12)"""
     nome = "Forza"; durata = 2.2
     def prepara(self):
         D, S = self.mano["Right"], self.mano["Left"]
-        def pugno(y, z):
-            return _davanti((-0.21, y, z), (0.05, 0.9, 0.45), (0.9, -0.1, -0.2), dita=0.95, pollice=0.75, allarga=0.0, polo=(-0.75, -0.7, -0.1))
-        D.k(0, **self.lungo_i_fianchi("Right")).k(0.42, arco=(-0.08, 0, 0.1), **pugno(1.16, 0.25))
+        def pugno(y, x, z):
+            return _davanti((x, y, z), (0.12, 1.0, 0.18), (0.75, -0.05, -0.65), dita=0.95, pollice=0.75, allarga=0.0, polo=(-0.75, -0.75, 0.05))
+        giu, su = (1.33, -0.25, 0.26), (1.52, -0.29, 0.24)
+        D.k(0, **self.lungo_i_fianchi("Right")).k(0.45, arco=(-0.1, 0, 0.14), **pugno(*giu))
         for i in range(2):
-            D.k(0.68 + 0.5 * i, **pugno(1.34, 0.30)).k(0.93 + 0.5 * i, **pugno(1.17, 0.26))
-        D.k(1.72, **pugno(1.18, 0.26)).k(2.2, arco=(-0.07, 0, 0.08), **self.lungo_i_fianchi("Right"))
+            D.k(0.68 + 0.5 * i, **pugno(*su)).k(0.93 + 0.5 * i, **pugno(*giu))
+        D.k(1.72, **pugno(*giu)).k(2.2, arco=(-0.09, 0, 0.12), **self.lungo_i_fianchi("Right"))
         fianco = dict(self.sul_fianco("Left"), pos=(0.205, 0.975, 0.035), dita=0.35)
         S.k(0, **self.lungo_i_fianchi("Left")).k(0.5, arco=(0.06, 0, 0.02), **fianco).k(1.7, **fianco).k(2.2, **self.lungo_i_fianchi("Left"))
         self.schiena.k(0, (0, 0, 0)).k(0.45, (4 * G, 3 * G, 0)).k(1.7, (4 * G, 2 * G, 0)).k(2.2, (0, 0, 0))

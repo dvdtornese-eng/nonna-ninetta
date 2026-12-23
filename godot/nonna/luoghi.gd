@@ -94,8 +94,10 @@ const GIRO_ATTI := {
 	&"orto": [&"pick", &"sow"],
 }
 ## altrove, o per atti senza gesto proprio
+## Versare e attingere hanno sempre la brocca o il secchio nel loro luogo (focolare, pozzo, cantina): altrove
+## «Versa» era una mano piatta tesa senza niente dentro, meglio che aspetti
 const CLIP_ATTO := {
-	&"wait": &"Idle", &"water": &"Versa", &"pick": &"Prendi", &"cut": &"Tocca", &"plate": &"Tocca", &"pour": &"Versa",
+	&"wait": &"Idle", &"water": &"Idle", &"pick": &"Prendi", &"cut": &"Tocca", &"plate": &"Tocca", &"pour": &"Idle",
 	&"stir": &"Tocca", &"knead": &"Tocca", &"roll": &"Tocca", &"shape": &"Tocca", &"fry": &"Tocca", &"taste": &"Tocca",
 	&"oven": &"Tocca", &"cheer": &"Idle", &"sprinkle": &"Tocca", &"touch": &"Tocca",
 }

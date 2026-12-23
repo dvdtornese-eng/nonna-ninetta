@@ -182,11 +182,16 @@ func _muovi(dt: float) -> void:
 		var passo := d.normalized() * minf(velocita * dt, d.length())
 		# mentre gira da ferma quasi non si sposta di lato
 		var p := piano() + passo
+		# rasente uno spigolo il passo corto può finire in una casella piena che la strada scavalca: si striscia lungo
+		# un asse solo (sennò si restava inchiodati lì, a rifare sempre la stessa strada)
+		var lungo_x := Vector2(passo.x, 0.0)
+		var lungo_z := Vector2(0.0, passo.y)
 		if recinto.libero(p):
 			position.x = p.x
 			position.z = p.y
-		elif recinto.libero(piano() + passo):
+		elif absf(passo.x) > passo.length() * 0.1 and recinto.libero(piano() + lungo_x):
 			position.x += passo.x
+		elif absf(passo.y) > passo.length() * 0.1 and recinto.libero(piano() + lungo_z):
 			position.z += passo.y
 		else:
 			_strada.clear()
