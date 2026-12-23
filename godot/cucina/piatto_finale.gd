@@ -24,7 +24,6 @@ const SOGLIA_DITO := 6.0  ## punti di lato prima di prendere il piatto: in verti
 const VUOLE_ALTO := 0.265  ## m di scena che il piatto col cibo chiede in altezza, visto di sbieco
 const VUOLE_LARGO := 0.425  ## e in larghezza, con un poco di tovagliolo
 const CREMA := Color("fff3d6")
-const NOTTE := Color(0.11, 0.05, 0.02)
 const ORO := Color(1.0, 0.78, 0.3)
 const CALDI := ["pasticciott", "pittul", "(ciceri|tria\\b)", "fav", "zuppa", "sagn", "gnocch", "orecchiett", "grano", "(agnello|coniglio)", "caviale"]
 
@@ -66,13 +65,8 @@ func _init(r: Dictionary = {}, festa: bool = false) -> void:
 
 
 func _ready() -> void:
-	var cornice := Panel.new()
-	cornice.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	var cornice := Control.new()
 	cornice.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tondo := StyleBoxFlat.new()
-	tondo.bg_color = Color.WHITE
-	tondo.set_corner_radius_all(18)
-	cornice.add_theme_stylebox_override(&"panel", tondo)
 	cornice.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(cornice)
 	_vista.own_world_3d = true
@@ -80,13 +74,14 @@ func _ready() -> void:
 	_vista.size = Vector2i(360, 324)
 	add_child(_vista)
 	_schermo.texture = _vista.get_texture()
-	_stendi(cornice, _schermo)
+	_schermo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_schermo.stretch_mode = TextureRect.STRETCH_SCALE
+	_schermo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vetro := ShaderMaterial.new()
+	vetro.shader = preload("res://cucina/tavola.gdshader")
+	_schermo.material = vetro
+	cornice.add_child(_schermo)
 	_schermo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# un'ombra sola attorno: tiene l'occhio sul piatto e, scura in cima, fa leggere il titolo
-	var ombreggio := TextureRect.new()
-	ombreggio.texture = Tavola.gradiente([0.0, 0.46, 0.74, 1.0], [Color(NOTTE, 0.0), Color(NOTTE, 0.0), Color(NOTTE, 0.55), Color(NOTTE, 0.88)], Vector2(0.5, 0.67), Vector2(0.5, -0.07), true)
-	_stendi(cornice, ombreggio)
-	ombreggio.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_scritte(cornice)
 	_vista.add_child(_tavola)
 	Tavola.luci(_vista, _camera)
@@ -111,7 +106,7 @@ func imbandisci() -> void:
 	if str(ricetta.get("categoria", "")) == "dolci" and riga[0] == "":
 		riga[1] = "e2b25c"
 		riga[3] = "zucchero"
-	Portata.stoviglia(piatto, riga[4])
+	Portata.stoviglia(piatto, riga[4], false)
 	Portata.porzione(piatto, riga)
 	Portata.condisci(piatto, riga)
 	if riga[0] in CALDI and not Preferenze.calmo():
@@ -174,6 +169,7 @@ func _misura() -> void:
 	_campo = rad_to_deg(2.0 * atan(vede / 2.0 / Tavola.DISTANZA))
 	_camera.fov = _campo
 	_camera.v_offset = titolo / alto * vede / 2.0
+	(_schermo.material as ShaderMaterial).set_shader_parameter(&"lato", Vector2(size.x, alto))
 	if not is_processing():
 		_vista.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -188,10 +184,7 @@ func _comincia_festa() -> void:
 	scoppio.emission_sphere_radius = 0.13
 	scoppio.one_shot = true
 	scoppio.explosiveness = 0.92
-	var lente := Forme.nuvola(_tavola, 26, 2.2, 0.008, ORO.lightened(0.4), Vector3(0, 0.02, 0), 0.03, 180.0)
-	lente.position = Vector3(0, 0.09, 0)
-	lente.emission_sphere_radius = 0.2
-	faville = [scoppio, lente]
+	faville = [scoppio]
 	_onda = Tavola.alone(_tavola, 0.44, [0.0, 0.7, 0.84, 1.0], [Color(ORO, 0.0), Color(ORO, 0.0), Color(ORO.lightened(0.3), 0.9), Color(ORO, 0.0)], -0.007)
 	_onda.visible = false
 	_titolo.modulate.a = 0.0
@@ -226,7 +219,6 @@ func _arriva() -> void:
 func _atterra() -> void:
 	_atterrato = true
 	faville[0].emitting = true
-	faville[1].emitting = true
 	Suoni.effetto(&"piatto")  # il suono della festa lo dà già «ricetta finita»
 	_petali = CanvasLayer.new()
 	_petali.name = "Petali"
@@ -248,8 +240,6 @@ func _process(delta: float) -> void:
 			# gira piano: parte dopo l'assestamento e si spegne da sé
 			var voglia := smoothstep(DISCESA_S, DISCESA_S + 0.9, _t) * (1.0 - smoothstep(FESTA_S - 3.0, FESTA_S, _t))
 			piatto.rotation.y += GIRO_RAD_S * voglia * delta
-		if _t > FESTA_S - 2.2 and faville.size() > 1:
-			faville[1].emitting = false
 		if _t > FESTA_S:
 			_fine_festa()
 	if not _giu and _spinta != 0.0:
@@ -343,13 +333,3 @@ func _gui_input(evento: InputEvent) -> void:
 	_quando = adesso
 	gira(quanto)
 	accept_event()
-
-
-# ---------------------------------------------------------------- attrezzi
-
-
-static func _stendi(padre: Control, t: TextureRect) -> void:
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_SCALE
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	padre.add_child(t)

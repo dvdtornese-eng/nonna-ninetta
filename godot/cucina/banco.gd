@@ -6,7 +6,7 @@ static func fai(padre: Node3D, dove: Vector3) -> Node3D:
 	padre.add_child(banco)
 	Forme.pezzo(banco, Forme.lastra(2.4, 1.3, 0.05, 0.03), Forme.legno(false), Vector3(0, -0.062, 0))
 	var muro := Forme.materiale(Color("d9cbb0"), 0.95)
-	muro.albedo_texture = Forme.tessitura("calce", Color("e4ddd0"), Color.WHITE, Vector2.ONE, 0.05)
+	muro.albedo_texture = Forme.grana("calce")
 	muro.uv1_triplanar = true
 	Forme.pezzo(banco, Forme.lastra(5.0, 2.4, 0.04, 0.02), muro, Vector3(0, 0.5, -0.7)).rotation.x = deg_to_rad(90.0)
 	var sole := OmniLight3D.new()

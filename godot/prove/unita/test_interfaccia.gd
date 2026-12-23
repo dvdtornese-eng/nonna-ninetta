@@ -108,6 +108,14 @@ func _controlla(dove: String) -> void:
 	assert_eq(piccoli, [] as Array[String], "%s %s: bersagli sotto i 44" % [dove, _finestra.size])
 
 
+func test_le_viste_sono_lette_prima_del_primo_tocco() -> void:
+	await _apri_a(Vector2i(390, 844))
+	await wait_process_frames(6)
+	var interfaccia := _ui.get_script() as GDScript
+	for v: StringName in interfaccia.get_script_constant_map().DA_SCALDARE:
+		assert_true(ResourceLoader.has_cached(str(interfaccia.get_script_constant_map().VISTE) % v), str(v))
+
+
 func test_misure_di_tutte_le_viste() -> void:
 	for m in MISURE:
 		await _apri_a(m)

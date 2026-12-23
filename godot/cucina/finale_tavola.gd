@@ -11,8 +11,11 @@ const ELEVAZIONE_GRADI := 41.0
 ## Noce, tovagliolo a righe piegato, due foglie d'alloro e una luce calda sotto il piatto. Rende l'ombra del piatto
 static func apparecchia(tavola: Node3D) -> MeshInstance3D:
 	Forme.pezzo(tavola, Forme.lastra(1.4, 0.9, 0.04, 0.02), Forme.legno(false), Vector3(0, -0.03, 0))
-	var telo := Forme.materiale(Color("e9dcc0"), 0.95)
-	telo.albedo_texture = Forme.tessitura("tela", Color("d8d0c0"), Color.WHITE, Vector2.ONE, 0.4)
+	# il tovagliolo e le sue righe sono un disegno solo: la trama nella tessitura, i colori nei vertici
+	var telo := Forme.materiale(Color.WHITE, 0.95)
+	telo.vertex_color_use_as_albedo = true
+	telo.vertex_color_is_srgb = true
+	telo.albedo_texture = Forme.grana("tela")
 	telo.uv1_triplanar = true
 	telo.uv1_scale = Vector3.ONE * 9.0
 	var tovagliolo := Node3D.new()
@@ -20,12 +23,13 @@ static func apparecchia(tavola: Node3D) -> MeshInstance3D:
 	tovagliolo.rotation.y = 0.22
 	tavola.add_child(tovagliolo)
 	Forme.ombra(tovagliolo, 0.16, 0.3, Vector3(0, -0.002, 0), 0.5)
-	Forme.pezzo(tovagliolo, Forme.lastra(0.11, 0.24, 0.008, 0.008), telo)
-	var riga := Forme.lastra(0.006, 0.238, 0.002, 0.002, 0.0004)
-	var righe: Array[Transform3D] = []
+	var tutto := _tinto(Forme.lastra(0.11, 0.24, 0.008, 0.008), Color("e9dcc0"))
+	var riga := _tinto(Forme.lastra(0.006, 0.238, 0.002, 0.002, 0.0004), Color("9b3b26"))
+	var st := SurfaceTool.new()
+	st.append_from(tutto, 0, Transform3D.IDENTITY)
 	for x: float in [-0.036, -0.024, 0.032]:
-		righe.append(Transform3D(Basis.IDENTITY, Vector3(x, 0.0045, 0)))
-	Forme.pezzo(tovagliolo, _insieme([riga, riga, riga], righe), Forme.materiale(Color("9b3b26"), 0.95))
+		st.append_from(riga, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.0045, 0)))
+	Forme.pezzo(tovagliolo, st.commit(), telo)
 	# l'ombra del piatto e attorno una luce calda, in un disco solo
 	var scuro := Color(0.08, 0.04, 0.02)
 	var ombra := alone(tavola, 0.66, [0.0, 0.42, 0.58, 0.68, 1.0], [Color(scuro, 0.65), Color(scuro, 0.45), Color(0.9, 0.55, 0.2, 0.2), Color(1.0, 0.6, 0.22, 0.14), Color(1.0, 0.5, 0.15, 0.0)], -0.0085, false)
@@ -34,6 +38,18 @@ static func apparecchia(tavola: Node3D) -> MeshInstance3D:
 		foglie.append(Transform3D(Basis.from_euler(Vector3(0, -0.6 + k * 0.9, 0.12 * k)), Vector3(0.19 + k * 0.018, -0.006, 0.07 - k * 0.04)))
 	Forme.pezzo(tavola, _insieme([Cibo.maglia(&"alloro", 1), Cibo.maglia(&"alloro", 2)], foglie), Cibo.materiale(0.45))
 	return ombra
+
+
+## La maglia con lo stesso colore in tutti i vertici
+static func _tinto(maglia: ArrayMesh, colore: Color) -> ArrayMesh:
+	var dati := maglia.surface_get_arrays(0)
+	var tinte := PackedColorArray()
+	tinte.resize((dati[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	tinte.fill(colore)
+	dati[Mesh.ARRAY_COLOR] = tinte
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dati)
+	return m
 
 
 ## Più pezzi dello stesso materiale in una maglia sola: un disegno invece di tanti
