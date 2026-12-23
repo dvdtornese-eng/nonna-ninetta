@@ -23,7 +23,8 @@ const POSTO := {&"focolare": Vector3(1.9, 1.75, 1.4)}
 ## iPad in piedi: accanto alla colonna resta una fetta alta e stretta, e con il campo normale lei la riempie
 const LARGA_COLONNA := 1.5  ## m che devono starci in larghezza, alla distanza della testa
 ## la camera del luogo accanto alla colonna: in dispensa da vicino c'erano solo lei e il forno
-const POSTO_IN_COLONNA := {&"dispensa": Vector3(-0.4, 1.7, -1.8)}
+## e in sala da quella di sempre c'era una sedia enorme in primo piano: di fianco al tavolo si vedono lei e il piatto
+const POSTO_IN_COLONNA := {&"dispensa": Vector3(-0.4, 1.7, -1.8), &"sala": Vector3(2.5, 2.2, 0.2)}
 
 
 ## quanti metri di altezza ci devono stare sulla striscia, in quel luogo («» = camminando)

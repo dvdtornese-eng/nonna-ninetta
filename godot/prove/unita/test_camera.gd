@@ -519,6 +519,58 @@ func test_col_telefono_girato_si_vede_intera() -> void:
 	get_tree().root.size = Vector2i(390, 844)
 
 
+## iPad in piedi, «In tavola»: in sala non c'è una sedia che riempie il primo piano (collaudo largo LG-05)
+func test_in_sala_accanto_alla_colonna_nessuna_sedia_enorme() -> void:
+	get_tree().root.size = Vector2i(820, 1180)
+	libero = Rect2(0, 52, 408, 1128)
+	camera.inquadra_libero(libero)
+	nonna.salta(&"sala", &"plate")
+	camera.salta_dietro()
+	_avanti(2.0)
+	camera.ostacoli.maglie_casa()
+	var sedie := 0
+	for m: Array in camera.ostacoli._arredo:
+		var b: AABB = m[0]
+		if b.size.y < 0.9 or b.size.y > 1.1 or maxf(b.size.x, b.size.z) > 0.7 or b.get_center().distance_to(nonna.global_position) > 3.0:
+			continue
+		sedie += 1
+		var r := Rect2(camera.unproject_position(b.get_endpoint(0)), Vector2.ZERO)
+		for i in 8:
+			r = r.expand(camera.unproject_position(b.get_endpoint(i)))
+		var parte := r.intersection(libero).get_area() / libero.get_area()
+		assert_lt(parte, 0.2, "la sedia a %s prende %.2f dello schermo libero" % [(b.get_center() - nonna.global_position).snappedf(0.1), parte])
+	assert_gt(sedie, 0, "in sala le sedie ci sono")
+	assert_true(_sta_in(nonna.testa(), libero.grow(-8.0)), "lei si vede")
+	get_tree().root.size = Vector2i(390, 844)
+
+
+## «In tavola» col telefono con la tacca: sopra la testa non c'è posto e il fumetto le finiva su fronte e occhi,
+## perché il riquadro del viso cominciava dagli occhi in giù (collaudo iphone2 P5)
+func test_il_fumetto_non_copre_fronte_e_occhi() -> void:
+	var fumetto := Fumetto.new()
+	fumetto.theme = load("res://ui/tema.tres")
+	add_child_autofree(fumetto)
+	libero = Rect2(0, 99, 390, 281)
+	camera.inquadra_libero(libero)
+	for k: StringName in [&"sala", &"pozzo", &"focolare"]:
+		nonna.salta(k)
+		camera.salta_dietro()
+		_avanti(1.0)
+		fumetto.limiti(Rect2(8, 106, 374, 268))
+		fumetto._battuta("Ciceri e tria è il piatto più salentino che c'è.", 1, 1)
+		await wait_process_frames(3)  # il testo va a capo quando ha la sua larghezza
+		# il posto sopra finisce proprio a mezza fronte: il fumetto lì arriverebbe sugli occhi
+		var fronte := camera.unproject_position(nonna.testa() + Vector3.UP * 0.14).y
+		var su := fronte - fumetto.get_combined_minimum_size().y
+		fumetto.limiti(Rect2(8, su, 374, 374.0 - su))
+		for i in 30:
+			fumetto._process(DT)
+		var carta := Rect2(fumetto.position, fumetto.size)
+		for alto: float in [0.11, 0.17]:  # occhi e fronte
+			var p := camera.unproject_position(nonna.testa() + Vector3.UP * alto)
+			assert_false(carta.has_point(p), "%s: il fumetto %s copre il viso a %s" % [k, carta, p.round()])
+
+
 ## La rotella sull'interfaccia scorre o non fa niente: lo zoom della scena lo muove solo sulla scena (MAC-04)
 func test_la_rotella_sull_interfaccia_non_ingrandisce() -> void:
 	get_tree().root.size = Vector2i(1280, 800)
