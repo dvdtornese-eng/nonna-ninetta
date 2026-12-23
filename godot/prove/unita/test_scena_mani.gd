@@ -87,6 +87,24 @@ func test_torna_anche_senza_rimettere_il_pannello() -> void:
 	assert_true(_ui.pannello.visible)
 
 
+## Con la tastiera: Tab fino a un tasto del foglio, il gesto (il foglio esce e il fuoco si perde), e alla fine torna lì
+func test_il_fuoco_da_tastiera_torna_dov_era() -> void:
+	await _apri_a(Vector2i(1280, 800))
+	var tasti: Array = _ui.pannello.find_children("*", "Button", true, false).filter(
+		func(b: Button) -> bool: return b.is_visible_in_tree() and b.focus_mode != Control.FOCUS_NONE)
+	var tasto: Button = tasti[-1]
+	tasto.grab_focus()
+	_mani.comincia()
+	_ui.pannello.metti_stato(&"linea", false, false)
+	await wait_process_frames(3)
+	assert_null(_finestra.gui_get_focus_owner(), "col foglio via non resta un fuoco che non si vede")
+	_mani.lascia()
+	_ui.pannello.metti_stato(&"ridotto")
+	await wait_process_frames(4)
+	assert_eq(_finestra.gui_get_focus_owner(), tasto)
+	assert_true(tasto.has_focus(true), "con l'anello, come chi usa la tastiera se lo aspetta")
+
+
 ## Con le animazioni: esce in un quarto di secondo e torna
 func test_con_la_dissolvenza() -> void:
 	Preferenze.scelte.movimento = "pieno"

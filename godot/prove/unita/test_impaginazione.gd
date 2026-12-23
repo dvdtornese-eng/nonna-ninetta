@@ -662,6 +662,36 @@ func test_girato_nel_ricettario_si_vede_una_scheda() -> void:
 		assert_lt((carte[0] as Control).get_global_rect().position.y, scorri.get_global_rect().end.y - 40.0, "la prima scheda si vede")
 
 
+## Collaudo iphone2 P7: con la tacca e la barra di casa restano 300 punti di pannello. Si vedono il nome della prima
+## scheda, e nella ricetta il suo nome invece del solo disegno
+func test_girato_con_la_tacca_si_leggono_i_nomi() -> void:
+	Preferenze.scelte.testo = "normale"
+	_con_la_tacca("0,21,47,47")
+	await _apri_a(Vector2i(844, 390))
+	_ui.apri(&"archivio")
+	await wait_process_frames(6)
+	var scorri: Scorri = _ui.pannello.scorri
+	var fondo := scorri.get_global_rect().end.y
+	var carte: Array = _tutti(_ui.nodo_vista(), []).filter(func(c: Control) -> bool:
+		return c is PanelContainer and c.theme_type_variation == &"Carta" and c.is_visible_in_tree() and c.size.y > 0)
+	assert_gt(carte.size(), 0)
+	if not carte.is_empty():
+		var scritte: Array = _tutti(carte[0], []).filter(func(c: Control) -> bool: return c is Label and c.is_visible_in_tree() and c.text != "")
+		assert_lt((scritte[0] as Control).get_global_rect().end.y, fondo, "il nome della prima scheda: «%s»" % scritte[0].text)
+	_ui.apri(&"ricetta", "pasticciotto")
+	await wait_process_frames(6)
+	assert_false((_ui.pannello.scheda(&"casa").get_parent() as Control).is_visible_in_tree(), "le schede lasciano il posto")
+	var nomi: Array = _tutti(_ui.nodo_vista(), []).filter(func(c: Control) -> bool:
+		return c is Label and c.is_visible_in_tree() and c.text == str(Ricettario.ricetta("pasticciotto").titolo))
+	assert_eq(nomi.size(), 1)
+	if not nomi.is_empty():
+		assert_lt((nomi[0] as Control).get_global_rect().end.y, fondo, "il nome della ricetta si vede subito")
+	_ui.apri(&"casa")
+	await wait_process_frames(4)
+	assert_true((_ui.pannello.scheda(&"casa").get_parent() as Control).is_visible_in_tree(), "tornati, le schede ci sono")
+	_con_la_tacca("")
+
+
 ## MAC-05, IP-I6, BR-02: la nonna che arriva dopo la pagina
 func test_la_nonna_arriva_dopo() -> void:
 	var nonna := Gioco.nonna
