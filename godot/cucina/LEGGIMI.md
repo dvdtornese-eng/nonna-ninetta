@@ -42,10 +42,15 @@
 - Se la casa c'è: la nonna va al posto (`ManiCasa.POSTI`), guarda le mani, camera `mani()`. Se non c'è: banco di ripiego a y = −400.
 - Il pannello va a `linea` durante il gesto e torna com'era.
 
+## Senza scatti al primo gesto
+- `scalda.gd` (figlio di `CucinaMani`) prepara in ozio, al più 4 ms a fotogramma, gli script dei gesti, le grane di
+  `Forme.GRANE`, il piatto, le maglie dei cibi e le fette della ricetta aperta: un cibo o una grana nuovi passano di lì.
+
 ## Fine ricetta e «Fammi vedere»
 - `piatto_finale.gd` (usato da `ui/viste/fine.gd`): il piatto in 3D in un `SubViewport`, con `portata.gd` (lo stesso di
   «impiatta»): maiolica o coccio, cibo, condimento, vapore. Appena finita: faville e il piatto che si presenta per 6 s,
-  poi si ferma (`UPDATE_ONCE`). Chiama `Gioco.nonna.festeggia()` se c'è.
+  poi si ferma (`UPDATE_ONCE`). Chiama `Gioco.nonna.festeggia()` se c'è. Angoli tondi e ombra li fa `tavola.gdshader`
+  (un riquadro che ritaglia costa un buffer in più).
 - «Fammi vedere» (`ui/viste/cucina.gd`): rifà il gesto, chiama `Gioco.nonna.sprona()` se c'è e fa lo sbuffo di farina.
 
 ## Suoni usati (`Suoni.effetto` / `continuo`)
