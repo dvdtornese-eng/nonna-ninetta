@@ -1,8 +1,9 @@
 class_name AmbienteSonoro
 extends Node
 ## Il suono della masseria: cicli sintetici (sintesi.py) il cui livello segue ora, stagione, tempo, vento e dentro/fuori,
-## più voci sparse (uccelli, rondini, civetta, gallo, galline, asino) ognuna dal suo posto e al suo tempo. Ciò che ha un
-## posto suona da lì: il mare a sud, il focolare in casa, il pollaio a est. Un ciclo che non si sente è fermo.
+## più voci sparse (uccelli, rondini, civetta, gallo, galline, asino, gregge, raganelle, un cane lontano) ognuna dal suo
+## posto e al suo tempo, le onde che frangono, le campane del paese e il tuono. Ciò che ha un posto suona da lì: il mare
+## a sud, il focolare in casa, il pollaio a est. Un ciclo che non si sente è fermo.
 
 const CARTELLA := "res://audio/effetti/"
 const OGNI_S := 0.2  ## ogni quanto si ricalcolano i livelli
@@ -17,7 +18,8 @@ const CICLI := {
 	&"tetto": [-11.0, [], 0.0],  # la pioggia da dentro, già ovattata nel file (sul web niente filtri sui bus)
 	&"fuoco": [-5.0, [Vector3(0.09, Quote.INTERNI_Y + 0.5, -2.25)], 2.5],
 }
-## voci sparse: [varianti, attesa minima, massima (s), posto, sparpagliamento (m), dB]
+## voci sparse (animali): [varianti, attesa minima, massima (s), posto, sparpagliamento (m), dB,
+## portata in metri (solo per chi sta lontano: si sente anche oltre i 70 m)]
 const SPARSE := {
 	&"uccello": [4, 4.0, 14.0, Vector3(-4, 4.0, -8), 16.0, -12.0],
 	&"gallina": [3, 7.0, 25.0, Vector3(7, 0.4, 0), 3.0, -10.0],
@@ -25,21 +27,48 @@ const SPARSE := {
 	&"rondine": [3, 7.0, 20.0, Vector3(5, 8.0, -9), 8.0, -10.0],  # dove volano le rondini (animali/volanti.gd)
 	&"civetta": [2, 30.0, 80.0, Vector3(3, 4.0, 30), 8.0, -3.0],  # fra gli ulivi
 	&"gallo": [1, 12.0, 40.0, Vector3(-30, 1.5, 12), 4.0, -5.0],  # uno lontano risponde a quello dell'aia
+	&"gregge": [2, 9.0, 26.0, Vector3(-24, 1.0, -20), 6.0, -9.0, 24.0],  # i campanacci, oltre i campi
+	&"raganella": [3, 3.0, 9.0, Vector3(0.6, 0.3, -0.8), 1.2, -11.0],  # al pozzo (l'origine del mondo)
+	&"cane_lontano": [2, 18.0, 55.0, Vector3(34, 1.5, -14), 8.0, -9.0, 24.0],  # di un'altra masseria
 }
+## le onde che frangono una per volta sopra il ciclo del mare: attesa fra due (s), col vento più fitte e più forti
+const ONDA_S := Vector2(4.0, 12.0)
+const ONDA_DB := -9.0
+## le campane del paese: [ora di Ambiente, rintocchi, toni che si alternano]. Mattina una campana, a mezzogiorno due,
+## al tramonto quella grave
+const CAMPANE := [[7.0 / 24.0, 3, [1.0]], [0.5, 6, [1.0, 1.19]], [0.74, 3, [0.89]]]
+const RINTOCCO_S := 2.3
+const CAMPANE_DB := -8.0
+const CAMPANE_DA := Vector3(-38, 9.0, -34)
+const CAMPANE_IN_CASA_DB := -14.0  ## quanto tolgono i muri
+const TUONO_DB := -3.0
+const TUONO_IN_CASA_DB := -4.0  ## in più: il file è già ovattato
+const VICINO_S := 1.5  ## un tuono che arriva prima di così ha lo schiocco; più tardi è solo brontolio
 
 var _cicli: Dictionary = {}  ## nome → Array di lettori
 var _adesso: Dictionary = {}  ## nome → livello lineare attuale
 var _attese: Dictionary = {}
 var _conto := 0.0
-var _sparse: AudioStreamPlayer3D
+var _nel_mondo: Array[AudioStreamPlayer3D] = []  ## suoni singoli con un posto: voci sparse, onde, campane
+var _in_cielo: Array[AudioStreamPlayer] = []  ## il tuono, che è dappertutto
+var _attesa_onda := 3.0
+var _ora_prima := -1.0  ## l'ora letta l'ultima volta, per le campane
+var _rintocchi: Array = []  ## i toni dei rintocchi ancora da battere
+var _al_rintocco := 0.0
+var _tuoni: Array = []  ## [secondi che mancano, forza, vicino]
 
 
 func _ready() -> void:
-	_sparse = AudioStreamPlayer3D.new()
-	_sparse.bus = &"Ambiente"
-	_sparse.unit_size = 8.0
-	_sparse.max_distance = 70.0
-	add_child(_sparse)
+	for i in 6:
+		var p := AudioStreamPlayer3D.new()
+		p.bus = &"Ambiente"
+		add_child(p)
+		_nel_mondo.append(p)
+	for i in 3:
+		var q := AudioStreamPlayer.new()
+		q.bus = &"Ambiente"
+		add_child(q)
+		_in_cielo.append(q)
 	for nome: StringName in SPARSE:
 		_attese[nome] = randf_range(2.0, SPARSE[nome][2])
 	for segnale: Signal in [Eventi.fase_cambiata, Eventi.ambiente_cambiato]:
@@ -73,7 +102,8 @@ static func livelli(fase: StringName, stagione: StringName, tempo: StringName, v
 
 
 ## Chi può farsi sentire adesso: con la pioggia tacciono tutti; le rondini solo quando in scena si vedono
-## (animali/volanti.gd), la civetta di notte, il gallo lontano all'alba.
+## (animali/volanti.gd), la civetta di notte, il gallo lontano all'alba, il gregge di giorno, le raganelle nelle notti
+## di primavera ed estate, il cane lontano la sera.
 static func puo_cantare(nome: StringName, fase: StringName, stagione: StringName, tempo: StringName, giorno_k: float) -> bool:
 	if tempo == &"pioggia":
 		return false
@@ -84,17 +114,44 @@ static func puo_cantare(nome: StringName, fase: StringName, stagione: StringName
 			return fase == &"notte"
 		&"gallo":
 			return fase == &"alba"
+		&"gregge":
+			return giorno_k > 0.25
+		&"raganella":
+			return fase == &"notte" and stagione in [&"primavera", &"estate"]
+		&"cane_lontano":
+			return fase in [&"tramonto", &"notte"]
 		_:
 			return fase != &"notte"
 
 
+## La campana che scocca fra due letture dell'orologio (una riga di CAMPANE), o niente. Se l'ora salta o corre
+## (il pulsante della fase) non suona niente.
+static func campane(prima: float, adesso: float) -> Array:
+	var passo := fposmod(adesso - prima, 1.0)
+	for c: Array in CAMPANE:
+		var manca := fposmod(float(c[0]) - prima, 1.0)
+		if passo <= 0.01 and manca > 0.0 and manca <= passo:
+			return c
+	return []
+
+
+## Il tuono di un lampo: lo chiama chi disegna il lampo (Suoni.ambiente.tuono). Arriva dopo `ritardo_s` secondi: presto
+## è vicino e schiocca, tardi è solo un brontolio; `forza` 1 = pieno, meno di 1 più piano.
+func tuono(ritardo_s: float, forza := 1.0) -> void:
+	if forza > 0.0:
+		_tuoni.append([maxf(0.0, ritardo_s), minf(forza, 1.5), ritardo_s < VICINO_S])
+
+
 func _process(delta: float) -> void:
+	var si := acceso() and not Suoni.nascosta
+	_tuoni_in_arrivo(delta, si)
+	_batti(delta, si)
 	_conto += delta
 	if _conto < OGNI_S:
 		return
 	var dt := _conto
 	_conto = 0.0
-	var si := acceso() and not Suoni.nascosta
+	_guarda_l_ora(si)
 	var mete := livelli(Ambiente.fase, Ambiente.stagione, Ambiente.tempo, Ambiente.vento_forza, Suoni.dentro) if si else {}
 	for nome: StringName in CICLI:
 		var meta: float = mete.get(nome, 0.0)
@@ -103,6 +160,7 @@ func _process(delta: float) -> void:
 		_regola(nome, v)
 	if si and not Suoni.dentro:
 		_voci_sparse(dt)
+		_onde(dt)
 
 
 func _regola(nome: StringName, v: float) -> void:
@@ -156,12 +214,84 @@ func _voci_sparse(dt: float) -> void:
 			continue
 		var s: Array = SPARSE[nome]
 		_attese[nome] = randf_range(s[1], s[2])
-		var percorso := "%s%s_%d.ogg" % [CARTELLA, nome, randi_range(1, s[0])]
-		if _sparse.playing or not ResourceLoader.exists(percorso):
-			continue
 		var largo: float = s[4]
-		_sparse.stream = load(percorso)
-		_sparse.position = s[3] + Vector3(randf_range(-largo, largo), 0, randf_range(-largo, largo))
-		_sparse.pitch_scale = randf_range(0.93, 1.08)
-		_sparse.volume_db = s[5] + randf_range(-3.0, 1.0)
-		_sparse.play()
+		var dove: Vector3 = s[3] + Vector3(randf_range(-largo, largo), 0, randf_range(-largo, largo))
+		_suono(nome, randi_range(1, s[0]), s[5] + randf_range(-3.0, 1.0), randf_range(0.93, 1.08), dove,
+			s[6] if s.size() > 6 else 0.0)
+
+
+## Un'onda che frange, da un punto qualunque della riva
+func _onde(dt: float) -> void:
+	_attesa_onda -= dt
+	if _attesa_onda > 0.0:
+		return
+	var vento := Ambiente.vento_forza
+	_attesa_onda = randf_range(ONDA_S.x, ONDA_S.y) * lerpf(1.3, 0.7, clampf(vento, 0.0, 1.0))
+	_suono(&"onda", randi_range(1, 3), ONDA_DB + randf_range(-4.0, 1.0) + 4.0 * (vento - 0.5), randf_range(0.88, 1.08),
+		Vector3(randf_range(-14.0, 16.0), -2.0, randf_range(35.0, 39.0)), 22.0)
+
+
+func _guarda_l_ora(si: bool) -> void:
+	var scocca := campane(_ora_prima, Ambiente.ora) if _ora_prima >= 0.0 else []
+	_ora_prima = Ambiente.ora
+	if not si or scocca.is_empty():
+		return
+	var toni: Array = scocca[2]
+	_rintocchi = range(int(scocca[1])).map(func(i: int) -> float: return toni[i % toni.size()])
+	_al_rintocco = 0.0
+
+
+## I rintocchi si contano a ogni fotogramma: ogni 0,2 s si sentirebbero zoppicare
+func _batti(delta: float, si: bool) -> void:
+	if _rintocchi.is_empty():
+		return
+	if not si:
+		_rintocchi.clear()
+		return
+	_al_rintocco -= delta
+	if _al_rintocco > 0.0:
+		return
+	_al_rintocco += RINTOCCO_S
+	_suono(&"campana", 1, CAMPANE_DB + (CAMPANE_IN_CASA_DB if Suoni.dentro else 0.0), _rintocchi.pop_front(),
+		CAMPANE_DA, 40.0)
+
+
+func _tuoni_in_arrivo(delta: float, si: bool) -> void:
+	for i in range(_tuoni.size() - 1, -1, -1):
+		_tuoni[i][0] -= delta
+		if _tuoni[i][0] <= 0.0:
+			var t: Array = _tuoni.pop_at(i)
+			if si:
+				_scoppia(t[1], t[2])
+
+
+func _scoppia(forza: float, vicino: bool) -> void:
+	var volume := TUONO_DB + linear_to_db(forza)
+	if Suoni.dentro:
+		_suono(&"tuono_casa", 1, volume + TUONO_IN_CASA_DB, randf_range(0.85, 1.0))
+	elif vicino:
+		_suono(&"tuono", 1, volume, randf_range(0.9, 1.02))
+		tuono(1.8, forza * 0.4)  # la coda che rotola via: oltre VICINO_S, quindi non ne genera un'altra
+	else:
+		_suono(&"tuono", 2, volume - 2.0, randf_range(0.8, 0.95))
+
+
+## Un suono singolo, <nome>_<n>.ogg: nel mondo se ha un posto, altrimenti dappertutto. Si prende il lettore usato da più
+## tempo (come in effetti_sonori.gd, senza contare su `playing`). Con la `portata` il suono viene da lontano e non ha il
+## taglio dei 70 m.
+func _suono(nome: StringName, n: int, volume_db: float, tono: float, dove: Variant = null, portata := 0.0) -> void:
+	var percorso := "%s%s_%d.ogg" % [CARTELLA, nome, n]
+	if not ResourceLoader.exists(percorso):
+		return  # il pacco deve ancora arrivare
+	var fila: Array = _in_cielo if dove == null else _nel_mondo
+	var p: Node = fila.pop_front()
+	fila.push_back(p)
+	p.stream = load(percorso)
+	p.volume_db = volume_db
+	p.pitch_scale = tono
+	if dove != null:
+		p.position = dove
+		p.unit_size = portata if portata > 0.0 else 8.0
+		p.max_distance = 0.0 if portata > 0.0 else 70.0
+		p.attenuation_filter_db = 0.0 if portata > 0.0 else -24.0
+	p.play()
