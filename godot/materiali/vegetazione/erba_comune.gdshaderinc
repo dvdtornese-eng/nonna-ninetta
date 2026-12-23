@@ -35,5 +35,5 @@ vec3 notte_bagnato(vec3 c, float b) {
 	c *= mix(1.0, 0.72, b);
 	c = mix(c, vec3(chiaro_di(c)) * vec3(0.82, 0.92, 1.10), ora_notte * 0.75);
 	// i fili stanno ritti e prendono tutta la luna: smorzati quanto il suolo sotto, sennò l'erba secca pare brina
-	return c * mix(1.0, 0.52, ora_notte);
+	return c * mix(1.0, 0.62, ora_notte);
 }
