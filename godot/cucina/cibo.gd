@@ -251,24 +251,26 @@ static func foglia(lungo: float, largo: float, verde: Color, costa: Color, denti
 	return st.commit()
 
 
-## La sagna 'ncannulata: un nastro di semola spesso un paio di millimetri che si attorciglia su se stesso (`giri`
-## 0 = ancora disteso). `seme`: tagliata a mano, coi bordi che vanno e vengono e la sua sfumatura di semola
+## La sagna 'ncannulata: un nastro di semola spesso tre millimetri che si attorciglia su se stesso (`giri`: 0 =
+## ancora disteso, 3 = fatto, meno di due spire larghe). `seme`: tagliata a mano, coi bordi che vanno e vengono e la
+## sua sfumatura di semola
 static func sagna(giri: float, seme: int = 0) -> ArrayMesh:
 	var pasta := Color("e6c77f").darkened(0.09 * absf(caso(seme, 27)))
-	var ricciolo := 0.0045 * minf(1.0, giri)
+	var ricciolo := 0.0018 * minf(1.0, giri)  # l'asse quasi dritto: ondeggiando pareva uno zig-zag
+	var spire := giri * 0.55  # spire larghe: fitte e sfaccettate sembravano una molla
 	var grana := _rumore(23 + seme, 190.0)
 	var asse := func(t: float) -> Vector3:
-		var a := t * giri * TAU
-		return Vector3((t - 0.5) * 0.11 * (1.0 - giri * 0.035), 0.0022 + 0.009 * minf(1.0, giri) + cos(a) * ricciolo, -sin(a) * ricciolo)
+		var a := (t + 0.025 * sin(t * 8.0 + seme)) * spire * TAU
+		return Vector3((t - 0.5) * 0.11 * (1.0 - giri * 0.035), 0.0024 + 0.0095 * minf(1.0, giri) + cos(a) * ricciolo, -sin(a) * ricciolo)
 	var traverso := func(t: float) -> Vector3:
-		var largo := 0.0135 * (1.0 + 0.11 * sin(t * 13.0 + seme * 2.1) + 0.07 * sin(t * 31.0 + seme))
-		return Vector3(0, sin(t * giri * TAU), cos(t * giri * TAU)) * largo
-	var passi := 34
+		var a := (t + 0.025 * sin(t * 8.0 + seme)) * spire * TAU
+		var largo := 0.0128 * (1.0 + 0.07 * sin(t * 11.0 + seme * 2.1) + 0.04 * sin(t * 23.0 + seme))
+		return Vector3(0, sin(a), cos(a)) * largo
+	var passi := 44
 	var lati := [-1.0, -0.62, 0.0, 0.62, 1.0]
 	var n := lati.size()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
 	for faccia in 2:  # sopra e sotto
 		var segno := 1.0 if faccia == 0 else -1.0
 		for i in passi + 1:
@@ -278,9 +280,9 @@ static func sagna(giri: float, seme: int = 0) -> ArrayMesh:
 			var su := mezzo.cross(avanti).normalized()
 			for k: float in lati:
 				# più spesso nel mezzo, sottile sul bordo, dove resta la semola chiara del taglio
-				var p: Vector3 = (asse.call(t) as Vector3) + mezzo * k + su * segno * 0.0013 * (1.0 - 0.6 * k * k)
+				var p: Vector3 = (asse.call(t) as Vector3) + mezzo * k + su * segno * 0.0017 * (1.0 - 0.45 * k * k)
 				var g := grana.get_noise_3dv(p)
-				var c := pasta.darkened(clampf(g * 0.45, 0.0, 0.17) + (0.08 if faccia == 1 else 0.0)).lightened(clampf(-g * 0.5, 0.0, 0.22))
+				var c := pasta.darkened(clampf(g * 0.45, 0.0, 0.17) + (0.17 if faccia == 1 else 0.0)).lightened(clampf(-g * 0.5, 0.0, 0.22))
 				st.set_color(c.lerp(Color("f6e8c2"), 0.45 if absf(k) > 0.9 else 0.0))
 				st.add_vertex(p)
 	for faccia in 2:
