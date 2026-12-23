@@ -62,10 +62,12 @@ func apri(nome: StringName) -> bool:
 		return true
 	_in_arrivo[nome] = true
 	var riuscito := true
-	for i in file.size():
-		if not await _scarica(nome, file[i], i, file.size()):
+	var arrivato := 0.0
+	for f: Dictionary in file:
+		if not await _scarica(nome, f, arrivato, _peso_di(file)):
 			riuscito = false
 			break
+		arrivato += float(f.peso)
 	_in_arrivo[nome] = false
 	if riuscito:
 		Eventi.pacco_pronto.emit(nome)
@@ -223,7 +225,8 @@ func _quota_prima(nome: StringName, quota: float) -> float:
 	var fatto := 0.0
 	var tutto := 0.0
 	for p: StringName in PRIMA_DEL_MONDO:
-		var peso := _peso_di(p)
+		var voce: Dictionary = _elenco.get(String(p), {})
+		var peso := _peso_di(voce.get("comune", []) + voce.get(String(Preferenze.qualita()), []))
 		tutto += peso
 		if PRIMA_DEL_MONDO.find(p) < PRIMA_DEL_MONDO.find(nome):
 			fatto += peso
@@ -232,15 +235,15 @@ func _quota_prima(nome: StringName, quota: float) -> float:
 	return fatto / maxf(1.0, tutto)
 
 
-func _peso_di(nome: StringName) -> float:
-	var voce: Dictionary = _elenco.get(String(nome), {})
+func _peso_di(file: Array) -> float:
 	var somma := 0.0
-	for f: Dictionary in voce.get("comune", []) + voce.get(String(Preferenze.qualita()), []):
+	for f: Dictionary in file:
 		somma += float(f.peso)
 	return somma
 
 
-func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> bool:
+## `gia` e `totale` in byte: quanto del pacco è già arrivato con gli altri suoi file, e quanto pesa in tutto
+func _scarica(nome: StringName, file: Dictionary, gia: float, totale: float) -> bool:
 	if _fermo != "":
 		return false
 	# Nella cartella temporanea: sul web è solo in memoria. In user:// finirebbe nell'archivio del browser due volte.
@@ -276,7 +279,7 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 				http.cancel_request()
 				esito = [HTTPRequest.RESULT_TIMEOUT, 0]
 				break
-			_barra(nome, (indice + clampf(arrivati / maxf(1.0, float(file.peso)), 0.0, 1.0)) / quanti)
+			_barra(nome, (gia + minf(arrivati, float(file.peso))) / maxf(1.0, totale))
 			await get_tree().process_frame
 		# il peso si controlla: una pagina d'accesso scaduto o un file a metà non devono passare per un pacco
 		if esito[0] == HTTPRequest.RESULT_SUCCESS and esito[1] == 200 and _peso(destinazione) == int(file.peso):
