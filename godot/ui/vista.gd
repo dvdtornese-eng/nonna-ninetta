@@ -5,6 +5,9 @@ extends VBoxContainer
 
 signal titolo_cambiato(titolo: String)
 
+const ARIA := 16  ## punti fra un pezzo e l'altro
+const ARIA_GIRATO := 8  ## col telefono girato la lista è alta un palmo: i pezzi stanno più stretti
+
 ## Quello che si legge nella barra del pannello
 var titolo := "":
 	set(nuovo):
@@ -14,7 +17,18 @@ var titolo := "":
 
 func _init() -> void:
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override(&"separation", 16)
+	add_theme_constant_override(&"separation", ARIA)
+
+
+## Girato il telefono si stringe (e rigirato si riallarga); chi ha scelto un'aria sua la tiene
+func _notification(cosa: int) -> void:
+	if cosa != NOTIFICATION_ENTER_TREE and cosa != NOTIFICATION_RESIZED:
+		return
+	var ora := get_theme_constant(&"separation")
+	if ora == ARIA or ora == ARIA_GIRATO:
+		var voluta := ARIA_GIRATO if Misure.corto(get_viewport_rect().size) else ARIA
+		if ora != voluta:
+			add_theme_constant_override(&"separation", voluta)
 
 
 ## Riempie la vista; `argomento` è la parte dell'indirizzo dopo la barra (lo slug della ricetta) o vuoto

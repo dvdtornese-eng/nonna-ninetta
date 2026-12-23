@@ -504,6 +504,21 @@ func test_partendo_dall_uliveto_il_suo_ulivo_non_la_copre() -> void:
 	assert_eq(coperta, 0, "fotogrammi con l'ulivo fra la camera e il suo viso")
 
 
+## Telefono girato: la parte libera è bassa ma larga e lei ci sta dalla testa ai piedi (collaudo iphone2 P8)
+func test_col_telefono_girato_si_vede_intera() -> void:
+	get_tree().root.size = Vector2i(844, 390)
+	libero = Rect2(0, 52, 389, 338)
+	camera.inquadra_libero(libero)
+	for k: StringName in [&"orto", &"uliveto", &"belvedere", &"pozzo", &"focolare"]:
+		nonna.salta(k)
+		camera.salta_dietro()
+		_avanti(2.0)
+		var piedi := camera.unproject_position(nonna.global_position)
+		assert_true(libero.has_point(piedi), "%s: i piedi a %s" % [k, piedi.round()])
+		assert_true(libero.has_point(camera.unproject_position(nonna.testa() + Vector3.UP * 0.15)), "%s: la testa intera" % k)
+	get_tree().root.size = Vector2i(390, 844)
+
+
 ## La rotella sull'interfaccia scorre o non fa niente: lo zoom della scena lo muove solo sulla scena (MAC-04)
 func test_la_rotella_sull_interfaccia_non_ingrandisce() -> void:
 	get_tree().root.size = Vector2i(1280, 800)

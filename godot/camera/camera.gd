@@ -304,7 +304,7 @@ func _campo_voluto() -> float:
 	var schermo := get_viewport().get_visible_rect().size
 	if Veduta.striscia(_libero):
 		var dove: StringName = &"" if _in_strada() else Gioco.nonna.luogo
-		campo = Veduta.campo(Veduta.ALTA_AL.get(dove, Veduta.ALTA), lontano, _quota_libera())
+		campo = Veduta.campo(Veduta.alta(dove, schermo), lontano, _quota_libera())
 	elif _in_colonna():
 		campo = Veduta.campo(Veduta.LARGA_COLONNA, lontano, _libero.size.x / maxf(1.0, schermo.y))
 	return clampf(campo, _campo_schermo, Veduta.CAMPO_MASSIMO)
@@ -387,7 +387,7 @@ func _mira() -> Vector3:
 		mira += Vector3(lato.x, 0, lato.y)
 	var dove := lerpf(TESTA_IN_FOGLIO, TESTA_IN_SCENA, clampf((quota - 0.4) / 0.45, 0.0, 1.0))
 	if Veduta.striscia(_libero):
-		dove = Veduta.TESTA_IN
+		dove = Veduta.testa_in(get_viewport().get_visible_rect().size)
 	# mai oltre il bordo alto: la testa resta intera con un po' d'aria
 	mira.y = testa.y - maxf(0.0, minf((0.5 - dove) * quota * 2.0 * mezza, quota * mezza - TESTA_SOPRA))
 	return mira

@@ -187,11 +187,12 @@ func segna_scheda(vista: StringName) -> void:
 		_mostra_schede()
 
 
-## Girato il telefono, mentre si cucina le schede lasciano il posto al passo e ai timer: si esce con Indietro.
-## Lo stesso mentre si scrive e la tastiera lascia poco: resta il posto per il campo
+## Girato il telefono, nelle pagine da cui si torna con Indietro (ricetta, cucina, mappa…) le schede lasciano il posto
+## a quello che si legge. Lo stesso mentre si scrive e la tastiera lascia poco: resta il posto per il campo
 func _mostra_schede() -> void:
 	if _segmenti:
-		(_segmenti.get_parent() as Control).visible = not ((_in_cucina and Misure.corto(_schermo)) or _stretto_per_scrivere())
+		var dentro := _in_cucina or (testata != null and testata.tasto.visible)
+		(_segmenti.get_parent() as Control).visible = not ((dentro and Misure.corto(_schermo)) or _stretto_per_scrivere())
 
 
 func _stretto_per_scrivere() -> bool:
@@ -206,6 +207,7 @@ func scheda(vista: StringName) -> Button:
 func metti_titolo(testo: String, con_indietro: bool) -> void:
 	testata.metti(testo, con_indietro)
 	_posa_chiedi()
+	_mostra_schede()
 	if stato != &"linea" or largo():
 		testata.visible = _serve_testata()
 
@@ -351,6 +353,7 @@ func _applica(anima: bool) -> void:
 	_cima.visible = not colonna
 	# a tutto schermo la lineetta non ha scena sopra: si prende il suo posto, sennò copre le schede
 	_cima.custom_minimum_size.y = 34 if pieno else 26
+	posto_fumetto.visible = pieno  # vuoto, non deve costare i suoi punti d'aria
 	_angoli(pieno)
 	var corpo := colonna or not chiuso
 	scorri.visible = corpo
@@ -362,8 +365,9 @@ func _applica(anima: bool) -> void:
 	var sinistra := 22.0 if colonna and Preferenze.tocco else lati
 	_margini.add_theme_constant_override(&"margin_left", int(sinistra + (0.0 if colonna else _sicuri.x)))
 	_margini.add_theme_constant_override(&"margin_right", int(lati + (0.0 if colonna else _sicuri.z)))
-	_margini.add_theme_constant_override(&"margin_top", int(10.0 if colonna else 2.0 + (_sicuri.y if pieno else 0.0)))
-	_margini.add_theme_constant_override(&"margin_bottom", int(10.0 if colonna else 6.0 + _sicuri.w))
+	var orlo := 6.0 if Misure.corto(_schermo) else 10.0  # girato, ogni punto va alla lista
+	_margini.add_theme_constant_override(&"margin_top", int(orlo if colonna else 2.0 + (_sicuri.y if pieno else 0.0)))
+	_margini.add_theme_constant_override(&"margin_bottom", int(orlo if colonna else 6.0 + _sicuri.w))
 	_posa_chiedi()
 	testata.visible = corpo and _serve_testata()
 	_nomi_schede()
@@ -420,8 +424,11 @@ func _fine_misura() -> void:
 	cambiato.emit()
 
 
-## Nel pannello stretto «Impostazioni» non ci sta: diventa «Opzioni»
+## Nel pannello stretto «Impostazioni» non ci sta: diventa «Opzioni». Girato il telefono restano le sole parole: con
+## l'icona sopra le schede si prendevano un quinto dell'altezza
 func _nomi_schede() -> void:
+	for s: Array in SCHEDE:
+		(_schede[s[0]] as Button).icon = null if Misure.corto(_schermo) else Pezzi.icona(StringName(s[2]))
 	var largo_pannello := (clampf(larghezza, 320.0, _schermo.x * 0.65) if largo() else _schermo.x) - 40.0
 	var per_scheda := largo_pannello / 4.0 / Grandezza.fattore()
 	(_schede[&"impostazioni"] as Button).text = "Impostazioni" if per_scheda >= 84.0 else "Opzioni"
