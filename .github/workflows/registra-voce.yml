@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 355
     strategy:
       fail-fast: false
+      max-parallel: 16        # restano posti per le altre pubblicazioni
       matrix:
         parte: ${{ fromJSON(needs.leggi.outputs.parte) }}
     steps:
@@ -34,7 +35,7 @@ jobs:
           python-version: '3.11'
       - run: |
           pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q voxcpm torch==2.8.0 torchaudio==2.8.0 soundfile scipy numpy
+          pip install -q voxcpm==2.0.3 torch==2.8.0 torchaudio==2.8.0 soundfile scipy numpy faster-whisper num2words
           pip freeze | grep -iE "voxcpm|torch|transformers"
       - run: python godot/voci/genera.py --ricette godot/voci/ricette.json --parte ${{ matrix.parte }} --di ${{ needs.leggi.outputs.di }}
       - uses: actions/upload-artifact@v4
