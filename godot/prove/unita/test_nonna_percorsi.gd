@@ -22,6 +22,8 @@ func before_each() -> void:
 	add_child(nonna)
 	nonna.set_process(false)
 	nonna.giro(false)
+	# il tempo viene dalla data e con la pioggia la nonna fa altro (test_nonna_pioggia.gd): qui col sereno
+	Ambiente.imposta(Ambiente.stagione, &"sereno", Ambiente.festa)
 	var conca := nonna._oggetti.nodo("og_conca") as MeshInstance3D
 	var scatola := conca.global_transform * conca.mesh.get_aabb()
 	centro = Vector2(scatola.get_center().x, scatola.get_center().z)
@@ -76,6 +78,7 @@ func test_tutti_i_percorsi_girano_attorno_alla_bacinella() -> void:
 			if da == a or not _passa_vicino(da, a):
 				continue
 			quanti += 1
+			nonna.attivita()  # sennò dopo un po' di prova senza tocchi va a riposare e cambia meta da sola
 			nonna.salta(da)
 			nonna.vai_a(a)
 			_finche_arriva("%s → %s" % [da, a])
