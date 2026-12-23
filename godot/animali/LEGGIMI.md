@@ -23,6 +23,13 @@ gallo, pulcini; in aria rondini, gabbiani, farfalle e lucciole (`volanti.gd`, un
 - Scansarsi: quando la nonna cammina le bestie si spostano solo di lato rispetto al suo passo (`Bestia.scansata`),
   mai avanti: spinte in fuori da lei finivano trascinate per metri. Il gatto rosso scansa dentro `Gatto.FUGA_CASA`,
   fuori dallo sgabello; quello nero sta sul muretto, fuori portata. Misura: `prove/unita/test_vita_scansa.gd`.
+- Chi è seduto o sdraiato non scivola mai: si alza quando lei sta per arrivargli addosso (`Bestia.PREAVVISO`), si
+  muove solo in piedi (`ritta()`) e al passo suo (`vel_scanso`). I posti dove un animale dorme stanno fuori dalle sue
+  corsie: nel giro lungo il gatto rosso veniva trascinato sul fianco perché dormiva sulla strada del focolare.
+  Misura: `prove/unita/test_vita_strada.gd`.
+- A riposo (`sdraiato`, `seduto`, `raccolto`, `curva`) ogni specie mette le zampe nei posti scritti in `ricette.gd`:
+  il gatto a pagnotta o a ciambella, il cane a sfinge o seduto. Il piede dietro sta sempre davanti al garretto.
+  Misura sulla maglia vestita: `prove/unita/test_vita_riposo.gd`.
 - L'asino vive al belvedere (`Asino.CASA`), accanto alla panca che guarda il mare: si vede con la panca e la barchetta,
   lontano dal posto della nonna e dai percorsi (`prove/unita/test_vita_asino.gd`).
 - I gatti passeggiano fra `Gatto.posti` (cima del muretto, pavimento fino al focolare): punti scritti in `animali.gd`.
@@ -39,7 +46,8 @@ gallo, pulcini; in aria rondini, gabbiani, farfalle e lucciole (`volanti.gd`, un
 - `tocca(pos_schermo) -> bool`: l'animale sotto il dito reagisce ed emette `Eventi.gesto(specie, posizione)`. Il
   bersaglio è la sagoma a schermo (testa, groppa, pancia, zampe), non solo un cerchio sulla pancia. Foto con un clic
   vero del mouse nel gioco: `{"mostra":"res://animali/strumenti/prova_tocco.tscn"}`, poi `mira` e `clic`.
-- Ombre vere solo ad asino, cane e gallo (in `leggera` nessuna): gli altri hanno una macchia ai piedi.
+- Ombre vere solo ad asino, cane e gallo (in `leggera` nessuna): gli altri hanno una macchia ai piedi. Il gatto di casa
+  ha l'ombra di contatto di `casa/ombra.gd`, che gli mette `animali.gd` (la casa non lo trova fra i suoi nodi).
 
 Manca: un muso che si apre (i modelli non hanno la mandibola), ali che sbattono (la gallina non ha ossa d'ala).
 

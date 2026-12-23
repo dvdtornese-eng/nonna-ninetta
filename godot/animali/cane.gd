@@ -20,6 +20,8 @@ func prepara() -> void:
 	corpo.prepara(Modelli.cane(), Ricette.cane())
 	corpo.passo_lungo = 0.5
 	corpo.alza_piede = 0.06
+	corpo.andatura.durata_min = 0.28  # scansandosi trotta: le zampe devono stargli dietro
+	vel_scanso = 1.2
 	metti(9.8, -4.9, 0.3)
 	corpo.pianta()
 	cambia(&"guardia", randf_range(5.0, 10.0))
@@ -34,7 +36,9 @@ func scegli() -> void:
 		cambia(&"dorme", randf_range(20.0, 40.0))
 		return
 	var r := randf()
-	if stato == &"gira":
+	if stato == &"scansa":
+		cambia(&"guardia", randf_range(4.0, 9.0))
+	elif stato == &"gira":
 		cambia(&"guardia" if r < 0.55 else (&"gratta" if r < 0.75 else &"annusa"), randf_range(3.0, 8.0))
 	elif r < 0.65 and not calmo:
 		cambia(&"gira", 1.0)
@@ -62,10 +66,15 @@ func entra() -> void:
 			v.testa = -0.2
 			v.abbassa = 0.02
 		&"dorme":
+			# il muso sulle zampe davanti, la coda per terra
 			v.sdraiato = 1.0
-			v.collo = 0.85
-			v.testa = 0.2
-			v.collo_gira = 0.5
+			v.collo = 1.3
+			v.testa = -0.3
+			v.collo_gira = 0.25
+			v.coda_alza = -1.0
+		&"scansa":
+			fermati()
+			v.coda_alza = 0.3
 		&"incontro":
 			pass
 		&"festa":
@@ -79,6 +88,10 @@ func entra() -> void:
 
 func pronta_a_muovere() -> bool:
 	return corpo.in_piedi()
+
+
+func ritta() -> float:
+	return 1.0 if corpo == null else corpo.ritto()
 
 
 func riposa_piedi() -> void:
@@ -101,7 +114,7 @@ func _scena(dt: float) -> void:
 	# due saltini subito, e uno piccolo a ogni «bau»
 	corpo.alzata = 0.0 if calmo else balzo(t, 0.24, 0.42) + balzo(t, 0.15, 0.36, 0.5) + balzo(t, 0.07, 0.2, 4.7) + balzo(t, 0.07, 0.2, 5.25)
 	v.sdraiato = 0.0
-	v.seduto = 0.0 if scatto else 1.0
+	v.seduto = 0.0 if scatto or in_scanso > 0.0 else 1.0
 	v.collo_gira = a * 0.65
 	v.testa_gira = a * 0.4
 	v.collo = -0.45 if scatto else -0.2
@@ -121,7 +134,7 @@ func _scena(dt: float) -> void:
 
 func anima(dt: float) -> void:
 	var v := corpo.voglio
-	corpo.morbido = 4.0
+	corpo.morbido = 12.0 if stato == &"scansa" else 4.0
 	var d := distanza_nonna()
 	_pausa_incontro = maxf(0.0, _pausa_incontro - dt)
 	corpo.alzata = 0.0
