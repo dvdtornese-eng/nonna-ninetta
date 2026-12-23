@@ -107,6 +107,7 @@ func muovi(p: Vector3) -> void:
 		suono(&"orecchietta", 100)
 		momento(&"posa", posto(i), 200)
 		vibra(25)
+		pezzo_fatto(posto(i))
 		_sotto = -1
 		if somma > PEZZI - 0.05:
 			fatto = 1.0

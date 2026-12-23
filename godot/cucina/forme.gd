@@ -4,6 +4,7 @@ extends RefCounted
 ## Tutto si crea una volta sola quando il gesto comincia; le tessiture restano in memoria per i gesti dopo.
 
 static var _tessiture: Dictionary = {}
+static var _stella: ImageTexture
 
 
 ## Solido di rotazione attorno a Y: `profilo` è la sagoma (raggio, quota) dal basso in fuori.
@@ -172,6 +173,34 @@ static func ombra(padre: Node3D, largo: float, fondo: float, dove: Vector3, forz
 	var q := PlaneMesh.new()
 	q.size = Vector2(largo, fondo)
 	return pezzo(padre, q, m, dove)
+
+
+## La nuvola si somma alla luce di sotto: faville, stelle e braci che brillano
+static func splendi(p: CPUParticles3D) -> void:
+	((p.mesh as QuadMesh).material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+
+
+## Stelline a quattro punte che brillano: un tondino pieno si leggeva come un coriandolo
+static func stellata(p: CPUParticles3D) -> void:
+	if _stella == null:
+		var lato := 64
+		var img := Image.create(lato, lato, false, Image.FORMAT_RGBA8)
+		for y in lato:
+			for x in lato:
+				var q := Vector2(x + 0.5, y + 0.5) / lato * 2.0 - Vector2.ONE
+				var punte := clampf((1.0 - sqrt(absf(q.x)) - sqrt(absf(q.y))) * 3.0, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(punte + exp(-q.length_squared() * 22.0), 0.0, 1.0)))
+		img.generate_mipmaps()
+		_stella = ImageTexture.create_from_image(img)
+	((p.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture = _stella
+	splendi(p)
+
+
+## Un soffio che scoppia una volta e si spegne; si riaccende con restart()
+static func scoppio(p: CPUParticles3D) -> CPUParticles3D:
+	p.one_shot = true
+	p.explosiveness = 0.9
+	return p
 
 
 ## Granelli, gocce, vapore: pochi pezzi mossi dal processore (un disegno)

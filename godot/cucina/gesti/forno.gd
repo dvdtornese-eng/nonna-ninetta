@@ -48,6 +48,11 @@ func prepara() -> void:
 	_chiusino.position = Vector3(PARTENZA_CHIUSINO, 0.17, 0.045)
 	_chiusino.visible = false
 	suono(&"forno_apre")
+	var braci := Forme.nuvola(self, 16, 1.3, 0.009, Color(1.0, 0.55, 0.15), Vector3(0, 0.09, 0), 0.12, 45.0)
+	Forme.splendi(braci)
+	braci.emission_sphere_radius = 0.09
+	braci.position = Vector3(0, 0.07, -0.02)
+	braci.emitting = not calmo
 
 
 ## Che cosa si inforna: melanzane, la teglia con carne e patate, pane, pasticciotti (dal passo, se no dalla ricetta)
@@ -127,6 +132,7 @@ func muovi(p: Vector3) -> void:
 				istruzione = "Via la pala: trascina in giù"
 				suono(&"tonfo")
 				vibra(25)
+				sbuffo(&"stelle", Vector3(0, 0.1, 0), Color(1.0, 0.55, 0.15))
 		1:
 			_pala.position.z = clampf(_pala.position.z + maxf(d.z, 0.0) * 0.8, DENTRO, FUORI + 0.12)
 			fatto = maxf(fatto, 0.45 + 0.25 * (_pala.position.z - DENTRO) / (FUORI - DENTRO + 0.12))
@@ -147,6 +153,7 @@ func muovi(p: Vector3) -> void:
 				fatto = 1.0
 				suono(&"forno_chiude")
 				vibra(40)
+				sbuffo(&"stelle", Vector3(0, 0.3, 0.07))
 
 
 func guida(t: float) -> Vector3:

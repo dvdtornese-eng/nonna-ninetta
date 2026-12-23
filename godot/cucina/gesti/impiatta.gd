@@ -56,6 +56,16 @@ func prepara() -> void:
 		_prepara_sopra()
 
 
+## Dal piatto caldo sale il vapore (la frisa e i carciofi canditi si mangiano freddi)
+func _fuma() -> void:
+	if calmo or _riga[0] in ["fris", "carciof"]:
+		return
+	var vapore := Forme.nuvola(self, 9, 2.2, 0.07, Color(1, 0.97, 0.92, 0.15), Vector3(0, 0.015, 0), 0.05, 16.0, true)
+	vapore.emission_sphere_radius = 0.055
+	vapore.position = Vector3(0, 0.07, -0.02)
+	vapore.emitting = true
+
+
 func _prepara_sopra() -> void:
 	var d: Array = Portata.SOPRA[sopra_cosa]
 	var mat := Forme.materiale(d[1], 0.06 if sopra_cosa == "olio" else 0.6, 0.25 if sopra_cosa == "olio" else 0.0)
@@ -186,6 +196,8 @@ func _process(delta: float) -> void:
 				if k >= 1.0:
 					_fase = 1
 					sola_andata = false
+					pezzo_fatto(Vector3(0, 0.03, 0))
+					_fuma()
 					if sopra_cosa != "":
 						istruzione = Portata.SOPRA[sopra_cosa][0]
 					vibra(20)

@@ -36,6 +36,7 @@ func _cala(p: Vector3) -> void:
 	_china = 0.3
 	suono(&"posa", 150)
 	momento(&"posa", _posti[prima], 200)
+	sbuffo(&"gocce", _posti[prima] + Vector3(0, 0.01, 0), Color("e8b424"))
 	_giri[prima] = 1  # appena calata gonfia e prende colore
 	_mm.set_instance_color(prima, COLORI[1])
 	fatto = float(_posti.size()) / PEZZI

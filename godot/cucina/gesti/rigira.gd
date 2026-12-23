@@ -74,6 +74,9 @@ func _volta(p: Vector3) -> void:
 		_carne.set_instance_color(sotto, Color(1.2, 1.18, 1.18).lerp(Color(0.9, 0.82, 0.7), float(_giri[sotto]) / VOLTE))
 		suono(&"impasto", 250)
 		vibra(12)
+		sbuffo(&"gocce", posto(sotto) + Vector3(0, 0.02, 0), Color("d9751f"))
+		if _giri[sotto] >= VOLTE:
+			pezzo_fatto(posto(sotto))
 		var tutti := 0
 		for g in _giri:
 			tutti += g

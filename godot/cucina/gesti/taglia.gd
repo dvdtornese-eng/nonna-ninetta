@@ -78,7 +78,7 @@ func prepara() -> void:
 	_unisci()
 	_fai_coltello()
 	# pochi schizzi piccoli della polpa: le briciole del mondo, così da vicino, sembravano coriandoli
-	_succo = Forme.nuvola(self, 9, 0.35, 0.0045, Color(str(d[4])), Vector3(0, -1.4, 0), 0.28, 70.0)
+	_succo = Forme.nuvola(self, 14, 0.42, 0.0065, Color(str(d[4])), Vector3(0, -1.5, 0), 0.36, 70.0)
 	_succo.one_shot = true
 	_succo.explosiveness = 1.0
 
@@ -223,8 +223,13 @@ func taglia() -> void:
 		_posata(f)
 	else:
 		var t := create_tween().set_parallel()
-		t.tween_property(f, "position", meta, 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		t.tween_property(f, "rotation", giro, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		var da := f.position
+		# la fetta salta un poco, si corica e rimbalza
+		var salto := func(u: float) -> void: f.position = da.lerp(meta, u) + Vector3(0, sin(u * PI) * 0.045, 0)
+		t.tween_method(salto, 0.0, 1.0, 0.34).set_trans(Tween.TRANS_SINE)
+		t.tween_property(f, "rotation", giro, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		t.chain().tween_property(f, "position:y", meta.y + 0.008, 0.07)
+		t.chain().tween_property(f, "position:y", meta.y, 0.07)
 		t.chain().tween_callback(_posata.bind(f))
 		_succo.position = Vector3(_taglio_x() + passo_x, _r, 0)
 		_succo.restart()

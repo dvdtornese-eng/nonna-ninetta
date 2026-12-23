@@ -185,6 +185,8 @@ func muovi(p: Vector3) -> void:
 		_segna(_sotto, Vector2.ZERO)
 		suono(&"orecchietta", 100)
 		vibra(25)
+		pezzo_fatto(posto(_sotto))
+		sbuffo(&"farina", posto(_sotto), Color(1, 0.97, 0.9))
 		_sotto = -1
 		if somma > PEZZI - 0.05:
 			fatto = 1.0

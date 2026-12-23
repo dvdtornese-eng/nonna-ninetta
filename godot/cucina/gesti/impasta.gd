@@ -14,7 +14,7 @@ var _lavoro := 0.0  ## metri di dito sulla pasta
 
 func prepara() -> void:
 	istruzione = "Premi e spingi la pasta"
-	raggio = 0.172
+	raggio = 0.185
 	alto = 0.15
 	piano = 0.08
 	spianatoia(0.46, 0.34)
@@ -75,6 +75,7 @@ func _sbuffo(p: Vector3) -> void:
 	_farina.position = Vector3(p.x, 0.03, p.z)
 	if not calmo:
 		_farina.restart()
+		sbuffo(&"farina", _farina.position, Color(1, 0.97, 0.9))
 	suono(&"impasto", 300)
 	suono(&"spolvera", 900)
 	vibra(12)

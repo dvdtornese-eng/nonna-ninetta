@@ -45,8 +45,8 @@ vec3 deforma(vec3 n) {
 	// impronta del dito: un incavo con il bordo che rigonfia
 	float d = distance(p.xz, dito) / raggio;
 	float alto = smoothstep(0.0, raggio * 0.5, p.y);
-	p.y -= premi * raggio * 0.82 * exp(-d * d * 3.0) * alto;
-	p.y += premi * raggio * 0.3 * exp(-pow(d - 0.8, 2.0) * 10.0) * alto;
+	p.y -= premi * raggio * 0.52 * exp(-d * d * 2.4) * alto;
+	p.y += premi * raggio * 0.2 * exp(-pow(d - 0.8, 2.0) * 10.0) * alto;
 	p.xz *= 1.0 + premi * 0.18;
 	p.y = max(p.y, 0.001);
 	return p;

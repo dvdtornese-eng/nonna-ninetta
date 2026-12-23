@@ -24,6 +24,7 @@ var _mestolo := Node3D.new()
 var _manico_perno := Node3D.new()
 var _vapore: CPUParticles3D
 var _bolle: CPUParticles3D
+var _tinta := Color.WHITE  ## il colore del sugo, per gli schizzi dietro il mestolo
 var _angolo := 0.0
 var _gira := 0.0  ## angolo percorso dal sugo
 var _veloce := 0.0
@@ -120,6 +121,11 @@ func prepara() -> void:
 	_bolle.emission_ring_height = 0.001
 	_bolle.position = Vector3(0, 0.067, 0)
 	_bolle.emitting = not calmo
+	# bolle con l'orlo chiaro: si leggono come bolle e non come macchie
+	var orlo := ((_bolle.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture as GradientTexture2D
+	orlo.gradient.offsets = PackedFloat32Array([0.0, 0.55, 0.82, 1.0])
+	orlo.gradient.colors = PackedColorArray([Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.3), Color.WHITE, Color(1, 1, 1, 0)])
+	_tinta = tinte[0]
 
 
 func _metti_pezzi() -> void:
@@ -175,6 +181,7 @@ func muovi(p: Vector3) -> void:
 	avanza(absf(d) / (TAU * GIRI))
 	if _resto > PI * 1.3:
 		_resto = 0.0
+		sbuffo(&"gocce", Vector3(_mestolo.position.x, 0.07, _mestolo.position.z), _tinta.lightened(0.25))
 		momento(&"mescola", p + Vector3(0, 0.03, 0), 400)
 		vibra(8)
 
@@ -194,6 +201,9 @@ func _process(delta: float) -> void:
 	_liquido.set_shader_parameter(&"mosso", clampf(absf(_veloce) / 3.0, 0.0, 1.0))
 	_liquido.set_shader_parameter(&"verso", signf(_veloce))
 	_liquido.set_shader_parameter(&"addensato", fatto)
+	# mescolando il fondo si smuove: più vapore e più bolle
+	_vapore.speed_scale = 1.0 + clampf(absf(_veloce) / 3.0, 0.0, 1.0) * 0.8
+	_bolle.speed_scale = 1.0 + clampf(absf(_veloce) / 2.0, 0.0, 1.0) * 1.6
 	# addensandosi il sugo cala un poco e fuma meno
 	(get_node("Sugo") as Node3D).position.y = 0.062 - 0.012 * fatto
 

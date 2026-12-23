@@ -208,6 +208,7 @@ func _metti(i: int) -> void:
 		_muovi_pezzo(i, Transform3D((giro * scala).scaled_local(Cibo.misura(i, 0.7)), dentro))
 	_fatti += 1
 	fatto = float(_fatti) / PEZZI
+	pezzo_fatto(dentro)
 	suono(&"posa", 150)
 	vibra(18)
 

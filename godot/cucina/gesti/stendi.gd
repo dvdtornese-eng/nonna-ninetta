@@ -70,8 +70,10 @@ func muovi(p: Vector3) -> void:
 	_tratto += lungo
 	_largo += Vector2(absf(d.x), absf(d.y)) * 0.45
 	_rullo.rotation.x += d.y / 0.029
-	if _tratto > 0.3:
+	if _tratto > 0.22:
 		_tratto = 0.0
+		# la farina si alza da sotto il mattarello, ora da un capo ora dall'altro
+		sbuffo(&"farina", Vector3(_matterello.position.x + randf_range(-0.13, 0.13), 0.02, _matterello.position.z), Color(1, 0.97, 0.9))
 		suono(&"mattarello", 350)
 		suono(&"spolvera", 900)
 		vibra(8)

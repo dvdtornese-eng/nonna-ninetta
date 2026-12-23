@@ -54,6 +54,7 @@ var _anello: Control
 var _targa: PanelContainer  ## la targhetta col filo di quanto manca e la scritta del gesto
 var _scritta: Label
 var _nota: Label  ## la riga dello Spazio, solo col mouse
+var _tacca := 0  ## quarti di lavoro già festeggiati
 var _larga_targa := 300.0
 var _esci: Button
 var _camera: Camera3D
@@ -195,6 +196,11 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	gesto.prepara()
 	if _posto == &"POZZO":
 		_pila()
+	if not gesto.calmo:
+		# gli oggetti arrivano con un piccolo rimbalzo, dal piano in su
+		gesto.scale = Vector3.ONE * 0.84
+		gesto.create_tween().tween_property(gesto, "scale", Vector3.ONE, 0.5).set_delay(0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tacca = 0
 	_campo = CAMPO
 	if _posto == &"PENTOLA":
 		# sopra il focolare c'è la cappa: si guarda da vicino e più basso, restandole sotto
@@ -388,9 +394,13 @@ func _sguardo() -> Transform3D:
 	var mezzo := tan(deg_to_rad(_campo / 2.0))
 	var lontano := maxf(gesto.raggio / (mezzo * aspetto), gesto.alto / (mezzo * quota)) * 1.04
 	_inquadrato = [_libero, gesto.centro, gesto.raggio]
+	if _chiude >= 0.0:
+		lontano *= 1.13  # finito: un passo indietro per guardare
 	var e := deg_to_rad(gesto.elevazione)
-	var meta := gesto.to_global(gesto.centro)
-	var davanti := gesto.global_basis.z
+	# senza la scala: il rimbalzo dell'ingresso non deve spostare la vista
+	var dove := gesto.global_transform.orthonormalized()
+	var meta := dove * gesto.centro
+	var davanti := dove.basis.z
 	return Transform3D(Basis.IDENTITY, meta + (davanti * cos(e) + Vector3.UP * sin(e)) * lontano).looking_at(meta)
 
 
@@ -446,6 +456,31 @@ func _fai_targa() -> void:
 		colonna.add_child(l)
 	_scrivi(parole(gesto.istruzione, Preferenze.tocco))
 	_area.add_child(_targa)
+	if not gesto.calmo:
+		_targa.modulate.a = 0.0
+		_targa.scale = Vector2.ONE * 0.9
+		var t := _targa.create_tween().set_parallel()
+		t.tween_property(_targa, "modulate:a", 1.0, 0.25)
+		t.tween_property(_targa, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## La targhetta dà un colpetto: un quarto di lavoro fatto, o tutto
+func _pulsa(quanto: float) -> void:
+	if gesto.calmo:
+		return
+	var t := _targa.create_tween()
+	t.tween_property(_targa, "scale", Vector2.ONE * quanto, 0.1).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(_targa, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A ogni quarto di lavoro due scintille, un colpetto e una vibrazione brevissima
+func _passo_tacche() -> void:
+	var tacca := int(gesto.fatto * 4.0)
+	if tacca > _tacca and tacca < 4:
+		_tacca = tacca
+		gesto.sbuffo(&"stelle", gesto.centro + Vector3(0, 0.06, 0))
+		gesto.vibra(22)
+		_pulsa(1.05)
 
 
 ## La prima riga è il gesto, in grande; la seconda (se c'è) dice dello Spazio
@@ -622,6 +657,7 @@ func _process(delta: float) -> void:
 		_t_tasto += delta
 		gesto.muovi(gesto.guida(_t_tasto))
 	_anello.quota = gesto.fatto
+	_passo_tacche()
 	_mostra_fumetto(false)  # una battuta nuova lo riaccenderebbe sopra il lavoro
 	_passo_accenno(delta)
 	if _chiude < 0.0:
@@ -668,6 +704,9 @@ func _compiuto() -> void:
 	_scrivi(frase)
 	_esci.text = "Torna alla ricetta"
 	_luccichio()
+	_pulsa(1.09)
+	if not gesto.calmo:
+		_riinquadra(0.8)
 	gesto.vibra(60)
 	gesto.suono(&"bravo")
 	if Gioco.nonna:
@@ -675,13 +714,14 @@ func _compiuto() -> void:
 	Ponte.annuncia(frase)
 
 
-## Il segno della riuscita: un soffio di faville dorate sopra il lavoro (niente punti)
+## Il segno della riuscita: uno scoppio di faville dorate e qualche stella chiara sopra il lavoro (niente punti)
 func _luccichio() -> void:
 	if gesto.calmo:
 		return
-	var n := Forme.nuvola(gesto, 28, 1.1, 0.011, Color(1.0, 0.8, 0.35), Vector3(0, -0.12, 0), 0.16, 70.0)
-	n.position = gesto.centro + Vector3(0, 0.04, 0)
-	n.emission_sphere_radius = gesto.raggio * 0.45
-	n.one_shot = true
-	n.explosiveness = 0.85
-	n.emitting = true
+	# quante, per quanto, grandi quanto, di che colore, veloci quanto
+	for d: Array in [[36, 1.2, 0.032, Color(1.0, 0.76, 0.28), 0.34], [10, 1.0, 0.075, Color(1.0, 0.93, 0.72), 0.2]]:
+		var n := Forme.scoppio(Forme.nuvola(gesto, d[0], d[1], d[2], d[3], Vector3(0, -0.28, 0), d[4], 80.0))
+		Forme.stellata(n)
+		n.position = gesto.centro + Vector3(0, 0.04, 0)
+		n.emission_sphere_radius = gesto.raggio * 0.4
+		n.emitting = true
