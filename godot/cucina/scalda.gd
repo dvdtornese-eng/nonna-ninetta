@@ -35,7 +35,7 @@ func di_sempre() -> void:
 			return true)
 	for chiave: String in Forme.GRANE:
 		var g: Array = Forme.GRANE[chiave]
-		_accoda(Forme.tessitura_a_fette.bind(chiave, g[0], g[1], g[2], g[3], BILANCIO_US))
+		_accoda(Forme.tessitura_a_fette.bind(chiave, g[0], g[1], g[2], g[3], g[4], BILANCIO_US))
 
 
 ## Il cibo di quella ricetta: il suo piatto, quello che nomina e le fette di ciò che si taglia
@@ -51,7 +51,7 @@ func ricetta(r: Dictionary) -> void:
 	var riga := Portata.riga_di(titolo, "", ingredienti)
 	if str(riga[1]) != "":
 		var g := Portata.grana_fondo(str(riga[1]))
-		_accoda(Forme.tessitura_a_fette.bind(g[0], g[1], g[2], g[3], g[4], BILANCIO_US))
+		_accoda(Forme.tessitura_a_fette.bind(g[0], g[1], g[2], g[3], g[4], g[5], BILANCIO_US))
 	var cibi := Cibo.quali(titolo + ", " + ingredienti)
 	for c: Array in riga[2]:
 		cibi.append(c[0])

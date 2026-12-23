@@ -82,20 +82,20 @@ static func lastra(largo: float, fondo: float, alto: float, raggio: float, smuss
 	return st.commit()
 
 
-## Le grane di sempre: [scuro, chiaro, stiratura, frequenza]. Stanno qui perché `scalda.gd` le prepara in anticipo
+## Le grane di sempre: [scuro, chiaro, stiratura, frequenza, lato]. Stanno qui perché `scalda.gd` le prepara in
+## anticipo. Quelle quasi lisce o viste in piccolo stanno in 128 punti: un quarto della memoria e del tempo
 const GRANE := {
-	"ulivo": [Color("8f6338"), Color("b98d58"), Vector2(0.12, 1.6), 0.09],
-	"noce": [Color("3c281a"), Color("593b27"), Vector2(0.12, 1.6), 0.09],
-	"coccio": [Color("8f4526"), Color("b8653a"), Vector2.ONE, 0.07],
-	"smalto": [Color("d9cdb4"), Color("efe7d3"), Vector2.ONE, 0.12],
-	"farina": [Color("d9ccb0"), Color("f6efdf"), Vector2.ONE, 0.2],
-	"sfoglia": [Color("d2c29e"), Color.WHITE, Vector2.ONE, 0.13],
-	"frolla": [Color("dccca6"), Color.WHITE, Vector2.ONE, 0.12],
-	"crosta": [Color("cfc0a4"), Color.WHITE, Vector2.ONE, 0.16],
-	"tela": [Color("d8d0c0"), Color.WHITE, Vector2.ONE, 0.4],
-	"calce": [Color("e4ddd0"), Color.WHITE, Vector2.ONE, 0.05],
+	"ulivo": [Color("8f6338"), Color("b98d58"), Vector2(0.12, 1.6), 0.09, 256],
+	"noce": [Color("3c281a"), Color("593b27"), Vector2(0.12, 1.6), 0.09, 256],
+	"coccio": [Color("8f4526"), Color("b8653a"), Vector2.ONE, 0.07, 256],
+	"smalto": [Color("d9cdb4"), Color("efe7d3"), Vector2.ONE, 0.12, 128],
+	"farina": [Color("d9ccb0"), Color("f6efdf"), Vector2.ONE, 0.2, 256],
+	"sfoglia": [Color("d2c29e"), Color.WHITE, Vector2.ONE, 0.13, 256],
+	"frolla": [Color("dccca6"), Color.WHITE, Vector2.ONE, 0.12, 128],
+	"crosta": [Color("cfc0a4"), Color.WHITE, Vector2.ONE, 0.16, 128],
+	"tela": [Color("d8d0c0"), Color.WHITE, Vector2.ONE, 0.4, 128],
+	"calce": [Color("e4ddd0"), Color.WHITE, Vector2.ONE, 0.05, 128],
 }
-const LATO := 256
 
 ## Una grana a metà: la prepara `scalda` qualche riga a fotogramma
 class Grana:
@@ -108,17 +108,17 @@ static var _a_meta: Dictionary = {}
 
 static func grana(chiave: String) -> ImageTexture:
 	var g: Array = GRANE[chiave]
-	return tessitura(chiave, g[0], g[1], g[2], g[3])
+	return tessitura(chiave, g[0], g[1], g[2], g[3], g[4])
 
 
 ## Tessitura a venature (legno) o a grana (coccio, pietra, farina) fra due colori
-static func tessitura(chiave: String, scuro: Color, chiaro: Color, stira: Vector2, frequenza: float) -> ImageTexture:
-	tessitura_a_fette(chiave, scuro, chiaro, stira, frequenza, 1 << 40)
+static func tessitura(chiave: String, scuro: Color, chiaro: Color, stira: Vector2, frequenza: float, lato: int = 256) -> ImageTexture:
+	tessitura_a_fette(chiave, scuro, chiaro, stira, frequenza, lato, 1 << 40)
 	return _tessiture[chiave]
 
 
 ## La tessitura fatta per righe, per al massimo `tempo_us`: rende vero quando è pronta
-static func tessitura_a_fette(chiave: String, scuro: Color, chiaro: Color, stira: Vector2, frequenza: float, tempo_us: int) -> bool:
+static func tessitura_a_fette(chiave: String, scuro: Color, chiaro: Color, stira: Vector2, frequenza: float, lato: int, tempo_us: int) -> bool:
 	if _tessiture.has(chiave):
 		return true
 	var g: Grana = _a_meta.get(chiave)
@@ -127,24 +127,24 @@ static func tessitura_a_fette(chiave: String, scuro: Color, chiaro: Color, stira
 		g.rumore.seed = chiave.hash()
 		g.rumore.frequency = frequenza
 		g.rumore.fractal_octaves = 4
-		g.dati.resize(LATO * LATO * 3)
+		g.dati.resize(lato * lato * 3)
 		_a_meta[chiave] = g
 	# campionata su un cerchio nei due versi: si ripete senza cuciture
 	var cosi := PackedFloat32Array()
 	var seni := PackedFloat32Array()
-	for x in LATO:
-		cosi.append(cos(TAU * x / LATO) * 40.0 * stira.x)
-		seni.append(sin(TAU * x / LATO) * 40.0 * stira.x)
+	for x in lato:
+		cosi.append(cos(TAU * x / lato) * 40.0 * stira.x)
+		seni.append(sin(TAU * x / lato) * 40.0 * stira.x)
 	var da := scuro * 255.0
 	var quanto := chiaro * 255.0 - da
 	var inizio := Time.get_ticks_usec()
 	var rumore := g.rumore
-	while g.riga < LATO:
-		var v := TAU * g.riga / LATO
+	while g.riga < lato:
+		var v := TAU * g.riga / lato
 		var sv := sin(v) * 40.0 * stira.y
 		var cv := cos(v) * 40.0 * stira.y
-		var i := g.riga * LATO * 3
-		for x in LATO:
+		var i := g.riga * lato * 3
+		for x in lato:
 			var k := clampf(0.5 + rumore.get_noise_3d(cosi[x] + sv, seni[x], cv) * 1.1, 0.0, 1.0)
 			g.dati[i] = int(da.r + quanto.r * k)
 			g.dati[i + 1] = int(da.g + quanto.g * k)
@@ -153,9 +153,9 @@ static func tessitura_a_fette(chiave: String, scuro: Color, chiaro: Color, stira
 		g.riga += 1
 		if Time.get_ticks_usec() - inizio >= tempo_us:
 			break
-	if g.riga < LATO:
+	if g.riga < lato:
 		return false
-	var img := Image.create_from_data(LATO, LATO, false, Image.FORMAT_RGB8, g.dati)
+	var img := Image.create_from_data(lato, lato, false, Image.FORMAT_RGB8, g.dati)
 	img.generate_mipmaps()
 	_tessiture[chiave] = ImageTexture.create_from_image(img)
 	_a_meta.erase(chiave)

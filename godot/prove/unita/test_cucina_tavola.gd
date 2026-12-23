@@ -52,6 +52,17 @@ func test_la_festa_solo_a_ricetta_appena_finita_e_poi_si_ferma() -> void:
 	assert_false(festa.is_processing())
 
 
+func test_la_tavola_della_fine_sta_in_pochi_disegni() -> void:
+	for r: Dictionary in _ricette():
+		var t: Control = Tavola.new(r, false)
+		add_child_autofree(t)
+		var scena: Node = t.piatto.get_parent()
+		var disegni := scena.find_children("*", "MeshInstance3D", true, false).size() + scena.find_children("*", "MultiMeshInstance3D", true, false).size()
+		assert_lte(disegni, 12, "%s: troppi disegni in tavola" % r.slug)
+		for c: Node in t.find_children("*", "CanvasItem", true, false):
+			assert_eq((c as CanvasItem).clip_children, CanvasItem.CLIP_CHILDREN_DISABLED, "ritagliare costa un buffer in più")
+
+
 func test_la_vista_fine_apparecchia_in_3d() -> void:
 	# il ricettario è di tutte le prove: si rimette com'era
 	var prima := {"ricette": Ricettario.ricette.duplicate(), "categorie": Ricettario.categorie.duplicate()}

@@ -214,7 +214,7 @@ func test_la_grana_a_fette_e_la_stessa() -> void:
 	var colori := [Color("8f6338"), Color("b98d58")]
 	Forme._tessiture.erase("ulivo")
 	var fette := 0
-	while not Forme.tessitura_a_fette("ulivo", colori[0], colori[1], Vector2(0.12, 1.6), 0.09, 200):
+	while not Forme.tessitura_a_fette("ulivo", colori[0], colori[1], Vector2(0.12, 1.6), 0.09, 256, 200):
 		fette += 1
 	assert_gt(fette, 2, "in più volte")
 	var a := Forme.grana("ulivo").get_image().get_data()

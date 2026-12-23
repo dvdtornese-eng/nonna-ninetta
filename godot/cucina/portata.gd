@@ -79,7 +79,7 @@ static func _fitta(punti: Array, passo: float = 0.0028) -> Array:
 
 
 ## Il piatto di maiolica: fondo color latte, filo ocra, fioretti blu e verdi sulla tesa, orlo cobalto
-static func _maiolica(padre: Node3D) -> void:
+static func _maiolica(padre: Node3D, sotto: bool) -> void:
 	var sagoma := _fitta([Vector2(0.001, 0.006), Vector2(0.098, 0.0065), Vector2(0.12, 0.016), Vector2(0.14, 0.0255), Vector2(0.162, 0.029), Vector2(0.169, 0.026)])
 	var tinta := func(i: int, a: float) -> Color:
 		var r: float = (sagoma[i] as Vector2).x
@@ -99,7 +99,8 @@ static func _maiolica(padre: Node3D) -> void:
 				return Color("4f7a3a")
 		return c
 	Forme.pezzo(padre, Forme.tornio(sagoma, 112, tinta), _smalto_dipinto())
-	Forme.pezzo(padre, Forme.tornio([Vector2(0.001, -0.007), Vector2(0.09, -0.007), Vector2(0.135, 0.01), Vector2(0.169, 0.026)], 56), Forme.smalto())
+	if sotto:
+		Forme.pezzo(padre, Forme.tornio([Vector2(0.001, -0.007), Vector2(0.09, -0.007), Vector2(0.135, 0.01), Vector2(0.169, 0.026)], 56), Forme.smalto())
 
 
 ## La scodella di coccio: fuori terra rossa, dentro invetriata color miele con il filo chiaro sotto l'orlo
@@ -117,11 +118,12 @@ static func _coccio(padre: Node3D) -> void:
 	Forme.pezzo(padre, Forme.tornio([Vector2(0.001, -0.008), Vector2(0.085, -0.008), Vector2(0.13, 0.012), Vector2(0.158, 0.046), Vector2(0.163, 0.056), Vector2(0.158, 0.058)], 56), Forme.coccio())
 
 
-static func stoviglia(padre: Node3D, quale: StringName) -> void:
+## `sotto`: la pancia del piatto di maiolica, che guardando di sbieco dall'alto non si vede mai (un disegno in più)
+static func stoviglia(padre: Node3D, quale: StringName, sotto: bool = true) -> void:
 	if quale == &"coccio":
 		_coccio(padre)
 	else:
-		_maiolica(padre)
+		_maiolica(padre, sotto)
 
 
 # ---------------------------------------------------------------- il cibo
@@ -139,7 +141,7 @@ static func su(riga: Array, r: float) -> float:
 ## La grana del sugo di quel colore, come gli argomenti di `Forme.tessitura` (la prepara in anticipo anche scalda.gd)
 static func grana_fondo(esadecimale: String) -> Array:
 	var colore := Color(esadecimale)
-	return ["cibo" + esadecimale, colore.darkened(0.22), colore.lightened(0.22), Vector2.ONE, 0.13]
+	return ["cibo" + esadecimale, colore.darkened(0.22), colore.lightened(0.22), Vector2.ONE, 0.13, 128]
 
 
 ## Il cibo nel piatto. Rende {"fondo": il mucchio o il sugo (o null), "materiale": il suo, "pezzi": i mucchi}
