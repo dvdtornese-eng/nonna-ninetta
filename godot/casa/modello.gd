@@ -1,7 +1,8 @@
 class_name ModelloCasa
 extends RefCounted
-## Prepara il modello degli interni (già alleggerito da strumenti/cuoci.mjs): il guscio diviso per stanza, i materiali del modello portati nel nostro shader di superficie.
+## Prepara il modello degli interni (già alleggerito da strumenti/cuoci.mjs e ripulito da strumenti/togli.py): il guscio diviso per stanza, i materiali del modello portati nel nostro shader di superficie.
 
+const F := preload("res://casa/forme.gd")
 const SUPERFICIE := preload("res://materiali/interni/superficie.gdshader")
 const SUPERFICIE_DUE := preload("res://materiali/interni/superficie_due.gdshader")
 const VISTA := preload("res://materiali/interni/vista.gdshader")
@@ -9,14 +10,19 @@ const DETTAGLIO := "res://materiali/interni/dettaglio.webp"  ## si apre con load
 ## il forno vecchio nel guscio (mattoni piatti): questi triangoli non si tengono, al loro posto c'è interni-forno.glb
 const VECCHIO_FORNO := AABB(Vector3(-3.575, 0.015, -2.77), Vector3(1.735, 1.71, 1.75))
 ## ciò che in qualità leggera si disegna anche di una stanza vista solo da un arco (muri, botti, credenza)
-const GRANDI: Array[String] = ["interni_casa", "Baked.001", "wine_barrel_01", "vintage_wooden_drawer_01"]
+const GRANDI: Array[String] = ["interni_casa", "botte", "wine_barrel_01", "vintage_wooden_drawer_01"]
+## il cassettone del modello è montato al contrario (i cassetti verso il muro): si gira intorno a questo asse
+const CASSETTONE := Vector3(6.7, 0.0, -2.39)
+## la legna sotto il forno era un fascio di tubetti: la rifà dettagli_cucina.gd
+const LEGNAIA := {"legnaia": [-3.16, -0.02, -1.68, -2.22, 0.46, -1.08]}
 ## la grana vicina, per materiale: [canale R venature | B pietra, forza, metri di una ripetizione, farina]
 const GRANA := {"WoodenTable_01": [0, 0.3, 0.8, 0.25], "painted_wooden_table": [0, 0.25, 0.8, 0.0],
 	"tagliere": [0, 0.6, 0.45, 0.4], "interni_casa": [1, 0.28, 1.1, 0.0]}
 
 ## quanto riflette ogni materiale (gli altri: 0)
-const LUCIDI := {"oggetti_smalto": 0.35, "rame": 0.85, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass_pot_01": 0.75, "jug_01": 0.3,
-	"antique_ceramic_vase_01": 0.35, "ceramic_pot": 0.22, "pot_enamel_01": 0.45, "Lantern_01_glass": 0.8, "interni_cotto": 0.1}
+const LUCIDI := {"oggetti_smalto": 0.35, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass_pot_01": 0.75, "jug_01": 0.3,
+	"antique_ceramic_vase_01": 0.35, "ceramic_pot": 0.22, "pot_enamel_01": 0.45, "Lantern_01_glass": 0.8, "interni_cotto": 0.1,
+	"ricordi_cotto": 0.12}
 
 var radice: Node3D
 var materiali: Array[ShaderMaterial] = []  ## tutti quelli di superficie, per i valori che cambiano
@@ -34,13 +40,83 @@ func _init(leggera: bool) -> void:
 	pannelli.shader = VISTA
 	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
 	_togli("piatto_pizza-margherita")
-	for nome_glb: String in ["interni-forno", "interni-oggetti"]:
+	var ricordi := "interni-ricordi-leggera" if leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
+	for nome_glb: String in ["interni-forno", "interni-oggetti", ricordi]:
 		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
 	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
 	_togli("forno_ferro")
+	_togli_legnaia()
+	_gira_cassettone()
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		_vesti(nodo)
+	_rifatti()
 	_dividi_guscio()
+
+
+## La botte e il rame rifatti a mano (un disegno ciascuno, come quelli che c'erano) e i pomodori nella ciotola
+func _rifatti() -> void:
+	var botte := F.new()
+	botte.appoggia(0.0, 0.14)
+	RifattiCasa.botte(botte)
+	_pezzo("botte", botte.maglia(), _materiale_rifatto("botte", SUPERFICIE_DUE,
+		{"albedo_tex": load(DettagliCasa.ATLANTE), "ruvido": 0.7, "speculare": 0.35, "riflesso": 0.1, "rimbalzo": 0.8}))
+	var rame := F.new()
+	RifattiCasa.rame(rame)
+	_pezzo("rame", rame.maglia(), _materiale_rifatto("rame", SUPERFICIE, {"ruvido": 0.42, "metallo": 0.55, "riflesso": 0.6, "rimbalzo": 0.85}))
+	var ciotola := radice.find_child("ciotola", true, false) as MeshInstance3D
+	if ciotola:
+		var mat := ciotola.get_surface_override_material(0)
+		ciotola.mesh = RifattiCasa.ciotola(ciotola.mesh)
+		ciotola.set_surface_override_material(0, mat)
+
+
+func _materiale_rifatto(nome: String, shader: Shader, valori: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.resource_name = nome
+	m.shader = shader
+	m.set_shader_parameter("colore_vertice", true)
+	for k: String in valori:
+		m.set_shader_parameter(k, valori[k])
+	materiali.append(m)
+	return m
+
+
+func _pezzo(nome: String, maglia: Mesh, materiale: Material) -> void:
+	var n := MeshInstance3D.new()
+	n.name = nome
+	n.mesh = maglia
+	n.set_surface_override_material(0, materiale)
+	radice.add_child(n)
+
+
+## Il cassettone coi cassetti verso la stanza: mezzo giro di ogni suo pezzo intorno al suo centro
+func _gira_cassettone() -> void:
+	var mezzo_giro := Transform3D(Basis.IDENTITY, CASSETTONE) * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) 		* Transform3D(Basis.IDENTITY, -CASSETTONE)
+	for nome: String in ["body", "drawer01", "drawer02", "drawer03", "drawer04", "drawer05", "drawer06"]:
+		var n := radice.find_child("vintage_wooden_drawer_01_" + nome, true, false) as Node3D
+		if n:
+			var sopra := _verso_radice(n.get_parent() as Node3D) if n.get_parent() != radice else Transform3D.IDENTITY
+			n.transform = sopra.affine_inverse() * mezzo_giro * sopra * n.transform
+
+
+## La legna a tubetti sta nella maglia di legno del forno insieme a pala e manici: si tolgono solo i suoi ciocchi
+func _togli_legnaia() -> void:
+	var legno := radice.find_child("forno_legno", true, false) as MeshInstance3D
+	if legno == null:
+		return
+	var a := legno.mesh.surface_get_arrays(0)
+	var ind: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var via := PuliziaCasa.da_togliere(a[Mesh.ARRAY_VERTEX], ind, _verso_radice(legno), LEGNAIA)
+	var restano := PackedInt32Array()
+	for i in range(0, ind.size(), 3):
+		@warning_ignore("integer_division")
+		if not via.has(i / 3):
+			restano.append(ind[i])
+			restano.append(ind[i + 1])
+			restano.append(ind[i + 2])
+	var mat := legno.mesh.surface_get_material(0)
+	legno.mesh = _compatta(a, restano)
+	legno.mesh.surface_set_material(0, mat)
 
 
 ## Toglie dal modello un pezzo che non si vuole disegnare (se c'è)
@@ -113,21 +189,13 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 			p["rimbalzo"] = 0.7
 		"brace":
 			p["brace"] = true
-		"rame":
-			p["ruvido"] = 0.32
-			p["metallo"] = 0.9
 		"WoodenTable_01", "painted_wooden_table":
 			# legno unto e consumato: niente specchio della lampada sul piano
 			p["ruvido"] = 1.25
 			p["speculare"] = 0.25
 		"maioliche":
 			p["ruvido"] = 0.18
-		"Baked.001":
-			# la botte con gli agrumi nella penombra era una massa scura: la sua tessitura le fa da luce tenue
-			p["emis_tex"] = v.albedo_texture
-			p["emis_col"] = Color(1.0, 0.76, 0.52)
-			p["emis_k"] = 0.2
-		"interni_cotto":
+		"interni_cotto", "ricordi_cotto":
 			# cibi e oggetti ricotti in un atlante solo: un filo di luce propria, che in cantina e di sera non diventino macchie scure
 			p["emis_tex"] = v.albedo_texture
 			p["emis_col"] = Color(1.0, 0.8, 0.6)

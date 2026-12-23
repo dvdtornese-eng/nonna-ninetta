@@ -3,10 +3,8 @@ extends RefCounted
 ## («t»: origine ai piedi dell'oggetto, -Z è il davanti) e li aggiunge alla maglia. Misure in metri (la nonna è 1,62).
 
 const F := preload("res://mondo/terra/forme.gd")
+const V := preload("res://mondo/terra/vasellame.gd")
 
-const COCCIO := Color(0.72, 0.42, 0.25)
-const COCCIO_CHIARO := Color(0.82, 0.56, 0.37)
-const SMALTO := Color(0.20, 0.42, 0.24)  ## il verde delle giare smaltate a metà
 const LEGNO := Color(0.60, 0.43, 0.27)
 const LEGNO_VECCHIO := Color(0.68, 0.59, 0.46)
 const TAGLIO := Color(0.88, 0.72, 0.48)  ## la testa del ceppo segato
@@ -22,7 +20,7 @@ const AGLIO := Color(0.88, 0.84, 0.74)
 const OLIVA := Color(0.36, 0.20, 0.28)  ## l'oliva matura, violacea
 const OLIVA_VERDE := Color(0.54, 0.56, 0.20)
 const ARANCIA := Color(0.92, 0.46, 0.04)
-const PANE := Color(0.78, 0.52, 0.24)
+const PANE := Color(0.72, 0.57, 0.38)
 const FOGLIA := Color(0.20, 0.40, 0.14)
 
 
@@ -30,27 +28,13 @@ static func _t(t: Transform3D, p: Vector3, yaw := 0.0, x := 0.0, z := 0.0) -> Tr
 	return t * Transform3D(Basis.from_euler(Vector3(x, yaw, z)), p)
 
 
-## La giara dell'olio: pancia larga, collo stretto e, a volte, lo smalto verde sulla metà di sopra
-static func giara(f: F, t: Transform3D, alta := 0.85, smaltata := false, lati := 14) -> void:
-	f.nuovo()
-	var k := alta / 0.87
-	var p := PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.19, 0.0), Vector2(0.28, 0.12), Vector2(0.37, 0.38), Vector2(0.345, 0.6),
-		Vector2(0.23, 0.74), Vector2(0.15, 0.79), Vector2(0.16, 0.82), Vector2(0.2, 0.845), Vector2(0.195, 0.87), Vector2(0.135, 0.87), Vector2(0.12, 0.8)])
-	var tinte := PackedColorArray()
-	for i in p.size():
-		p[i] *= k
-		var verde := smaltata and i >= 4 and i <= 9
-		tinte.append(SMALTO if verde else (COCCIO.darkened(0.55) if i == 11 else (COCCIO_CHIARO if i >= 8 else COCCIO)))
-	f.tornio(t, p, lati, COCCIO, F.COCCIO, tinte)
-
-
 ## Il vaso di coccio col bordo, vuoto o con un ciuffo di basilico o rosmarino
 static func vaso(f: F, t: Transform3D, r := 0.19, pianta := true, lati := 9) -> void:
 	f.nuovo()
 	var p := PackedVector2Array([Vector2(0.0, 0.0), Vector2(r * 0.68, 0.0), Vector2(r, r * 1.5), Vector2(r * 1.14, r * 1.54),
 		Vector2(r * 1.14, r * 1.82), Vector2(r * 0.9, r * 1.82), Vector2(r * 0.86, r * 1.55), Vector2(0.0, r * 1.55)])
-	var tinte := PackedColorArray([COCCIO, COCCIO, COCCIO, COCCIO_CHIARO, COCCIO_CHIARO, COCCIO_CHIARO, Color(0.2, 0.13, 0.08), Color(0.2, 0.13, 0.08)])
-	f.tornio(t, p, lati, COCCIO, F.COCCIO, tinte)
+	var tinte := PackedColorArray([V.COCCIO, V.COCCIO, V.COCCIO, V.COCCIO_CHIARO, V.COCCIO_CHIARO, V.COCCIO_CHIARO, Color(0.2, 0.13, 0.08), Color(0.2, 0.13, 0.08)])
+	f.tornio(t, p, lati, V.COCCIO, F.COCCIO, tinte)
 	if not pianta:
 		return
 	var caso := RandomNumberGenerator.new()
@@ -117,12 +101,9 @@ static func tavolo(f: F, t: Transform3D) -> void:
 			f.scatola(_t(t, Vector3(x, 0.36, z)), Vector3(0.08, 0.72, 0.08), LEGNO, F.LEGNO)
 	f.scatola(_t(t, Vector3(0, 0.66, 0)), Vector3(1.2, 0.09, 0.56), LEGNO, F.LEGNO)
 	cesto(f, _t(t, Vector3(-0.28, 0.765, 0.02)), 0.17, &"pane")
-	f.nuovo()
-	var fiasco := PackedVector2Array([Vector2(0, 0), Vector2(0.075, 0), Vector2(0.095, 0.09), Vector2(0.05, 0.17), Vector2(0.028, 0.21), Vector2(0.028, 0.27), Vector2(0.0, 0.27)])
-	f.tornio(_t(t, Vector3(0.3, 0.763, -0.05)), fiasco, 9, Color(0.14, 0.26, 0.12), F.VERDURA,
-		PackedColorArray([PAGLIA, PAGLIA, PAGLIA, Color(0.14, 0.26, 0.12), Color(0.14, 0.26, 0.12), Color(0.14, 0.26, 0.12), Color(0.5, 0.35, 0.2)]))
+	V.fiasco(f, _t(t, Vector3(0.3, 0.763, -0.05)))
 	for p: Vector3 in [Vector3(0.45, 0.763, 0.14), Vector3(0.12, 0.763, 0.18)]:
-		f.tornio(_t(t, p), PackedVector2Array([Vector2(0, 0), Vector2(0.028, 0), Vector2(0.036, 0.09), Vector2(0.03, 0.085), Vector2(0, 0.075)]), 7, COCCIO_CHIARO, F.COCCIO)
+		V.bicchiere(f, _t(t, p))
 
 
 ## Il cesto di vimini: «dentro» = pane, arance, olive o niente
@@ -138,16 +119,23 @@ static func cesto(f: F, t: Transform3D, r := 0.24, dentro := &"", lati := 12) ->
 		return
 	var caso := RandomNumberGenerator.new()
 	caso.seed = int(t.origin.x * 57.0) + int(t.origin.z * 91.0)
-	var quanti := 9 if dentro == &"pane" else roundi(18 * f.grana)
+	var quanti := 7 if dentro == &"pane" else roundi(18 * f.grana)
 	for i in quanti:
 		var a := i * 2.39996
 		var d := sqrt((i + 0.5) / quanti) * r * 0.72
 		var c := t * Vector3(cos(a) * d, h * 0.72 + caso.randf_range(0.0, 0.05) + (r * 0.72 - d) * 0.3, sin(a) * d)
 		f.nuovo()
 		match dentro:
-			&"pane": f.pallina(c, r * 0.3, PANE, F.VERDURA, 0.62)
+			&"pane": _pagnotta(f, c, r * 0.3, a)
 			&"arance": f.pallina(c, r * 0.19, ARANCIA, F.VERDURA)
 			_: f.pallina(c, r * 0.11, OLIVA if i % 3 > 0 else OLIVA_VERDE, F.VERDURA, 1.25)
+
+
+## Una pagnottella: cupola bassa dalla crosta più scura in cima, un po' allungata
+static func _pagnotta(f: F, dove: Vector3, r: float, giro: float) -> void:
+	var t := Transform3D(Basis(Vector3.UP, giro).scaled_local(Vector3(1.25, 1.0, 0.95)), dove - Vector3(0, r * 0.45, 0))
+	f.tornio(t, PackedVector2Array([Vector2(0, 0), Vector2(r * 0.75, 0.0), Vector2(r, r * 0.3), Vector2(r * 0.85, r * 0.7), Vector2(r * 0.45, r * 0.95),
+		Vector2(0, r * 1.02)]), 10, PANE, F.COCCIO, PackedColorArray([PANE.lightened(0.2), PANE.lightened(0.2), PANE, PANE, PANE.darkened(0.22), PANE.darkened(0.3)]))
 
 
 ## La cassetta di legno a stecche, piena di olive (o vuota)

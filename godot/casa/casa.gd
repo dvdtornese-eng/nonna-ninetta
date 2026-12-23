@@ -39,6 +39,7 @@ var _pareti := Vector4.ZERO  ## quanto è aperto ogni muro (est, ovest, sud, nor
 var _volte := 0.0
 var _dentro := false
 var _leggera := false
+var _scaldata := false
 var _tolti: Dictionary = {}  ## gruppo di oggetti -> true quando è tolto
 
 
@@ -121,6 +122,9 @@ func _materiale(nome: StringName) -> ShaderMaterial:
 
 ## Disegna la casa una volta di nascosto (shader compilati prima del primo ingresso)
 func scalda() -> void:
+	if _scaldata:  # la chiama anche nucleo/pacchi.gd a caricamento finito: due insieme raddoppierebbero il peso
+		return
+	_scaldata = true
 	await ScaldaCasa.fai(self)
 
 

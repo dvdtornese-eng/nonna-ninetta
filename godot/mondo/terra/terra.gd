@@ -61,12 +61,12 @@ func _ready() -> void:
 	if not Preferenze.leggera():
 		_appoggia("ape-camper-arancione", APE)
 		_appoggia("bici-vintage", BICI)
-		# della bici, fatta di tubi, l'ombra vera non si vede: basta quella di contatto (e sono 4.000 triangoli in meno)
+		# della bici, fatta di tubi, l'ombra vera non si vede: basta quella di contatto (e sono triangoli in meno)
 		_ombre(get_node("bici-vintage"), false)
 		# le loro ombre di contatto stanno nella maglia di quelle degli arredi: una chiamata sola
 		const Ombre := preload("res://mondo/terra/ombre.gd")
-		arredi.altre_ombre = [Ombre.posa(APE[0], APE[1], APE[3] * 0.5, APE[3] * 0.27, APE[2]),
-			Ombre.posa(BICI[0], BICI[1], BICI[3] * 0.48, 0.2, BICI[2])]
+		arredi.altre_ombre = [_sul_pendio(Ombre.posa(APE[0], APE[1], APE[3] * 0.5, APE[3] * 0.27, APE[2]), APE),
+			_sul_pendio(Ombre.posa(BICI[0], BICI[1], BICI[3] * 0.48, 0.2, BICI[2]), BICI)]
 	add_child(arredi)
 
 	for nodo: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
@@ -374,6 +374,23 @@ func _pezzo(nome: String, mesh: Mesh, materiale: Material) -> MeshInstance3D:
 	return m
 
 
+## Il terreno sotto Ape e bici non è in piano: la retta fra le altezze dove poggiano le ruote, come posizione del
+## centro (stessa x e z, y e inclinazione prese dal terreno). In piano una ruota affonda e l'altra resta sollevata.
+func _pendio(dove: Array) -> Transform3D:
+	var lungo := Basis(Vector3.UP, dove[2]) * Vector3.RIGHT
+	var passo: Vector3 = lungo * (dove[3] * 0.3)  # dal centro alle ruote
+	var a := Quote.altezza(dove[0] - passo.x, dove[1] - passo.z)
+	var b := Quote.altezza(dove[0] + passo.x, dove[1] + passo.z)
+	var inclina := Basis(lungo.cross(Vector3.UP).normalized(), atan2(b - a, 2.0 * passo.length()))
+	return Transform3D(inclina, Vector3(dove[0], (a + b) * 0.5, dove[1]))
+
+
+## La macchia di contatto, piatta, coricata sullo stesso pendio (altrimenti entra nel terreno e si taglia netta)
+func _sul_pendio(macchia: Transform3D, dove: Array) -> Transform3D:
+	var p := _pendio(dove)
+	return Transform3D(p.basis * macchia.basis, Vector3(macchia.origin.x, p.origin.y + 0.012, macchia.origin.z))
+
+
 ## Mette un modello Meshy con il lato lungo dato, poggiato sul terreno e centrato nel punto
 func _appoggia(nome: String, dove: Array) -> void:
 	var modello := (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate() as Node3D
@@ -391,8 +408,8 @@ func _appoggia(nome: String, dove: Array) -> void:
 	var k: float = dove[3] / maxf(scatola.size.x, scatola.size.z)
 	var perno := Node3D.new()
 	perno.name = nome
-	perno.position = Vector3(dove[0], Quote.altezza(dove[0], dove[1]) - 0.01, dove[1])
-	perno.rotation.y = dove[2]
+	var p := _pendio(dove)
+	perno.transform = Transform3D(p.basis * Basis(Vector3.UP, dove[2]), p.origin - Vector3(0.0, 0.01, 0.0))
 	var centro := scatola.get_center()
 	modello.scale = Vector3.ONE * k
 	modello.position = -Vector3(centro.x, scatola.position.y, centro.z) * k

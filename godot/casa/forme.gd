@@ -120,6 +120,61 @@ func tornio(profilo: PackedVector2Array, t: Transform3D, casella: int, colore: C
 				_tri(b, b + 1, b + 3)
 
 
+## Solido di rivoluzione libero intorno a +y: quote `ys`, angoli crescenti (radianti), raggio e colore dati da due
+## funzioni (quota, angolo). Le normali si ricavano dalla griglia: serve per doghe, coste, croste e forme storte.
+## `dentro`: la faccia guarda l'asse (l'interno di un bordo).
+func rivoluzione(t: Transform3D, ys: PackedFloat32Array, angoli: PackedFloat32Array, raggio: Callable, colore: Callable, casella: int,
+		dentro := false) -> void:
+	var righe := ys.size()
+	var col := angoli.size()
+	var p := PackedVector3Array()
+	for y in ys:
+		for a in angoli:
+			var r: float = raggio.call(y, a)
+			p.append(Vector3(cos(a) * r, y, sin(a) * r))
+	var gira := t.basis.inverse().transposed()
+	var base := vertici.size()
+	for j in righe:
+		for k in col:
+			var du := p[j * col + mini(k + 1, col - 1)] - p[j * col + maxi(k - 1, 0)]
+			var dv := p[mini(j + 1, righe - 1) * col + k] - p[maxi(j - 1, 0) * col + k]
+			var n := dv.cross(du)
+			if n.length_squared() < 1e-12:  # al polo
+				n = Vector3(0, -1 if j == 0 else 1, 0)
+			if dentro:
+				n = -n
+			var q := Vector2(pingpong(2.0 * k / maxi(col - 1, 1), 1.0), 1.0 - float(j) / maxi(righe - 1, 1))
+			_punto(t * p[j * col + k], (gira * n).normalized(), in_casella(casella, q), colore.call(ys[j], angoli[k]))
+	for j in righe - 1:
+		for k in col - 1:
+			var a := base + j * col + k
+			var b := a + col
+			if dentro:
+				_tri(a, a + 1, b + 1)
+				_tri(a, b + 1, b)
+			else:
+				_tri(a + 1, a, b)
+				_tri(a + 1, b, b + 1)
+
+
+## Il valore in `x` della spezzata di `punti` (x crescenti): per dare a `rivoluzione` un profilo
+static func curva(x: float, punti: PackedVector2Array) -> float:
+	for k in range(1, punti.size()):
+		if x <= punti[k].x:
+			var a := punti[k - 1]
+			var b := punti[k]
+			return lerpf(a.y, b.y, clampf((x - a.x) / maxf(b.x - a.x, 1e-6), 0.0, 1.0))
+	return punti[punti.size() - 1].y
+
+
+## `n` angoli equidistanti da `da` ad `a` compresi
+static func angoli(n: int, da := 0.0, a := TAU) -> PackedFloat32Array:
+	var r := PackedFloat32Array()
+	for k in n:
+		r.append(lerpf(da, a, float(k) / (n - 1)))
+	return r
+
+
 ## Una palla (o un ellissoide) di raggi dati
 func palla(centro: Vector3, raggi: Vector3, casella: int, colore: Color, lati := 8, fasce := 5, giro := Basis.IDENTITY) -> void:
 	var profilo := PackedVector2Array()

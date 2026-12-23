@@ -5,6 +5,8 @@ extends RefCounted
 
 const F := preload("res://casa/forme.gd")
 const C := preload("res://casa/cose.gd")
+const Legna := preload("res://casa/dettagli_legna.gd")
+const Ponente := preload("res://casa/dettagli_ponente.gd")
 
 
 static func costruisci(o: F, l: F) -> void:
@@ -14,6 +16,11 @@ static func costruisci(o: F, l: F) -> void:
 	_soglia(o)
 	_scopa(o, Vector3(-1.3, 0.012, 2.5))
 	_catasta(o)
+	Legna.cesta(o, Vector3(2.6, 0.0, -1.9))
+	Legna.ceppi_fuoco(o)
+	Legna.legnaia(o)
+	Ponente.formaggio(o, Vector3(-3.19, 1.182, 0.94))
+	Ponente.lavello(o, l)
 	_secchio(o, l, Vector3(1.45, 0.0, 2.42 * -1.0))
 	_soffietto(o)
 	_mestoli(o)
