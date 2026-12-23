@@ -1,6 +1,6 @@
 class_name ModelloCasa
 extends RefCounted
-## Prepara il modello degli interni (già alleggerito da strumenti/cuoci.mjs): il guscio diviso per stanza, i materiali del modello portati nel nostro shader di superficie.
+## Prepara il modello degli interni (già alleggerito da strumenti/cuoci.mjs e ripulito da strumenti/togli.py): il guscio diviso per stanza, i materiali del modello portati nel nostro shader di superficie.
 
 const F := preload("res://casa/forme.gd")
 const SUPERFICIE := preload("res://materiali/interni/superficie.gdshader")
@@ -11,10 +11,6 @@ const DETTAGLIO := "res://materiali/interni/dettaglio.webp"  ## si apre con load
 const VECCHIO_FORNO := AABB(Vector3(-3.575, 0.015, -2.77), Vector3(1.735, 1.71, 1.75))
 ## ciò che in qualità leggera si disegna anche di una stanza vista solo da un arco (muri, botti, credenza)
 const GRANDI: Array[String] = ["interni_casa", "botte", "wine_barrel_01", "vintage_wooden_drawer_01"]
-## pezzi del modello rovinati dalla riduzione: si tolgono, li rifanno interni-ricordi.glb, rifatti.gd e dettagli_*.gd
-const ROVINATI: Array[String] = ["botte_agrumi_rifatto", "wicker_basket_01", "formaggio_rifatto", "piatto_zuppa-di-pesce_rifatto",
-	"vaso_fiori_rifatto", "ramo_ulivo_rifatto", "ricordo_piazza-vizinada_rifatto", "ricordo_basco-frutti-bosco_rifatto",
-	"ricordo_cittadella-deserto_rifatto", "ricordo_costa-sarda_rifatto", "ricordo_mappa-illinois_rifatto", "rame"]
 ## il cassettone del modello è montato al contrario (i cassetti verso il muro): si gira intorno a questo asse
 const CASSETTONE := Vector3(6.7, 0.0, -2.39)
 ## la legna sotto il forno era un fascio di tubetti: la rifà dettagli_cucina.gd
@@ -24,7 +20,7 @@ const GRANA := {"WoodenTable_01": [0, 0.3, 0.8, 0.25], "painted_wooden_table": [
 	"tagliere": [0, 0.6, 0.45, 0.4], "interni_casa": [1, 0.28, 1.1, 0.0]}
 
 ## quanto riflette ogni materiale (gli altri: 0)
-const LUCIDI := {"oggetti_smalto": 0.35, "rame": 0.85, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass_pot_01": 0.75, "jug_01": 0.3,
+const LUCIDI := {"oggetti_smalto": 0.35, "maioliche": 0.5, "Lantern_01_brass": 0.7, "brass_pot_01": 0.75, "jug_01": 0.3,
 	"antique_ceramic_vase_01": 0.35, "ceramic_pot": 0.22, "pot_enamel_01": 0.45, "Lantern_01_glass": 0.8, "interni_cotto": 0.1,
 	"ricordi_cotto": 0.12}
 
@@ -44,8 +40,6 @@ func _init(leggera: bool) -> void:
 	pannelli.shader = VISTA
 	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
 	_togli("piatto_pizza-margherita")
-	for nome_rovinato in ROVINATI:
-		_togli(nome_rovinato)
 	for nome_glb: String in ["interni-forno", "interni-oggetti", "interni-ricordi"]:
 		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
 	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
@@ -194,20 +188,12 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 			p["rimbalzo"] = 0.7
 		"brace":
 			p["brace"] = true
-		"rame":
-			p["ruvido"] = 0.32
-			p["metallo"] = 0.9
 		"WoodenTable_01", "painted_wooden_table":
 			# legno unto e consumato: niente specchio della lampada sul piano
 			p["ruvido"] = 1.25
 			p["speculare"] = 0.25
 		"maioliche":
 			p["ruvido"] = 0.18
-		"Baked.001":
-			# la botte con gli agrumi nella penombra era una massa scura: la sua tessitura le fa da luce tenue
-			p["emis_tex"] = v.albedo_texture
-			p["emis_col"] = Color(1.0, 0.76, 0.52)
-			p["emis_k"] = 0.2
 		"interni_cotto", "ricordi_cotto":
 			# cibi e oggetti ricotti in un atlante solo: un filo di luce propria, che in cantina e di sera non diventino macchie scure
 			p["emis_tex"] = v.albedo_texture

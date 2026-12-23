@@ -116,3 +116,11 @@ func test_la_notte_di_pioggia_non_e_buia_pesta() -> void:
 	assert_gt(serena.get_luminance(), 0.3, "di notte le pareti si leggono")
 	assert_lt(LuciCasa.diffusa(1.0, 0.0, LuciCasa.limpido(&"pioggia")).get_luminance(), LuciCasa.diffusa(1.0, 0.0, 1.0).get_luminance(),
 		"di giorno la pioggia la abbassa")
+
+
+func test_i_pezzi_rifatti_non_stanno_piu_nei_modelli() -> void:
+	for nome: String in ["interni", "interni-leggera"]:
+		var modello := (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate() as Node3D
+		for pezzo: String in ["botte_agrumi_rifatto", "wicker_basket_01", "rame", "ricordo_piazza-vizinada_rifatto"]:
+			assert_null(modello.find_child(pezzo, true, false), "%s: «%s» si toglie con casa/strumenti/togli.py" % [nome, pezzo])
+		modello.free()

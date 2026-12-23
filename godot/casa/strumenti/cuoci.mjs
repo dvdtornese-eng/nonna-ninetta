@@ -147,3 +147,4 @@ for (const [nome, k] of [['interni', 1], ['interni-leggera', 0.65]]) {
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 execFileSync(process.execPath, ['casa/strumenti/snellisci.mjs'], { stdio: 'inherit' });
+execFileSync('python3', ['-I', 'casa/strumenti/togli.py'], { stdio: 'inherit' });  // via i pezzi rovinati, rifatti altrove
