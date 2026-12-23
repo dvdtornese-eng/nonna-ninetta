@@ -479,6 +479,31 @@ func test_dopo_il_gesto_al_focolare_non_finisce_dietro_il_camino() -> void:
 	assert_eq(coperta, 0, "fotogrammi col muro fra la camera e il focolare")
 
 
+## L'ulivo sotto cui raccoglie è un oggetto della nonna, non del verde: la camera deve contarlo come una chioma
+## (collaudo iphone2 P3: partendo dall'uliveto ci finiva dietro e lei spariva fra le foglie)
+func test_partendo_dall_uliveto_il_suo_ulivo_non_la_copre() -> void:
+	var albero := nonna.find_child("og_tronco", true, false) as MeshInstance3D
+	var ulivo := albero.global_transform * albero.mesh.get_aabb()
+	var centro := ulivo.get_center()
+	var raggi := ulivo.size * 0.5 * 0.7  # il cuore dell'albero: ai bordi fra le foglie si vede
+	libero = Rect2(0, 52, 390, 650)
+	camera.inquadra_libero(libero)
+	nonna.salta(&"uliveto")
+	camera.inquadra()
+	camera.salta_dietro()
+	_avanti(1.0)
+	nonna.vai_a(&"pozzo")
+	var coperta := 0
+	for i in 6 * 30:
+		nonna.passo_mondo(DT)
+		camera.passo_camera(DT)
+		var p := (nonna.testa() - centro) / raggi
+		var u := (camera.global_position - centro) / raggi - p
+		var t := clampf(-p.dot(u) / maxf(0.0001, u.length_squared()), 0.0, 1.0)
+		coperta += int((p + u * t).length_squared() < 1.0)
+	assert_eq(coperta, 0, "fotogrammi con l'ulivo fra la camera e il suo viso")
+
+
 ## La rotella sull'interfaccia scorre o non fa niente: lo zoom della scena lo muove solo sulla scena (MAC-04)
 func test_la_rotella_sull_interfaccia_non_ingrandisce() -> void:
 	get_tree().root.size = Vector2i(1280, 800)

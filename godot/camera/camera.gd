@@ -31,6 +31,7 @@ const TESTA_LARGA := 1.35  ## m: in casa la camera non le viene più vicina di c
 const RAGGIO_NONNA := 0.3
 const DITO_PUNTI := 22.0  ## sul telefono la nonna è piccola: vale anche il tocco che le passa accanto
 const AL_POSTO := 1.4  ## m dalla sua postazione: fino a qui i passi (scansarsi, tornare al lavoro) non sono «in strada»
+const IN_ARRIVO := 9.0  ## m dalla meta: da qui, camminando fuori, la camera sta già dal lato della vista del luogo
 
 var imbardata := 0.0
 var alzo := 0.0
@@ -277,7 +278,10 @@ func _segui(dt: float) -> void:
 	if _dito.attivo():  # sotto il dito la vista risponde subito, non a rimorchio
 		k = maxf(k, 1.0 - exp(-dt * 14.0))
 		ks = maxf(ks, k)
-	_verso(_voluta(), k, dt)
+	# mentre si volta da ferma per partire, «davanti a lei» è ancora dove guardava prima: si aspetta che si incammini,
+	# sennò la camera parte dalla parte sbagliata (all'uliveto finiva dietro l'albero)
+	var si_volta := nonna.in_cammino and not nonna.dentro and nonna.velocita() == 0.0 and not _dito.attivo()
+	_verso(_pos if si_volta else _voluta(), k, dt)
 	_sguarda = _sguarda.lerp(_mira(), ks)
 	# si controlla dove la camera è davvero, non dove vorrebbe: mentre insegue resta indietro
 	var serve := _quanto_alzare()
@@ -410,6 +414,11 @@ func _voluta() -> Vector3:
 		var avanti := Vector3(sin(h), 0, cos(h))
 		var lontano := 2.3 if nonna.dentro else 3.4
 		var lato := 0.9 if nonna.dentro else 1.6
+		# arrivando si sta dal fianco da cui poi si guarda il luogo: per cambiare fianco all'ultimo la camera le girava
+		# davanti, e all'uliveto in mezzo c'è l'albero
+		if not nonna.dentro and not st.is_empty() and p.distance_to(Luoghi.nodi()[nonna.luogo].p) < IN_ARRIVO:
+			if Vector3(avanti.z, 0, -avanti.x).dot(st.camera) < 0.0:
+				lato = -lato
 		off = avanti * lontano + Vector3(avanti.z * lato, 1.6 if nonna.dentro else 1.75, -avanti.x * lato)
 	else:
 		off = Veduta.POSTO.get(nonna.luogo, st.camera)
