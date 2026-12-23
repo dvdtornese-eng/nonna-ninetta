@@ -11,6 +11,8 @@ extends GutTest
 const MISURE: Array = [
 	{"punti": Vector2i(320, 568), "densita": 1.0, "tocco": true, "tacca": "20,0,0,0"},
 	{"punti": Vector2i(390, 844), "densita": 1.0, "tocco": true, "tacca": "47,34,0,0"},
+	{"punti": Vector2i(390, 664), "densita": 1.0, "tocco": true, "tacca": "0,0,0,0"},  # iPhone in Safari con le barre: qui la ricetta mandava in blocco il gioco (23/12)
+	{"punti": Vector2i(360, 640), "densita": 1.0, "tocco": true, "tacca": "0,0,0,0"},
 	{"punti": Vector2i(844, 390), "densita": 1.0, "tocco": true, "tacca": "0,21,47,47"},
 	{"punti": Vector2i(820, 1180), "densita": 1.0, "tocco": true, "tacca": "24,20,0,0"},
 	{"punti": Vector2i(1180, 820), "densita": 1.0, "tocco": true, "tacca": "24,20,0,0"},
