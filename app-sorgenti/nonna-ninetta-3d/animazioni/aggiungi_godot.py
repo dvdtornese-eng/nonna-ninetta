@@ -11,10 +11,11 @@ from nucleo import *
 from gesti import cuoci
 from impacchetta import Pacco, tolleranze
 import scene_nuove as N
-import maglie_atti, scene_focolare, scene_pentola, scene_sala
+import maglie_atti, scene_focolare, scene_pentola, scene_sala, scene_cantina, scene_orto, scene_pozzo
 
-# gesti del gioco three.js da rifare anche qui: nel GLB di partenza l'avambraccio di Sala si rovescia (gesti.srotola)
-RIFATTE = scene_sala.SCENE
+# gesti del gioco three.js da rifare anche qui: nel GLB di partenza l'avambraccio di Sala si rovescia (gesti.srotola);
+# in cantina si accovacciava a palla contro la botte, nell'orto la mano le spuntava da dentro il grembiule (23/12)
+RIFATTE = scene_sala.SCENE + scene_cantina.SCENE + scene_orto.SCENE + scene_pozzo.SCENE
 
 RADICE = os.path.normpath(os.path.join(QUI, "../../.."))
 ORIGINE = os.path.join(RADICE, "apps/nonna-ninetta/assets/models/nonna-ninetta.glb")
@@ -178,18 +179,33 @@ def maglie_nuove(p):
     out["tronco"] = maglia("tronco", [(unisci(*pezzi), legno), (unisci(*carte), verde)])
     # il ramo basso che la nonna tira: origine nel punto del tronco, capo dove la mano lo prende, carico di olive
     c = N.CAPO - T
-    asse = [np.zeros(3), c * 0.35 + (0, 0.07, 0), c * 0.7 + (0, 0.045, 0), c, c + (-0.09, -0.03, -0.035)]
+    # la punta oltre la presa sale: dritta verso di lei le attraversava polso e avambraccio (23/12)
+    asse = [np.zeros(3), c * 0.35 + (0, 0.07, 0), c * 0.7 + (0, 0.045, 0), c, c + (-0.08, 0.06, 0.03)]
     legni = [legno_uv(asse, [0.026, 0.018, 0.013, 0.009, 0.004], 7)]
-    basi = []
-    for u in (0.3, 0.45, 0.62, 0.78, 0.9, 1.0, 1.08):
+    basi, punta = [], []
+    for u in (0.3, 0.45, 0.62, 0.78, 0.9):
         base = c * u + (0, 0.07 * max(0, 1 - u), 0); fine = base + rng.normal(size=3) * (0.07, 0.035, 0.05) + (0, 0.035, 0)
+        if u > 0.7: fine[2] = max(fine[2], base[2])            # vicino alla mano i rametti vanno verso il tronco
         legni.append(legno_uv([base, (base + fine) / 2 + (0, 0.015, 0), fine], [0.006, 0.0045, 0.002], 4))
-        basi += [base + (fine - base) * rng.uniform(0.1, 1.0) for _ in range(6)]
-    ferme = unisci(*[sfera(c + rng.normal(size=3) * (0.09, 0.03, 0.05) + (0.02, -0.03, 0.02), 0.0105) for _ in range(12)])
-    out["ramo"] = maglia("ramo", [(unisci(*legni), legno), (rametti(np.array(basi), c * 0.6, rng, (0.10, 0.15), 0.5), verde), (ferme, oliva)])
+        (punta if u > 0.7 else basi).extend(base + (fine - base) * rng.uniform(0.1, 1.0) for _ in range(6))
+    punta += [c + (-0.08, 0.06, 0.03) * np.array(rng.uniform(0.4, 1.0)) for _ in range(6)]
+    ferme = unisci(*[sfera(c + rng.normal(size=3) * (0.09, 0.03, 0.04) + (0.02, -0.035, 0.05), 0.0105) for _ in range(12)])
+    # le foglie in punta si aprono in su e indietro: il loro «centro» sta sotto la mano, dalla parte della nonna
+    foglie_ramo = unisci(rametti(np.array(basi), c * 0.6, rng, (0.10, 0.15), 0.5), rametti(np.array(punta), c * 1.25 - (0, 0.12, 0), rng, (0.08, 0.12), 0.5))
+    out["ramo"] = maglia("ramo", [(unisci(*legni), legno), (foglie_ramo, verde), (ferme, oliva)])
     out["oliva"] = maglia("oliva", [(sfera((0, 0, 0), 0.0115), oliva)])
     out["mucchio"] = maglia("mucchio", [(unisci(*[sfera((rng.uniform(-0.12, 0.12), rng.uniform(-0.012, 0.012), rng.uniform(-0.12, 0.12)), 0.0125) for _ in range(90)]), oliva)])
     return out
+
+def riposo_e_dati(p, s, nodi, cotta):
+    """Il riposo lo dà il primo istante solo agli oggetti che la scena porta in proprio e sempre in vista: quelli degli
+    altri (la pasta, il mestolo) restano com'erano, gli attrezzi nati nascosti restano nascosti. Poi i dati del luogo."""
+    in_vista = {n["nome"] for n in nodi if max(n.get("scala", (1, 1, 1))) > 0.002}
+    for nome, (po, ro, sc) in cotta["oggetti"].items():
+        if nome not in in_vista: continue
+        nd = p.g["nodes"][p.nodo[nome]]
+        nd["translation"] = [float(x) for x in po[0]]; nd["rotation"] = [float(x) for x in ro[0]]; nd["scale"] = [float(x) for x in sc[0]]
+    if s.dati() and s.luogo: p.g["nodes"][p.nodo["og_" + s.luogo]].setdefault("extras", {}).update(s.dati())
 
 def main():
     lavoro = tempfile.mkdtemp(prefix="nonna-godot-")
@@ -214,18 +230,13 @@ def main():
             mesh = esistenti[n["mesh"]] if n.get("mesh") else None
             p.aggiungi_nodo(n["nome"], n.get("padre"), n.get("pos"), n.get("rot"), n.get("scala"), mesh)
         cotta = cuoci(rig, s)
-        # il riposo lo dà il primo istante solo agli oggetti che la scena porta in proprio e sempre in vista: quelli
-        # degli altri (la pasta, il mestolo) restano com'erano, gli attrezzi nati nascosti restano nascosti
-        in_vista = {n["nome"] for n in nodi if max(n.get("scala", (1, 1, 1))) > 0.002}
-        for nome, (po, ro, sc) in cotta["oggetti"].items():
-            if nome not in in_vista: continue
-            nd = g["nodes"][p.nodo[nome]]
-            nd["translation"] = [float(x) for x in po[0]]; nd["rotation"] = [float(x) for x in ro[0]]; nd["scale"] = [float(x) for x in sc[0]]
+        riposo_e_dati(p, s, nodi, cotta)
         p.aggiungi_clip(cotta, tol_rot=TOL, solo=s.ossa_solo)
-        if s.dati() and s.luogo: g["nodes"][p.nodo["og_" + s.luogo]].setdefault("extras", {}).update(s.dati())
-    for classe in RIFATTE:                                # oggetti e dati ci sono già: si cambia solo la clip
+    for classe in RIFATTE:           # gli oggetti ci sono già: si cambiano la clip, dove stanno fermi e i dati (mira)
         s = classe(rig)
-        p.togli_clip({s.nome}); p.aggiungi_clip(cuoci(rig, s), tol_rot=TOL, solo=s.ossa_solo)
+        cotta = cuoci(rig, s)
+        riposo_e_dati(p, s, s.nodi(), cotta)
+        p.togli_clip({s.nome}); p.aggiungi_clip(cotta, tol_rot=TOL, solo=s.ossa_solo)
     p.scrivi(uscita)
     subprocess.run(["node", os.path.join(strum, "converti.mjs"), "nonna-ninetta"], check=True, env=env)
     fatti = os.path.join(lavoro, "godot/modelli"); meta = os.path.join(RADICE, "godot/modelli")

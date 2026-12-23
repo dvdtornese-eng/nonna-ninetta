@@ -28,9 +28,13 @@ T_DURATA = 14.0
 
 # ---- la cannella: il suo -Z (glTF) esce dalla botte verso di lei, lungo l'asse dell'Empty «spina»
 ASSE = unita(np.array([L.asse("spina")[0], 0.0, L.asse("spina")[2]]))
+# la spina sta 15 cm sopra il suo Empty (a 70 cm da terra) e un filo dentro il legno, dove la botte rientra: a 55 cm
+# la brocca andava tanto in basso che lei doveva accovacciarsi a palla contro la botte, la testa nel petto (23/12)
+SPINA = SPINA + np.array([0.0, M(0.15), 0.0]) - ASSE * M(0.015)
+ALLUNGA = 1.3                                   # la cannella è più lunga: la brocca deve passare davanti alla pancia
 Q_CAN = qbasi(np.array([0.0, 1.0, 0.0]), np.array([0.0, 0.0, -1.0]), SU_, ASSE)
-BOCCA_C = SPINA + qrot(Q_CAN, K * np.array([0.0, -0.03, -0.098]))      # la bocca della cannella, che guarda in giù
-PERNO = SPINA + qrot(Q_CAN, K * np.array([0.0, 0.004, -0.045]))        # il perno della chiave, sopra la cannella
+BOCCA_C = SPINA + qrot(Q_CAN, K * np.array([0.0, -0.03, -0.098 * ALLUNGA]))   # la bocca della cannella, in giù
+PERNO = SPINA + qrot(Q_CAN, K * np.array([0.0, 0.004, -0.045 * ALLUNGA]))     # il perno della chiave, sopra
 T_CHIAVE = PERNO + SU_ * K * 0.032                                     # la traversa della chiave
 def q_chiave(gradi):
     """la chiave girata di «gradi» intorno al perno (0 = chiusa, la traversa di traverso alla cannella; 90 = aperta)"""
@@ -55,11 +59,10 @@ DESTRA = np.array([-1.0, 0.0, 0.0]) * M(0.118)  # di quanto sta a destra della c
 P_LATO = (P_SOTTO[0] + DESTRA, Q_B)
 
 
-# la chinata sotto la cannella: accovacciata, le ginocchia piegate (il bacino 30 cm più basso e 18 cm indietro), il
-# busto giù di 28° e le anche di 40°, girato di 6° verso sinistra perché la spalla destra vada avanti, sopra la brocca.
-# Chinata in due (busto 48°, anche 60°) la mano arrivava, ma la testa entrava di 10 cm nell'orlo della botte; così
-# resta 5 cm fuori e le ginocchia passano dietro la brocca (misure con controlla.py e le prove della cantina)
-CHINATA = dict(china=28, gira=6, anca=40, giu=0.3, avanti=-0.18, lato=0.0)
+# la chinata sotto la cannella: le ginocchia piegate quanto serve e il busto avanti dalle anche, girato di 6° verso
+# sinistra perché la spalla destra vada sopra la brocca. La schiena resta quasi dritta: si vede che riempie, non una
+# palla rannicchiata (misure con controlla.py e test_nonna_penetrazioni_lavori.gd)
+CHINATA = dict(china=17, gira=6, anca=33, giu=0.19, avanti=-0.13, lato=0.0)
 
 
 class Cantina(Scena):
@@ -85,8 +88,8 @@ class Cantina(Scena):
             """inclinata intorno alla bocca (che resta sotto il filo di vino): la cima verso la botte"""
             q = qmul(qasse(X, gradi * G), Q_B); bocca = P_SOTTO[0] + qrot(Q_B, BOCCA_B)
             return sotto_bocca(bocca, q)
-        al_naso = (np.array([0.012, 1.43, 0.255]) - qrot(qmul(qasse(X, -12 * G), Q_B), BOCCA_B), qmul(qasse(X, -12 * G), Q_B))
-        piu_vicino = (al_naso[0] + np.array([0.0, 0.012, -0.022]), al_naso[1])
+        al_naso = (np.array([0.012, 1.36, 0.31]) - qrot(qmul(qasse(X, -12 * G), Q_B), BOCCA_B), qmul(qasse(X, -12 * G), Q_B))
+        piu_vicino = (al_naso[0] + np.array([0.0, 0.008, -0.012]), al_naso[1])          # si avvicina, non la tocca: l'orlo resta sotto il naso
         sopra_alto = (SOPRA + SU_ * 0.05, Q_B)
 
         # ---- la destra: la brocca dal coperchio, giù sotto la cannella, al naso, di nuovo sul coperchio
@@ -154,7 +157,7 @@ class Cantina(Scena):
         posa(2.5, 14, gira=8, anca=8)
         giu = {k: v for k, v in CHINATA.items() if k != "china"}; c0 = CHINATA["china"]
         posa(3.0, c0 - 4, **giu); posa(3.6, c0, **giu); posa(5.2, c0 - 1, **giu); posa(6.95, c0, **giu)
-        posa(7.3, c0, **giu); posa(7.85, 18, gira=5, anca=26, giu=0.2, avanti=-0.12)
+        posa(7.3, c0, **giu); posa(7.85, 12, gira=5, anca=20, giu=0.09, avanti=-0.08)
         posa(8.4, 5, anca=3); posa(8.8, 8, anca=4); posa(9.2, 8, anca=4); posa(9.5, 5, anca=3)
         posa(10.3, 20, **prende); posa(10.85, 22, **prende)
         posa(11.5, 5, anca=2); posa(12.8, 5, anca=2); posa(13.4, 0); posa(T_DURATA, 0)
@@ -211,7 +214,7 @@ class Cantina(Scena):
     def nodi(self):
         g = "og_cantina"; k3 = (K, K, K)
         return [dict(nome=g),
-                dict(nome="og_cannella", padre=g, mesh="cannella", pos=SPINA, rot=Q_CAN, scala=k3),
+                dict(nome="og_cannella", padre=g, mesh="cannella", pos=SPINA, rot=Q_CAN, scala=(K, K, K * ALLUNGA)),
                 dict(nome="og_chiave_cannella", padre=g, mesh="chiave_cannella", pos=PERNO, rot=q_chiave(0), scala=k3),
                 dict(nome="og_getto_vino", padre=g, mesh="getto_vino", pos=BOCCA_C, scala=(0.001, 0.001, 0.001)),
                 dict(nome="og_brocca", padre=g, mesh="brocca", pos=SOPRA, rot=Q_B, scala=k3)]

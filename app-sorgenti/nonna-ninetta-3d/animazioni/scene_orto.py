@@ -33,7 +33,7 @@ class Orto(Scena):
         Dx.k(2.36, pos=PRESA, dita=0.22, pollice=0.1, **apre).k(T_PRESA, pos=PRESA, f=F_PRESA, n=N_PRESA, **tiene)
         Dx.k(2.72, pos=PRESA, f=gira(38), n=N_PRESA, **tiene).k(2.94, pos=PRESA, f=gira(-30), n=N_PRESA, **tiene).k(3.1, pos=PRESA, f=F_PRESA, n=N_PRESA, **tiene)
         Dx.k(3.36, "o3", pos=PRESA + (0, 0.13, -0.04), f=F_PRESA, n=N_PRESA, **tiene)                    # lo strappo
-        scuote = np.array([-0.24, 0.66, 0.36]); fs, ns = (0.1, -0.3, 1.0), (0.0, -1.0, -0.1)
+        scuote = np.array([-0.22, 0.68, 0.33]); fs, ns = (0.1, -0.3, 1.0), (0.0, -1.0, -0.1)
         Dx.k(4.2, pos=scuote, f=fs, n=ns, **tiene)
         for i, t in enumerate(np.arange(4.34, 4.99, 0.13)):                                               # scuote via la terra
             Dx.k(t, "l", pos=scuote + ((0, -0.055, 0.01) if i % 2 == 0 else (0, 0.02, 0)), f=fs, n=ns, **tiene)
@@ -48,7 +48,8 @@ class Orto(Scena):
         Dx.k(7.95, pos=(-0.055, 1.607, 0.14), **fronte).k(8.95, pos=(0.045, 1.612, 0.138), **fronte)
         Dx.k(9.45, **petto).k(9.95, **gr("Right"))
         # ---------------- la sinistra: sul ginocchio mentre è china, sulle reni quando si raddrizza
-        ginocchio = dict(sp="LeftUpLeg", pos=(0.088, 0.565, 0.112), f=(-0.15, -1.0, 0.2), n=(0.1, 0.1, -1.0), polo=(1.0, 0.25, -0.2), dita=0.3, pollice=0.2, allarga=0.15)
+        # sulla coscia, verso l'esterno: più al centro c'è il grembiule, e la mano gli spuntava da dentro (23/12)
+        ginocchio = dict(sp="LeftUpLeg", pos=(0.170, 0.620, 0.100), f=(-0.2, -1.0, 0.25), n=(-0.8, 0.0, -0.6), polo=(1.0, 0.25, -0.2), dita=0.3, pollice=0.2, allarga=0.15)
         reni = dict(sp="Hips", pos=(0.085, 1.005, -0.128), f=(-0.35, -1.0, 0.0), n=(0.0, 0.1, 1.0), polo=(1.0, -0.2, -0.8), dita=0.3, pollice=0.25, allarga=0.0)
         Sx.k(0, **gr("Left")).k(0.95, **gr("Left"))
         Sx.k(1.95, arco=(0.06, 0, 0.05), **ginocchio).k(6.25, **ginocchio)

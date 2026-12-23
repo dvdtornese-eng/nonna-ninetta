@@ -24,7 +24,9 @@ class Dispensa(Scena):
         # la destra stringe il fianco del barattolo (a metà) e lo porta: da lì il barattolo è «mano + scarto»
         P = presa_di_lato(BARATTOLO + (0, H_BAR * 0.45, 0), np.array([0.25, 0, 1.0]), R_BAR, "Right")
         self.presa = P; self.scarto = BARATTOLO - P["pos"]
-        petto = np.array([-0.06, 1.12, 0.29]); naso = np.array([-0.035, 1.385, 0.25])
+        # il vaso non sale mai al viso: ai 1,385 di prima la cima arrivava sopra gli occhi e le entrava in fronte di
+        # 3 cm («mangia il formaggio», 23/12). Si tiene al petto ed è il naso che scende: cima 4-6 cm sotto il naso
+        petto = np.array([-0.07, 1.06, 0.28]); naso = np.array([-0.03, 1.135, 0.285])
         a = lambda base, **kw: dict(dict(P, pos=base + (P["pos"] - BARATTOLO)), **stretta, **kw)
         Dx.k(0, **gr("Right")).k(0.8, **gr("Right"))
         Dx.k(1.6, arco=(-0.05, 0.03, 0), **dict(P, pos=P["pos"] - unita(P["n"]) * 0.06, **aperta))
@@ -50,8 +52,8 @@ class Dispensa(Scena):
         g.k(7.4, (0, 1.1, 0.5)).k(8.3, (-0.05, 1.15, 0.3)).k(9.2, (-0.05, 1.15, 0.3)).k(10.3, su).k(11.0, su).k(12, su)
         self.guarda_peso = Traccia(1.0)
         # annusa: il naso scende due volte sul barattolo; poi fa di sì
-        self.testa.k(0, (0, 0, 0)).k(6.2, (0, 0, 0)).k(6.55, (0, 9 * G, 0)).k(6.85, (0, 3 * G, 0)).k(7.15, (0, 10 * G, 0)).k(7.6, (0, -2 * G, 0))
-        self.testa.k(7.95, (0, 9 * G, 0)).k(8.3, (0, 0, 0)).k(12, (0, 0, 0))
+        self.testa.k(0, (0, 0, 0)).k(6.2, (0, 0, 0)).k(6.55, (0, 7 * G, 0)).k(6.85, (0, 1 * G, 0)).k(7.15, (0, 7 * G, 0)).k(7.6, (0, -3 * G, 0))
+        self.testa.k(7.95, (0, 8 * G, 0)).k(8.3, (0, 0, 0)).k(12, (0, 0, 0))
 
     def oggetti(self, t, S):
         def nella_mano():
