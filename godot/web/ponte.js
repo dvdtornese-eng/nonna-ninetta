@@ -158,6 +158,7 @@
         scaduto: ["L'accesso è scaduto. Entra di nuovo per avere il resto della masseria.", "Entra"],
         nuova: ["La masseria è stata aggiornata mentre giocavi: ricarica per avere tutto in ordine.", "Ricarica"],
         qualita: ["La nuova qualità si vede per intero dopo aver ricaricato.", "Ricarica"],
+        pacco: ["Una parte della masseria non è arrivata. Le ricette funzionano lo stesso; per avere il resto, ricarica.", "Ricarica"],
         link: ["Questo link pubblico non è più attivo.", ""],
         rete: ["Manca la connessione: riprendo da solo appena torna.", ""]
       }[tipo];
@@ -174,12 +175,27 @@
     // quanti pezzi di grafica il browser sta ancora preparando: lo scrive il motore ridotto (strumenti/motore/)
     daPreparare() { return globalThis.ninettaDaPreparare || 0; },
     // la masseria è arrivata (o non arriverà): avvio.js smette di tenere vivo il caricamento in secondo piano
-    aperto() { window.dispatchEvent(new CustomEvent("ninetta-aperto")); },
+    aperto() { if ($("filo")) $("filo").remove(); window.dispatchEvent(new CustomEvent("ninetta-aperto")); },
+    // una sola percentuale, quella della barra: due numeri diversi non si capivano
     attesa(quota, testo) {
-      const a = $("attesa"); if (!a) return;
-      if (quota >= 1) { a.classList.add("via"); setTimeout(() => a.remove(), 700); veloIntero(); return; }
-      const b = $("attesa-barra"); if (b) b.style.transform = "scaleX(" + Math.max(0, Math.min(1, quota)) + ")";
-      const t = $("attesa-testo"); if (t && testo) t.textContent = testo;
-    }
+      const a = $("attesa");
+      if (quota >= 1) {
+        if (a) { a.classList.add("via"); setTimeout(() => a.remove(), 700); veloIntero(); }
+        return;
+      }
+      const q = Math.max(0, Math.min(1, quota)), cento = Math.floor(100 * q);
+      if (a) {
+        $("attesa-barra").style.transform = "scaleX(" + q + ")";
+        $("attesa-barra").parentElement.setAttribute("aria-valuenow", String(cento));
+        if (testo && $("attesa-testo").textContent !== testo) $("attesa-testo").textContent = testo;
+        $("attesa-quota").textContent = cento + "%";
+      }
+      if ($("filo")) {
+        $("filo-barra").style.transform = "scaleX(" + q + ")";
+        if (testo) $("filo-testo").textContent = testo + " " + cento + "%";
+      }
+    },
+    // «Intanto leggo le ricette»: via la schermata, resta il filo che dice a che punto è la masseria
+    leggoIntanto() { if ($("filo")) $("filo").hidden = false; this.attesa(1); }
   };
 })();

@@ -9,6 +9,7 @@
   const QUOTA_MOTORE = 0.35; // il resto della barra lo riempiono i pacchi della masseria (nucleo/pacchi.gd)
   const LENTO_MS = 12000;
   const FERMO_S = 45; // secondi senza un passo avanti prima di dirlo
+  const DETTAGLI_S = 15;
   const inizio = Date.now();
   let guasto = false, partito = false;
 
@@ -47,7 +48,8 @@
       fermato = true;
       fallito("La masseria non si apre", "Il caricamento si è fermato. Ricarica la pagina; se succede ancora, usa il gioco di prima.", true);
     }
-    if (Date.now() - inizio > 20000) { $("attesa-dettagli").hidden = false; $("attesa-dettagli").textContent = dettagli(); }
+    $("attesa-dettagli").hidden = fermo < DETTAGLI_S; // la riga tecnica solo quando non si muove più niente
+    if (fermo >= DETTAGLI_S) $("attesa-dettagli").textContent = dettagli();
   }, 1000);
   // il motore non aspetta l'esito di WebAssembly: senza questo un errore lì lascerebbe la schermata ferma
   addEventListener("unhandledrejection", e => {
@@ -166,9 +168,8 @@
   } catch (_) { orologio = null; /* niente Worker: si carica solo in vista, come prima */ }
 
   /* ---- partenza ---- */
-  const barra = quota => window.NinettaPonte.attesa(quota);
   const lento = setTimeout(() => { if (!guasto && $("attesa")) $("attesa-lento").hidden = false; }, LENTO_MS);
-  $("attesa-ricette").addEventListener("click", () => { window.NinettaPonte.attesa(1); tela.focus(); });
+  $("attesa-ricette").addEventListener("click", () => { window.NinettaPonte.leggoIntanto(); tela.focus(); });
 
   const motore = new Engine({
     // niente archivio IndexedDB: il gioco non ci scrive (le preferenze stanno in localStorage), e il motore ne aspetterebbe
@@ -184,11 +185,7 @@
     gdextensionLibs: [],
     onProgress(fatto, totale) {
       if (partito || totale <= 0) return;
-      barra(QUOTA_MOTORE * fatto / totale);
-      const testo = $("attesa-testo");
-      if (testo) testo.textContent = fatto < totale ? "Porto la legna… " + Math.round(100 * fatto / totale) + "%" : "Accendo il focolare…";
-      const b = document.querySelector(".barra");
-      if (b) b.setAttribute("aria-valuenow", String(Math.round(100 * QUOTA_MOTORE * fatto / totale)));
+      window.NinettaPonte.attesa(QUOTA_MOTORE * fatto / totale, fatto < totale ? "Porto la legna…" : "Accendo il focolare…");
     },
     onExit(codice) { if (codice !== 0) fallito("La masseria si è chiusa", "Il gioco si è fermato. Ricarica la pagina.", true); },
   });
