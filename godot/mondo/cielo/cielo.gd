@@ -19,6 +19,7 @@ var _deriva := Vector2.ZERO
 var _dentro := false
 var _calmo := false  ## in cache: sul web `calmo()` chiede al browser
 var _ombre_fino := 36.0  ## m, fin dove arrivano le ombre del sole con la camera larga
+var _gradazione := Gradient.new()  ## la curva della correzione colore, i colori li dà la tavolozza
 
 
 func _ready() -> void:
@@ -26,6 +27,12 @@ func _ready() -> void:
 	_cielo.set_shader_parameter(&"rumore", RumoreCielo.nubi())
 	_cielo.set_shader_parameter(&"cumuli", RumoreCielo.cumuli())
 	_cielo.set_shader_parameter(&"fase_luna", _fase_luna())
+	_gradazione.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])
+	_gradazione.colors = PackedColorArray([Color.BLACK, Color(0.25, 0.25, 0.25), Color(0.5, 0.5, 0.5), Color(0.75, 0.75, 0.75), Color.WHITE])
+	var curva := GradientTexture1D.new()
+	curva.gradient = _gradazione
+	curva.width = 64
+	_mondo.environment.adjustment_color_correction = curva
 	Preferenze.cambiate.connect(_qualita)
 	Eventi.ambiente_cambiato.connect(func() -> void: _ora_vista = -1.0)
 	Eventi.dentro_fuori.connect(_dentro_fuori)
@@ -86,6 +93,9 @@ func _aggiorna_aria(t: Dictionary) -> void:
 	e.fog_sun_scatter = t.nebbia_sole
 	e.adjustment_saturation = t.saturazione
 	e.glow_intensity = t.bagliore
+	e.fog_depth_curve = t.nebbia_curva
+	if _gradazione.colors != t.gradazione:
+		_gradazione.colors = t.gradazione
 
 
 func _qualita() -> void:

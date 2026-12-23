@@ -9,6 +9,7 @@ const CALATA := 0.32  ## m, quanto pende il filo a metà
 const LAMPADINE := 23
 const LANTERNA := Vector3(14.95, 2.45, -6.85)  ## dentro la lanterna appesa al muro (effetti/lanterne.gd)
 const TINTE := [Color("ffd27a"), Color("ffbf6a"), Color("fff0c0")]
+const CAVO := Color(0.08, 0.1, 0.07)
 
 @onready var _lanterna: OmniLight3D = %Lanterna
 var _filo: Node3D
@@ -42,6 +43,7 @@ func _festa() -> void:
 	_filo.visible = Ambiente.festa == &"natale" or Ambiente.festa == &"immacolata"
 
 
+## Lampadine e cavo in una maglia sola (un disegno): il colore sta nei vertici, l'albedo del materiale le accende
 func _fai_filo() -> void:
 	_vetro = StandardMaterial3D.new()
 	_vetro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -51,33 +53,29 @@ func _fai_filo() -> void:
 	palla.height = 0.09
 	palla.radial_segments = 6
 	palla.rings = 3
-	palla.material = _vetro
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = palla
-	mm.instance_count = LAMPADINE
-	var punti := PackedVector3Array()
+	var dati_palla := palla.get_mesh_arrays()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prima := Vector3.ZERO
 	for i in LAMPADINE:
 		var t := float(i) / (LAMPADINE - 1)
 		var p := FILO_DA.lerp(FILO_A, t) + Vector3.DOWN * sin(t * PI) * CALATA
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, p + Vector3.DOWN * 0.04))
-		mm.set_instance_color(i, TINTE[i % TINTE.size()])
-		punti.append(p)
-	var lampadine := MultiMeshInstance3D.new()
-	lampadine.multimesh = mm
-	lampadine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_filo.add_child(lampadine)
-	var cavo := ArrayMesh.new()
-	var dati := []
-	dati.resize(Mesh.ARRAY_MAX)
-	dati[Mesh.ARRAY_VERTEX] = punti
-	cavo.add_surface_from_arrays(Mesh.PRIMITIVE_LINE_STRIP, dati)
-	var nero := StandardMaterial3D.new()
-	nero.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	nero.albedo_color = Color(0.08, 0.1, 0.07)
-	cavo.surface_set_material(0, nero)
-	var linea := MeshInstance3D.new()
-	linea.mesh = cavo
-	linea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_filo.add_child(linea)
+		for k: int in dati_palla[Mesh.ARRAY_INDEX]:
+			st.set_color(TINTE[i % TINTE.size()])
+			st.add_vertex(p + Vector3.DOWN * 0.04 + dati_palla[Mesh.ARRAY_VERTEX][k])
+		if i > 0:
+			_tratto(st, prima, p)
+		prima = p
+	var filo := MeshInstance3D.new()
+	filo.mesh = st.commit()
+	filo.material_override = _vetro
+	filo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_filo.add_child(filo)
+
+
+## Un pezzo di cavo: un nastro scuro di 6 mm, visibile dalle due parti
+func _tratto(st: SurfaceTool, a: Vector3, b: Vector3) -> void:
+	var su := Vector3(0.0, 0.003, 0.0)
+	for v: Vector3 in [a - su, a + su, b + su, a - su, b + su, b - su, a - su, b + su, a + su, a - su, b - su, b + su]:
+		st.set_color(CAVO)
+		st.add_vertex(v)
