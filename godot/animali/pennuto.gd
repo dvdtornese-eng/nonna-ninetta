@@ -172,6 +172,9 @@ func anima(dt: float) -> void:
 	if chioccia == null and fermo_per <= 0.0 and d < 1.0 and nonna_ferma_da < 0.4 and stato != &"scappa" and not calmo:
 		var n := dov_e_la_nonna()
 		var via := piano() + (piano() - Vector2(n.x, n.z)).normalized() * 1.6
+		if nonna_va.length() > 0.2:  # lei cammina: si scappa di lato, non davanti ai suoi piedi
+			var lato := nonna_va.normalized().orthogonal()
+			via = piano() + lato * (1.5 if (piano() - Vector2(n.x, n.z)).dot(lato) >= 0.0 else -1.5)
 		cambia(&"scappa", 1.5)
 		vai(recinto.vicino(via), 1.0)
 	if chioccia and fermo_per <= 0.0:

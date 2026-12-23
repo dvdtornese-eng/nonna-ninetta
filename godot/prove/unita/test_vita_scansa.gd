@@ -1,0 +1,153 @@
+extends GutTest
+## La nonna non si porta dietro nessuno: cammina addosso agli animali (lei non schiva nessuno) e loro si tolgono di
+## lato o stanno fermi. Si misura quanto li attraversa e quanto li spinge avanti (collaudo sul Mac: «la nonna si
+## stava trascinando un gatto in giro»).
+
+const PASSO := 1.0 / 30.0
+const GONNA := 0.29  ## m: il raggio della nonna all'altezza degli animali
+const PASSO_LEI := 1.2  ## m/s
+const DENTRO_MAX := 0.06  ## m: quanto al massimo può entrare nella gonna, per un istante
+const AVANTI_MAX := 0.12  ## m: quanto al massimo lo si può portare avanti nella sua direzione
+
+var animali: Node3D
+var nonna: Nonna
+var _ora_prima: float
+
+
+func before_all() -> void:
+	_ora_prima = Ambiente.ora
+	Ambiente.fermo = true
+
+
+func after_all() -> void:
+	Ambiente.fermo = false
+	Ambiente.imposta_ora(_ora_prima)
+
+
+func before_each() -> void:
+	Ambiente.imposta_ora(0.45)
+	nonna = (load("res://nonna/nonna.tscn") as PackedScene).instantiate()
+	add_child_autofree(nonna)
+	nonna.set_process(false)
+	nonna.position = Vector3(-50, 0, 0)
+	animali = (load("res://animali/animali.tscn") as PackedScene).instantiate()
+	add_child_autofree(animali)
+	animali.set_process(false)
+	seed(5)
+
+
+func _b(specie: StringName, quale: int = 0) -> Bestia:
+	return animali.bestie.filter(func(b: Bestia) -> bool: return b.specie == specie)[quale]
+
+
+## La nonna va da «a» a «b» a passo costante; rende [quanto lo attraversa (m), quanto lo porta avanti (m)]
+func _passa(bestia: Bestia, a: Vector2, b: Vector2, y: float = 0.2) -> Array[float]:
+	var verso := (b - a).normalized()
+	var prima := bestia.piano()
+	var dentro := 0.0
+	var avanti := 0.0
+	for i in int(a.distance_to(b) / PASSO_LEI / PASSO):
+		var lei := a + verso * PASSO_LEI * PASSO * i
+		nonna.position = Vector3(lei.x, y, lei.y)
+		animali.passo(PASSO)
+		var e := Ingombro.estremi(bestia)
+		var vicino := Geometry2D.get_closest_point_to_segment(lei, e[0], e[1])
+		dentro = maxf(dentro, GONNA + Ingombro.raggio(bestia) - vicino.distance_to(lei))
+		# mosso nella direzione di lei mentre le sta davanti, a portata: trascinato
+		if vicino.distance_to(lei) < 0.9 and (bestia.piano() - lei).dot(verso) > -0.2:
+			avanti += maxf(0.0, (bestia.piano() - prima).dot(verso))
+		prima = bestia.piano()
+	return [dentro, avanti]
+
+
+func _controlla(nome: String, misure: Array[float]) -> void:
+	gut.p("%s: attraversato %.0f cm, portato avanti %.0f cm" % [nome, misure[0] * 100.0, misure[1] * 100.0])
+	assert_lt(misure[0], DENTRO_MAX, nome + ": lei non lo attraversa")
+	assert_lt(misure[1], AVANTI_MAX, nome + ": non lo spinge né lo trascina")
+
+
+func test_il_gatto_di_casa_si_toglie_dalla_sua_strada() -> void:
+	var g := _b(&"gatto", 1)
+	assert_false(g.nel_mondo, "il secondo è quello di casa")
+	nonna.salta(&"tavola")
+	animali._dentro_fuori(true)
+	for prova: Array in [["venendo da sinistra", Vector2(-1.0, 0.0)], ["venendo dal basso", Vector2(0.0, 1.0)], ["venendo da destra", Vector2(1.0, 0.0)]]:
+		g.cambia(&"sveglio", 100.0)
+		nonna.position = Vector3(-9.0, Quote.INTERNI_Y, 0.0)
+		animali.passo(PASSO)
+		var lui := g.piano()
+		var da: Vector2 = prova[1]
+		_controlla("gatto di casa, " + prova[0], _passa(g, lui + da * 1.8, lui - da * 0.8, Quote.INTERNI_Y))
+		for i in int(8.0 / PASSO):
+			animali.passo(PASSO)
+
+
+func test_il_cane_non_viene_spinto_avanti() -> void:
+	var cane := _b(&"cane")
+	cane.metti(8.0, -3.0, 0.0)
+	cane.cambia(&"gratta", 100.0)
+	_controlla("cane seduto sulla strada", _passa(cane, Vector2(5.5, -3.0), Vector2(11.0, -3.0)))
+
+
+func test_la_gallina_scappa_di_lato() -> void:
+	var g := _b(&"gallina")
+	g.metti(6.5, 0.5, PI * 0.5)
+	g.cambia(&"becca", 100.0)
+	_controlla("gallina sulla strada", _passa(g, Vector2(4.5, 0.5), Vector2(9.0, 0.5)))
+
+
+func test_il_gatto_non_la_insegue_mentre_cammina() -> void:
+	var g := _b(&"gatto") as Gatto
+	g.cambia(&"sveglio", 100.0)
+	nonna.position = Vector3(-4.5, 0.2, 5.4)
+	var i := 0
+	while g.stato != &"accorre" and i < 900:
+		animali.passo(PASSO)
+		i += 1
+	assert_eq(g.stato, &"accorre", "le va incontro quando lei è ferma")
+	for k in int(1.0 / PASSO):
+		nonna.position.x -= PASSO_LEI * PASSO
+		animali.passo(PASSO)
+	assert_ne(g.stato, &"accorre", "lei riparte: lui resta dov'è")
+
+
+## La nonna vera, con le sue strade: in tutto il giro nessuno le resta davanti ai piedi a farsi portare
+func test_nel_giro_dell_aia_nessuno_le_sta_fra_i_piedi() -> void:
+	nonna.giro(false)
+	var tratti := [&"pozzo", &"porta_fuori", &"pozzo", &"orto", &"porta_fuori", &"belvedere", &"pozzo", &"uliveto", &"orto", &"pozzo"]
+	nonna.salta(tratti[0])
+	var peggio_avanti := 0.0
+	var peggio_dentro := 0.0
+	var chi := ""
+	for k in range(1, tratti.size()):
+		nonna.vai_a(tratti[k])
+		var avanti := {}
+		var prima := {}
+		var lei_prima := Vector2(nonna.global_position.x, nonna.global_position.z)
+		for i in int(40.0 / PASSO):
+			nonna.passo_mondo(PASSO)
+			animali.passo(PASSO)
+			var lei := Vector2(nonna.global_position.x, nonna.global_position.z)
+			var va: Vector2 = lei - lei_prima
+			lei_prima = lei
+			for b: Bestia in animali.bestie:
+				if not b.nel_mondo or b is Gatto:
+					continue
+				var m: Vector2 = b.piano() - prima.get(b, b.piano())
+				prima[b] = b.piano()
+				var e := Ingombro.estremi(b)
+				var q := Geometry2D.get_closest_point_to_segment(lei, e[0], e[1])
+				if va.length() < 0.005:
+					continue
+				peggio_dentro = maxf(peggio_dentro, GONNA + Ingombro.raggio(b) - q.distance_to(lei))
+				# davanti ai suoi piedi e mosso nella sua stessa direzione
+				var av := va.normalized()
+				if q.distance_to(lei) < 0.8 and (q - lei).dot(av) > 0.3 and absf((q - lei).dot(av.orthogonal())) < 0.35:
+					avanti[b] = avanti.get(b, 0.0) + maxf(0.0, m.dot(av))
+		for b: Bestia in avanti:
+			if avanti[b] > peggio_avanti:
+				peggio_avanti = avanti[b]
+				chi = "%s fra %s e %s" % [b.specie, tratti[k - 1], tratti[k]]
+	gut.p("giro: attraversata di %.0f cm al massimo; il più portato avanti %.0f cm (%s)" % [peggio_dentro * 100.0, peggio_avanti * 100.0, chi])
+	assert_lt(peggio_dentro, 0.08, "lei non passa attraverso nessuno")
+	assert_lt(peggio_avanti, 0.3, "nessuno portato davanti ai piedi")

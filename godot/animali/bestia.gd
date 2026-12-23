@@ -4,9 +4,14 @@ extends Node3D
 ## alterna stati con le loro durate, guarda la nonna. Il corpo (maglia e animazione) lo mette chi la estende.
 
 const DURATA_TOCCO := 6.5  ## s in cui chi è stato toccato resta fermo e si fa guardare
+const GONNA := 0.29  ## m: il raggio della nonna all'altezza degli animali
+const ANTICIPO := 0.55  ## s: ci si scansa guardando dove sarà, sennò si è già sotto la gonna
+const SCANSO := 2.4  ## m/s al massimo per togliersi di mezzo (lei va a 1,3)
 
 ## da quanto la nonna non si muove (s), uguale per tutti: la aggiorna `animali.gd`
 static var nonna_ferma_da := 0.0
+## come si muove la nonna adesso (m/s sul piano), per tutti: la aggiorna `animali.gd`
+static var nonna_va := Vector2.ZERO
 
 var specie: StringName = &""
 var recinto: Recinto
@@ -181,30 +186,52 @@ func _muovi(dt: float) -> void:
 	position.y = _quota(position.x, position.z)
 
 
-## La nonna non si attraversa: se lei arriva addosso (lei non schiva nessuno) l'animale si sposta, anche da fermo.
-## Conta il centro (il suo spazio più la gonna) e tutta la capsula dalla coda al muso
+## La nonna non si attraversa: se lei arriva addosso (lei non schiva nessuno) l'animale si toglie, anche da fermo
 func _fai_largo(dt: float) -> void:
 	var n := dov_e_la_nonna()
 	if n == Vector3.INF or recinto == null:
 		return
-	var lei := Vector2(n.x, n.z)
-	var v := piano() - lei
-	if v.length() > 2.0:
+	var passo := scansata(Vector2(n.x, n.z), dt)
+	if passo == Vector2.ZERO:
 		return
-	var manca := 0.3 + largo - v.length()
-	var e := Ingombro.estremi(self)
-	var vicino := Geometry2D.get_closest_point_to_segment(lei, e[0], e[1])
-	var manca_corpo := 0.29 + Ingombro.raggio(self) - vicino.distance_to(lei)
-	if manca_corpo > maxf(manca, 0.0):
-		manca = manca_corpo
-		v = vicino - lei
-	if manca <= 0.0 or v.length() < 0.001:
-		return
-	var passo := v.normalized() * minf(manca, 2.0 * dt)
 	var prima := piano()
 	scosta(passo)
 	if piano().distance_to(prima) < passo.length() * 0.3:
-		scosta(v.orthogonal().normalized() * 1.2 * dt)  # dietro ha un muro: scivola di lato
+		scosta(passo.orthogonal())  # di là c'è un muro: scivola di lato
+
+
+## Di quanto deve spostarsi in questo passo per non trovarsi sotto la gonna di «lei». Se lei cammina ci si toglie solo
+## di lato rispetto a dove va (mai in avanti: se lo porterebbe dietro) e per tempo; se è ferma, via da lei.
+## Conta il centro (il suo spazio più la gonna) e tutta la capsula dalla coda al muso
+func scansata(lei: Vector2, dt: float) -> Vector2:
+	if piano().distance_to(lei) > 2.5:
+		return Vector2.ZERO
+	var cammina := nonna_va.length() > 0.2
+	var arrivo := lei + nonna_va * ANTICIPO if cammina else lei
+	var e := Ingombro.estremi(self)
+	var v := Geometry2D.get_closest_points_between_segments(lei, arrivo, e[0], e[1])
+	var centro := Geometry2D.get_closest_point_to_segment(piano(), lei, arrivo)
+	var manca := maxf(GONNA + Ingombro.raggio(self) - v[0].distance_to(v[1]), GONNA + largo - centro.distance_to(piano()))
+	if manca <= 0.0:
+		return Vector2.ZERO
+	var via := piano() - lei
+	if cammina:
+		var lato := nonna_va.normalized().orthogonal()
+		if via.dot(lato) < 0.0:
+			lato = -lato
+		# se da quella parte non c'è posto per togliersi, si passa dall'altra
+		var serve := maxf(GONNA + largo - absf(via.dot(lato)), manca)
+		if not c_e_posto(piano() + lato * serve) and c_e_posto(piano() - lato * serve):
+			lato = -lato
+		via = lato
+	elif via.length() < 0.001:
+		via = Vector2.RIGHT
+	return via.normalized() * minf(manca, SCANSO * dt)
+
+
+## Ci si può mettere lì?
+func c_e_posto(p: Vector2) -> bool:
+	return recinto == null or recinto.libero(p)
 
 
 ## La nonna, se è all'aperto e si vede (altrimenti INF)

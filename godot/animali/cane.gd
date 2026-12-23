@@ -136,8 +136,13 @@ func anima(dt: float) -> void:
 			cambia(&"festa", 5.0)
 		elif d > 1.45:
 			if not in_cammino() or fmod(_t, 0.5) < dt:
-				var verso := (piano() - Vector2(n.x, n.z)).normalized()
-				vai(Vector2(n.x, n.z) + verso * 1.15, 1.25 if d > 2.6 else 0.85)
+				var qui := Vector2(n.x, n.z)
+				var meta := qui + (piano() - qui).normalized() * 1.15
+				if nonna_va.length() > 0.2:  # le sta dietro e di fianco, mai davanti ai piedi
+					var avanti := nonna_va.normalized()
+					var lato := avanti.orthogonal()
+					meta = qui - avanti * 0.9 + lato * (0.8 if (piano() - qui).dot(lato) >= 0.0 else -0.8)
+				vai(meta, 1.25 if d > 2.6 else 0.85)
 		elif nonna_ferma_da > 0.6:
 			fermati()
 			cambia(&"festa", 6.0)

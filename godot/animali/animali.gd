@@ -33,6 +33,7 @@ func _ready() -> void:
 	Preferenze.cambiate.connect(_preferenze)
 	Eventi.gesto.connect(_gesto_nonna)
 	Bestia.nonna_ferma_da = 0.0
+	Bestia.nonna_va = Vector2.ZERO
 	seed(Ambiente.data.get("day", 1) * 31 + 7)
 	_popola()
 	randomize()
@@ -61,12 +62,12 @@ func _popola() -> void:
 	var rosso := Gatto.new()
 	rosso.nel_mondo = false
 	_aggiungi(rosso, _dentro)
-	rosso.position = Vector3(1.2, 0.0, -1.75)
+	rosso.position = Vector3(1.75, 0.0, -1.45)
 	rosso.rotation.y = -0.9
 	rosso._yaw = -0.9
 	rosso.prepara(Color(0.82, 0.52, 0.2), Color(0.52, 0.24, 0.06), Color(0.93, 0.85, 0.72))
-	# dal suo posto al caldo, davanti al focolare, e ritorno
-	rosso.posti = PackedVector3Array([Vector3(1.2, 0.0, -1.75), Vector3(0.75, 0.0, -1.35)])
+	# dal suo posto al caldo, accanto al focolare, e ritorno (lo sgabello sta fra x 0,6 e 1,4: lì sotto spariva)
+	rosso.posti = PackedVector3Array([Vector3(1.75, 0.0, -1.45), Vector3(1.6, 0.0, -1.1)])
 
 	# il raggio gonfia muri e cose: sotto i 25 cm (una casella) non gonfierebbe niente
 	var recinto := Recinto.new(GALLINE, 0.26)
@@ -222,13 +223,16 @@ func passo(dt: float) -> void:
 		_posa_macchie()
 
 
-## Da quanto sta ferma la nonna: le galline accorrono e il gatto si struscia solo se si ferma
+## Come si muove la nonna e da quanto sta ferma: chi le sta davanti si toglie di lato; le galline accorrono e il gatto
+## si struscia solo se si ferma
 func _osserva_nonna(dt: float) -> void:
 	var n := Gioco.nonna
 	if n == null or not is_instance_valid(n) or dt <= 0.0:
 		return
 	var p := n.global_position
 	var mossa := _lei == Vector3.INF or p.distance_to(_lei) > 0.15 * dt
+	var va := Vector2.ZERO if _lei == Vector3.INF else Vector2(p.x - _lei.x, p.z - _lei.z) / dt
+	Bestia.nonna_va = va if va.length() < 4.0 else Vector2.ZERO  # più svelta è un salto di luogo, non un passo
 	Bestia.nonna_ferma_da = 0.0 if mossa else Bestia.nonna_ferma_da + dt
 	_lei = p
 
