@@ -68,7 +68,10 @@ porta e finisce a piedi (2-6 s in tutto, prima 10-44). `luogo` e `atto` valgono 
 nonna si lancia `python aggiungi_godot.py` (bastano numpy e scipy, non serve Blender; per node i pacchetti `@gltf-transform`,
 `meshoptimizer` e `sharp` in `GLTF_LIB`): lavora su una copia, il GLB del gioco three.js non cambia. Il risultato è identico
 byte per byte se le scene non cambiano: dopo un'unione con conflitto sul GLB basta rilanciarlo. In qualità piena le immagini vengono da `nonna-ninetta-hd` (2048).
-Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo ripercorre all'indietro (`gesti.gd`).
+Quando la si manda altrove a metà di un gesto, se ha qualcosa in mano (intervalli `TIENE` di `gesti.gd`) prima lo posa:
+porta la clip avanti o indietro, al più 4 volte più svelta e senza che le mani passino 2 m/s, poi la ferma e va (al più
+2,2 s, voltarsi compreso nella misura di `test_nonna_risposta.gd`). A mani vuote parte o si volta entro 0,35 s; per
+partire i giri vanno 1,15 volte più svelti (`cammino.gd`). Le prove: `test_nonna_gesti.gd`.
 
 ## Mani, reazioni, cose lasciate
 - Al tocco: a turno mano alzata, risata, «vieni», spavento (la frase di `dialoghi.tocco` può chiedere il suo); con le mani

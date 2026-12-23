@@ -31,7 +31,7 @@ const CURIOSA_GIRO_S := 10.0  ## s: ogni tanto…
 const CURIOSA_DURA_S := 4.0  ## s: …per tanto
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
 const SECONDO_TOCCO := 40.0  ## s entro cui un altro tocco vale «vai da un'altra parte»
-const LASCIA_S := 0.65  ## s di dissolvenza, almeno, dal lavoro alla strada
+const LASCIA_S := 0.8  ## s di dissolvenza, almeno, dal lavoro alla strada (dal binocolo la mano scendeva di scatto)
 
 ## la pagina del fumetto è tutta «detta» (per chi la scrive lettera per lettera: vedi caratteri_mostrati)
 signal pagina_completata()
@@ -101,11 +101,12 @@ func _ready() -> void:
 	add_child(_velo)
 	_cammino.velo = _velo
 	_cammino.mani_libere = gesti.mani_libere
-	_cammino.trattenuta = func() -> bool: return _saluto.attivo() and _saluto.in_corso.tutto
+	_cammino.trattenuta = func() -> bool: return (_saluto.attivo() and _saluto.in_corso.tutto) or gesti.in_mano()
 	_cammino.casa_pronta = func() -> bool: return Pacchi.pronto(&"casa")
 	_cammino.riprova_salto = salta
 	_cammino.comparsa = _comparsa
 	gesti.prepara(_cammino, _anim, _saluto, _oggetti)
+	gesti.polsi = func() -> Array[Vector3]: return [_nel_mondo(_scheletro.find_bone("mixamorig_LeftHand")), mano_destra()]
 	_giro.prepara(self)
 	_feste.prepara(self)
 	for g: StringName in Gesti.GIRI:
