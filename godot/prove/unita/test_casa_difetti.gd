@@ -94,3 +94,23 @@ func test_in_leggera_niente_fasci_con_la_pioggia_e_niente_aloni_di_giorno() -> v
 	assert_true(lampade._nodi_alone[0].visible, "la sera l'alone c'è")
 	Ambiente.tempo = tempo
 	Ambiente.lampade_k = lk
+
+
+func test_di_notte_la_casa_e_piu_buia_che_di_giorno() -> void:
+	var ora := Ambiente.ora
+	var env := Environment.new()
+	var luci := LuciCasa.new(env)
+	add_child_autofree(luci)
+	var tutte: Array[StringName] = [StanzeCasa.CUCINA]
+	Ambiente.imposta_ora(0.5)
+	luci.aggiorna(1.0, 1.0, tutte)
+	var giorno := env.ambient_light_energy * env.ambient_light_color.get_luminance()
+	var fuoco_giorno := luci.fuoco.light_energy
+	Ambiente.imposta_ora(0.0)
+	luci.aggiorna(1.0, 1.0, tutte)
+	var notte := env.ambient_light_energy * env.ambient_light_color.get_luminance()
+	assert_lt(notte, giorno * 0.45, "buio, non una stanza illuminata pari")
+	assert_gt(notte, 0.08, "ma non nera")
+	assert_gt(luci.fuoco.light_energy, fuoco_giorno * 1.8, "di notte la luce la fa il fuoco")
+	assert_gt(luci.porta.light_color.b, luci.porta.light_color.r * 2.0, "dalla porta entra la luna")
+	Ambiente.imposta_ora(ora)
