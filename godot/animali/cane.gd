@@ -66,10 +66,12 @@ func entra() -> void:
 			v.testa = -0.2
 			v.abbassa = 0.02
 		&"dorme":
+			# il muso sulle zampe davanti, la coda per terra
 			v.sdraiato = 1.0
-			v.collo = 0.85
-			v.testa = 0.2
-			v.collo_gira = 0.5
+			v.collo = 1.3
+			v.testa = -0.3
+			v.collo_gira = 0.25
+			v.coda_alza = -1.0
 		&"scansa":
 			fermati()
 			v.coda_alza = 0.3

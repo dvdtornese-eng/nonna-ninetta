@@ -94,7 +94,7 @@ func scegli() -> void:
 
 func entra() -> void:
 	var v := corpo.voglio
-	for k: String in ["sdraiato", "seduto", "inarca", "collo", "testa", "collo_gira", "testa_gira", "coda_gira", "coda_alza", "abbassa", "orecchie", "zampa", "testa_inclina"]:
+	for k: String in ["sdraiato", "seduto", "raccolto", "curva", "inarca", "collo", "testa", "collo_gira", "testa_gira", "coda_gira", "coda_alza", "abbassa", "orecchie", "zampa", "testa_inclina"]:
 		v[k] = 0.0
 	v.occhi = 1.0
 	_da_quando = 0.0
@@ -109,18 +109,23 @@ func entra() -> void:
 			v.coda_alza = 0.95  # coda dritta di gatto che passeggia
 			v.collo = -0.1
 		&"dorme":
+			# a ciambella: la schiena si piega, il muso scende sulle zampe e la coda gli viene incontro
 			v.sdraiato = 1.0
+			v.raccolto = 1.0
+			v.curva = 1.0
 			v.occhi = 0.0
-			v.collo = 0.75
-			v.testa = 0.15
-			v.collo_gira = 0.7
-			v.testa_gira = 0.35
-			v.coda_gira = 0.85
-			v.coda_alza = -0.55
+			v.collo = 1.25
+			v.testa = 0.1
+			v.collo_gira = 0.6
+			v.testa_gira = 0.4
+			v.coda_gira = -0.75
+			v.coda_alza = -0.4
 		&"sveglio":
+			# a pagnotta: le zampe davanti ripiegate sotto il petto, spuntano appena
 			v.sdraiato = 1.0
-			v.coda_gira = 0.6
-			v.coda_alza = -0.45
+			v.raccolto = 0.7
+			v.coda_gira = -0.65
+			v.coda_alza = -0.4
 		&"scansa":
 			v.coda_alza = 0.95
 		&"stira":
@@ -154,6 +159,8 @@ func _scena(dt: float) -> void:
 	v.inarca = -1.1 if scatto else (1.0 if si_stira and girato else 0.0)  # prima la gobba, poi si stiracchia
 	v.seduto = 0.0 if si_stira or in_scanso > 0.0 else 1.0
 	v.sdraiato = 0.0
+	v.raccolto = 0.0
+	v.curva = 0.0
 	v.coda_alza = 1.25 if scatto else (0.9 if si_stira else -0.25)
 	v.coda_gira = 0.0 if si_stira else 0.7
 	v.coda_onda = 0.25
