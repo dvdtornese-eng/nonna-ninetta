@@ -1,5 +1,6 @@
 extends MultiMeshInstance3D
-## Le finestre che si accendono di sera: un riquadro davanti al vetro cotto, dietro il telaio a croce.
+## Le finestre che si accendono di sera: un riquadro davanti al vetro cotto, dietro il telaio a croce. Qui stanno anche
+## le posizioni delle porte, che lo shader dell'intonaco ridipinge.
 ## Posizioni e misure sono quelle di app-sorgenti/nonna-ninetta-3d/case.py.
 
 ## [muro («x» o «z»), coordinata del muro, verso (±1), u lungo il muro, larghezza, davanzale, altezza, quanto è accesa]
@@ -14,6 +15,13 @@ const FINESTRE := [
 	["x", 32.2, 1, -17.1, 1.0, 4.9, 1.2, 0.9], ["z", -11.9, 1, 29.75, 1.0, 4.9, 1.2, 0.5],
 ]
 const DIETRO := 0.246  ## metri dentro il muro: subito davanti al vetro, dietro il telaio
+## Le porte di legno (stesso case.py): [muro, coordinata del muro, verso, u, larghezza, altezza, quanto è arretrata].
+## Il colore cotto era una macchia di cartone: le ridipinge lo shader dell'intonaco, con la geometria che c'è.
+const PORTE := [
+	["x", -9.75, -1, -26.6, 1.3, 2.3, 0.22], ["x", -9.75, -1, -21.0, 1.5, 2.4, 0.22], ["x", 0.2, 1, -21.1, 1.3, 2.3, 0.22],
+	["z", -27.2, 1, 4.9, 1.6, 2.6, 0.22], ["z", -27.2, 1, 11.4, 2.0, 2.75, 0.22],
+	["x", 0.2, 1, -12.5, 1.6, 2.45, 2.3], ["x", 21.4, -1, -16.5, 2.0, 2.45, 2.5],  # in fondo ai due porticati
+]
 
 var _centri := PackedVector4Array()
 var _normali := PackedVector3Array()
@@ -65,6 +73,16 @@ func rischiara(materiale: ShaderMaterial) -> void:
 func racconta(materiale: ShaderMaterial) -> void:
 	materiale.set_shader_parameter(&"finestre", _centri)
 	materiale.set_shader_parameter(&"finestre_n", _normali)
+	var porte := PackedVector4Array()
+	var versi := PackedVector4Array()
+	for p: Array in PORTE:
+		var n := Vector3(p[2], 0, 0) if p[0] == "x" else Vector3(0, 0, p[2])
+		var sul: float = p[1] - p[2] * p[6]
+		var c := Vector3(sul, 0.0, p[3]) if p[0] == "x" else Vector3(p[3], 0.0, sul)
+		porte.append(Vector4(c.x, c.y, c.z, p[4] * 0.5))
+		versi.append(Vector4(n.x, n.y, n.z, p[5]))
+	materiale.set_shader_parameter(&"porte", porte)
+	materiale.set_shader_parameter(&"porte_n", versi)
 
 
 func accendi(quanto: float) -> void:
