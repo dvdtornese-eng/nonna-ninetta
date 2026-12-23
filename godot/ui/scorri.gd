@@ -8,6 +8,7 @@ const ATTRITO := 3.8  ## quanto presto si ferma lo slancio
 const MINIMA := 24.0  ## punti al secondo sotto cui si ferma
 
 var orizzontale := false  ## la riga che scorre di lato (i luoghi nella Casa)
+var margine_sotto := 0.0  ## punti in fondo coperti dalla sfumatura: il comando col fuoco non resta lì sotto
 
 var _giu := false
 var _preso := false
@@ -20,11 +21,18 @@ var _posto := 0.0  ## scorrimento con i decimali
 
 func _init() -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	follow_focus = true
+	# il fuoco si segue da sé (`porta_in_vista`): quello del motore lascia il comando sotto la sfumatura, e con una riga
+	# che scorre di lato dentro la lista scrive errori in console
+	follow_focus = false
+	# il posto della barretta c'è anche quando non si vede: sennò comparendo stringe il contenuto, che stretto si accorcia
+	# (le foto seguono la larghezza), la barretta sparisce, si riallarga… senza fine nello stesso fotogramma, finché la
+	# coda dei messaggi è piena e il gioco muore
+	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	set_process(false)
 
 
 func _ready() -> void:
+	get_viewport().gui_focus_changed.connect(_segui_fuoco)
 	if orizzontale:
 		horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 		vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -69,6 +77,32 @@ func _input(evento: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 	elif _preso and evento is InputEventScreenDrag:
 		get_viewport().set_input_as_handled()
+
+
+func _segui_fuoco(c: Control) -> void:
+	if is_ancestor_of(c):
+		porta_in_vista.call_deferred(c)  # dopo che le misure si sono assestate
+
+
+## Scorre quanto basta a far vedere il comando della tastiera (o il campo in cui si scrive). Il fuoco preso col dito
+## o col mouse non muove nulla: la lista si sposterebbe sotto il dito
+func porta_in_vista(c: Control) -> void:
+	if not is_instance_valid(c) or not is_ancestor_of(c):
+		return
+	var si_scrive := (c is LineEdit or c is TextEdit) and c.has_focus()  # toccato col dito va in vista lo stesso
+	if not c.has_focus(true) and not si_scrive:
+		return
+	var area := get_global_rect()
+	var r := c.get_global_rect()
+	if orizzontale:
+		var oltre := maxf(r.end.x - area.end.x, 0.0) if r.position.x >= area.position.x else r.position.x - area.position.x
+		scroll_horizontal += int(signf(oltre) * ceilf(absf(oltre)))
+		return
+	var sotto := r.end.y - (area.end.y - margine_sotto)
+	if r.position.y < area.position.y:
+		scroll_vertical -= int(ceilf(area.position.y - r.position.y))
+	elif sotto > 0.0:
+		scroll_vertical += int(ceilf(minf(sotto, r.position.y - area.position.y)))  # mai oltre la sua cima
 
 
 ## La coordinata che conta: la y, o la x se la riga scorre di lato

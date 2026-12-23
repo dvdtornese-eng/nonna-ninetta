@@ -47,6 +47,20 @@ func _init() -> void:
 	visible = false
 
 
+## Passa al suolo il chiarore caldo davanti alle finestre basse accese (nessuna luce vera in più: lo dipinge lo shader)
+func rischiara(materiale: ShaderMaterial) -> void:
+	var v := PackedVector4Array()
+	for f: Array in FINESTRE:
+		if f[5] > 2.0 or f[7] <= 0.0 or v.size() >= 12:
+			continue
+		var n := Vector2(f[2], 0) if f[0] == "x" else Vector2(0, f[2])
+		var dove := Vector2(f[1], f[3]) if f[0] == "x" else Vector2(f[3], f[1])
+		var p := dove + n * 1.0
+		v.append(Vector4(p.x, p.y, 2.6, f[7]))
+	materiale.set_shader_parameter(&"chiarori", v)
+	materiale.set_shader_parameter(&"chiarori_n", v.size())
+
+
 ## Passa all'intonaco dove stanno le finestre, perché la loro luce tinga il muro intorno
 func racconta(materiale: ShaderMaterial) -> void:
 	materiale.set_shader_parameter(&"finestre", _centri)

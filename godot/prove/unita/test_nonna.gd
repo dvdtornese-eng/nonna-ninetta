@@ -9,8 +9,18 @@ const DT := 1.0 / 60.0
 var nonna: Nonna
 
 
+var _tempo_prima: StringName
+
+
 func before_all() -> void:
 	seed(7)
+	# il tempo viene dalla data e con la pioggia la nonna fa altro (test_nonna_pioggia.gd): qui col sereno
+	_tempo_prima = Ambiente.tempo
+	Ambiente.imposta(Ambiente.stagione, &"sereno", Ambiente.festa)
+
+
+func after_all() -> void:
+	Ambiente.imposta(Ambiente.stagione, _tempo_prima, Ambiente.festa)
 
 
 func before_each() -> void:
@@ -299,7 +309,11 @@ func test_serve_il_piatto_in_sala() -> void:
 	var tavola: Node3D = nonna._oggetti.nodo("og_piatto")
 	assert_almost_eq(nonna._piatto.piatto.global_position.distance_to(tavola.global_position), 0.0, 0.03, "il piatto è in tavola")
 	nonna.vai_a(&"tavola", &"knead")
-	assert_false(nonna._piatto.piatto.visible)
+	for i in 60 * 40:
+		nonna.passo_mondo(DT)
+		if not nonna.in_cammino:
+			break
+	assert_false(nonna._piatto.piatto.visible, "arrivata altrove il piatto non c'è più (si sparecchia fuori vista)")
 
 
 func test_gesti_nuovi() -> void:

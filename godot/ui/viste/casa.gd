@@ -159,7 +159,7 @@ func _strade() -> void:
 	add_child(proponi)
 	var riga := HBoxContainer.new()
 	riga.add_theme_constant_override(&"separation", 8)
-	for voce: Array in [["Le ricette", &"archivio", &"libro"], ["I luoghi", &"mappa", &"luoghi"]]:
+	for voce: Array in [["Le ricette", &"archivio", &"libro"], ["La mappa", &"mappa", &"luoghi"]]:
 		var vista: StringName = voce[1]
 		riga.add_child(Pezzi.largo(Pezzi.bottone(voce[0], func() -> void: Gioco.interfaccia.apri(vista), &"Velato", voce[2])))
 	add_child(riga)
@@ -197,7 +197,7 @@ func _luoghi() -> void:
 
 
 func _momento() -> void:
-	var stagione := String(Ambiente.stagione)
+	var stagione := String(stagione_di(Ambiente.data))  # la stessa scritta in cima
 	var di_stagione := Ricettario.ricette.filter(func(r: Dictionary) -> bool: return stagione in r.get("stagioni", []))
 	if di_stagione.is_empty():
 		if Ricettario.rete == &"attesa":
@@ -215,8 +215,16 @@ func _momento() -> void:
 		carte.append(Pezzi.scheda_ricetta(r, func() -> void: Gioco.interfaccia.apri(&"ricetta", slug)))
 	add_child(Pezzi.griglia(carte))
 	if di_stagione.size() > MOSTRATE:
-		add_child(Pezzi.bottone("Vedi tutte le ricette", func() -> void: Gioco.interfaccia.apri(&"archivio"), &"Velato", &"avanti"))
+		add_child(Pezzi.largo(Pezzi.bottone("Vedi tutte le %d di stagione" % di_stagione.size(), func() -> void: _tutte_di(stagione), &"Velato", &"avanti")))
 	add_child(Pezzi.testo("Le ricette sono curate dalla redazione e ognuna ha le sue fonti. Quello che non è verificato è segnato.", &"Muto"))
+
+
+## Il ricettario già filtrato sulla stagione, col filtro aperto perché si veda (e si possa togliere)
+func _tutte_di(stagione: String) -> void:
+	Ricettario.filtri = Ricerca.filtri_vuoti()
+	Ricettario.filtri.stagione = stagione
+	Ricettario.filtri_aperti = true
+	Gioco.interfaccia.apri(&"archivio")
 
 
 ## Le parti della Casa entrano una dopo l'altra, in fretta (mai se calmo)

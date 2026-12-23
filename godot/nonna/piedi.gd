@@ -1,13 +1,22 @@
 extends RefCounted
 ## I piedi a terra: un piede appoggiato resta dov'è (niente scivolate nelle curve, nelle partenze e nelle fusioni) e
-## segue la pendenza del terreno; il bacino scende quel che serve perché la gamba arrivi. Due ossa per gamba, risolte
-## in modo analitico sullo scheletro appena posato dalle clip.
+## segue la pendenza del terreno; il bacino scende quel che serve perché la gamba arrivi. Quando il piede fermo è rimasto
+## lontano da dove lo vuole la posa (all'arrivo, dopo un saluto voltata) non torna strisciando: fa un passetto.
+## Due ossa per gamba, risolte in modo analitico sullo scheletro appena posato dalle clip.
 
 const APPOGGIO := 0.022  ## m sopra l'altezza di riposo: sotto, il piede è a terra
 const STACCO := 0.031
-const MOLLA := 0.22  ## m: oltre, il piede bloccato si libera (scivolando, senza scatti)
+const MOLLA := 0.22  ## m: oltre, il piede non può più restare dov'è
 const RILASCIO_S := 0.14
-const ASSESTA := 0.04  ## m/s
+const RILASCIO_MAX := 1.0  ## m/s
+const ASSESTA_M := 0.025  ## m: fino a qui resta dov'è (sotto i 3 cm non si vede); oltre fa un passetto
+const ASSESTA_ATTESA := 0.2  ## s da ferma prima del primo passetto: la fusione fra le clip è quasi finita
+const PASSETTO_S := 0.26
+const PASSETTO_ALTO := 0.05  ## m
+const ALLUNGO_MAX := 0.06  ## m: di tanto scende il bacino perché la gamba arrivi al piede fermo
+const TORSIONE_MAX := 0.6  ## rad: oltre, il piede fermo non resta girato dov'era, fa un passetto
+const AFFONDA := 0.01  ## m: di tanto il piede può entrare nel pavimento (rotola sul tallone)
+const SALTATO := 0.7  ## m: il mondo è cambiato sotto i piedi (porta), si riparte da capo
 
 ## un piede ha appena toccato terra (posizione nel mondo)
 signal appoggio(pos: Vector3)
@@ -17,6 +26,7 @@ var _anca := -1
 var _gambe: Array[Dictionary] = []
 var _scala := 1.0
 var _bacino := 0.0
+var _ferma_da := 0.0  ## s che non cammina
 var attivi := true
 var fermi_sul_posto := false  ## non cammina e non si volta
 
@@ -30,9 +40,13 @@ func prepara(sk: Skeleton3D, scala: float) -> void:
 			"su": sk.find_bone("mixamorig_%sUpLeg" % lato), "giu": sk.find_bone("mixamorig_%sLeg" % lato),
 			"piede": sk.find_bone("mixamorig_%sFoot" % lato), "punta": sk.find_bone("mixamorig_%sToeBase" % lato),
 			"fermo": false, "blocco": Vector3.ZERO, "scarto": Vector3.ZERO, "terra": true, "ora": Vector3.ZERO,
+			"passo": -1.0, "da": Vector3.ZERO, "verso": 0.0, "torto": 0.0, "da_torto": 0.0,
 		}
 		g.riposo_piede = sk.get_bone_global_rest(g.piede).origin.y * scala
 		g.riposo_punta = sk.get_bone_global_rest(g.punta).origin.y * scala
+		var anca := sk.get_bone_global_rest(g.su).origin
+		var ginocchio := sk.get_bone_global_rest(g.giu).origin
+		g.lunga = (anca.distance_to(ginocchio) + ginocchio.distance_to(sk.get_bone_global_rest(g.piede).origin)) * scala * 0.999
 		_gambe.append(g)
 
 
@@ -56,7 +70,23 @@ func scorda() -> void:
 		g.fermo = false
 		g.terra = false
 		g.scarto = Vector3.ZERO
+		g.passo = -1.0
+		g.torto = 0.0
 	_bacino = 0.0
+	_ferma_da = 0.0
+
+
+## un piede è in aria per il suo passetto
+func passetto() -> bool:
+	return _gambe[0].passo >= 0.0 or _gambe[1].passo >= 0.0
+
+
+## stacca il piede e lo porta, con un piccolo arco, dove lo vuole la posa
+func _stacca(g: Dictionary) -> void:
+	g.passo = 0.0
+	g.da = g.scarto
+	g.da_torto = g.torto
+	g.fermo = false
 
 
 ## radice = i piedi della nonna nel mondo; terreno = fuori (quote vere) o pavimento piatto; cala = quanto può scendere
@@ -66,6 +96,17 @@ func applica(dt: float, radice: Vector3, terreno: bool, cala: float, passo: floa
 	if not attivi:
 		return
 	var mondo := _sk.global_transform
+	_ferma_da = _ferma_da + dt if fermi_sul_posto else 0.0
+	if _ferma_da > ASSESTA_ATTESA and not passetto():
+		# arrivata: il piede rimasto più lontano torna al suo posto, uno alla volta
+		var peggio: Dictionary = {}
+		var quanto := ASSESTA_M
+		for g in _gambe:
+			if g.fermo and (g.scarto as Vector3).length() > quanto:
+				quanto = (g.scarto as Vector3).length()
+				peggio = g
+		if not peggio.is_empty():
+			_stacca(peggio)
 	var bersagli: Array[Vector3] = []
 	var piu_basso := 0.0
 	for g in _gambe:
@@ -75,39 +116,74 @@ func applica(dt: float, radice: Vector3, terreno: bool, cala: float, passo: floa
 		var corto: Vector3 = avanti * ((punta - radice).dot(avanti) * (passo - 1.0))
 		piede += corto
 		punta += corto
-		var a_terra: bool = alto < (STACCO if g.terra else APPOGGIO)
-		if a_terra:
-			# si blocca la parte che tocca: la punta (il tallone si alza ruotandole intorno)
-			if not g.terra:
-				g.fermo = true
-				g.blocco = punta + g.scarto
-				appoggio.emit(punta)
-			if g.fermo:
-				var scarto: Vector3 = g.blocco - punta
-				scarto.y = 0.0
-				if scarto.length() > MOLLA:
-					g.fermo = false  # troppo lontano: lascia andare piano, e riprende al passo dopo
-				else:
-					g.scarto = scarto
+		var alzata := 0.0
+		var verso := atan2(punta.x - piede.x, punta.z - piede.z)  # dove punta il piede nella posa di adesso
+		if g.passo >= 0.0:
+			g.passo += dt / PASSETTO_S
+			var u := minf(1.0, g.passo)
+			# prima si alza, poi si sposta, poi si posa: basso e in movimento sembrerebbe strisciare
+			var via := smoothstep(0.15, 0.85, u)
+			g.scarto = (g.da as Vector3) * (1.0 - via)
+			g.torto = float(g.da_torto) * (1.0 - via)
+			alzata = sin(u * PI) * PASSETTO_ALTO
+			g.terra = false
+			if u >= 1.0:
+				g.passo = -1.0
 		else:
-			g.fermo = false
-		if not g.fermo:
-			g.scarto = (g.scarto as Vector3) * maxf(0.0, 1.0 - dt / RILASCIO_S * 2.0)
-		g.terra = a_terra
-		if fermi_sul_posto:  # arrivata: un piede rimasto indietro torna al suo posto piano piano
-			g.scarto = (g.scarto as Vector3).move_toward(Vector3.ZERO, dt * ASSESTA)
-			g.blocco = punta + g.scarto
-		var meta: Vector3 = piede + (g.scarto as Vector3)
+			var a_terra: bool = alto < (STACCO if g.terra else APPOGGIO)
+			if a_terra:
+				# si blocca la parte che tocca: la punta (il tallone si alza ruotandole intorno)
+				if not g.terra:
+					g.fermo = true
+					g.blocco = punta + g.scarto
+					g.verso = verso + g.torto
+					appoggio.emit(punta)
+				if g.fermo:
+					var scarto: Vector3 = g.blocco - punta
+					scarto.y = 0.0
+					if scarto.length() > SALTATO:
+						g.blocco = punta  # si riblocca dov'è adesso: lasciato libero striscerebbe per tutto l'appoggio
+						g.verso = verso
+						scarto = Vector3.ZERO
+					g.scarto = scarto
+					g.torto = angle_difference(verso, g.verso)  # anche la direzione resta: se no il tallone spazza
+					if (scarto.length() > MOLLA or absf(g.torto) > TORSIONE_MAX) and not passetto():
+						_stacca(g)  # la gamba non arriva: alza il piede invece di strisciarlo
+			else:
+				g.fermo = false
+			if not g.fermo and g.passo < 0.0:
+				var resta := maxf(0.0, 1.0 - dt / RILASCIO_S * 2.0)
+				# e mai più svelto di un piede che cammina: se no il piede liberato salta
+				g.scarto = (g.scarto as Vector3).move_toward((g.scarto as Vector3) * resta, RILASCIO_MAX * dt)
+				g.torto = float(g.torto) * resta
+			g.terra = a_terra
+		# la punta va dov'è bloccata anche col piede girato di «torto»: la caviglia le gira intorno
+		var tacco := punta - piede
+		var meta: Vector3 = piede + (g.scarto as Vector3) + tacco - tacco.rotated(Vector3.UP, g.torto)
 		var suolo: float = Quote.altezza(meta.x, meta.z) - radice.y if terreno else 0.0
 		suolo = clampf(suolo, -0.22, 0.22)
-		meta.y += suolo
+		# mai sotto il pavimento (qualche posa ci affonda); nel passetto si parte da terra, non da sotto
+		meta.y += suolo + alzata + maxf(0.0, -alto - (0.0 if g.passo >= 0.0 else AFFONDA))
 		g.ora = meta
 		piu_basso = minf(piu_basso, suolo)
 		bersagli.append(meta)
-	_bacino += (maxf(piu_basso, -cala) - _bacino) * minf(1.0, dt * 10.0)
+	# la gamba tesa non arriva al piede rimasto indietro: piega le ginocchia invece di strisciarlo
+	var allungo := 0.0
+	for i in 2:
+		var g: Dictionary = _gambe[i]
+		if not g.fermo:
+			continue
+		var anca := mondo * _sk.get_bone_global_pose(g.su).origin
+		var lunga: float = g.lunga
+		var lontano := Vector2(bersagli[i].x - anca.x, bersagli[i].z - anca.z).length()
+		var manca := anca.y - bersagli[i].y - sqrt(maxf(0.0, lunga * lunga - lontano * lontano))
+		allungo = maxf(allungo, manca)
+	var scende := minf(maxf(piu_basso, -cala), -minf(allungo, ALLUNGO_MAX))
+	_bacino += (scende - _bacino) * minf(1.0, dt * (22.0 if scende < _bacino else 10.0))
 	var piedi_prima: Array[Quaternion] = []
+	var su := (mondo.basis.orthonormalized().inverse() * Vector3.UP).normalized()
 	for g in _gambe:
-		piedi_prima.append(_sk.get_bone_global_pose(g.piede).basis.get_rotation_quaternion())
+		piedi_prima.append(Quaternion(su, g.torto) * _sk.get_bone_global_pose(g.piede).basis.get_rotation_quaternion())
 	if absf(_bacino) > 0.0005:
 		var genitore := _sk.get_bone_parent(_anca)
 		var giu := Vector3(0, _bacino / _scala, 0)
@@ -125,7 +201,7 @@ func _ik(g: Dictionary, meta: Vector3, rot_piede: Quaternion) -> void:
 	var a := ta.origin
 	var b := tb.origin
 	var c := _sk.get_bone_global_pose(g.piede).origin
-	if c.distance_to(meta) < 0.0008:
+	if c.distance_to(meta) < 0.0008 and absf(g.torto) < 0.005:
 		return
 	var ab := a.distance_to(b)
 	var bc := b.distance_to(c)

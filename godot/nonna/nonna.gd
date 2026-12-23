@@ -6,11 +6,14 @@ extends Node3D
 ## Dipende da: Quote, Ambiente, Eventi, Preferenze, Gioco, Suoni, Pacchi.
 
 const Luoghi := preload("res://nonna/luoghi.gd")
+const Accanto := preload("res://nonna/accanto.gd")
+const Feste := preload("res://nonna/feste.gd")
 const Cammino := preload("res://nonna/cammino.gd")
 const Animazioni := preload("res://nonna/animazioni.gd")
 const Saluto := preload("res://nonna/saluto.gd")
 const Sguardo := preload("res://nonna/sguardo.gd")
 const Piedi := preload("res://nonna/piedi.gd")
+const Respiro := preload("res://nonna/respiro.gd")
 const Oggetti := preload("res://nonna/oggetti.gd")
 const Parlato := preload("res://nonna/parlato.gd")
 const Velo := preload("res://nonna/velo.gd")
@@ -18,6 +21,7 @@ const Gesti := preload("res://nonna/gesti.gd")
 const Giro := preload("res://nonna/giro.gd")
 const Piatto := preload("res://nonna/piatto.gd")
 const Viso := preload("res://nonna/viso.gd")
+const Mani := preload("res://nonna/mani.gd")
 const MODELLO := "res://modelli/nonna-ninetta.glb"
 const MODELLO_HD := "res://modelli/nonna-ninetta-hd.glb"  ## solo le immagini grandi, per la qualità piena
 
@@ -27,6 +31,7 @@ const CURIOSA_GIRO_S := 10.0  ## s: ogni tanto…
 const CURIOSA_DURA_S := 4.0  ## s: …per tanto
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
 const SECONDO_TOCCO := 40.0  ## s entro cui un altro tocco vale «vai da un'altra parte»
+const LASCIA_S := 0.65  ## s di dissolvenza, almeno, dal lavoro alla strada
 
 ## la pagina del fumetto è tutta «detta» (per chi la scrive lettera per lettera: vedi caratteri_mostrati)
 signal pagina_completata()
@@ -51,12 +56,15 @@ var _anim := Animazioni.new()
 var _saluto := Saluto.new()
 var _sguardo := Sguardo.new()
 var _piedi := Piedi.new()
+var _respiro := Respiro.new()
 var _oggetti := Oggetti.new()
 var _parlato := Parlato.new()
 var gesti := Gesti.new()
 var viso := Viso.new()
 var _giro := Giro.new()
 var _piatto := Piatto.new()
+var mani := Mani.new()
+var _feste := Feste.new()
 var _velo: CanvasLayer
 var _modello: Node3D
 var _scheletro: Skeleton3D
@@ -68,6 +76,7 @@ var _passo := 1.0  ## lunghezza del passo (1 = quella della clip Walking)
 var _pronta := false  ## la masseria si vede
 var _fermo := 0.0  ## s dall'ultimo tocco
 var _sveglia_t := -10.0
+var _salto_t := -1.0  ## quando è comparsa l'ultima volta
 var _tocco_t := -999.0
 var _guarda_t := 0.0
 var _sosta_t := 0.0  ## s che è ferma con chi gioca vicino
@@ -92,15 +101,19 @@ func _ready() -> void:
 	add_child(_velo)
 	_cammino.velo = _velo
 	_cammino.mani_libere = gesti.mani_libere
+	_cammino.trattenuta = func() -> bool: return _saluto.attivo() and _saluto.in_corso.tutto
 	_cammino.casa_pronta = func() -> bool: return Pacchi.pronto(&"casa")
 	_cammino.riprova_salto = salta
+	_cammino.comparsa = _comparsa
 	gesti.prepara(_cammino, _anim, _saluto, _oggetti)
 	_giro.prepara(self)
+	_feste.prepara(self)
 	for g: StringName in Gesti.GIRI:
 		_cammino.piano.durate[g] = _anim.durata(g)
 	_parlato.stato_cambiato.connect(_su_stato)
 	_parlato.pagina_completata.connect(func() -> void: pagina_completata.emit())
 	_piedi.appoggio.connect(_su_appoggio)
+	Eventi.battuta.connect(_su_battuta)
 	Eventi.dentro_fuori.connect(_oggetti.mostra)
 	Eventi.mondo_pronto.connect(func() -> void: _pronta = true)
 	Eventi.passo_ricetta.connect(_su_passo_ricetta)
@@ -123,6 +136,7 @@ func _monta_modello() -> void:
 	_anim.prepara(_modello, _scheletro)
 	_sguardo.prepara(_scheletro)
 	_piedi.prepara(_scheletro, SCALA)
+	_respiro.prepara(_scheletro)
 	_oggetti.prepara(_modello, SCALA)
 	_piatto.prepara(self, _scheletro, _anim, _oggetti)
 	_mano = _scheletro.find_bone("mixamorig_RightHand")
@@ -158,7 +172,26 @@ func vai_a(dove: StringName, che_cosa: StringName = &"") -> void:
 	if Preferenze.calmo():
 		salta(dove, che_cosa)
 		return
-	_cammino.vai(dove, che_cosa)
+	# mentre si cucina chi gioca aspetta il passo: se è lontana non si fa tutta la strada a piedi
+	if Gioco.in_cucina and che_cosa != &"plate":
+		_cammino.sbrigati(dove, che_cosa)
+	else:
+		_cammino.vai(dove, che_cosa)
+
+
+## ricompare in dissolvenza a due passi dalla meta: si riparte puliti (ossa, piedi, cose in mano, camera)
+func _comparsa() -> void:
+	_oggetti.scorda()
+	mani.scorda()
+	_saluto.in_corso = {}
+	_anim.strati.clear()
+	_anim.pila.clear()
+	_anim.suona(gesti.clip_ora(false, tempo), 0.0)
+	_piedi.scorda()
+	position = _cammino.pos
+	rotation.y = _cammino.faccia
+	if Gioco.camera:
+		Gioco.camera.salta_dietro()
 
 
 ## Porta il piatto in sala (o al belvedere, «dove») e lo serve: è la fine di una ricetta
@@ -168,10 +201,21 @@ func servi(dove: StringName = &"sala") -> void:
 	vai_a(dove, &"plate")
 	_piatto.comincia()
 	gesti.al_posto = &""
+	_feste.rimanda_piatto()
 
 
-func _posa_piatto() -> void:
-	_piatto.togli()
+## Ricetta finita: festeggia con chi ha cucinato
+func festeggia() -> void:
+	_feste.festeggia()
+
+
+## Un aiuto mentre si cucina: ci mette lena e incoraggia
+func sprona() -> void:
+	_feste.sprona()
+
+
+func _posa_piatto(subito: bool = false) -> void:
+	_piatto.togli(subito)
 	gesti.al_posto = &""
 
 
@@ -197,11 +241,14 @@ func salta(dove: StringName, che_cosa: StringName = &"") -> void:
 	if not Luoghi.stazioni().has(dove):
 		return
 	gesti.osserva = false
-	_posa_piatto()
+	_posa_piatto(true)
+	_oggetti.scorda()
+	mani.scorda()
 	_saluto.in_corso = {}
 	_anim.strati.clear()
 	_forzata = {}
 	_cammino.salta(dove, che_cosa)
+	_salto_t = tempo
 	_anim.pila.clear()
 	_anim.suona(gesti.clip_ora(false, tempo), 0.0)
 	_piedi.scorda()
@@ -291,6 +338,7 @@ func tocco() -> void:
 	if attivita() or tempo - _sveglia_t < 0.6:
 		return
 	guarda_chi_gioca(4.0)
+	viso.espressione(&"sorpresa", 0.7)  # toccata: alza gli occhi, poi sorride
 	if _parlato.base == &"AttivitaQuotidiana" and tempo - _tocco_t < SECONDO_TOCCO:
 		var k := cambia()
 		if k != &"":
@@ -300,12 +348,13 @@ func tocco() -> void:
 			di(_caso(frasi), {"stato": &"Interazione"})
 			return
 	_tocco_t = tempo
-	saluta()
-	di(_caso(dialoghi.tocco), {"stato": &"Interazione"})
+	var frase := _caso(_giro.pioggia.frasi(&"tocco", dialoghi.tocco))
+	saluta(frase)
+	di(frase, {"stato": &"Interazione"})
 
 
-## Saluta con la mano o col capo; rende il nome del saluto scelto
-func saluta() -> StringName:
+## Saluta (mano, risata, «vieni»… o col capo); rende il nome scelto. La frase, se c'è, suggerisce il gesto
+func saluta(frase: String = "") -> StringName:
 	_guarda_t = maxf(_guarda_t, 4.0)
 	if _saluto.attivo() or not _forzata.is_empty() or _cammino.porta_attiva:
 		return &""
@@ -313,12 +362,18 @@ func saluta() -> StringName:
 	var nel_gesto: bool = not _cammino.in_moto and g != &"" and _anim.corrente() == g
 	var occhio := _occhio()
 	var nome: StringName
-	if nel_gesto:
-		nome = &"SalutoT" if gesti.in_intervallo("libera", _anim.voce().t, 0.0, 0.0) else &"Cenno"
+	if nel_gesto and not gesti.in_intervallo("libera", _anim.voce().t, 0.0, 0.0):
+		nome = &"Cenno"
 	else:
-		nome = &"SalutoS" if to_local(occhio).x > 0.0 else &"SalutoD"
+		var r := _saluto.reazione(frase)
+		if r != &"" and _anim.clip.has(r):
+			nome = StringName(String(r) + "T") if nel_gesto else r
+		elif nel_gesto:
+			nome = &"SalutoT"
+		else:
+			nome = &"SalutoS" if to_local(occhio).x > 0.0 else &"SalutoD"
 	_saluto.comincia(_anim, _cammino.piano, nome, _anim.voce() if nel_gesto else {})
-	if nome == &"SalutoT":
+	if _saluto.in_corso.tutto:
 		var verso := atan2(occhio.x - _cammino.pos.x, occhio.z - _cammino.pos.z)
 		_guarda_t = _saluto.prepara_volta(_anim, _cammino.piano, rotation.y, verso, _cammino.faccia)
 	elif nome == &"Cenno":
@@ -365,7 +420,7 @@ func attivita() -> bool:
 	_fermo = 0.0
 	if riposava:
 		_sveglia_t = tempo
-		di(_caso(dialoghi.sveglia), {"stato": &"SalutoContestuale"})
+		di(_caso(_giro.pioggia.frasi(&"sveglia", dialoghi.sveglia)), {"stato": &"SalutoContestuale"})
 	return riposava
 
 
@@ -374,10 +429,20 @@ func giro(si: bool) -> void:
 	_giro.attivo = si
 
 
+func giro_acceso() -> bool:
+	return _giro.attivo
+
+
+func scheletro() -> Skeleton3D:
+	return _scheletro
+
+
 ## Ferma la nonna su un istante di una clip (prove); nome vuoto la libera
 func forza_clip(nome: StringName, istante: float = 0.0) -> void:
 	_forzata = {} if nome == &"" else {"nome": nome, "t": istante}
 	_saluto.in_corso = {}
+	_oggetti.scorda()
+	mani.scorda()
 	if nome == &"":
 		_anim.pila.clear()
 	else:
@@ -444,19 +509,13 @@ func guarda_mani(punto: Vector3) -> void:
 	if _cammino.occupata():
 		return
 	var qui := Vector2(position.x, position.z)
-	var mani := Vector2(punto.x, punto.z)
-	var dove := qui
-	var f: float = Luoghi.stazioni().get(_cammino.luogo, {}).get("faccia", rotation.y)
-	if qui.distance_to(mani) < 0.85:
-		# di lato lungo il mobile, dalla parte opposta alle mani
-		var destra := Vector2(-cos(f), sin(f))
-		var lato := -1.0 if destra.dot(mani - qui) > 0.0 else 1.0
-		dove = qui + destra * lato * 0.62
-		if dentro:
-			var r := Luoghi.stanza(position.x)
-			if dove.x < r.x + 0.35 or dove.x > r.y - 0.35:
-				dove = qui - destra * lato * 0.62
-	_cammino.accosta(dove, atan2(mani.x - dove.x, mani.y - dove.y))
+	var dove: Vector2 = Accanto.posto(punto, qui, _cammino.luogo, rotation.y, dentro)
+	var verso := atan2(punto.x - dove.x, punto.z - dove.y)
+	_cammino.accosta(dove, verso)
+	if tempo == _salto_t:  # ci è appena comparsa: non attraversa l'inquadratura camminando
+		_cammino.arriva_subito(dove)
+		_piedi.scorda()
+		_posa(0.0)
 
 
 ## Torna al suo posto e al suo lavoro
@@ -466,7 +525,8 @@ func lascia_mani() -> void:
 	gesti.osserva = false
 	if not is_nan(_cammino.faccia_fine):
 		var p: Vector3 = Luoghi.nodi()[_cammino.luogo].p
-		_cammino.accosta(Vector2(p.x, p.z), Luoghi.stazioni()[_cammino.luogo].faccia)
+		var f: float = Luoghi.stazioni()[_cammino.luogo].faccia
+		_cammino.accosta(Vector2(p.x, p.z), f, Accanto.tappa(Vector2(p.x, p.z), f))
 
 
 func _approva(dt: float) -> void:
@@ -490,22 +550,34 @@ func passo_mondo(dt: float) -> void:
 	tempo += dt
 	_fermo += dt
 	_parlato.avanza(dt, Suoni.sta_parlando())
+	viso.umore(_umore_viso())
 	viso.avanza(dt, Suoni.bocca() if Suoni.sta_parlando() else 0.0, Preferenze.calmo())
 	_segui_cucina()
 	if _fermo > RIPOSO_DOPO and _parlato.stato == &"AttivitaQuotidiana" and not sta_parlando():
 		_fermo = 0.0
-		di(_caso(dialoghi.riposo), {"stato": &"Riposo"})
+		di(_caso(_giro.pioggia.frasi(&"riposo", dialoghi.riposo)), {"stato": &"Riposo"})
 	if gesti.osserva:
 		_approva(dt)
 	_saluto.avanza(dt, _anim)
+	_feste.avanza()
 	_cammino.avanza(dt)
 	_servire()
 	_piatto.strato(dt)
+	# le parole vanno con le mani quando non ha niente da fare con loro: non lavora, non saluta, non porta il piatto
+	var lavora := gesti.qui() != &"" and _anim.corrente() == gesti.qui()
+	var sinistra := lavora and gesti.sinistra_libera()
+	mani.strato(dt, _anim, sta_parlando() and (not lavora or sinistra) and not _saluto.attivo() and _piatto.fase in [&"", &"servito", &"resta"], sinistra)
 	_giro.avanza(dt)
 	# passi più corti quando va piano (curve, casa, partenza): un piede a terra gira meno intorno a lei
 	var meta_passo := lerpf(0.62, 1.0, clampf((_cammino.v - 0.45) / 0.85, 0.0, 1.0)) if _cammino.in_moto and _cammino.v > 0.0 else 1.0
 	_passo = move_toward(_passo, meta_passo, dt * 0.7)
+	var lavoro := _anim.corrente()
 	gesti.scegli(sta_parlando(), tempo, _passo)
+	# dal lavoro alla strada: braccia, schiena e ciò che ha in mano tornano su senza scatti (chinata nell'orto
+	# andavano a 5 m/s)
+	var ora := _anim.corrente()
+	if ora != lavoro and (ora == &"Walking" or ora in Gesti.GIRI) and not (lavoro in [&"Walking", &"Idle"] or lavoro in Gesti.GIRI):
+		_anim.voce().fusione = maxf(_anim.voce().fusione, LASCIA_S)
 	_anim.avanza(dt)
 	_posa(dt)
 
@@ -517,20 +589,40 @@ func _posa(dt: float) -> void:
 	if not _cammino.in_moto and _saluto.attivo() and not _saluto.in_corso.giri.is_empty():
 		rotation.y = _saluto.direzione()
 	_anim.applica()
+	_oggetti.resta(gesti)
 	_oggetti.riponi(_anim.peso(&"Forno"))
+	_oggetti.sfoltisci()
 	if _forzata.is_empty():
+		if not Preferenze.calmo():
+			_respiro.applica(dt, not _cammino.occupata() and gesti.qui() == &"")
 		_guarda(dt)
 		# con le mani sugli oggetti il bacino non scende quasi: resta tutto dove la scena l'ha messo
 		var cala := 0.015 if not _cammino.occupata() and gesti.qui() != &"" else 0.12
 		_piedi.fermi_sul_posto = not _cammino.occupata()
 		_piedi.applica(maxf(dt, 0.001), position, not _cammino.dentro, cala, _passo, Vector3(sin(rotation.y), 0, cos(rotation.y)))
+		# gli occhi su chi gioca; mentre guarda le mani di chi cucina, sulle mani
+		viso.segui(_scheletro, _testa, _mani_punto if gesti.osserva and not sta_parlando() and not _saluto.attivo() else _occhio())
 	_oggetti.ritendi_corda()
 	_piatto.segui(dt)
 	if dt > 0.0 and _forzata.is_empty():
 		_oggetti.annuncia(_anim.voce(), mano_destra())
+		gesti.annuncia(_anim.voce(), mano_destra())
 
 
 # --- lo sguardo
+
+## La faccia di fondo: sorride salutando e servendo, è cordiale quando parla, concentrata sul lavoro
+func _umore_viso() -> StringName:
+	if _saluto.attivo() or _piatto.fase in [&"serve", &"offre", &"servito"]:
+		return &"sorriso"
+	if sta_parlando() or _guarda_t > 0.0:
+		return &"cordiale"
+	# al belvedere e in sala non lavora: guarda il mare, apparecchia con calma
+	var lavora := not _cammino.occupata() and gesti.qui() != &"" and _anim.corrente() == gesti.qui() and not _cammino.luogo in [&"belvedere", &"sala"]
+	if gesti.osserva or lavora:
+		return &"concentrata"
+	return &""
+
 
 func _occhio() -> Vector3:
 	return Gioco.camera.global_position if Gioco.camera else to_global(Vector3(0, 1.5, 3))
@@ -580,6 +672,10 @@ func _guarda(dt: float) -> void:
 
 # --- che cosa succede intorno
 
+func _su_battuta(_testo: String, _indice: int, _totale: int) -> void:
+	mani.pagina()
+
+
 func _su_stato(da: StringName, a: StringName) -> void:
 	if a == &"Cucina":
 		giro(false)
@@ -587,7 +683,7 @@ func _su_stato(da: StringName, a: StringName) -> void:
 		giro(true)
 	elif a == &"Riposo":
 		giro(false)
-		vai_a(&"belvedere", &"wait")
+		vai_a(_giro.pioggia.dove_riposa(), &"wait")
 	Eventi.stato_nonna.emit(da, a)
 
 
@@ -604,13 +700,20 @@ func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 	attivita()
 	var dove := StringName(str(passo.get("stazione", passo.get("luogo", ""))))
 	var che_cosa := StringName(str(passo.get("atto", passo.get("azione", "wait"))))
-	if dove != &"":
-		vai_a(dove, che_cosa)
+	if dove == &"":
+		return
+	if Preferenze.calmo():
+		salta(dove, che_cosa)
+		return
+	gesti.osserva = false
+	_posa_piatto()
+	_cammino.sbrigati(dove, che_cosa)
 
 
 func _su_ricetta_finita(slug: String) -> void:
 	# nel tardo pomeriggio di una bella giornata si mangia al belvedere, se no in sala
 	var ora := Ambiente.ora * 24.0
+	_piatto.cucinato(Ricettario.ricetta(slug))
 	servi(&"belvedere" if ora > 17.0 and ora < 20.0 and Ambiente.tempo != &"pioggia" else &"sala")
 	var frase := str(Ricettario.ricetta(slug).get("frase_fine", ""))
 	di(frase if frase != "" else str(dialoghi.cucina.fine), {"stato": &"Spiegazione"})

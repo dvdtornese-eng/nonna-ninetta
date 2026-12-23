@@ -62,16 +62,28 @@ func test_tetti_di_istanze() -> void:
 	assert_lte(Campagna.ulivi(true).size(), 300)
 
 
+## Quanti punti rossi da pomodoro (o peperone) ci sono nella maglia
+func _rossi(mesh: Mesh) -> int:
+	var quanti := 0
+	for c: Color in mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+		if c.r > 0.65 and c.g < 0.2 and c.b < 0.15:
+			quanti += 1
+	return quanti
+
+
 func test_orto_dove_raccoglie_la_nonna() -> void:
-	assert_not_null((verde.get_node("unite_orto_verdure") as MeshInstance3D).mesh, "l'orto c'è in ogni stagione")
-	var frutti := verde.get_node("unite_melograno_frutti_0") as MeshInstance3D  # con i pomodori e i fichi d'India
+	var solidi := verde.get_node("unite_orto_solidi") as MeshInstance3D
+	var foglie := verde.get_node("unite_orto_foglie") as MeshInstance3D
+	for stagione: String in ["primavera", "estate", "autunno", "inverno"]:
+		verde.call("_rifai_unite", stagione)
+		assert_gt(solidi.mesh.get_surface_count(), 0, "l'orto c'è in " + stagione)
+		assert_gt(foglie.mesh.get_surface_count(), 0, "le verdure ci sono in " + stagione)
+		assert_between(solidi.mesh.get_aabb().end.x, -14.0, -12.5, "l'orto arriva accanto al punto di raccolta")
 	verde.call("_rifai_unite", "estate")
-	assert_true(frutti.mesh != null and frutti.visible, "d'estate i pomodori sono rossi")
+	assert_gt(_rossi(solidi.mesh), 100, "d'estate i pomodori sono rossi")
 	verde.call("_rifai_unite", "inverno")
-	assert_false(frutti.visible and frutti.mesh != null, "d'inverno niente pomodori")
+	assert_eq(_rossi(solidi.mesh), 0, "d'inverno niente pomodori")
 	verde.call("_rifai_unite", str(Ambiente.stagione))
-	var scatola := (verde.get_node("unite_orto_verdure") as MeshInstance3D).mesh.get_aabb()
-	assert_between(scatola.end.x, -14.0, -12.5, "l'orto arriva accanto al punto di raccolta")
 
 
 func test_fili_veri_solo_vicino_alla_camera() -> void:

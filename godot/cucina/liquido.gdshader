@@ -43,7 +43,8 @@ void vertex() {
 void fragment() {
 	float r = length(q) / raggio;
 	if (r > 1.0) discard;
-	float a = gira * (1.0 - r * 0.6) + (1.0 - r) * 2.5;
+	// poca differenza fra centro e bordo: con tanta, dopo qualche giro venivano gli anelli di un disco
+	float a = gira * (1.0 - r * 0.18) + (1.0 - r) * 1.1;
 	vec2 g = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * q;
 	float n = rumore(g * 42.0) * 0.65 + rumore(g * 110.0) * 0.35;
 	vec3 c = mix(chiaro, denso, clamp(addensato * 0.85 + (n - 0.5) * (1.1 - addensato * 0.6), 0.0, 1.0));

@@ -1,74 +1,231 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Il materiale della nonna, come quello importato, più palpebre e bocca disegnate sul viso (nonna/viso.gd).
-// Il modello non ha forme né ossa del viso: «mappa» (mappa_viso.py) dice dove sta sulla testa ogni punto dell'immagine.
+// Il materiale della nonna, come quello importato, più il viso vivo (nonna/viso.gd): occhi disegnati netti che guardano,
+// palpebre, labbra con forme diverse, sorriso e sopracciglia. La luce è quella di tutti tranne che a filo di sole (vedi
+// `light()`): una luce «avvolgente» (provata) illuminava anche le parti girate via, e lì affioravano le ombre a scalini.
+// Il modello non ha forme né ossa del viso: «mappa» dice dove sta sulla testa ogni punto dell'immagine, «fronte» è il
+// viso visto di fronte, da cui si ripesca la pelle quando si sposta (le immagini le cuoce mappa_viso.gd).
 
 uniform sampler2D colore : source_color, filter_linear_mipmap;
 uniform sampler2D normali : hint_normal, filter_linear_mipmap;
 uniform sampler2D orm : hint_default_white, filter_linear_mipmap;
-uniform sampler2D mappa : filter_linear;
+uniform sampler2D mappa : filter_linear, repeat_disable;
+uniform sampler2D fronte : source_color, filter_linear_mipmap, repeat_disable;
 uniform float forza_normali = 1.0;
-uniform float palpebre : hint_range(0.0, 1.0) = 0.0;  // 0 aperti, 1 chiusi
+uniform float palpebre : hint_range(0.0, 1.0) = 0.0;  // 0 aperte, 1 chiuse
 uniform float bocca : hint_range(0.0, 1.0) = 0.0;
+uniform float forma : hint_range(-1.0, 1.0) = 0.0;  // -1 tonda (o, u), 0 aperta (a), 1 stirata (e, i)
+uniform float sorriso : hint_range(0.0, 1.0) = 0.0;
+uniform float sopracciglia : hint_range(-1.0, 1.0) = 0.0;  // -1 aggrottate, 1 alzate
+uniform float stupore : hint_range(0.0, 1.0) = 0.0;  // occhi spalancati
+uniform vec2 occhi = vec2(0.0);  // m, di quanto l'iride è spostata
 
-const vec2 ORIGINE = vec2(-0.06, 1.47);  // come in mappa_viso.py
-const vec2 AMPIEZZA = vec2(0.12, 0.12);
-const vec2 OCCHIO_S = vec2(-0.0365, 1.5708);
-const vec2 OCCHIO_D = vec2(0.0322, 1.5708);
-const vec2 OCCHIO = vec2(0.0155, 0.0068);  // mezza larghezza e mezza altezza
-const vec2 LABBRA = vec2(-0.0005, 1.4990);
-const float MEZZA_BOCCA = 0.0200;
+const vec2 ORIGINE = vec2(-0.06, 1.465);  // come in mappa_viso.gd
+const vec2 AMPIEZZA = vec2(0.12, 0.14);
+const vec2 OCCHIO_S = vec2(-0.0348, 1.5704);
+const vec2 OCCHIO_D = vec2(0.0320, 1.5703);
+const vec2 OCCHIO = vec2(0.0134, 0.0047);  // mezza larghezza e mezza altezza
+const float MEZZO = -0.0014;  // m, la linea di mezzo del viso
+const float BOCCA_X = -0.0005;
+const float MEZZA_BOCCA = 0.0265;
+
+vec2 di_fronte(vec2 p) {
+	return vec2(p.x - ORIGINE.x, ORIGINE.y + AMPIEZZA.y - p.y) / AMPIEZZA;
+}
+
+// l'altezza della linea fra le labbra: in mezzo è un poco più bassa che agli angoli
+float linea_labbra(float x) {
+	float a = (x - BOCCA_X) / MEZZA_BOCCA;
+	return 1.4967 + 0.0022 * min(a * a, 1.0);
+}
+
+// di quanto si è spostata la pelle in «p» (m): sorriso, sopracciglia, forma della bocca
+vec2 spostamento(vec2 p) {
+	vec2 s = vec2(0.0);
+	if (sorriso > 0.001) {
+		for (int i = 0; i < 2; i++) {
+			float lato = i == 0 ? -1.0 : 1.0;
+			vec2 d = (p - vec2(BOCCA_X + lato * MEZZA_BOCCA, 1.499)) / vec2(0.016, 0.013);
+			s += sorriso * vec2(lato * 0.0028, 0.0052) * exp(-dot(d, d));
+		}
+	}
+	if (abs(sopracciglia) > 0.001) {
+		float lato = p.x < MEZZO ? -1.0 : 1.0;
+		float r = abs(p.x - MEZZO);
+		float wy = (p.y - 1.585) / 0.011;
+		// sotto il sopracciglio il peso si spegne prima dell'occhio, se no ne tira su il contorno come un alone
+		float w = exp(-wy * wy) * smoothstep(1.575, 1.592, p.y) * smoothstep(0.0, 0.008, r) * (1.0 - smoothstep(0.05, 0.059, r));
+		if (sopracciglia > 0.0) {
+			s.y += sopracciglia * 0.0062 * w;
+		} else {
+			float dentro = 1.0 - smoothstep(0.012, 0.042, r);
+			s += sopracciglia * w * vec2(lato * 0.0022 * dentro, 0.004 * (0.2 + dentro));
+		}
+	}
+	if (bocca > 0.001 && abs(forma) > 0.001) {
+		float dx = (p.x - BOCCA_X) / 0.031;
+		float dy = (p.y - 1.497) / 0.014;
+		float w = exp(-dx * dx * dx * dx - dy * dy) * smoothstep(0.0, 0.35, bocca);
+		s.x += (p.x - BOCCA_X) * w * (forma < 0.0 ? 0.27 * forma : 0.1 * forma);
+	}
+	return s;
+}
 
 // I colori scritti qui sono come li vede l'occhio (sRGB): col renderer Compatibility ALBEDO li vuole così.
 void fragment() {
 	vec3 albedo = texture(colore, UV).rgb;
 	vec3 m = texture(mappa, UV).rgb;
-	float liscia = 0.0;  // quanto il rilievo dell'immagine sparisce sotto la palpebra
-	if (m.b > 0.99 && (palpebre > 0.01 || bocca > 0.01)) {
+	vec3 r = texture(orm, UV).rgb;
+	float ruvido = r.g;
+	float liscia = 0.0;  // quanto sparisce il rilievo dell'immagine sotto ciò che si disegna
+	vec3 brillio = vec3(0.0);
+	if (m.b > 0.99) {
 		vec2 p = ORIGINE + m.rg * AMPIEZZA;
-		if (palpebre > 0.01) {
-			vec2 c = p.x < 0.0 ? OCCHIO_S : OCCHIO_D;
-			vec2 d = (p - c) / OCCHIO;
-			float arco = max(1.0 - d.x * d.x, 0.0);
-			float chiusa = -0.30 * arco;  // dove si incontrano le palpebre
-			float sopra = mix(sqrt(arco) * 1.05, chiusa, palpebre);
-			float sotto = mix(-sqrt(arco), chiusa, smoothstep(0.5, 1.0, palpebre));
-			float ovale = 1.0 - smoothstep(0.85, 1.2, length(d * vec2(1.0, 0.92)));
-			// la pelle delle palpebre: un poco più chiara al colmo, in ombra sotto il sopracciglio
-			float alto = smoothstep(sopra - 0.1, sopra + 0.1, d.y);
-			float basso = 1.0 - smoothstep(sotto - 0.1, sotto + 0.1, d.y);
-			float coperto = max(alto, basso) * ovale;
-			vec3 pelle = mix(vec3(0.68, 0.52, 0.43), vec3(0.57, 0.43, 0.36), smoothstep(0.1, 1.1, d.y));
-			pelle = mix(pelle, vec3(0.64, 0.49, 0.41), 1.0 - smoothstep(-1.0, -0.2, d.y));
-			pelle *= 0.92 + 0.16 * dot(albedo, vec3(0.33));  // resta la grana della pelle
-			albedo = mix(albedo, pelle, coperto);
-			liscia = coperto * 0.9;
-			// le ciglia sul bordo della palpebra
-			float ciglia = (1.0 - smoothstep(0.06, 0.22, abs(d.y - sopra))) * smoothstep(1.05, 0.75, abs(d.x)) * smoothstep(0.05, 0.35, palpebre);
-			albedo = mix(albedo, vec3(0.24, 0.16, 0.12), ciglia * 0.85);
+		// m coperti da un punto dello schermo: per bordi netti senza seghettature, a ogni distanza
+		float punto = length(fwidth(VERTEX)) * 0.7;
+		float sfuma = clamp(punto, 0.00035, 0.003);
+		float livello = clamp(log2(max(punto * 3000.0, 1.0)), 0.0, 5.0);
+
+		// --- le parti che si muovono
+		vec2 s = spostamento(p);
+		vec2 q = p - s;
+		float apre = 0.0;  // m, di quanto scende il labbro di sotto in mezzo
+		float su = 0.0;
+		float giu = 0.0;
+		float largo = forma < 0.0 ? mix(1.0, 0.6, -forma) : mix(1.0, 1.06, forma);
+		float ax = (p.x - BOCCA_X) / (MEZZA_BOCCA * 0.9 * largo);
+		float dy = p.y - linea_labbra(p.x - s.x);
+		if (bocca > 0.001 && abs(ax) < 1.4) {
+			apre = bocca * (forma < 0.0 ? mix(0.0074, 0.0092, -forma) : mix(0.0074, 0.0056, forma));
+			apre *= pow(max(1.0 - ax * ax, 0.0), 0.75);
+			su = apre * 0.16;
+			giu = -apre * 0.9;
+			if (dy < giu) {
+				q.y += -giu * (1.0 - smoothstep(0.006, 0.032, giu - dy));
+			} else if (dy > su) {
+				q.y -= su * (1.0 - smoothstep(0.001, 0.012, dy - su));
+			}
 		}
-		if (bocca > 0.01) {
-			vec2 d = (p - LABBRA) / vec2(MEZZA_BOCCA, 0.0058);
-			float arco = max(1.0 - d.x * d.x, 0.0);
-			float apre = bocca * pow(arco, 0.8);
-			float su = 0.22 * apre;
-			float giu = -1.0 * apre;
-			float buco = smoothstep(giu - 0.13, giu + 0.13, d.y) * (1.0 - smoothstep(su - 0.1, su + 0.1, d.y)) * smoothstep(0.02, 0.2, apre);
-			vec3 cavo = mix(vec3(0.17, 0.07, 0.06), vec3(0.34, 0.16, 0.14), smoothstep(0.0, -1.0, d.y));
-			// i denti di sopra, appena accennati
-			cavo = mix(cavo, vec3(0.62, 0.55, 0.47), smoothstep(su - 0.42, su - 0.2, d.y) * smoothstep(0.35, 0.7, apre) * smoothstep(0.8, 0.45, abs(d.x)));
+		float mosso = smoothstep(0.0, 0.0006, length(q - p));
+		if (mosso > 0.0) {
+			albedo = mix(albedo, textureLod(fronte, di_fronte(q), livello).rgb, mosso);
+			liscia = mosso * 0.4;
+		}
+		if (apre > 0.0004) {
+			float buco = smoothstep(giu - sfuma, giu + sfuma, dy) * (1.0 - smoothstep(su - sfuma, su + sfuma, dy)) * smoothstep(0.0004, 0.0016, apre);
+			vec3 cavo = mix(vec3(0.13, 0.05, 0.045), vec3(0.42, 0.19, 0.17), 1.0 - smoothstep(giu, giu + 0.0028, dy));  // la lingua in basso
+			float denti = smoothstep(su - 0.0027, su - 0.0021, dy) * smoothstep(0.002, 0.005, apre) * smoothstep(0.85, 0.5, abs(ax));
+			cavo = mix(cavo, vec3(0.66, 0.60, 0.52), denti * (forma < 0.0 ? 1.0 + forma : 1.0));
 			albedo = mix(albedo, cavo, buco);
-			// il labbro di sotto scende: resta rosso appena sotto l'apertura
-			float labbro = (1.0 - smoothstep(0.1, 0.75, abs(d.y - (giu - 0.42)))) * smoothstep(0.0, 0.4, apre);
-			albedo = mix(albedo, vec3(0.60, 0.38, 0.36), labbro * (1.0 - buco) * 0.6);
+			// l'orlo delle labbra intorno all'apertura
+			float orlo = max(1.0 - smoothstep(0.0, 0.0022, abs(dy - giu + 0.0011)), (1.0 - smoothstep(0.0, 0.0014, abs(dy - su - 0.0007))) * 0.7);
+			albedo = mix(albedo, vec3(0.53, 0.32, 0.29), orlo * (1.0 - buco) * smoothstep(0.001, 0.004, apre) * 0.55);
 			liscia = max(liscia, buco);
+		}
+		// la piega fra gli occhi quando si concentra
+		if (sopracciglia < -0.01) {
+			float x = abs(p.x - MEZZO) - 0.0042;
+			float piega = exp(-x * x / 0.0000022) * smoothstep(1.575, 1.582, p.y) * (1.0 - smoothstep(1.59, 1.598, p.y));
+			albedo *= 1.0 + 0.11 * sopracciglia * piega;
+		}
+
+		// --- gli occhi
+		bool destro = p.x > MEZZO;
+		vec2 c = destro ? OCCHIO_D : OCCHIO_S;
+		float x = p.x - c.x;
+		float y = p.y - c.y - x * (destro ? -0.07 : 0.02);
+		float hw = OCCHIO.x;
+		float hh = OCCHIO.y;
+		float dx = x / hw;
+		float contorno = length(vec2(dx / 1.2, y / (OCCHIO.y * 1.95)));
+		if (contorno < 1.0) {
+			float arco = max(1.0 - dx * dx, 0.0);
+			float alto_aperto = hh * pow(arco, 0.66) * (0.66 + 0.38 * stupore);  // a 75 anni la palpebra cala
+			float basso_aperto = -OCCHIO.y * pow(arco, 0.75) * (0.86 + 0.12 * stupore) + sorriso * 0.0021 * arco;
+			float chiusa = -OCCHIO.y * 0.45 * arco;  // dove si incontrano le palpebre
+			float alto = mix(alto_aperto, chiusa, palpebre);
+			float basso = mix(basso_aperto, chiusa, smoothstep(0.55, 1.0, palpebre));
+
+			// la pelle intorno: via l'occhio impastato dell'immagine, resta la carne presa sopra e sotto
+			vec3 sotto_occhio = textureLod(fronte, di_fronte(vec2(c.x + x * 0.6, c.y - 0.0125)), 2.5).rgb;
+			vec3 sopra_occhio = textureLod(fronte, di_fronte(vec2(c.x + x * 0.6, c.y + 0.0082)), 3.0).rgb;
+			vec3 pelle = mix(sotto_occhio * 0.95, sopra_occhio * 1.02, smoothstep(-hh, hh, y));
+			pelle = mix(pelle, sotto_occhio, smoothstep(0.55, 1.2, abs(dx)) * 0.5);
+			float zona = 1.0 - smoothstep(0.7, 1.0, contorno);
+			albedo = mix(albedo, pelle, zona * 0.93);
+			liscia = max(liscia, zona * 0.75);
+			// la piega della palpebra e il tondo dell'occhio sotto la pelle chiusa
+			float piega = (1.0 - smoothstep(0.0002, 0.0013, abs(y - alto_aperto - 0.0024 - 0.0006 * arco))) * smoothstep(1.2, 0.7, abs(dx));
+			albedo *= 1.0 - 0.24 * piega;
+			// la borsa sotto l'occhio
+			float borsa = (1.0 - smoothstep(0.0002, 0.0012, abs(y - basso_aperto + 0.0026 + 0.0008 * arco))) * smoothstep(1.2, 0.6, abs(dx));
+			albedo *= 1.0 - 0.14 * borsa;
+			float coperta = smoothstep(alto - sfuma, alto + sfuma, y) * (1.0 - smoothstep(alto_aperto, alto_aperto + 0.0016, y)) * arco;
+			albedo *= 1.0 + 0.09 * coperta * palpebre * (1.0 - smoothstep(0.0, 0.004, abs(y - alto - 0.0028)));
+
+			// il bulbo
+			float dentro = smoothstep(basso - sfuma, basso + sfuma, y) * (1.0 - smoothstep(alto - sfuma, alto + sfuma, y))
+					* (1.0 - smoothstep(0.93, 1.01, abs(dx))) * (1.0 - smoothstep(0.93, 1.0, palpebre));
+			if (dentro > 0.0) {
+				vec2 iride_in = vec2(x - occhi.x, y - occhi.y + 0.0003);
+				float d = length(iride_in);
+				vec3 bulbo = mix(vec3(0.69, 0.63, 0.58), vec3(0.50, 0.37, 0.32), smoothstep(0.4, 1.0, abs(dx)));
+				vec3 iride = mix(vec3(0.29, 0.17, 0.09), vec3(0.20, 0.12, 0.07), smoothstep(0.0022, 0.0038, d));
+				iride = mix(iride, vec3(0.39, 0.25, 0.13), (1.0 - smoothstep(0.0, 0.0022, abs(d - 0.0029))) * smoothstep(0.001, -0.002, iride_in.y) * 0.7);
+				iride = mix(iride, vec3(0.10, 0.06, 0.045), smoothstep(0.0036, 0.0046, d));
+				iride = mix(vec3(0.035, 0.022, 0.018), iride, smoothstep(0.0018 - sfuma, 0.0018 + sfuma, d));
+				vec3 occhio = mix(iride, bulbo, smoothstep(0.0048 - sfuma, 0.0048 + sfuma, d));
+				occhio *= mix(0.52, 1.0, smoothstep(0.0, 0.0032, alto - y));  // l'ombra della palpebra
+				occhio *= mix(0.85, 1.0, smoothstep(0.0, 0.0015, y - basso));
+				// il riflesso: si sposta meno dell'iride, come su una superficie tonda
+				float raggio = max(0.00095, punto * 0.8);
+				float luce = 1.0 - smoothstep(raggio * 0.55, raggio + sfuma * 0.5, length(vec2(x - occhi.x * 0.55 - 0.0017, y - occhi.y * 0.55 - 0.0013)));
+				float luce2 = 1.0 - smoothstep(0.0003, 0.0009, length(vec2(x - occhi.x + 0.0019, y - occhi.y + 0.0018)));
+				occhio = mix(occhio, vec3(0.97, 0.96, 0.92), clamp(luce + luce2 * 0.3, 0.0, 1.0));
+				albedo = mix(albedo, occhio, dentro);
+				brillio = vec3(0.55, 0.53, 0.5) * luce * dentro;
+				ruvido = mix(ruvido, 0.25, dentro);
+				liscia = max(liscia, dentro);
+			}
+			// l'orlo delle palpebre: ciglia sopra (più folte verso fuori), un filo sotto
+			float fuori = destro ? dx : -dx;
+			float spesso = 0.00035 + 0.00035 * smoothstep(-0.6, 0.9, fuori) + 0.00015 * palpebre;
+			float ciglia = (1.0 - smoothstep(spesso, spesso + sfuma * 1.6, abs(y - alto - 0.0002))) * smoothstep(1.13, 0.82, abs(dx));
+			albedo = mix(albedo, vec3(0.22, 0.16, 0.13), ciglia * 0.80);
+			float sotto_ciglia = (1.0 - smoothstep(0.0002, 0.0006 + sfuma, abs(y - basso + 0.0002))) * smoothstep(1.02, 0.7, abs(dx));
+			albedo = mix(albedo, vec3(0.36, 0.24, 0.20), sotto_ciglia * 0.45 * (1.0 - palpebre));
+			liscia = max(liscia, ciglia);
 		}
 	}
 	ALBEDO = albedo;
 	NORMAL_MAP = mix(texture(normali, UV).rgb, vec3(0.5, 0.5, 1.0), liscia);
 	NORMAL_MAP_DEPTH = forza_normali;
-	vec3 r = texture(orm, UV).rgb;
-	ROUGHNESS = r.g;
+	ROUGHNESS = ruvido;
 	METALLIC = r.b;
 	SPECULAR = 0.5;
+	EMISSION = brillio;
+}
+
+// Con le ombre accese il renderer Compatibility somma la luce del sole già in sRGB: il passaggio dalla luce all'ombra
+// diventava un taglio netto a schegge intorno a naso, occhi e guance. Qui è la stessa luce di serie (Burley e GGX), che
+// però si spegne piano quando il sole arriva di striscio.
+void light() {
+	float nl = dot(NORMAL, LIGHT);
+	float cnl = clamp(nl, 0.0, 1.0);
+	float nv = max(dot(NORMAL, VIEW), 0.0001);
+	vec3 h = normalize(VIEW + LIGHT);
+	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
+	float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
+	float piano = smoothstep(0.0, 0.6, cnl);
+	float fd = 2.0 * lh * lh * ROUGHNESS - 0.5;
+	float burley = (1.0 + fd * pow(1.0 - nv, 5.0)) * (1.0 + fd * pow(1.0 - cnl, 5.0)) * cnl / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * burley * piano * ATTENUATION;
+	float a = ROUGHNESS * ROUGHNESS;
+	float k = a / max(1.0 - nh * nh + nh * nh * a * a, 0.000001);
+	float d = k * k / PI;
+	float g = 0.5 / max(mix(2.0 * cnl * nv, cnl + nv, a), 0.0001);
+	vec3 f0 = mix(vec3(0.16 * 0.25), ALBEDO, METALLIC);
+	float f90 = clamp(dot(f0, vec3(50.0 * 0.33)), METALLIC, 1.0);
+	vec3 f = f0 + (f90 - f0) * pow(1.0 - lh, 5.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * cnl * d * g * f * piano * ATTENUATION * SPECULAR_AMOUNT;
 }

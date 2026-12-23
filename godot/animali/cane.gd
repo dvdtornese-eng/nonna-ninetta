@@ -6,14 +6,15 @@ extends Bestia
 var corpo: Quadrupede
 var _pausa_incontro := 0.0
 var _tocchi := 0
-var _chi_tocca := Vector3.INF  ## dove sta chi gioca (la camera), quando lo chiama
+var _curioso := 0.0  ## s che restano con la testa piegata
 
 
 func prepara() -> void:
 	specie = &"cane"
-	recinto = Recinto.new(Rect2(2.0, -7.6, 14.0, 9.0), 0.3)
+	recinto = Recinto.new(Rect2(2.0, -7.6, 14.0, 9.0), 0.45)
+	largo = 0.3
 	vel_voluta = 0.6
-	giro_max = 3.0
+	giro_max = 2.4  # più svelto, da fermo, le zampe non gli stanno dietro
 	corpo = Quadrupede.new()
 	add_child(corpo)
 	corpo.prepara(Modelli.cane(), Ricette.cane())
@@ -43,7 +44,7 @@ func scegli() -> void:
 
 func entra() -> void:
 	var v := corpo.voglio
-	for k: String in ["sdraiato", "seduto", "gratta", "collo", "testa", "collo_gira", "testa_gira", "abbassa", "coda_alza"]:
+	for k: String in ["sdraiato", "seduto", "gratta", "collo", "testa", "collo_gira", "testa_gira", "abbassa", "coda_alza", "zampa", "testa_inclina", "orecchie"]:
 		v[k] = 0.0
 	match stato:
 		&"guardia":
@@ -70,62 +71,95 @@ func entra() -> void:
 		&"festa":
 			v.seduto = 1.0
 			v.collo = -0.25
-		&"abbaia":
+		&"tocco":
 			fermati()
-			v.collo = -0.2
+			_tocchi += 1
+			v.orecchie = -0.2
 
 
-## Una volta viene verso chi l'ha chiamato e si siede a farsi accarezzare, una volta abbaia e fa le feste sul posto
+func pronta_a_muovere() -> bool:
+	return corpo.in_piedi()
+
+
+func riposa_piedi() -> void:
+	if corpo:
+		corpo.andatura.pronta = false
+
+
+## Toccato, resta dov'è: si volta, si siede, dà la zampa, piega la testa e abbaia contento
 func reagisci() -> void:
 	super()
-	_tocchi += 1
-	var cam := get_viewport().get_camera_3d()
-	_chi_tocca = cam.global_position if cam else Vector3.INF
-	fretta_tocco = 9.0
-	if _tocchi % 2 == 1 and _chi_tocca != Vector3.INF and not calmo:
-		var verso := Vector2(_chi_tocca.x, _chi_tocca.z) - piano()
-		cambia(&"vieni", 7.0)
-		vai(recinto.vicino(piano() + verso.limit_length(maxf(0.0, verso.length() - 1.3))), 0.9)
-	else:
-		cambia(&"abbaia", 1.6)
+	cambia(&"tocco", DURATA_TOCCO)
+
+
+func _scena(dt: float) -> void:
+	var v := corpo.voglio
+	var t := da_tocco()
+	var girato := volgi_a(guarda_chi, dt, 0.25)
+	var a := angolo_verso(guarda_chi, 1.0)
+	v.seduto = 1.0 if t > 1.0 or (girato and t > 0.3) else 0.0
+	v.collo_gira = a * 0.65
+	v.testa_gira = a * 0.4
+	v.collo = -0.2
+	v.testa = -0.15
+	v.coda_onda = 0.6
+	v.coda_ritmo = 14.0
+	# dà la zampa (due volte se è la seconda carezza), poi testa di lato, poi due «bau»
+	v.zampa = 1.0 if (t > 1.8 and t < 3.4) else 0.0
+	v.testa_inclina = (0.45 if _tocchi % 2 == 1 else -0.45) if (t > 3.5 and t < 4.6) else 0.0
+	if t > 4.7 and t < 5.9 and fmod(t - 4.7, 0.55) < 0.2:
+		v.testa = -0.6
+		v.collo = -0.35
+	corpo.morbido = 7.0
 
 
 func anima(dt: float) -> void:
 	var v := corpo.voglio
+	corpo.morbido = 4.0
 	var d := distanza_nonna()
 	_pausa_incontro = maxf(0.0, _pausa_incontro - dt)
-	if d < 6.5 and _pausa_incontro <= 0.0 and stato != &"incontro" and stato != &"dorme" and stato != &"abbaia" and stato != &"vieni" and fretta_tocco <= 0.0 and not calmo:
-		_pausa_incontro = 40.0
-		cambia(&"incontro", 8.0)
+	if fermo_per > 0.0 and stato == &"tocco":
+		_scena(dt)
+		corpo.velocita = velocita
+		corpo.aggiorna(dt)
+		return
+	if d < 6.5 and _pausa_incontro <= 0.0 and stato != &"incontro" and stato != &"dorme" and not calmo:
+		_pausa_incontro = 15.0
+		cambia(&"incontro", 6.0)
 	if stato == &"incontro":
 		var n := dov_e_la_nonna()
+		# finché lei cammina nei paraggi le va dietro
+		if nonna_ferma_da < 0.3 and d < 7.0:
+			_resta = maxf(_resta, 2.0)
 		if n == Vector3.INF or _resta < 0.1:
 			fermati()
 			cambia(&"festa", 5.0)
-		elif d > 1.3:
-			if not in_cammino() or fmod(_t, 0.7) < dt:
+		elif d > 1.45:
+			if not in_cammino() or fmod(_t, 0.5) < dt:
 				var verso := (piano() - Vector2(n.x, n.z)).normalized()
-				vai(Vector2(n.x, n.z) + verso * 1.0, 0.85)
-		else:
+				vai(Vector2(n.x, n.z) + verso * 1.15, 1.25 if d > 2.6 else 0.85)
+		elif nonna_ferma_da > 0.6:
 			fermati()
 			cambia(&"festa", 6.0)
-	if stato == &"vieni" and (not in_cammino() or _resta < 0.1):
-		fermati()
-		cambia(&"festa", 5.0)
-	var contento := stato == &"vieni" or stato == &"festa" or stato == &"incontro" or stato == &"abbaia" or d < 3.0
+		else:
+			fermati()
+	var contento := stato == &"festa" or stato == &"incontro" or d < 3.0
 	v.coda_onda = 0.55 if contento and stato != &"dorme" else (0.0 if stato == &"dorme" else 0.08)
 	v.coda_ritmo = 13.0 if contento else 3.0
-	if stato in [&"guardia", &"festa", &"abbaia"]:
+	if stato in [&"guardia", &"festa"]:
 		var n := dov_e_la_nonna()
 		var a := sin(_t * 0.37) * 0.5
-		var chi := _chi_tocca if fretta_tocco > 0.0 else (n if d < 6.0 else Vector3.INF)
-		if chi != Vector3.INF:
-			a = angolo_verso(chi, 1.1)
-			guarda_verso(Vector2(chi.x, chi.z))
+		if d < 6.0:
+			a = angolo_verso(n, 1.1)
 		v.collo_gira = a * 0.65
 		v.testa_gira = a * 0.4
 		v.testa = -0.25 if d < 2.5 else 0.05
-	if stato == &"abbaia":
-		v.testa = -0.45 if fmod(_t, 0.45) < 0.18 else 0.1
+		# mai una statua: ogni tanto piega la testa di lato
+		_curioso = maxf(0.0, _curioso - dt)
+		if _curioso <= 0.0 and randf() < dt * 0.12:
+			_curioso = randf_range(0.8, 1.8)
+			v.testa_inclina = 0.35 * (1.0 if randf() < 0.5 else -1.0)
+		elif _curioso <= 0.0:
+			v.testa_inclina = 0.0
 	corpo.velocita = velocita
 	corpo.aggiorna(dt)

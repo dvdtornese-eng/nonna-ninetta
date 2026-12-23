@@ -23,6 +23,11 @@ uniform float terra_umida = 0.0;     // inverno 1, autunno 0,5: terra scura e mu
 uniform float fiori = 0.0;           // primavera 1: papaveri, margherite e ginestrini nei prati
 uniform float polvere = 0.0;         // estate 1: la terra sbiancata dalla polvere
 
+// il chiarore caldo che le finestre accese buttano a terra: xz del centro, raggio, forza (lo scrive finestre.gd)
+uniform vec4 chiarori[12];
+uniform int chiarori_n = 0;
+uniform float lampade = 0.0;
+
 const vec2 RETT_O = vec2(-31.75, -50.5);
 const vec2 RETT_L = vec2(71.5, 96.0);
 
@@ -158,7 +163,7 @@ void fragment() {
 	c0.rgb *= mix(vec3(0.74, 0.76, 0.8), vec3(1.16, 1.08, 0.98), smoothstep(0.2, 0.8, n_vicino * 0.55 + n_medio.g * 0.45));
 	c3.rgb = mix(c3.rgb, c3.rgb * vec3(1.12, 1.1, 1.0), riva);
 	// lastre di calcare: chiare e calde, non grigio ardesia
-	c2.rgb *= vec3(0.86, 0.79, 0.68);
+	c2.rgb *= vec3(0.9, 0.855, 0.76);
 
 	vec4 a = w * (1.0 + 2.0 * vec4(c0.a, c1.a, c2.a, c3.a));
 	float ma = max(max(a.x, a.y), max(a.z, a.w)) - 0.28;
@@ -172,7 +177,7 @@ void fragment() {
 		float fuga = 1.0 - smoothstep(0.3, 0.65, c2.a);
 		float portata = smoothstep(0.45, 0.8, texture(rumore, xz / 6.5 + 0.55).r * 0.7 + n_vicino * 0.3);
 		c *= mix(1.0, 0.76 + 0.48 * texture(rumore, xz / 4.3 + 0.21).g, b.z);
-		c = mix(c, vec3(0.21, 0.135, 0.075) * (0.7 + 0.6 * n2), b.z * clamp(fuga * 0.38 + portata * 0.36, 0.0, 0.55));
+		c = mix(c, vec3(0.23, 0.155, 0.09) * (0.7 + 0.6 * n2), b.z * clamp(fuga * 0.32 + portata * 0.24, 0.0, 0.48));
 		c *= mix(1.0, 0.82, polvere * b.z);
 	}
 
@@ -187,11 +192,11 @@ void fragment() {
 	// le stagioni a colpo d'occhio: polvere chiara d'estate, terra scura e muschio d'inverno, fiori in primavera
 	c = mix(c, vec3(lumin(c)) * vec3(1.26, 1.05, 0.72), polvere * 0.3 * (b.x + b.w) * smoothstep(0.25, 0.8, n_medio.r));
 	// terra bagnata d'inverno: rosso bruno pieno (virata al grigio spegneva tutta la campagna)
-	c *= mix(vec3(1.0), vec3(0.76, 0.63, 0.55), terra_umida * (b.x + 0.6 * b.w));
+	c *= mix(vec3(1.0), vec3(0.88, 0.73, 0.62), terra_umida * (b.x + 0.6 * b.w));
 	c *= mix(vec3(1.0), vec3(0.84, 0.8, 0.74), terra_umida * b.z);
 	// lontano i campi d'inverno sono seminati: un velo di verde fresco sull'arato
 	c = mix(c, vec3(0.07, 0.13, 0.022) * (0.7 + 0.7 * n2), terra_umida * fuori * smoothstep(0.3, 0.75, n_medio.g) * b.x * 0.65);
-	c = mix(c, vec3(0.035, 0.085, 0.012) * (0.6 + 1.2 * n2), terra_umida * smoothstep(0.45, 0.72, n_vicino) * (b.x + 0.5 * b.w) * 0.6);
+	c = mix(c, vec3(0.05, 0.085, 0.018) * (0.6 + 1.2 * n2), terra_umida * smoothstep(0.56, 0.8, n_vicino) * (b.x + 0.5 * b.w) * 0.42);
 	if (fiori > 0.01) {
 		vec4 f = texture(rumore, xz / 2.3 + 0.19);
 		float prato = smoothstep(0.25, 0.7, b.y) * fiori * smoothstep(0.42, 0.66, n_medio.r);
@@ -224,22 +229,41 @@ void fragment() {
 	float ao = mix(1.0, mappe.r, dentro_mappa);
 	c *= mix(0.45, 1.0, ao);
 
-	// pioggia: tutto si scurisce e si lucida; sulle lastre e sullo sterrato restano pozze basse
+	// pioggia: tutto si scurisce (restando caldo) e si lucida; nelle conche di lastre e sterrato restano le pozze,
+	// con l'orlo di terra fradicia. Nei campi poche: la terra beve.
 	float pozza = 0.0;
 	float ruvido = 0.96;
 	if (bagnato > 0.01) {
-		float conca = texture(rumore, xz / 11.0 + 0.7).r;
-		pozza = smoothstep(0.68, 0.8, conca + (b.z * (1.0 - c2.a) + b.w * 0.12) * 0.3) * bagnato * (1.0 - b.y * 0.8) * (1.0 - riva);
-		c *= mix(1.0, 0.58 + 0.2 * b.y, bagnato);
-		c = mix(c, c * 0.65, pozza);
-		ruvido = mix(ruvido, mix(0.62, 0.45, b.z), bagnato);
-		ruvido = mix(ruvido, 0.04, pozza);
+		float conca = texture(rumore, xz / 8.0 + 0.7).r * 0.82 + n_vicino * 0.18;
+		conca += (b.z * (1.0 - c2.a) + b.w * 0.12) * 0.22 - fuori * 0.1;
+		float quanto = bagnato * (1.0 - b.y * 0.8) * (1.0 - riva);
+		pozza = smoothstep(0.762, 0.792, conca) * quanto;
+		float orlo = smoothstep(0.685, 0.768, conca) * (1.0 - pozza) * quanto * (1.0 - 0.6 * fuori);
+		c *= mix(vec3(1.0), vec3(0.74, 0.68, 0.64) + 0.12 * b.y, bagnato);
+		c *= 1.0 - 0.22 * orlo;
+		// nell'acqua resta un velo di cielo: vista dall'alto non deve sembrare un buco
+		c = mix(c, c * 0.55 + vec3(0.02, 0.028, 0.04), pozza);
+		ruvido = mix(ruvido, mix(0.66, 0.5, b.z), bagnato);
+		ruvido = mix(ruvido, 0.28, orlo);
+		ruvido = mix(ruvido, 0.07, pozza);
 	}
 
-	ALBEDO = notturno(c);
+	// di notte la ghiaia chiara, scolorita, sembrava neve: i sassi chiari si smorzano, la terra resta appena bruna
+	// e il cielo la riempie di meno (le lampade no: AO_LIGHT_AFFECT è basso)
+	vec3 buia = c * mix(1.0, min(1.0, 0.11 / max(lumin(c), 0.001)), 0.6);
+	buia = mix(buia, vec3(lumin(buia)) * vec3(0.92, 0.94, 1.08), 0.55);
+	ALBEDO = mix(c, buia, ora_notte);
 	ROUGHNESS = ruvido;
-	SPECULAR = mix(0.18, 0.5, max(pozza, bagnato * 0.4));
-	AO = ao;
+	SPECULAR = mix(0.18, 0.34, max(pozza, bagnato * 0.6)) * (1.0 - 0.4 * ora_notte);
+	AO = ao * mix(1.0, 0.94, ora_notte);
+	if (lampade > 0.01) {
+		float chiaro = 0.0;
+		for (int i = 0; i < chiarori_n; i++) {
+			float d = length(xz - chiarori[i].xy) / chiarori[i].z;
+			chiaro += chiarori[i].w * max(0.0, 1.0 - d * d) * max(0.0, 1.0 - d * d);
+		}
+		EMISSION = c * vec3(1.9, 0.95, 0.32) * min(chiaro, 1.2) * lampade;
+	}
 	AO_LIGHT_AFFECT = 0.25;
 
 	vec3 ng = normalize(v_nor);

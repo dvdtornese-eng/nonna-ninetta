@@ -107,3 +107,12 @@ func pannello(x: float, y: float, w: float, h: float) -> void:
 func vista() -> String:
 	return "imbardata=%.2f alzo=%.2f zoom=%.2f fumetto=%s battuta=%s" % [Gioco.camera.imbardata, Gioco.camera.alzo, Gioco.camera.zoom,
 		Gioco.camera.punto_fumetto().snappedf(1.0), Gioco.nonna.pagina_corrente()]
+
+
+## avanza finché è arrivata; rende quanti secondi ci ha messo
+func fino_all_arrivo() -> float:
+	var s := 0.0
+	while (Gioco.nonna.in_cammino or s < 1.0) and s < 90.0:
+		avanti(1.0 / 30.0)
+		s += 1.0 / 30.0
+	return s

@@ -8,6 +8,10 @@ Cucina, sala e cantina. `casa.tscn` sta sotto «Dentro» (y = 0 al pavimento, mo
   arredi uniti per stanza e materiale. **Gli arredi non si possono più muovere uno per uno** (chi ha bisogno di un oggetto mobile lo chiede).
 - `luci.gd` (≤ 4 accese: cucina fuoco+lampada+porta, le altre stanze lampada+finestra; niente ombre, vedi sotto), `fuoco.gd`
   (focolare, forno, faville), `aria.gd` (fasci, macchie, polvere), `lampade.gd`.
+- `pulizia.gd`: dal guscio si tolgono i pezzi staccati che stanno in `SCATOLE` (oggetti rovinati dalla semplificazione);
+  `dettagli*.gd` li rifanno con `forme.gd`/`cose.gd` e l'atlante `materiali/interni/dettagli.webp` (`strumenti/dettagli_tex.py`):
+  due maglie per stanza, più lancette, pendolo e lampada a petrolio in sala. **Se si rifà il modello, si controllano le scatole**
+  (la prova `test_casa_dettagli` dice se un oggetto non si trova più).
 - `materiali/interni/`: `superficie` (taglio a retino, fuliggine, rimbalzo, riflesso finto, brace), `vista` (cortile e cielo dietro porta e finestre), effetti.
 
 ## Per gli altri reparti (`Casa.attiva`, posizioni globali)
@@ -26,7 +30,8 @@ La nonna al tavolo porta una sua spianatoia con l'impasto (oggetto suo): copre q
 ## Terzo giro: forno, ciotola, grana
 - **Forno**: `modelli/interni-forno.glb` (`strumenti/forno.py`, bpy). Il forno vecchio non si disegna (`VECCHIO_FORNO` in `modello.gd`).
   La bocca è dove stava (`TOCCO_forno_bocca`); dietro c'è la camera vera con la brace (`bagliore` e `brace` nello shader).
-  Il chiusino che copre la bocca è della nonna (`og_chiusino`): si apre con la clip «Forno».
+  Il chiusino che copre la bocca è della nonna (`og_chiusino`): si apre con la clip «Forno». La sua lastra grigia pareva
+  una lapide: `chiusino.gd` le mette la maglia di uno sportello di legno, finché il modello porta il materiale «lamiera».
 - **Ciotola** di pomodori: `modelli/interni-oggetti.glb` (`strumenti/oggetti.py`), gruppo `ciotola` (si toglie come prima).
 - **Grana** vicina di tavolo, spianatoia, tagliere, pavimenti e forno: `materiali/interni/dettaglio.webp` (`strumenti/grana.py`),
   R venature, G farina, B pietra; valori in `GRANA` (`modello.gd`).
@@ -53,10 +58,25 @@ La nonna al tavolo porta una sua spianatoia con l'impasto (oggetto suo): copre q
   Rilanciare `snellisci.mjs` da solo semplifica ancora un poco la botte: si lancia solo dopo `cuoci.mjs`.
 - Tolti il piatto intagliato sul tavolo (sembrava un centrino) e le vecchie camere `CAM_GESTO`.
 
+## Secondo giro: difetti e disegni
+- Porta di casa: i due battenti lisci del guscio si tolgono (`PuliziaCasa`, «anta_ovest», «anta_est») e si rifanno di
+  tavole in `dettagli_cucina.gd`. In sala la pizza senza piatto è diventata un piatto di friselle.
+- Disegni uniti: i pannelli di porta e finestre sono uno («Vedute»); fasci, macchie e polvere sono tre per tutte le
+  aperture in vista (`aria.gd`, forza e crociera nel colore dei vertici); la porta accesa da fuori sono quattro.
+- In leggera niente fasci né polvere se non è sereno, e niente alone delle lampade di giorno.
+- Casa in vista dalla sala, leggera: da 32 a 20 superfici circa. `strumenti/rami.gd` con la misura «(tutto)» presa in un
+  fotogramma sfortunato fa sembrare disegnati anche i rami di fuori: in casa «Fuori» è nascosto.
+
+## Luce, stagioni, pioggia
+La luce diffusa (`LuciCasa.diffusa`) non scende mai sotto il leggibile: le nuvole la ingrigiscono solo di giorno.
+`vista.gdshader` legge `stagione` (0 inverno … 3 autunno), `coperto` e `piove`.
+
 ## Prove
-GUT: `strumenti/unita.sh test_casa`. Foto: nel gioco vero con `strumenti/prova.sh` (le foto di `casa/strumenti/foto.sh`
-escono nere dopo l'unione: da rivedere).
+GUT: `strumenti/unita.sh test_casa` e `test_casa_dettagli`. Foto: nel gioco con `strumenti/prova.sh`; della casa sola con
+`casa/strumenti/foto.sh` (negli scatti anche `da`, `a`, `ora`, `tempo`, `stagione`, `taglio`, `senza_nonna`).
 
 ## Manca
-- Il chiusino della nonna a riposo copre la bocca accesa (reparto nonna).
+- Le inquadrature da telefono stanno in `camera/` e `nonna/luoghi.gd`: fumetto e foglio coprono mezza stanza.
+- La camera del gioco alla dispensa la decide `nonna/luoghi.gd` (`CAMERA_GESTO`), non `camera_di`: con quel valore ha il
+  forno alle spalle della nonna. `camera_di(&"dispensa")` è il punto buono (scarto dalla nonna 1,25 · 1,75 · 1,15).
 - Verifica nel browser vero (WebGL2), su telefono vero e con il suono.

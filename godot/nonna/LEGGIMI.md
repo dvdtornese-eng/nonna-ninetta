@@ -7,21 +7,55 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 | `nonna.gd` | ordine del fotogramma e ciò che usano gli altri reparti |
 | `luoghi.gd` `percorso.gd` `cammino.gd` | grafo dei luoghi, strada a curve, esecuzione (porta col `velo.gd`) |
 | `animazioni.gd` `gesti.gd` `saluto.gd` | miscelatore delle clip, lavoro di ogni luogo, saluti (anche camminando) |
-| `viso.gd` `viso.gdshader` `viso_uv.png` | palpebre e bocca disegnate sul viso (mappa da `mappa_viso.py`) |
-| `sguardo.gd` `piedi.gd` `oggetti.gd` | collo e testa, piedi a terra, oggetti `og_*` e corda del pozzo |
+| `viso.gd` `viso.gdshader` `viso_*.png` | occhi che guardano, palpebre, bocca a tre forme, sorriso e sopracciglia disegnati sul viso (immagini da `mappa_viso.gd`) |
+| `sguardo.gd` `piedi.gd` `oggetti.gd` | collo e testa, piedi a terra, oggetti `og_*` |
+| `feste.gd` | «festeggia» e «sprona», chiamati dalla cucina |
+| `accanto.gd` | dove si mette mentre chi gioca cucina con le mani: fuori dal piano e dall'inquadratura |
+| `fune.gd` | fune del pozzo: canapa ritorta disegnata, tesa col secchio appeso, molle quando lo versa |
+| `pioggia.gd` `fazzoletto.gd` | sotto la pioggia: fazzoletto in testa (maglia tagliata sulla sua testa), al coperto, frasi adatte |
+| `respiro.gd` | petto e spalle che si muovono piano (fermo col movimento ridotto) |
 | `piatto.gd` | fine ricetta: porta il piatto, lo posa in sala (o lo porge al belvedere) |
+| `mani.gd` | le braccia che accompagnano le parole (`Dice1-3`, una per pagina) quando non ha niente in mano |
 | `parlato.gd` `giro.gd` | stati e fumetto a pagine, giro quotidiano |
 | `../camera/camera.gd` `ostacoli.gd` | inseguimento, dito e mouse, muri e muretti |
 
 ## Eventi.gesto emessi
 `secchio_giu` `tonfo` `secchio_su` `versa_acqua` `versa_fine` (pozzo) · `versa_vino` `versa_fine` (cantina) ·
 `zappa` `cesto` (orto) · `mescola` `soffia` `vapore` (focolare) · `impasta` `farina` (tavola; `farina` anche da `rifai()`) ·
-`bicchiere` `piatto` (sala) · `forno_apre` `vapore` `forno_chiude` (forno) · `taglio` (tagliere) · `barattolo` `posa` (dispensa) · `olive` (uliveto) · `posa` (servire il piatto) · `passo_ghiaia`.
-Non emessi: `legna`, `semina` (nessuna clip ha quel momento).
+`bicchiere` `piatto` (sala) · `forno_apre` `vapore` `forno_chiude` (forno) · `taglio` (tagliere) · `barattolo` `posa` (dispensa) · `olive` (uliveto) · `posa` (servire il piatto) · `passo_ghiaia` · `legna` (focolare) · `semina` (orto).
+
+## Sguardo
+La testa va verso chi gioca con le orecchie in piano (mai girata attorno agli assi del petto: china si coricava). Limiti in
+`sguardo.gd`; prova `prove/unita/test_nonna_sguardo.gd` (rollio e angoli di testa e collo in tutte le clip).
+
+## Con la pioggia
+- All'aperto porta il fazzoletto (in casa no). Il giro e il riposo non la portano fuori (riposa in sala); se sta fuori e
+  non ha da parlare, dopo 3 s rientra. Se la mandano fuori (`vai_a`) lo dice, lavora 14 s e torna dentro. Cucinando
+  resta dove vuole la ricetta, coperta. Prove: `prove/unita/test_nonna_pioggia.gd` (le altre prove fissano il sereno).
+
+## Due lavori nello stesso luogo
+Focolare: `Focolare` e `Legna` (atto `wood`). Orto: `Orto` e `Semina` (atto `sow`). Il secondo sta in `luoghi.GESTO_ALTRO`,
+nel giro si alterna col primo e i suoi dati di scena hanno il nome in coda (`libera_Legna`, `mira_Legna`…).
+
+## Un gesto per ogni atto della ricetta
+`luoghi.GESTO_ATTO` dice quale clip fa ogni atto: tavola `roll` → `Stendi`, `shape` → `Forma`, `sprinkle` → `Spargi`,
+`stir` → `Ciotola` (`knead` → `Tavola`); focolare `fry`/`shape` → `Friggi`, `taste` → `Assaggia`, `pour` → `Aggiungi`
+(`stir` → `Focolare`, `wood` → `Legna`). `luoghi.GIRO_ATTI` li alterna nel giro quotidiano. I dati di scena portano il nome
+in coda (`libera_Friggi`…), i momenti stanno in `gesti.MOMENTI`. Alla pentola, in dispensa e nell'uliveto, quando la destra
+lavora, la sinistra accompagna le parole (`DiceS1-2`, `gesti.SINISTRA`).
+Scene: `scene_impasto.py`, `scene_pentola.py`; le maglie nuove (mattarello, ciotola, schiumarola, sgabello, piatto) in
+`maglie_atti.py`. Un nome `og_*` nuovo non deve già esistere nel modello: il primo trovato vincerebbe.
+
+## Al passo di una ricetta
+`cammino.sbrigati`: se la strada dura più di 4 s si spegne (`velo`), ricompare a 1,2 m dalla stazione senza scavalcare la
+porta e finisce a piedi (2-6 s in tutto, prima 10-44). `luogo` e `atto` valgono subito. Vicina, ci va camminando.
 
 ## Per chi si collega
-- Cucina: `Gioco.nonna.vai_a/salta(luogo)`, poi `Gioco.nonna.guarda_mani(punto)` (si fa di lato, osserva, approva col capo) e `Gioco.camera.mani(trasformazione, campo, durata)`; `Gioco.camera.lascia_mani()` libera tutti e due.
+- Cucina: `Gioco.nonna.vai_a/salta(luogo)`, poi `Gioco.nonna.guarda_mani(punto)` (si fa di lato, osserva, approva col capo; subito dopo un `salta` compare già di lato) e `Gioco.camera.mani(trasformazione, campo, durata)`; `Gioco.camera.lascia_mani()` libera tutti e due.
 - Fine ricetta: `Gioco.nonna.servi(&"sala" | &"belvedere")` (la chiama già lei a `ricetta_finita`: belvedere fra le 17 e le 20 se non piove).
+- Cucinando insieme: `Gioco.nonna.festeggia()` a ricetta finita (batte le mani e le alza; se ha appena preso il piatto lo
+  porta dopo) e `Gioco.nonna.sprona()` sull'aiuto (al lavoro ci mette lena e fa sì col capo, libera alza il pugno). La
+  battuta la dicono solo se non sta già parlando: vince quella della cucina (`feste.gd`, `test_nonna_feste.gd`).
 - Fumetto: ascolta `Eventi.battuta`; lettere visibili `Gioco.nonna.caratteri_mostrati()`, clic → `salta_battuta()`.
 - Pannello aperto: `Gioco.camera.inquadra_libero(riquadro_libero)`; fumetto su `punto_fumetto()`.
 - All'ingresso: `Gioco.nonna.saluto_arrivo({ora, stagione, tempo, festa})`.
@@ -29,10 +63,20 @@ Non emessi: `legna`, `semina` (nessuna clip ha quel momento).
 - La voce non la avvia lei: il reparto del suono ascolti `Eventi.discorso` e fornisca `Suoni.bocca()`.
 
 ## Gesti solo di Godot
-`Dispensa`, `Uliveto`, `Porta` (solo braccia), `Serve`: stanno in `app-sorgenti/nonna-ninetta-3d/animazioni/scene_nuove.py`.
-Dopo ogni riconversione della nonna si lancia `/home/claude/venv-bpy/v/bin/python aggiungi_godot.py` (servono bpy, numpy, scipy):
-lavora su una copia, il GLB del gioco three.js non cambia. In qualità piena le immagini vengono da `nonna-ninetta-hd` (2048).
+`Dispensa`, `Uliveto`, `Porta` (solo braccia), `Serve` in `app-sorgenti/nonna-ninetta-3d/animazioni/scene_nuove.py`; `Dice1-3`,
+`Ride`, `Spavento`, `Vieni`, `Festa`, `Forza` (e le versioni di tutto il corpo con la `T`) in `scene_parole.py`; `Legna` e `Semina` in `scene_lavori.py`. Dopo ogni riconversione della
+nonna si lancia `python aggiungi_godot.py` (bastano numpy e scipy, non serve Blender; per node i pacchetti `@gltf-transform`,
+`meshoptimizer` e `sharp` in `GLTF_LIB`): lavora su una copia, il GLB del gioco three.js non cambia. Il risultato è identico
+byte per byte se le scene non cambiano: dopo un'unione con conflitto sul GLB basta rilanciarlo. In qualità piena le immagini vengono da `nonna-ninetta-hd` (2048).
 Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo ripercorre all'indietro (`gesti.gd`).
+
+## Mani, reazioni, cose lasciate
+- Al tocco: a turno mano alzata, risata, «vieni», spavento (la frase di `dialoghi.tocco` può chiedere il suo); con le mani
+  occupate resta il `Cenno`.
+- Gli `og_*` restano dove li ha lasciati se se ne va a mani libere (`oggetti.resta`); dietro un salto tornano al loro posto.
+- Gli oggetti ridotti a niente non si disegnano (`oggetti.sfoltisci`): in cucina piena 154 chiamate, leggera 145.
+- Il piatto cresce mentre alza le braccia, resta in tavola finché lei è vicina (4,5 m) e si sparecchia fuori vista.
+- Le prese si misurano in `prove/unita/test_nonna_mani.gd`: al più 4,2 cm dal centro di un'articolazione alla superficie.
 
 ## Camera e luoghi (terzo giro)
 - La testa ha un posto fisso nella parte libera (`TESTA_IN_FOGLIO`, `TESTA_IN_SCENA` in `camera.gd`); col foglio a metà il campo si allarga a 66°.
@@ -40,11 +84,40 @@ Quando la si manda altrove a metà di un gesto, entro circa 4 s lo conclude o lo
 - `Gioco.nonna.nascondi_oggetti(si)` toglie o rimette gli `og_*` del luogo; `di(testo, {"ia": true})` segna la risposta (`risposta_ia`, `fumetto.segna_ia` se c'è).
 - L'olivo di `og_uliveto` usa `materiali/nonna-ninetta/ulivo_*.tres` (atlante e corteccia di `materiali/vegetazione/`).
 
+## Piedi (misurati da `prove/unita/test_nonna_movimento.gd`)
+- Un piede a terra resta dov'è, anche girato: punta e tallone si spostano al più di 3 cm (prima, ferma, tornavano al posto strisciando fino a 32 cm).
+- Se resta a più di 2,5 cm da dove lo vuole la posa, fa un passetto (0,26 s, 5 cm), uno alla volta, 0,2 s dopo l'arrivo.
+- Se la gamba non ci arriva il bacino scende (6 cm al massimo); il resto del giro all'arrivo si fa piano, senza scatto.
+- Il respiro muove `Spine1`, `Neck` e le spalle (il braccio resta orientato): le mani sugli oggetti si spostano meno di 1 cm.
+
+## L'età (`invecchia.py`)
+
+La nonna di Meshy sembrava avere quarant'anni. `invecchia.py` rifà le sue immagini partendo dagli originali del gioco
+three.js (che non tocca): capelli grigi, rughe, sopracciglia brizzolate, vestito calmo, grembiule con il ricamo nitido.
+Tutto è disegnato nello spazio (non sull'immagine), così non ci sono cuciture fra le toppe; liscia anche le normali
+della testa dentro `modelli/nonna-ninetta.glb` e aggiorna i due elenchi `.json`.
+
+    GLTF_LIB=/cartella/con/node_modules python3 nonna/invecchia.py [--anteprima cartella]   # serve il pacchetto npm basisu
+    rm .godot/imported/nonna-ninetta*
+    godot --headless --path . --import && godot --headless --path . -s res://nonna/mappa_viso.gd && godot --headless --path . --import
+
+`invecchia_pelle.py` (rughe, capelli, sopracciglia), `invecchia_stoffa.py` (vestito e grembiule), `invecchia_forma.py`
+(lettura del modello, disegno sulle UV). La prova è `prove/unita/test_nonna_aspetto.gd`.
+
 ## Da sapere
-- Dopo `strumenti/converti.mjs` va rilanciato `python3 nonna/sana_modello.py` (scale a zero che rompono l'importazione).
-- Il modello non ha forme del viso né ossa per le stoffe: palpebre e bocca le disegna lo shader, niente SpringBone.
-  Batte le palpebre ogni 2-5 s; la bocca si muove solo quando `Suoni` parla (ferma col movimento ridotto).
-  Prove: `Gioco.nonna.viso.forza(palpebre, bocca)`, `forza(-1)` per liberarlo. Se cambia il modello: `mappa_viso.py`.
+- Dopo `strumenti/converti.mjs` vanno rilanciati, in quest'ordine, `python3 nonna/sana_modello.py` (scale a zero che rompono
+  l'importazione) e `nonna/invecchia.py` (vedi «L'età»): sennò torna la quarantenne.
+- Il modello non ha forme del viso né ossa per le stoffe: il viso lo disegna lo shader, niente SpringBone.
+  `viso_uv.png` dice dove sta sulla testa ogni punto dell'immagine, `viso_fronte.png` è il viso di fronte da cui si
+  ripesca la pelle quando si sposta. Se cambia il modello: `godot --headless --path godot -s res://nonna/mappa_viso.gd`
+  (e si rimisurano `OCCHIO_*` e `BOCCA_X` nello shader).
+- Batte le palpebre ogni 2-5 s; l'iride segue chi gioca (o le mani di chi cucina); la bocca cambia forma a ogni sillaba
+  quando `Suoni` parla. Espressioni: `viso.umore(&"…")` di fondo, `viso.espressione(&"…", secondi)` per un momento
+  (`sorriso` `cordiale` `concentrata` `sorpresa`). Col movimento ridotto bocca e occhi stanno fermi.
+  Prove: `Gioco.nonna.viso.forza(palpebre, bocca, forma, sorriso, sopracciglia, stupore)`, `forza(-1)` per liberarlo.
+- La luce è la `light()` di `viso.gdshader`: la stessa della luce standard (Burley e GGX) con il confine dell'ombra
+  sfumato. Nel rendering Compatibility la luce che porta le ombre si somma in sRGB e il confine netto ritagliava sul viso
+  macchie a poligoni (le «cuciture»): non erano la mappa delle normali né le ombre proiettate.
 - Sguardo curioso: ferma e con la camera entro 3,6 m, ogni 10 s alza la testa per 4 s (massimo 35°).
 - Il portello del forno (`og_chiusino`) sta a terra; va sulla bocca solo durante la clip `Forno` (`oggetti.riponi`).
 - `rifai()` («Fammi vedere») ricomincia il gesto del passo, anche senza un gesto proprio del luogo.

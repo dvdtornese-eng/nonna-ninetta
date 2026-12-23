@@ -32,7 +32,11 @@ func _disegna() -> void:
 func _lista(nome: String, slug: Array, vuoto: String) -> void:
 	add_child(Pezzi.sezione(nome))
 	var ricette: Array = Ricettario.ricette.filter(func(r: Dictionary) -> bool: return slug.has(r.slug))
-	if ricette.is_empty():
+	if ricette.is_empty() and Ricettario.ricette.is_empty() and not slug.is_empty():
+		# senza schede non è una pagina vuota: quello che si è segnato c'è ancora
+		var quante := "Una ricetta segnata: torna" if slug.size() == 1 else "%d ricette segnate: tornano" % slug.size()
+		add_child(_pagina_bianca(&"libro", "%s appena arriva il ricettario." % quante))
+	elif ricette.is_empty():
 		add_child(_pagina_bianca(&"cuore" if nome == "Preferite" else &"segnalibro", vuoto))
 		return
 	var e := ElencoRicette.new()
@@ -76,13 +80,16 @@ func _cronologia(voci: Array) -> void:
 		var c := VBoxContainer.new()
 		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c.add_theme_constant_override(&"separation", 0)
-		var b := Pezzi.bottone(str(v.titolo), func() -> void: ViaRicette.apri(&"ricetta", slug), &"Link")
-		Pezzi.largo(b)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		c.add_child(b)
+		if r.is_empty() and not Ricettario.ricette.is_empty():
+			c.add_child(Pezzi.testo("  " + str(v.titolo), &"Testo"))  # tolta dal ricettario: resta il ricordo, senza collegamento
+		else:
+			var b := Pezzi.bottone(str(v.titolo), func() -> void: ViaRicette.apri(&"ricetta", slug), &"Link")
+			Pezzi.largo(b)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			c.add_child(b)
 		var meta := ParteRicetta._data(str(v.get("quando", "")))
 		if v.get("porzioni"):
-			meta += " · per %d" % int(v.porzioni)
+			meta += " · per %d %s" % [int(v.porzioni), r.get("unita_porzioni", "porzioni")]
 		c.add_child(Pezzi.testo("  " + meta, &"Piccolo"))
 		h.add_child(c)
 		col.add_child(h)
@@ -112,4 +119,4 @@ static func _nome_di(tipo: String, chiave: String) -> String:
 			for f: Dictionary in r.get("festivita", []):
 				if f.chiave == chiave:
 					return str(f.nome)
-	return chiave
+	return chiave.replace("-", " ").capitalize()

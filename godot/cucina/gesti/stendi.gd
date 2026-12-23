@@ -7,6 +7,7 @@ var _rullo: Node3D
 var _verso := 0.0
 var _tratto := 0.0
 var _largo := Vector2(1.0, 1.0)
+var _tagli: Node3D  ## le strisce, quando il passo dice di tagliare la sfoglia
 
 
 func prepara() -> void:
@@ -19,7 +20,7 @@ func prepara() -> void:
 	var bordo: Array = [Vector2(0.001, 0.016), Vector2(0.06, 0.016), Vector2(0.09, 0.013), Vector2(0.104, 0.007), Vector2(0.108, 0.0005)]
 	bordo.reverse()
 	var st := Forme.tornio(bordo, 48)
-	var pasta := Forme.materiale(Color("e9cd8c"), 0.75)
+	var pasta := Forme.materiale((load("res://cucina/gesti/impasta.gd") as GDScript).call(&"tinte_pasta", self)[1], 0.82)
 	pasta.albedo_texture = Forme.tessitura("sfoglia", Color("d9c9a8"), Color.WHITE, Vector2.ONE, 0.1)
 	pasta.uv1_triplanar = true
 	pasta.uv1_scale = Vector3.ONE * 5.0
@@ -34,6 +35,22 @@ func prepara() -> void:
 	var m := Forme.pezzo(_rullo, Forme.tornio(sagoma, 24), Forme.legno())
 	m.rotation.z = deg_to_rad(90.0)
 	_matterello.position = Vector3(0, 0.07, 0.13)
+
+
+## Finita la sfoglia, se il passo dice «a strisce» si vedono i tagli
+func _affetta() -> void:
+	if _tagli != null or not ha_parola(["strisc", "tagliatell", "nastri", "quadr"]):
+		return
+	_tagli = Node3D.new()
+	add_child(_tagli)
+	var solco := Forme.materiale(Color("8a6a35"), 0.9)
+	var largo := 0.108 * _sfoglia.scale.x
+	var fondo := 0.108 * _sfoglia.scale.z
+	for i in range(-3, 4):
+		var x := i * largo / 4.0
+		var lungo := 2.0 * fondo * sqrt(maxf(0.0, 1.0 - pow(x / largo, 2.0))) * 0.94
+		Forme.pezzo(_tagli, Forme.lastra(0.004, lungo, 0.002, 0.0015, 0.0005), solco, Vector3(x, 0.0095, 0))
+	suono(&"coltello", 100)
 
 
 func muovi(p: Vector3) -> void:
@@ -52,7 +69,7 @@ func muovi(p: Vector3) -> void:
 	if _tratto > 0.3:
 		_tratto = 0.0
 		suono(&"mattarello", 350)
-		momento(&"farina", p, 800)
+		suono(&"spolvera", 900)
 		vibra(8)
 
 
@@ -69,3 +86,6 @@ func _process(delta: float) -> void:
 	var forma := _largo / maxf(_largo.x, _largo.y)
 	var voluta := Vector3(k * lerpf(forma.x, 1.0, 0.5 + fatto * 0.5), lerpf(1.8, 0.45, fatto), k * lerpf(forma.y, 1.0, 0.5 + fatto * 0.5) * lerpf(0.85, 1.0, fatto))
 	_sfoglia.scale = _sfoglia.scale.lerp(voluta, 1.0 - exp(-delta * 10.0))
+	if fatto >= 1.0:
+		_matterello.position.z = minf(0.19, _matterello.position.z + delta)  # si scosta e fa vedere la sfoglia
+		_affetta()

@@ -64,10 +64,9 @@ func _riga_ricerca() -> void:
 
 
 func _riga_categorie() -> void:
-	var scorre := ScrollContainer.new()
-	scorre.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scorre.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	scorre.follow_focus = true
+	# Scorri e non lo scorrimento del motore: la riga si trascina anche partendo col dito da una categoria
+	var scorre := Scorri.new()
+	scorre.orizzontale = true
 	scorre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scorre.custom_minimum_size.y = 50
 	var riga := HBoxContainer.new()
@@ -81,6 +80,17 @@ func _riga_categorie() -> void:
 		if conta.has(c.slug):
 			_chip_categoria(riga, str(c.slug), str(c.nome), conta[c.slug])
 	add_child(scorre)
+	_mostra_scelta.call_deferred(scorre)
+
+
+## Tornando al ricettario la categoria scelta si vede, anche se sta in fondo alla riga
+func _mostra_scelta(scorre: ScrollContainer) -> void:
+	var scelta: String = Ricettario.filtri.categoria
+	if scelta == "" or not is_inside_tree():
+		return
+	await get_tree().process_frame  # le categorie prendono posto al fotogramma dopo
+	if is_instance_valid(scorre) and _categorie.has(scelta):
+		scorre.ensure_control_visible(_categorie[scelta])
 
 
 func _chip_categoria(riga: Control, slug: String, nome: String, quante: int) -> void:

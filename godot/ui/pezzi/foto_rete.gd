@@ -1,5 +1,8 @@
 class_name FotoRete
 extends Control
+
+signal arrivata()  ## la foto è scaricata e si vede: allora si scrive anche di chi è
+
 ## La foto di un piatto presa dal sito, con gli angoli tondi e il ritaglio che riempie.
 ## Finché non arriva (o se non c'è) si vede il piatto disegnato (disegno_piatto.gd).
 ## Si scarica solo quando è in vista; le foto già viste restano in memoria.
@@ -39,6 +42,8 @@ func _ready() -> void:
 
 
 func _scarica() -> void:
+	if not is_inside_tree():
+		return  # la carta se n'è andata prima del giro dopo: la foto si chiederà se torna in vista
 	_chiesta = true
 	var http := HTTPRequest.new()
 	http.use_threads = false
@@ -63,6 +68,7 @@ func _scarica() -> void:
 		_tenute.erase(_tenute.keys()[0])
 	_tenute[indirizzo] = _foto
 	queue_redraw()
+	arrivata.emit()
 
 
 ## Riconosce il formato dai primi byte

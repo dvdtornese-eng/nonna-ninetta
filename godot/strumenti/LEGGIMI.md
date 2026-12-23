@@ -8,5 +8,7 @@
 - `pubblica.sh` — esporta per il web in `esporta/` (vedi `../web/LEGGIMI.md`); usa `dipendenze.gd`, `pacchi.mjs` + `../pacchi.cfg`,
   `mezza-misura.mjs`, `impacchetta.gd`, `pesi.mjs`.
 - `shader.gd` — lo usa `controlla.sh`: disegna ogni shader e materiale una volta (serve `xvfb-run`).
+- `giocatore.sh` — il giocatore finto (`prove/prova_giocatore_*`): gioca da sé e fallisce su errori, vicoli ciechi, tasti morti (uscite 0, 1, 2).
+- `collaudo.sh` — i controlli dei difetti ancora aperti (`prove/unita/aperti/`), rossi apposta: non girano con `unita.sh`.
 - `prova-web.mjs` — la prova nel browser. `ci-godot.sh` — Godot e modelli per GitHub Actions. `profilo-motore.mjs` — motore ridotto.
 - `memoria.gd`, `rami.gd` — passi del regista: immagini in memoria video; chiamate e triangoli per ramo (lento).

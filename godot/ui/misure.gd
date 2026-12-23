@@ -14,6 +14,27 @@ static func corto(schermo: Vector2) -> bool:
 	return largo(schermo) and schermo.y < CORTO
 
 
+## Sotto questa misura non è una tastiera (è la barra degli indirizzi che va e viene)
+const TASTIERA_MINIMA := 100.0
+
+static var tastiera_finta := -1.0  ## per le prove
+
+
+## Punti in basso coperti dalla tastiera a schermo. Nel browser la pagina non si accorcia: lo dice la «vista visibile»
+static func tastiera() -> float:
+	var alta := 0.0
+	if tastiera_finta >= 0.0:
+		alta = tastiera_finta
+	elif OS.has_feature("web"):
+		var finestra := JavaScriptBridge.get_interface("window")
+		var vista: Variant = finestra.visualViewport if finestra else null
+		if vista:
+			alta = float(finestra.innerHeight) - float(vista.height) - float(vista.offsetTop)
+	elif OS.has_feature("mobile"):
+		alta = DisplayServer.virtual_keyboard_get_height() / Preferenze.densita
+	return alta if alta >= TASTIERA_MINIMA else 0.0
+
+
 ## Margini (sinistra, sopra, destra, sotto) lasciati alla tacca e alla barra di casa.
 ## `?tacca=sopra,sotto,sinistra,destra` li finge per le prove.
 static func sicuri() -> Vector4:

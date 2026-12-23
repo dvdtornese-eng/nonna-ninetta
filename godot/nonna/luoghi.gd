@@ -16,6 +16,8 @@ const FUORI := {
 const SNODI_FUORI := {
 	&"piazza": Vector2(5.0, 0.5), &"verso_orto": Vector2(-4.5, 4.0), &"sentiero": Vector2(8.0, 5.0),
 	&"sentiero_sud": Vector2(8.0, 23.5), &"costa": Vector2(6.5, 27.5),
+	# davanti al pozzo, un passo a sud: chi passa o parte verso est gira qui, al largo della bacinella
+	&"sud_pozzo": Vector2(0.2, 1.55),
 }
 ## dentro: [x, z, direzione, camera relativa alla stanza] come gli Empty ST_* e CAM_* di interni.glb
 const DENTRO := {
@@ -42,7 +44,7 @@ const SNODI_DENTRO := {
 	&"sala_s": Vector2(6.1, 1), &"k_ov": Vector2(-2.2, -0.3), &"arco_ovest": Vector2(-3, -0.3), &"cantina_est": Vector2(-4.6, 0),
 }
 const ARCHI := [
-	["pozzo", "piazza"], ["piazza", "porta_fuori"], ["pozzo", "verso_orto"], ["verso_orto", "orto"], ["piazza", "sentiero"],
+	["pozzo", "sud_pozzo"], ["sud_pozzo", "piazza"], ["sud_pozzo", "verso_orto"], ["piazza", "porta_fuori"], ["pozzo", "verso_orto"], ["verso_orto", "orto"], ["piazza", "sentiero"],
 	["sentiero", "sentiero_sud"], ["sentiero_sud", "costa"], ["costa", "uliveto"], ["costa", "belvedere"],
 	["porta_dentro", "k_sud"], ["k_sud", "tavola"], ["k_sud", "tagliere"], ["k_se", "tagliere"], ["tavola", "tagliere"], ["k_sud", "k_se"],
 	["k_sud", "k_so"], ["k_se", "k_ne"], ["k_ne", "k_n"], ["k_n", "k_no"], ["k_n", "focolare"], ["k_se", "arco_est"], ["k_ne", "arco_est"],
@@ -50,12 +52,15 @@ const ARCHI := [
 	["k_so", "k_ov"], ["k_no", "k_ov"], ["k_ov", "arco_ovest"], ["arco_ovest", "cantina_est"], ["cantina_est", "cantina"],
 ]
 const PORTA := ["porta_fuori", "porta_dentro"]
+## la bacinella di terracotta accanto al pozzo (og_conca, nel mondo): le strade le girano attorno (MAC-12)
+const BACINELLA := Vector2(0.446, 0.614)
+const BACINELLA_R := 0.212  ## m
 ## le stanze in fila lungo x (per tenere la camera dentro i muri)
 const STANZE := [Vector2(-3.6, 3.6), Vector2(3.95, 9.4), Vector2(-8.6, -3.95)]
 
 ## che cosa fa la nonna quando ci arriva nel giro
 const ATTO_GIRO := {
-	&"tavola": &"sprinkle", &"tagliere": &"cut", &"focolare": &"stir", &"forno": &"oven", &"orto": &"pick", &"pozzo": &"water",
+	&"tavola": &"knead", &"tagliere": &"cut", &"focolare": &"stir", &"forno": &"oven", &"orto": &"pick", &"pozzo": &"water",
 	&"belvedere": &"wait", &"sala": &"plate", &"cantina": &"pour", &"uliveto": &"pick", &"dispensa": &"touch",
 }
 ## i luoghi con un gesto tutto loro: [clip, atti per cui la clip vale]
@@ -66,6 +71,19 @@ const GESTO := {
 	&"sala": [&"Sala", [&"plate"]], &"forno": [&"Forno", [&"oven"]], &"tagliere": [&"Taglia", [&"cut"]],
 	&"cantina": [&"Cantina", [&"pour"]],
 	&"dispensa": [&"Dispensa", [&"touch", &"wait"]], &"uliveto": [&"Uliveto", [&"pick"]],
+}
+## il secondo lavoro di un luogo: [clip, atti]; i suoi dati (libera, testa, mira) hanno il nome della clip in coda
+const GESTO_ALTRO := {&"focolare": [&"Legna", [&"wood"]], &"orto": [&"Semina", [&"sow"]]}
+## gli atti che in un luogo hanno una clip tutta loro, al posto di quella del luogo: impastare non è stendere,
+## mescolare non è assaggiare. I dati di scena portano il nome della clip in coda (libera_Stendi…).
+const GESTO_ATTO := {
+	&"tavola": {&"roll": &"Stendi", &"shape": &"Forma", &"sprinkle": &"Spargi", &"stir": &"Ciotola"},
+	&"focolare": {&"fry": &"Friggi", &"shape": &"Friggi", &"taste": &"Assaggia", &"pour": &"Aggiungi"},
+}
+## nel giro i lavori di un luogo si danno il cambio, uno per visita (altrove fa sempre quello di ATTO_GIRO)
+const GIRO_ATTI := {
+	&"tavola": [&"knead", &"sprinkle", &"roll", &"shape"], &"focolare": [&"stir", &"wood", &"taste", &"pour", &"fry"],
+	&"orto": [&"pick", &"sow"],
 }
 ## altrove, o per atti senza gesto proprio
 const CLIP_ATTO := {

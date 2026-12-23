@@ -6,7 +6,13 @@ const Luoghi := preload("res://nonna/luoghi.gd")
 const Percorso := preload("res://nonna/percorso.gd")
 
 const BUIO_S := 0.36  ## quanto ci mette il velo a chiudersi
+const ATTESA_MANI_S := 0.35  ## s: chi sceglie un luogo vede la risposta subito; oltre, lascia il gesto anche a mani piene
 const ATTESA_CASA_S := 25.0  ## oltre, se gli interni non arrivano, si torna al pozzo
+const GIRO_PRONTO := 5.0  ## 1/s
+const GIRO_MAX := 1.6  ## rad/s
+const GIRO_ACC := 7.0  ## rad/s²
+const SVELTA_OLTRE_S := 4.0  ## ricetta: se a piedi ci vuole più di tanto, passa in dissolvenza
+const INGRESSO_M := 1.2  ## da quanto lontano ricompare, per fare a piedi gli ultimi passi
 
 var pos := Vector3(0, 0, 0.7)
 var faccia := PI
@@ -23,16 +29,22 @@ var piano := Percorso.new()
 
 ## rende true se può lasciare adesso il gesto che sta facendo
 var mani_libere: Callable = func() -> bool: return true
+## rende true se non va interrotta neppure quando l'attesa è finita (un saluto a tutto corpo, che finisce da sé)
+var trattenuta: Callable = func() -> bool: return false
 ## rende true se gli interni ci sono
 var casa_pronta: Callable = func() -> bool: return true
 var velo: CanvasLayer
 ## chi compare quando la casa arriva: la nonna intera (passi, camera), non solo il cammino
 var riprova_salto: Callable = salta
+## chiamata quando ricompare dopo la dissolvenza (la nonna rimette a posto ossa, cose e camera)
+var comparsa: Callable = func() -> void: pass
 
 ## ferma fuori postazione (accanto a chi cucina), girata così; NAN = quella della postazione
 var faccia_fine := NAN
 var porta_attiva := false
+var _gira_v := 0.0  ## rad/s: voltandosi da ferma parte e si ferma piano
 var _attesa_casa := 0.0  ## secondi passati davanti alla porta ad aspettare gli interni
+var _attesa_mani := 0.0  ## secondi che la meta voluta aspetta le mani libere
 var _fuori_strada := false  ## parte da un punto fuori dai sentieri (si era fatta da parte)
 var _salto_dopo: Dictionary = {}  ## {luogo, atto}: dove comparire appena la casa arriva
 var _porta_fase := &""
@@ -48,9 +60,14 @@ func occupata() -> bool:
 	return in_moto or porta_attiva
 
 
-func vai(nome: StringName, a: StringName) -> void:
-	if nome == &"tavola" and a == &"cut":
-		nome = &"tagliere"  # a tagliare si sposta al tagliere
+## a tagliare si sposta al tagliere: alla tavola il coltello non c'è e farebbe il gesto a mani vuote
+static func posto(nome: StringName, a: StringName) -> StringName:
+	return &"tagliere" if nome == &"tavola" and a == &"cut" else nome
+
+
+## «subito» = non aspetta le mani libere (l'attesa è già finita)
+func vai(nome: StringName, a: StringName, subito: bool = false) -> void:
+	nome = posto(nome, a)
 	var stazioni := Luoghi.stazioni()
 	if not stazioni.has(nome):
 		return
@@ -66,7 +83,9 @@ func vai(nome: StringName, a: StringName) -> void:
 		pezzi = []
 		in_moto = false
 		p = {}
-	if (not in_moto and not mani_libere.call()) or (in_moto and not p.is_empty() and p.tipo != &"via") or porta_attiva:
+	if (not in_moto and not subito and not mani_libere.call()) or (in_moto and not p.is_empty() and p.tipo != &"via") or porta_attiva:
+		if voluto.is_empty():
+			_attesa_mani = 0.0
 		voluto = {"luogo": nome, "atto": a}
 		return
 	voluto = {}
@@ -89,8 +108,87 @@ func vai(nome: StringName, a: StringName) -> void:
 		Eventi.nonna_partita.emit(nome)
 
 
+## Come «vai», ma chi aspetta ha fretta (un passo di ricetta): se è lontana si spegne e ricompare a due passi dalla
+## meta, che raggiunge camminando. Mai correndo: i piedi scivolerebbero.
+func sbrigati(nome: StringName, a: StringName) -> void:
+	nome = posto(nome, a)
+	if porta_attiva and _porta_fase == &"svelta":
+		_dirigi(nome, a)  # ha già cominciato a spegnersi: cambia solo dove ricompare
+		return
+	var stazioni := Luoghi.stazioni()
+	if not stazioni.has(nome) or (Luoghi.nodi()[nome].dentro and not casa_pronta.call()) or _quanto_ci_vuole(nome) <= SVELTA_OLTRE_S:
+		vai(nome, a)
+		return
+	_dirigi(nome, a)
+	voluto = {}
+	_salto_dopo = {}
+	pezzi = []
+	in_moto = false
+	v = 0.0
+	porta_attiva = true
+	_porta_fase = &"svelta"
+	_porta_t = 0.0
+	if velo:
+		velo.buio(true)
+
+
+## dove va (si sa subito, come con «vai»)
+func _dirigi(nome: StringName, a: StringName) -> void:
+	if luogo != nome:
+		prima = luogo
+	luogo = nome
+	atto = a if a != &"" else Luoghi.ATTO_GIRO.get(nome, &"wait")
+
+
+## secondi a piedi (circa): la strada a passo di casa, più il tempo di posare quello che ha in mano
+func _quanto_ci_vuole(nome: StringName) -> float:
+	if luogo == nome and not in_moto and is_nan(faccia_fine):
+		return 0.0
+	var p: Vector3 = Luoghi.nodi()[nodo].p
+	var strada := Vector2(p.x - pos.x, p.z - pos.z).length() + (0.0 if nodo == nome else _lungo(nodo, nome))
+	return strada / Percorso.V_DENTRO + (0.0 if in_moto or mani_libere.call() else 2.0)
+
+
+## al buio: si mette sull'ultimo tratto della strada verso la meta (senza ripassare la porta) e riapre
+func _ricompari() -> void:
+	var nome := luogo
+	var nodi := Luoghi.nodi()
+	var punti: Array = [nodo]
+	punti.append_array(Luoghi.percorso(nodo, nome))
+	var i := punti.size() - 1
+	var lungo := 0.0
+	while i > 0 and lungo < INGRESSO_M and not Luoghi.passa_porta(punti[i - 1], punti[i]):
+		lungo += (nodi[punti[i - 1]].p as Vector3).distance_to(nodi[punti[i]].p)
+		i -= 1
+	if i >= punti.size() - 1:  # è già sul nodo della meta: ci compare
+		salta(nome, atto)
+		comparsa.call()
+		return
+	var q: Vector3 = nodi[punti[i]].p
+	var avanti: Vector3 = nodi[punti[i + 1]].p
+	q = q.move_toward(avanti, maxf(0.0, lungo - INGRESSO_M))
+	nodo = punti[i]
+	faccia_fine = NAN
+	_fuori_strada = false
+	_entra(nodi[nome].dentro)
+	pos = q
+	faccia = Percorso.rotta(Vector2(q.x, q.z), Vector2(avanti.x, avanti.z))
+	pezzi = piano.pianifica({"x": q.x, "z": q.z, "h": faccia, "v": 0.0, "dentro": dentro, "da": nodo}, punti.slice(i + 1), nome)
+	in_moto = not pezzi.is_empty()
+	if in_moto:
+		_avvia()
+	_porta_fase = &"luce"
+	_porta_t = 0.0
+	if velo:
+		velo.buio(false)
+	comparsa.call()
+	Eventi.nonna_partita.emit(nome)
+
+
 ## Compare subito in un luogo
 func salta(nome: StringName, a: StringName) -> void:
+	_gira_v = 0.0
+	nome = posto(nome, a)
 	var stazioni := Luoghi.stazioni()
 	if not stazioni.has(nome):
 		return
@@ -182,8 +280,6 @@ func _ripianifica() -> void:
 	in_moto = not pezzi.is_empty()
 	if in_moto:
 		_avvia()
-	else:
-		faccia = Luoghi.stazioni()[meta].faccia
 
 
 func _avvia() -> void:
@@ -200,15 +296,14 @@ func _prossimo() -> void:
 		return
 	in_moto = false
 	v = 0.0
-	var st: Dictionary = Luoghi.stazioni().get(luogo, {})
-	if not st.is_empty():
-		faccia = st.faccia if is_nan(faccia_fine) else faccia_fine
+	_gira_v = 0.0
 	if is_nan(faccia_fine):
 		Eventi.nonna_arrivata.emit(luogo)
 
 
-## Due passi nella stessa stanza, fuori dai sentieri, e si ferma girata «verso» (rad): per farsi da parte
-func accosta(dove: Vector2, verso: float) -> void:
+## Due passi nella stessa stanza, fuori dai sentieri, e si ferma girata «verso» (rad): per farsi da parte.
+## «tappa»: un punto per cui passare, quando andare diritti porterebbe il piede dove non deve
+func accosta(dove: Vector2, verso: float, tappa := Vector2.INF) -> void:
 	if porta_attiva or (in_moto and is_nan(faccia_fine)):
 		return
 	pezzi = []
@@ -216,7 +311,10 @@ func accosta(dove: Vector2, verso: float) -> void:
 	faccia_fine = verso
 	var qui := Vector2(pos.x, pos.z)
 	if qui.distance_to(dove) > 0.08:
-		var h := piano._via(pezzi, [[qui.x, qui.y, &""], [dove.x, dove.y, &""]], faccia, 0.0, dentro, false)
+		var punti := [[qui.x, qui.y, &""], [dove.x, dove.y, &""]]
+		if tappa.is_finite():
+			punti.insert(1, [tappa.x, tappa.y, &""])
+		var h := piano._via(pezzi, punti, faccia, 0.0, dentro, false)
 		if absf(Percorso.avvolgi(verso - h)) > Percorso.SOGLIA:
 			pezzi.append(piano.gira(Percorso.avvolgi(verso - h), true))
 	elif absf(Percorso.avvolgi(verso - faccia)) > Percorso.SOGLIA:
@@ -225,6 +323,16 @@ func accosta(dove: Vector2, verso: float) -> void:
 	v = 0.0
 	if in_moto:
 		_avvia()
+
+
+## Dopo «accosta», quando si è appena comparsi: è già lì, voltata
+func arriva_subito(dove: Vector2) -> void:
+	pos.x = dove.x
+	pos.z = dove.y
+	faccia = faccia_fine
+	pezzi = []
+	in_moto = false
+	v = 0.0
 
 
 func _chiudi_porta() -> void:
@@ -240,7 +348,11 @@ func avanza(dt: float) -> void:
 		var s := _salto_dopo
 		_salto_dopo = {}
 		riprova_salto.call(s.luogo, s.atto)
-	if porta_attiva and _porta_fase == &"luce":
+	if porta_attiva and _porta_fase == &"svelta":
+		_porta_t += dt
+		if _porta_t >= BUIO_S:
+			_ricompari()
+	elif porta_attiva and _porta_fase == &"luce":
 		_porta_t += dt
 		if _porta_t > BUIO_S:
 			porta_attiva = false
@@ -248,10 +360,14 @@ func avanza(dt: float) -> void:
 	if not voluto.is_empty() and not porta_attiva:
 		var p0 := pezzo()
 		var si: bool = (not p0.is_empty() and p0.tipo == &"via") if in_moto else mani_libere.call()
-		if si:
+		var subito := false
+		if not in_moto and not si:
+			_attesa_mani += dt
+			subito = _attesa_mani >= ATTESA_MANI_S and not trattenuta.call()
+		if si or subito:
 			var w := voluto
 			voluto = {}
-			vai(w.luogo, w.atto)
+			vai(w.luogo, w.atto, subito)
 	if in_moto and not pezzi.is_empty():
 		_muovi(dt)
 	else:
@@ -260,8 +376,11 @@ func avanza(dt: float) -> void:
 		# ferma: si volta dove dice la postazione
 		var st: Dictionary = Luoghi.stazioni().get(luogo, {})
 		if not st.is_empty() and not porta_attiva:
+			# il resto del giro (meno di 30°) si fa piano: uno scatto muoverebbe mani e spalle di colpo
 			var meta: float = st.faccia if is_nan(faccia_fine) else faccia_fine
-			faccia += Percorso.avvolgi(meta - faccia) * minf(1.0, dt * 6.0)
+			var scarto := Percorso.avvolgi(meta - faccia)
+			_gira_v = move_toward(_gira_v, clampf(scarto * GIRO_PRONTO, -GIRO_MAX, GIRO_MAX), GIRO_ACC * dt)
+			faccia = Percorso.avvolgi(faccia + _gira_v * dt)
 	# quota: sul terreno fuori, sul pavimento dentro
 	var y := Quote.INTERNI_Y if dentro else Quote.altezza(pos.x, pos.z)
 	pos.y = y if absf(y - pos.y) > 3.0 else pos.y + (y - pos.y) * minf(1.0, dt * 12.0)

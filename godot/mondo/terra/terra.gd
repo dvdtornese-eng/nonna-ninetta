@@ -3,10 +3,19 @@ extends Node3D
 ## Qui si montano i modelli della qualità scelta e si raccontano agli shader stagione, pioggia e lampade.
 ## I nodi del pozzo (pozzo_*) restano quelli del modello: non si rinominano e non si uniscono.
 
+const Costa := preload("res://mondo/terra/costa.gd")
 const ORIZZONTE := 900.0  ## metri: fin dove arriva la campagna
 const EXT := 14.0  ## di quanto il terreno della masseria esce dal plastico
 const RIQUADRO := 16.0  ## metri di lato dei gruppi di pietre di copertura
-const VISTA_COPERTURE := 34.0  ## oltre, le pietre di copertura non si disegnano
+const VISTA_COPERTURE := 26.0  ## oltre, le pietre di copertura non si disegnano
+const VISTA_MASSI := 34.0  ## in leggera i massi sul ciglio oltre questa distanza non si disegnano
+const LATO_EDIFICI := 48.0  ## metri: edifici e muretti a pochi pezzi grandi (ogni pezzo è una chiamata)
+## Parete e massi al piede guardano il mare: da terra li copre il ciglio (a z = CIGLIO_Z) e non si disegnano.
+## La camera li scorge solo se ci arriva sopra, o se guarda giù oltre il bordo con più di PENDENZA e verso il mare
+## (in discesa d'arrivo è alta ma guarda a nord: il mare l'ha alle spalle).
+const CIGLIO_Z := 34.0
+const PENDENZA := 0.5
+const VISTA_PIEDE := 30.0  ## metri: più in là i massi al piede non si distinguono
 ## dove stanno: [x, z, giro in radianti, lato lungo in metri]. L'Ape è a est del portale, contro il muro del cortile:
 ## dalla parte delle spalle di chi guarda il pozzo, così non copre più il secchio (domanda aperta 14).
 const APE := [19.9, -6.35, 0.0, 2.6]
@@ -16,35 +25,49 @@ var _materiali: Array[ShaderMaterial] = []  ## quelli che cambiano con stagione,
 var _finestre: Node3D
 var _bagnato := -1.0
 var _lampade := -1.0
+var _verso_mare: Array[Node3D] = []  ## si vedono solo dal mare o dal ciglio
 
 
 func _ready() -> void:
 	var suf := "-leggera" if Preferenze.leggera() else ""
 	var ombre := not Preferenze.leggera()
 
+	# il terreno è un pezzo solo, semplificato all'importazione (banco_importa.gd): a riquadri erano dieci chiamate
 	var terreno := _modello("terreno" + suf)
 	var suolo := _primo_materiale(terreno)
 	_ombre(terreno, false)
-	_campagna(suolo)
 
 	var masseria := _modello("masseria-edifici" + suf)
 	_ombre(masseria, true)
+	_spezza(masseria.find_children("*", "MeshInstance3D", true, false)[0], LATO_EDIFICI, "Masseria")
 
 	var muri := _modello("muri" + suf)
 	for m: GeometryInstance3D in muri.find_children("*", "GeometryInstance3D", true, false):
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_scogliere_lontane(muri)
+	_campagna(suolo)
+	_scogliera(muri)
 	_raggruppa_coperture(muri)
-	_spezza(muri.get_node("muri") as MeshInstance3D, 34.0)
+	_spezza(muri.get_node("muri") as MeshInstance3D, LATO_EDIFICI)
 
 	var pozzo := _modello("pozzo")
 	for m: MeshInstance3D in pozzo.find_children("*", "MeshInstance3D", true, false):
 		var fa := ombre and not str(m.name).contains("acqua") and not str(m.name).contains("canna")
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if fa else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if ombre:
+		_ombra_unica(pozzo)
 
+	var arredi := preload("res://mondo/terra/arredi.gd").new()
+	arredi.name = "Arredi"
 	if not Preferenze.leggera():
 		_appoggia("ape-camper-arancione", APE)
 		_appoggia("bici-vintage", BICI)
+		# della bici, fatta di tubi, l'ombra vera non si vede: basta quella di contatto (e sono 4.000 triangoli in meno)
+		_ombre(get_node("bici-vintage"), false)
+		# le loro ombre di contatto stanno nella maglia di quelle degli arredi: una chiamata sola
+		const Ombre := preload("res://mondo/terra/ombre.gd")
+		arredi.altre_ombre = [Ombre.posa(APE[0], APE[1], APE[3] * 0.5, APE[3] * 0.27, APE[2]),
+			Ombre.posa(BICI[0], BICI[1], BICI[3] * 0.48, 0.2, BICI[2])]
+	add_child(arredi)
 
 	for nodo: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		_raccogli(nodo)
@@ -54,6 +77,8 @@ func _ready() -> void:
 	for m in _materiali:
 		if m.shader.resource_path.contains("intonaco"):
 			_finestre.racconta(m)
+		elif m.shader.resource_path.contains("suolo"):
+			_finestre.rischiara(m)
 
 	Eventi.ambiente_cambiato.connect(_stagione)
 	_stagione()
@@ -64,6 +89,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	_dal_mare()
 	var meta := 1.0 if Ambiente.tempo == &"pioggia" else 0.0
 	if not is_equal_approx(_bagnato, meta):
 		# si bagna in pochi secondi, asciuga più piano
@@ -115,8 +141,12 @@ func _raccogli(nodo: GeometryInstance3D) -> void:
 		mesh = (nodo as MultiMeshInstance3D).multimesh.mesh
 	if mesh == null:
 		return
+	# anche il materiale messo sul nodo (la rete delle olive): sennò non sente pioggia, stagione e sera
+	var tutti: Array = [nodo.material_override]
 	for i in mesh.get_surface_count():
-		var m := mesh.surface_get_material(i) as ShaderMaterial
+		tutti.append(mesh.surface_get_material(i))
+	for v: Variant in tutti:
+		var m := v as ShaderMaterial
 		if m and not _materiali.has(m):
 			_materiali.append(m)
 
@@ -175,7 +205,7 @@ func _raggruppa_coperture(muri: Node3D) -> void:
 		pezzo.mesh = st.commit()
 		pezzo.material_override = materiale
 		pezzo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pezzo.visibility_range_end = VISTA_COPERTURE
+		pezzo.visibility_range_end = VISTA_COPERTURE * (0.6 if Preferenze.leggera() else 1.0)
 		add_child(pezzo)
 		if materiale is ShaderMaterial and not _materiali.has(materiale):
 			_materiali.append(materiale)
@@ -183,7 +213,7 @@ func _raggruppa_coperture(muri: Node3D) -> void:
 
 ## Un modello grande un pezzo solo si disegna (e fa ombra) tutto anche quando se ne vede un angolo: lo si taglia
 ## a riquadri, così ciò che sta alle spalle o fuori dall'ombra si salta. Stessa forma e stesso materiale.
-func _spezza(intero: MeshInstance3D, lato: float) -> void:
+func _spezza(intero: MeshInstance3D, lato: float, nome := "Muri") -> void:
 	var dati := intero.mesh.surface_get_arrays(0)
 	var punti: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
 	var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]
@@ -220,7 +250,8 @@ func _spezza(intero: MeshInstance3D, lato: float) -> void:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		mesh.surface_set_material(0, intero.mesh.surface_get_material(0))
 		var pezzo := MeshInstance3D.new()
-		pezzo.name = "Muri_%d_%d" % [cella.x, cella.y]
+		pezzo.material_override = intero.material_override
+		pezzo.name = "%s_%d_%d" % [nome, cella.x, cella.y]
 		pezzo.mesh = mesh
 		pezzo.transform = intero.transform
 		pezzo.cast_shadow = intero.cast_shadow
@@ -229,7 +260,7 @@ func _spezza(intero: MeshInstance3D, lato: float) -> void:
 
 
 ## La campagna intorno al plastico, fino all'orizzonte: tre rettangoli a filo sotto il terreno, con lo stesso suolo.
-## A sud no: lì c'è il mare, e la costa la disegna `_scogliere_lontane`.
+## A sud no: lì c'è il mare, e la costa la disegna `_scogliera`.
 func _campagna(suolo: Material) -> void:
 	var y := Quote.TERRA_Y - 0.05
 	var x0 := Quote.PLASTICO.position.x - EXT + 1.0
@@ -248,67 +279,99 @@ func _campagna(suolo: Material) -> void:
 				var b := Vector3(lerpf(r[0], r[1], float(i + 1) / nx), y, lerpf(r[2], r[3], float(k + 1) / nz))
 				for v: Vector3 in [a, Vector3(b.x, y, a.z), b, a, b, Vector3(a.x, y, b.z)]:
 					st.add_vertex(v)
+	for v in Costa.ciglio_lontano():
+		st.add_vertex(v)
 	_pezzo("Campagna", st.commit(), suolo)
 
 
-## La costa rocciosa ai due lati del plastico: una parete di calcare spezzata, dalla campagna fin sotto il mare
-func _scogliere_lontane(muri: Node3D) -> void:
+## La scogliera: la parete del plastico spezzata a strati, la sua continuazione ai lati e i massi al piede.
+## I nomi «Scogliera_…» e «CostaLontana» servono al mare per trovare la riva (mondo/mare/riva.gd).
+func _scogliera(muri: Node3D) -> void:
 	var scoglio := muri.get_node("scogliera") as MeshInstance3D
 	var roccia := scoglio.mesh.surface_get_material(0)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var caso := RandomNumberGenerator.new()
-	caso.seed = 35
-	var x0 := Quote.PLASTICO.position.x - EXT + 0.4
-	var x1 := Quote.PLASTICO.end.x + EXT - 0.4
-	for tratto: Array in [[x0, -ORIZZONTE], [x1, ORIZZONTE]]:
-		var colonne: Array[PackedVector3Array] = []
-		var x: float = tratto[0]
-		var verso := signf(tratto[1] - tratto[0])
-		var passo := 2.0
-		while x * verso < tratto[1] * verso:
-			var cala := sin(x * 0.045) * 1.6 + sin(x * 0.013 + 1.0) * 2.4
-			var k := clampf(absf(x - tratto[0]) / 18.0, 0.0, 1.0)  # parte a filo del plastico
-			var colonna := PackedVector3Array()
-			var alti := [Quote.TERRA_Y - 0.05, -0.55, -1.5, -2.4, Quote.MARE_Y - 0.8]
-			var fuori := [0.0, 0.55, 0.9, 1.9, 2.6]
-			for i in alti.size():
-				var sporgi: float = fuori[i] + (caso.randf_range(-0.45, 0.45) if i > 0 else 0.0)
-				var su: float = alti[i] + (caso.randf_range(-0.25, 0.25) if i > 0 and i < 4 else 0.0)
-				colonna.append(Vector3(x, su, Quote.COSTA_Z + cala * k + sporgi))
-			colonne.append(colonna)
-			x += passo * verso
-			passo = minf(passo * 1.06, 12.0)  # lontano bastano pochi spigoli
-		for c in colonne.size() - 1:
-			var a := colonne[c] if verso > 0.0 else colonne[c + 1]
-			var b := colonne[c + 1] if verso > 0.0 else colonne[c]
-			for i in a.size() - 1:
-				_faccia(st, a[i], b[i], b[i + 1])
-				_faccia(st, a[i], b[i + 1], a[i + 1])
-			# il ciglio: dove la costa sporge oltre il bordo della campagna
-			var ya := Vector3(a[0].x, a[0].y - 0.004, Quote.COSTA_Z - 0.2)
-			var yb := Vector3(b[0].x, b[0].y - 0.004, Quote.COSTA_Z - 0.2)
-			if a[0].z > Quote.COSTA_Z or b[0].z > Quote.COSTA_Z:
-				_faccia(st, ya, yb, b[0])
-				_faccia(st, ya, b[0], a[0])
-	_pezzo("CostaLontana", st.commit(), roccia)
+	if roccia is ShaderMaterial and not _materiali.has(roccia):
+		_materiali.append(roccia)
+	var leggera := Preferenze.leggera()
+	_verso_mare.append(_pezzo("Scogliera_0", Costa.parete(scoglio.mesh, not leggera), roccia))
+	_verso_mare.append(_pezzo("CostaLontana", Costa.lontana(), roccia))
+	var posti: Array = Costa.posti_massi(_ciglio(scoglio.mesh), 24 if leggera else 48)
+	scoglio.queue_free()
+	# i massi al piede, di due forme, in una maglia sola
+	var piede: Array = []
+	for k in 2:
+		var forma := Costa.masso(11 + k * 6)
+		for t: Transform3D in posti[k]:
+			piede.append([forma, t])
+	var sotto := _pezzo("MassiAlPiede", Costa.unite(piede), roccia)
+	sotto.visibility_range_end = VISTA_PIEDE
+	_verso_mare.append(sotto)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Costa.masso(23)
+	mm.instance_count = posti[2].size()
+	for i in posti[2].size():
+		mm.set_instance_transform(i, posti[2][i])
+	var m := MultiMeshInstance3D.new()
+	m.name = "MassiSulCiglio"
+	m.multimesh = mm
+	m.material_override = roccia
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if leggera:
+		m.visibility_range_end = VISTA_MASSI
+	add_child(m)
 
 
-## Un triangolo a spigoli vivi: la normale è quella della faccia
-func _faccia(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
-	var n := (c - a).cross(b - a).normalized()
-	for v: Vector3 in [a, b, c]:
-		st.set_normal(n)
-		st.add_vertex(v)
+## Da terra parete e massi al piede sono nascosti dal ciglio: non si disegnano
+func _dal_mare() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var si := true
+	if camera:
+		var p := camera.global_position
+		var d := CIGLIO_Z - p.z
+		var avanti := -camera.global_basis.z.z  ## > 0 guarda verso il mare (+z)
+		si = d < 1.0 or (p.y - Quote.TERRA_Y > PENDENZA * d and avanti > -0.5)
+	for n in _verso_mare:
+		n.visible = si
 
 
-func _pezzo(nome: String, mesh: Mesh, materiale: Material) -> void:
+## Il pozzo è fatto di sei pezzi (nodi che servono così come sono): la loro ombra si fa con una maglia sola
+func _ombra_unica(pozzo: Node3D) -> void:
+	var pezzi: Array = []
+	var materiale: Material = null
+	for m: MeshInstance3D in pozzo.find_children("*", "MeshInstance3D", true, false):
+		if str(m.name).contains("acqua") or str(m.name).contains("canna"):
+			continue
+		var t := m.transform
+		var su := m.get_parent()
+		while su != pozzo:
+			t = (su as Node3D).transform * t
+			su = su.get_parent()
+		pezzi.append([m.mesh, t])
+		if str(m.name).contains("leccese"):
+			materiale = m.mesh.surface_get_material(0)
+	var ombra := _pezzo("OmbraPozzo", Costa.unite(pezzi), materiale)
+	ombra.transform = pozzo.transform
+	ombra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
+## La z del ciglio della scogliera a ogni x: il punto più verso il mare fra quelli ancora in alto, ogni 2 m
+func _ciglio(mesh: Mesh) -> Callable:
+	var bordo: Dictionary[int, float] = {}
+	for v: Vector3 in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		if v.y > Costa.SOTTO:
+			var k := roundi(v.x / 2.0)
+			bordo[k] = maxf(bordo.get(k, -INF), v.z)
+	return func(x: float) -> float: return bordo.get(roundi(x / 2.0), Quote.COSTA_Z)
+
+
+func _pezzo(nome: String, mesh: Mesh, materiale: Material) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.name = nome
 	m.mesh = mesh
 	m.material_override = materiale
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
+	return m
 
 
 ## Mette un modello Meshy con il lato lungo dato, poggiato sul terreno e centrato nel punto

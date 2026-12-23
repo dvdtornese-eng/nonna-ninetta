@@ -11,24 +11,96 @@ const DOVE := {"focolare": "al focolare", "forno": "al forno", "orto": "nell'ort
 	"belvedere": "al belvedere", "sala": "in sala", "cantina": "in cantina", "uliveto": "nell'uliveto"}
 
 
-## Quantità di un ingrediente moltiplicata per il fattore delle porzioni; senza numero «q.b.»
+## In ricettario.php l'unità si ferma a 20 caratteri: da qui in su la frase è probabilmente tagliata a metà
+const UNITA_TAGLIATA := 20
+## Unità scritte al posto della quantità («una» cipolla, «mezza»): sono numeri e seguono le porzioni
+const NUMERI_A_PAROLE := {"1": 1.0, "una": 1.0, "mezza": 0.5}
+## Misure di una parola sola che cambiano tra uno e tanti (singolare → plurale)
+const PLURALI := {"spicchio": "spicchi", "cucchiaio": "cucchiai", "cucchiaino": "cucchiaini", "cucchiaiata": "cucchiaiate",
+	"bicchiere": "bicchieri", "bicchierino": "bicchierini", "bustina": "bustine", "uovo": "uova", "tuorlo": "tuorli",
+	"chiara": "chiare", "rosso": "rossi", "costa": "coste", "foglia": "foglie", "limone": "limoni", "cipolla": "cipolle",
+	"carota": "carote", "patata": "patate", "zucchino": "zucchini", "acciuga": "acciughe", "arancia": "arance",
+	"litro": "litri", "decilitro": "decilitri", "mestolo": "mestoli", "rametto": "rametti", "ciuffo": "ciuffi",
+	"pizzico": "pizzichi", "pezzo": "pezzi", "cubetto": "cubetti", "foglio": "fogli", "pugno": "pugni"}
+## Le frazioni di cucina: sotto il 4 si arrotonda alla più vicina. I terzi si scrivono «1/3»: i caratteri del gioco
+## hanno ¼ ½ ¾ ma non ⅓ e ⅔
+const FRAZIONI := [[0.0, ""], [0.25, "¼"], [1.0 / 3.0, "1/3"], [0.5, "½"], [2.0 / 3.0, "2/3"], [0.75, "¾"], [1.0, ""]]
+
+
+## Quantità di un ingrediente moltiplicata per il fattore delle porzioni. Senza numero si legge ciò che dice la scheda
+## («un pizzico», «per profumo»), e «q.b.» se non dice niente
 static func quantita(q: Variant, unita: String, fattore: float) -> String:
+	var u := unita.strip_edges()
 	if q == null:
-		return "q.b."
+		if NUMERI_A_PAROLE.has(u):
+			q = NUMERI_A_PAROLE[u]
+			u = ""
+		else:
+			return "q.b." if u == "" or unita.length() >= UNITA_TAGLIATA else u
+	elif unita.length() >= UNITA_TAGLIATA:
+		u = _senza_coda(u)
 	var v := float(q) * fattore
-	if unita == "g" or unita == "ml":
-		v = roundf(v / 5.0) * 5.0 if v >= 50.0 else roundf(v)
-	elif unita == "kg" or unita == "l":
+	var misura := u.get_slice(" ", 0)
+	if misura == "g" or misura == "ml":
+		v = roundf(v / 5.0) * 5.0 if v >= 50.0 else maxf(1.0, roundf(v))
+		return "%d %s" % [int(v), u]
+	if u == "kg" or u == "l":
 		var fine := ("%.2f" % v).rstrip("0").rstrip(".") if v >= 0.01 else "0.01"
-		return fine.replace(".", ",") + " " + unita
-	else:
-		v = maxf(0.5, roundf(v * 2.0) / 2.0) if v > 0.0 else 0.0  # mezzo spicchio, mai «0 spicchio»
-	var s: String
-	if is_equal_approx(fposmod(v, 1.0), 0.5):
-		s = "½" if is_equal_approx(v, 0.5) else str(int(v)) + "½"
-	else:
-		s = str(int(v))
-	return s + (" " + unita if unita != "" else "")
+		return fine.replace(".", ",") + " " + u
+	var scritto := _frazione(v)
+	if u == "":
+		return scritto
+	var uovo := RegEx.create_from_string("^(\\p{L}+) e (\\d+) (\\p{L}+)$").search(u)  # «uovo e 1 tuorlo»
+	if uovo:
+		var secondi_v := float(uovo.get_string(2)) * fattore
+		return "%s %s e %s %s" % [scritto, _accorda(uovo.get_string(1), v), _frazione(secondi_v), _accorda(uovo.get_string(3), secondi_v)]
+	return scritto + " " + _accorda(u, v)
+
+
+## «3», «1½», «¼»: mai «0 spicchi»
+static func _frazione(v: float) -> String:
+	if v <= 0.0:
+		return "0"
+	if v >= 4.0:
+		var mezzi := roundf(v * 2.0) / 2.0
+		return str(int(mezzi)) + ("½" if fposmod(mezzi, 1.0) > 0.25 else "")
+	var intero := floorf(v)
+	var meglio: Array = FRAZIONI[0]
+	for f: Array in FRAZIONI:
+		if absf(v - intero - float(f[0])) < absf(v - intero - float(meglio[0])):
+			meglio = f
+	if is_equal_approx(float(meglio[0]), 1.0):
+		intero += 1.0
+	var segno: String = meglio[1]
+	if intero < 1.0:
+		return segno if segno != "" else "¼"
+	return str(int(intero)) + (" " + segno if segno.contains("/") else segno)
+
+
+static func _accorda(misura: String, v: float) -> String:
+	if v > 1.0:
+		return PLURALI.get(misura, misura)
+	var uno: Variant = PLURALI.find_key(misura)
+	return misura if uno == null else str(uno)
+
+
+## Di una frase tagliata si tiene ciò che ha senso: fino alla virgola, o senza le ultime parole monche
+static func _senza_coda(u: String) -> String:
+	if u.contains(","):
+		return u.get_slice(",", 0)
+	var parole := u.split(" ", false)
+	parole.remove_at(parole.size() - 1)
+	while parole.size() > 1 and parole[parole.size() - 1] in ["un", "una", "di", "come", "il", "la", "o", "più", "del", "dei", "degli"]:
+		parole.remove_at(parole.size() - 1)
+	return " ".join(parole)
+
+
+## «1 persona», «4 persone», «1 pezzo»
+static func porzioni(n: int, unita: Variant) -> String:
+	var u := "persone" if unita == null or str(unita) == "" else str(unita)
+	if n == 1:
+		u = {"persone": "persona", "pezzi": "pezzo"}.get(u, u)
+	return "%d %s" % [n, u]
 
 
 static func minuti(r: Dictionary) -> int:
@@ -37,6 +109,15 @@ static func minuti(r: Dictionary) -> int:
 
 static func attesa(r: Dictionary) -> int:
 	return int(_numero(r.get("tempo_attesa")))
+
+
+## «2 h 45 + 10 h di attesa»; solo l'attesa se la scheda dà solo quella; "" se non dice niente
+static func tempi(r: Dictionary) -> String:
+	var m := minuti(r)
+	var a := attesa(r)
+	if m <= 0:
+		return "" if a <= 0 else tempo(a) + " di attesa"
+	return tempo(m) + ("" if a <= 0 else " + " + tempo(a) + " di attesa")
 
 
 static func tempo(m: int) -> String:

@@ -8,11 +8,14 @@ const ALONE := preload("res://materiali/interni/alone.gdshader")
 var _fiammelle: Array[ShaderMaterial] = []
 var _aloni: Array[ShaderMaterial] = []
 var per_stanza: Dictionary = {}
+var _leggera := false
+var _nodi_alone: Array[MeshInstance3D] = []
 
 
 ## posti: stanza -> [posizione della lampada, altezza del soffitto a cui è appesa]
-func _init(posti: Dictionary, rame: Material) -> void:
+func _init(posti: Dictionary, rame: Material, leggera: bool = false) -> void:
 	name = "Lampade"
+	_leggera = leggera
 	for stanza: StringName in posti:
 		var p: Vector3 = posti[stanza][0]
 		var cima: float = posti[stanza][1]
@@ -60,6 +63,7 @@ func _init(posti: Dictionary, rame: Material) -> void:
 		am.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		nodo.add_child(am)
 		_aloni.append(al)
+		_nodi_alone.append(am)
 
 
 func aggiorna(t: float, tremolio: float) -> void:
@@ -69,6 +73,9 @@ func aggiorna(t: float, tremolio: float) -> void:
 		f.set_shader_parameter("forza", 0.35 + 0.65 * lk)
 	for a in _aloni:
 		a.set_shader_parameter("forza", (0.06 + 0.3 * lk) * (0.9 + 0.1 * tremolio))
+	# di giorno l'alone sul muro chiaro non si vede: in leggera è un disegno risparmiato
+	for n in _nodi_alone:
+		n.visible = not _leggera or lk > 0.05
 
 
 static func _tornio(st: SurfaceTool, profilo: Array, n: int) -> void:

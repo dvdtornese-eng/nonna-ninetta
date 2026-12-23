@@ -37,9 +37,10 @@ static func ulivi(leggera: bool) -> Array[Transform3D]:
 			while qx <= (ci + 1) * PASSO.x - 4.5:
 				var qy := ck * PASSO.y + 4.5
 				while qy <= (ck + 1) * PASSO.y - 4.4:
-					var p := mondo(ck, qx + r.randf_range(-0.6, 0.6), qy + r.randf_range(-0.6, 0.6))
+					# file non perfette e qualche albero mancante: da lontano non pare un frutteto disegnato col righello
+					var p := mondo(ck, qx + r.randf_range(-1.3, 1.3), qy + r.randf_range(-1.3, 1.3))
 					var fuori := p.x < MASSERIA.position.x - 17.0 or p.x > MASSERIA.end.x + 17.0 or p.y < MASSERIA.position.y - 17.0
-					if fuori and p.y < Quote.COSTA_Z - 6.0 and p.length() < limite:
+					if fuori and r.randf() > 0.14 and p.y < Quote.COSTA_Z - 6.0 and p.length() < limite:
 						punti.append(Vector3(p.x, p.y, r.randf()))
 					qy += 4.6
 				qx += 5.6
@@ -97,6 +98,8 @@ static func muretti(leggera: bool) -> Array[Transform3D]:
 			for lato in 2:
 				var lungo := PASSO.x if lato == 0 else PASSO.y
 				var n := int(ceil(lungo / 3.2))
+				# non ogni confine ha il suo muretto, sennò dall'alto la campagna è un quaderno a quadretti
+				var senza := r.randf() < 0.45
 				for i in n:
 					var d := (i + 0.5) * lungo / n
 					var qx := ci * PASSO.x + (d if lato == 0 else 0.0)
@@ -104,7 +107,7 @@ static func muretti(leggera: bool) -> Array[Transform3D]:
 					var p := mondo(ck, qx, qy)
 					var salta := r.randf() < 0.1
 					var alto := r.randf_range(0.85, 1.15)
-					if salta or interno.has_point(p) or p.y > Quote.COSTA_Z - 5.0 or p.length() > limite:
+					if senza or salta or interno.has_point(p) or p.y > Quote.COSTA_Z - 5.0 or p.length() > limite:
 						continue
 					var p2 := mondo(ck, qx + (1.0 if lato == 0 else 0.0), qy + (0.0 if lato == 0 else 1.0))
 					var verso := p2 - p

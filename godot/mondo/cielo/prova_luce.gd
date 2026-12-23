@@ -1,6 +1,9 @@
 extends Node3D
 ## Banco di prova di cielo e mare coi modelli grezzi (non parte col gioco).
-## godot --path . res://mondo/cielo/prova_luce.tscn -- --scatti=aia,costa --ore=0.42,0.735 --cartella=/tmp/x [--tempo=pioggia]
+## godot --path . res://mondo/cielo/prova_luce.tscn -- --scatti=aia,costa --ore=0.42,0.735 --cartella=/tmp/x
+##   [--casi=inverno:pioggia:natale,estate:sereno:]  più combinazioni di stagione, tempo e festa nello stesso giro
+##   [--modelli=0]  solo cielo e mare (molto più svelto, per ritoccare la tavolozza)
+##   [--fov=56]
 
 const SCATTI := {
 	"aia": [Vector3(5.5, 2.6, 7.5), Vector3(0.0, 1.6, -1.5)],
@@ -22,7 +25,8 @@ const SCATTI := {
 
 
 func _ready() -> void:
-	for nome: String in ["masseria-edifici", "terreno", "muri", "pozzo", "nonna-ninetta"]:
+	var nomi: Array = ["masseria-edifici", "terreno", "muri", "pozzo", "nonna-ninetta"] if Avvio.parametro("modelli", "1") == "1" else []
+	for nome: String in nomi:
 		var m: Node3D = (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate()
 		if nome == "nonna-ninetta":
 			m.position = Vector3(0.6, Quote.altezza(0.6, 1.4), 1.4)
@@ -40,23 +44,27 @@ func _ready() -> void:
 	add_child(cam)
 	cam.make_current()
 	var finestra := get_viewport().get_visible_rect().size
-	cam.fov = 56.0 if finestra.x < finestra.y else 44.0
+	cam.fov = float(Avvio.parametro("fov", "56" if finestra.x < finestra.y else "44"))
 	Ambiente.fermo = true
 	var cartella := Avvio.parametro("cartella", "/tmp")
-	for ora: String in Avvio.parametro("ore", "0.42").split(","):
-		Ambiente.imposta_ora(float(ora))
-		for nome: String in Avvio.parametro("scatti", "aia").split(","):
-			if nome == "luna" or nome == "sole":
-				var d := Ambiente.luna_dir if nome == "luna" else Ambiente.sole_dir
-				cam.look_at_from_position(Vector3(0, 7, 24), Vector3(0, 7, 24) + d)
-			else:
-				cam.look_at_from_position(SCATTI[nome][0], SCATTI[nome][1])
-			for i in 8:
-				await get_tree().process_frame
-			await RenderingServer.frame_post_draw
-			var file := "%s/%s-%s.png" % [cartella, nome, ora.replace(".", "")]
-			get_viewport().get_texture().get_image().save_png(file)
-			print("foto ", file, " chiamate=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " triangoli=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	for caso: String in Avvio.parametro("casi", "").split(",", false) if Avvio.parametro("casi") != "" else PackedStringArray([""]):
+		var pezzi := caso.split(":")
+		if pezzi.size() == 3:
+			Ambiente.imposta(StringName(pezzi[0]), StringName(pezzi[1]), StringName(pezzi[2]))
+		for ora: String in Avvio.parametro("ore", "0.42").split(","):
+			Ambiente.imposta_ora(float(ora))
+			for nome: String in Avvio.parametro("scatti", "aia").split(","):
+				if nome == "luna" or nome == "sole":
+					var d := Ambiente.luna_dir if nome == "luna" else Ambiente.sole_dir
+					cam.look_at_from_position(Vector3(0, 7, 24), Vector3(0, 7, 24) + d)
+				else:
+					cam.look_at_from_position(SCATTI[nome][0], SCATTI[nome][1])
+				for i in 6:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var file := "%s/%s-%s%s.png" % [cartella, nome, ora.replace(".", ""), "" if caso == "" else "-" + caso.replace(":", "_")]
+				get_viewport().get_texture().get_image().save_png(file)
+				print("foto ", file, " chiamate=", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " triangoli=", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 	get_tree().quit()
 
 

@@ -14,6 +14,7 @@ var _sopra := false
 func _init() -> void:
 	focus_mode = Control.FOCUS_ALL
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
 	mouse_default_cursor_shape = Control.CURSOR_HSIZE
 	accessibility_name = "Larghezza del pannello: trascina, o usa le frecce, Home e Fine"
 	mouse_entered.connect(func() -> void:
@@ -55,11 +56,12 @@ func _notification(che: int) -> void:
 
 func _draw() -> void:
 	var s := StyleBoxFlat.new()
-	s.bg_color = Color("a8854a") if _sopra or _preso or has_focus() else Color(0.66, 0.52, 0.29, 0.6)
+	var tastiera := has_focus(true)  # dopo un trascinamento col dito o col mouse niente anello
+	s.bg_color = Color("a8854a") if _sopra or _preso or tastiera else Color(0.66, 0.52, 0.29, 0.6)
 	s.set_corner_radius_all(3)
-	var r := Rect2(24, size.y / 2.0 - 22, 4, 44)
+	var r := Rect2(32, size.y / 2.0 - 22, 4, 44)
 	draw_style_box(s, r)
-	if has_focus():
+	if tastiera:
 		var f := StyleBoxFlat.new()
 		f.draw_center = false
 		f.border_color = Color("b02f5a")

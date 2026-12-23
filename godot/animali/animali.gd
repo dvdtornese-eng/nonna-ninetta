@@ -10,6 +10,9 @@ const TOCCO_PUNTI := 34.0
 
 var bestie: Array[Bestia] = []
 var volanti: Node3D
+## la bestia appena toccata, finché resta ferma a farsi guardare (la camera può inquadrarla); null dopo
+var toccato: Bestia
+var _lei := Vector3.INF
 
 ## larghezza e lunghezza della macchia d'ombra ai piedi
 const MACCHIE := {&"asino": Vector2(0.75, 1.5), &"cane": Vector2(0.5, 0.85), &"gatto": Vector2(0.34, 0.5),
@@ -28,6 +31,8 @@ func _ready() -> void:
 	Eventi.dentro_fuori.connect(_dentro_fuori)
 	Eventi.fase_cambiata.connect(_fase)
 	Preferenze.cambiate.connect(_preferenze)
+	Eventi.gesto.connect(_gesto_nonna)
+	Bestia.nonna_ferma_da = 0.0
 	seed(Ambiente.data.get("day", 1) * 31 + 7)
 	_popola()
 	randomize()
@@ -63,8 +68,9 @@ func _popola() -> void:
 	# dal suo posto al caldo, davanti al focolare, e ritorno
 	rosso.posti = PackedVector3Array([Vector3(1.2, 0.0, -1.75), Vector3(0.75, 0.0, -1.35)])
 
-	var recinto := Recinto.new(GALLINE, 0.2)
-	var piccoli := Recinto.new(GALLINE, 0.08)
+	# il raggio gonfia muri e cose: sotto i 25 cm (una casella) non gonfierebbe niente
+	var recinto := Recinto.new(GALLINE, 0.26)
+	var piccoli := Recinto.new(GALLINE, 0.26)
 	var manti := [[Color(0.93, 0.9, 0.82), Color(0.9, 0.87, 0.78)], [Color(0.62, 0.34, 0.16), Color(0.3, 0.15, 0.08)],
 		[Color(0.83, 0.68, 0.46), Color(0.55, 0.38, 0.22)], [Color(0.26, 0.19, 0.16), Color(0.08, 0.09, 0.08)]]
 	var posti := [Vector2(5.0, 0.2), Vector2(7.6, 2.0), Vector2(6.2, -2.2), Vector2(8.8, -0.8)]
@@ -73,6 +79,7 @@ func _popola() -> void:
 		var g := Pennuto.new()
 		_aggiungi(g, _fuori)
 		g.recinto = recinto
+		g.largo = 0.2
 		g.prepara(&"gallina", Modelli.snellisci(Modelli.gallina(manti[i][0], manti[i][1]), "gallina%d" % i, 1400), 0.95 + i * 0.03)
 		g.riparo = recinto.vicino(RIPARO + Vector2(-0.45 * i, 0.35 * (i % 2)))
 		g.metti(posti[i].x, posti[i].y, randf() * TAU)
@@ -81,6 +88,7 @@ func _popola() -> void:
 	var gallo := Pennuto.new()
 	_aggiungi(gallo, _fuori)
 	gallo.recinto = recinto
+	gallo.largo = 0.2
 	gallo.prepara(&"gallo", Modelli.snellisci(Modelli.scena("gallo"), "gallo", 1800), 0.88)
 	gallo.riparo = recinto.vicino(RIPARO + Vector2(0.4, -0.3))
 	gallo.metti(8.0, 1.0, 2.2)
@@ -90,6 +98,7 @@ func _popola() -> void:
 		var p := Pennuto.new()
 		_aggiungi(p, _fuori)
 		p.recinto = piccoli
+		p.largo = 0.08
 		p.chioccia = madre
 		p.posto = Vector2((i % 3 - 1) * 0.2, -0.3 - 0.1 * (i % 2))
 		p.prepara(&"pulcino", Modelli.snellisci(Modelli.scena("pulcino"), "pulcino", 600), 1.0)
@@ -190,7 +199,7 @@ func _fase(fase: StringName) -> void:
 		if b.specie == &"gallo" and fase == &"alba":
 			b.cambia(&"canta", 2.5)
 			Eventi.gesto.emit(&"gallo", b.global_position + Vector3.UP * 0.5)
-		elif b.nel_mondo and not (b is Gatto) and not (b is Pennuto and (b as Pennuto).chioccia):
+		elif b.nel_mondo and b.fermo_per <= 0.0 and not (b is Gatto) and not (b is Pennuto and (b as Pennuto).chioccia):
 			# al calare della sera vanno al riparo subito, all'alba si rimettono in piedi
 			b.fermati()
 			b.scegli()
@@ -202,11 +211,35 @@ func _process(delta: float) -> void:
 
 ## Un passo di simulazione (le prove lo chiamano a ritmo fisso)
 func passo(dt: float) -> void:
+	_osserva_nonna(dt)
 	for b in bestie:
 		if b.is_visible_in_tree():
 			b.aggiorna(dt)
+	Ingombro.separa(bestie, dt)
+	if toccato and toccato.fermo_per <= 0.0:
+		toccato = null
 	if _macchie and _macchie.is_visible_in_tree():
 		_posa_macchie()
+
+
+## Da quanto sta ferma la nonna: le galline accorrono e il gatto si struscia solo se si ferma
+func _osserva_nonna(dt: float) -> void:
+	var n := Gioco.nonna
+	if n == null or not is_instance_valid(n) or dt <= 0.0:
+		return
+	var p := n.global_position
+	var mossa := _lei == Vector3.INF or p.distance_to(_lei) > 0.15 * dt
+	Bestia.nonna_ferma_da = 0.0 if mossa else Bestia.nonna_ferma_da + dt
+	_lei = p
+
+
+## Quando la nonna semina (becchime, per le galline) accorrono tutte quelle a portata
+func _gesto_nonna(nome: StringName, posizione: Vector3) -> void:
+	if nome != &"semina" or not _fuori.visible:
+		return
+	for b in bestie:
+		if b is Pennuto and (b as Pennuto).chioccia == null and b.piano().distance_to(Vector2(posizione.x, posizione.z)) < 9.0:
+			(b as Pennuto).accorri(Vector2(posizione.x, posizione.z))
 
 
 func _enter_tree() -> void:
@@ -234,5 +267,6 @@ func tocca(pos_schermo: Vector2) -> bool:
 			distanza = d / raggio
 			meglio = b
 	if meglio:
+		toccato = meglio  # prima della reazione: chi ascolta `Eventi.gesto` sa che è stato un tocco
 		meglio.reagisci()
 	return meglio != null

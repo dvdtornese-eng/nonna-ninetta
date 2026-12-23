@@ -21,6 +21,8 @@ var mio := StatoPersonale.vuoto()
 var festa := {}  ## la festa di oggi: {chiave, nome, ricette: [{slug, titolo}]} oppure {}
 var stagione: StringName = &"estate"
 var caricando := false
+var ritenta_ogni := 10.0  ## secondi fra un tentativo e l'altro quando non c'è nessuna ricetta da mostrare
+var _in_attesa := false
 
 # stato delle viste che deve restare passando da una all'altra
 var filtri := Ricerca.filtri_vuoti()
@@ -33,6 +35,7 @@ var ia_attiva := false
 var storia_chat: Array = []  ## [{role, content}], solo le risposte dell'IA (contesto per chiedi.php)
 
 var http: RicettarioRete
+var timer: TimerInCorso  ## i timer dei passi avviati
 var _csrf := ""
 var _chi := ""  ## impronta dell'account (mai il nome) per la coda delle scritture
 var _svuotando := false
@@ -43,6 +46,8 @@ var _per_slug := {}
 func _init() -> void:
 	http = RicettarioRete.new()
 	add_child(http)
+	timer = TimerInCorso.new()
+	add_child(timer)
 
 
 func _ready() -> void:
@@ -60,18 +65,21 @@ func assicura() -> void:
 
 
 ## Ricette, poi le cose di chi gioca, poi l'IA. «Riprova» richiama questa
-func carica() -> void:
+func carica(pronta: Dictionary = {}) -> void:
 	if caricando:
 		return
 	caricando = true
 	await _sessione()
-	await _carica_ricette()
+	await _carica_ricette(pronta)
 	caricando = false
+	if rete == &"errore":
+		_ritenta_fra_poco()
 	_applica_mondo()
 	# il quaderno di questo dispositivo PRIMA di annunciare le ricette: le viste ci scrivono subito (le scoperte), e
 	# scrivendo su un quaderno ancora vuoto cancellerebbero preferite e preparate
 	if not account:
 		_mio_locale()
+	timer.riprendi(ricette)
 	caricato.emit()
 	await _carica_mio()
 	await _inizia_ia()
@@ -151,9 +159,14 @@ func chiedi(domanda: String, slug: String = "") -> Dictionary:
 	var aperta_ora := ricetta(slug if slug != "" else aperta)
 	if not ia_attiva or Rete.pubblico():
 		return _offline(domanda, aperta_ora, "")
-	var r := await http.richiesta(Rete.gioco("chiedi.php"), {"domanda": domanda.left(400), "slug": slug,
+	var corpo := {"domanda": domanda.left(400), "slug": slug,
 		"contesto": "Sta cucinando, passo %d." % (passo_corrente + 1) if passo_corrente >= 0 else "",
-		"storia": storia_chat.slice(-8)}, ["X-CSRF-Token: " + _csrf], ATTESA_IA)
+		"storia": storia_chat.slice(-8)}
+	var r := await http.richiesta(Rete.gioco("chiedi.php"), corpo, ["X-CSRF-Token: " + _csrf], ATTESA_IA)
+	if r.codice == 403:  # gettone scaduto: se ne prende uno nuovo e si riprova una volta sola
+		await _sessione()
+		if _csrf != "":
+			r = await http.richiesta(Rete.gioco("chiedi.php"), corpo, ["X-CSRF-Token: " + _csrf], ATTESA_IA)
 	if not r.rete:
 		return _offline(domanda, aperta_ora, Risposte.SENZA_RETE + " ")
 	var d: Variant = r.dati
@@ -163,7 +176,11 @@ func chiedi(domanda: String, slug: String = "") -> Dictionary:
 		return {"testo": str(d.testo), "ia": true, "ricette": []}
 	if r.codice in [401, 403, 503]:
 		ia_attiva = false
-	return _offline(domanda, aperta_ora, "Piano piano, mi gira la testa! " if r.codice == 429 else "")
+	var prima := ""
+	if r.codice == 429:  # il server dice quale limite è (al minuto, di oggi, quota): vale la sua frase
+		prima = str(d.get("errore", "")) if d is Dictionary else ""
+		prima = (prima if prima != "" else "Piano piano, mi gira la testa!") + " "
+	return _offline(domanda, aperta_ora, prima)
 
 
 func _offline(domanda: String, aperta_ora: Dictionary, prima: String) -> Dictionary:
@@ -186,9 +203,32 @@ func _sessione() -> void:
 			_chi = str(r.dati.utente).sha256_text().left(16)
 
 
-func _carica_ricette() -> void:
+## Senza ricette si riprova da soli: quando torna la rete la scheda d'errore se ne va senza toccare niente.
+## La domanda è muta: le viste si ridisegnano solo se è arrivata la risposta
+func _ritenta_fra_poco() -> void:
+	if _in_attesa or not is_inside_tree():
+		return
+	_in_attesa = true
+	await get_tree().create_timer(ritenta_ogni).timeout
+	_in_attesa = false
+	await ritenta()
+
+
+func ritenta() -> void:
+	if rete != &"errore" or caricando:
+		return
+	var r := await http.richiesta(Rete.gioco("ricettario.php?azione=tutte"))
+	if rete != &"errore" or caricando:
+		return
+	if _va_bene(r):
+		await carica(r)
+	else:
+		_ritenta_fra_poco()
+
+
+func _carica_ricette(pronta: Dictionary = {}) -> void:
 	var indirizzo := Rete.gioco("ricettario.php?azione=tutte")
-	var r := await http.richiesta(indirizzo)
+	var r := pronta if not pronta.is_empty() else await http.richiesta(indirizzo)
 	if not _va_bene(r):
 		r = await http.richiesta(indirizzo)  # un secondo tentativo in silenzio: l'avviso solo dopo due no veri
 	var dati := {}

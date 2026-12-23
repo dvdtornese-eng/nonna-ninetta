@@ -32,11 +32,23 @@ func _init(leggera: bool) -> void:
 	radice.name = "Modello"
 	pannelli = ShaderMaterial.new()
 	pannelli.shader = VISTA
+	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
+	_togli("piatto_pizza-margherita")
 	for nome_glb: String in ["interni-forno", "interni-oggetti"]:
 		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
+	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
+	_togli("forno_ferro")
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		_vesti(nodo)
 	_dividi_guscio()
+
+
+## Toglie dal modello un pezzo che non si vuole disegnare (se c'è)
+func _togli(nome: String) -> void:
+	var n := radice.find_child(nome, true, false)
+	if n:
+		n.get_parent().remove_child(n)
+		n.free()
 
 
 func _vesti(nodo: MeshInstance3D) -> void:
@@ -120,6 +132,12 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 			p["emis_tex"] = v.albedo_texture
 			p["emis_col"] = Color(1.0, 0.8, 0.6)
 			p["emis_k"] = 0.1
+	if nome.begins_with("wicker_basket"):
+		# il vimini del modello è quasi nero: il cesto accanto al camino sembrava una catasta bruciata
+		p["albedo_col"] = v.albedo_color * Color(1.5, 1.4, 1.25)
+		p["emis_tex"] = v.albedo_texture
+		p["emis_col"] = Color(1.0, 0.8, 0.58)
+		p["emis_k"] = 0.18
 	if nome.begins_with("forno_"):
 		p["albedo_tex"] = load(DETTAGLIO)
 		p["solo_grana"] = true
@@ -170,9 +188,11 @@ func _dividi_guscio() -> void:
 	var ind: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var gruppi: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	var t := casa.transform
+	var rovinati := PuliziaCasa.da_togliere(v, ind, t)  # gli oggetti minuti che rifà dettagli.gd
 	for i in range(0, ind.size(), 3):
 		var c := t * ((v[ind[i]] + v[ind[i + 1]] + v[ind[i + 2]]) / 3.0)
-		if VECCHIO_FORNO.has_point(c):
+		@warning_ignore("integer_division")
+		if VECCHIO_FORNO.has_point(c) or rovinati.has(i / 3):
 			continue
 		var k := StanzeCasa.ORDINE.find(StanzeCasa.di(c))
 		gruppi[k].append(ind[i])
@@ -254,12 +274,35 @@ func unisci_arredi() -> void:
 	for nodo in da_togliere:
 		nodo.get_parent().remove_child(nodo)
 		nodo.free()
+	_unisci_pannelli()
 	for k: Array in gruppi:
 		var pezzo := MeshInstance3D.new()
 		pezzo.mesh = (gruppi[k] as SurfaceTool).commit()
 		pezzo.set_surface_override_material(0, k[1])
 		radice.add_child(pezzo)
 		arredi.append({"nodo": pezzo, "stanza": k[0], "gruppo": k[2], "grande": (k[1] as ShaderMaterial).resource_name in GRANDI})
+
+
+## I pannelli di porta e finestre hanno tutti lo shader della vista: uniti, sono un disegno invece di quattro
+func _unisci_pannelli() -> void:
+	var st := SurfaceTool.new()
+	var vecchi: Array[MeshInstance3D] = []
+	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
+		if nodo.get_surface_override_material(0) == pannelli:
+			for i in nodo.mesh.get_surface_count():
+				st.append_from(nodo.mesh, i, _verso_radice(nodo))
+			vecchi.append(nodo)
+	if vecchi.is_empty():
+		return
+	for nodo in vecchi:
+		nodo.get_parent().remove_child(nodo)
+		nodo.free()
+	var uno := MeshInstance3D.new()
+	uno.name = "Vedute"
+	uno.mesh = st.commit()
+	uno.material_override = pannelli
+	uno.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	radice.add_child(uno)
 
 
 func _verso_radice(n: Node3D) -> Transform3D:

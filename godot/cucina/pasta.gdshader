@@ -76,8 +76,9 @@ void fragment() {
 	c = mix(c, vec3(0.86, 0.82, 0.73), smoothstep(0.55, 0.8, chiazze) * (1.0 - liscio) * 0.85);
 	c *= 1.0 - incavato * 0.35;
 	ALBEDO = c;
-	ROUGHNESS = mix(0.98, 0.52, liscio);
-	SPECULAR = 0.25;
-	RIM = 0.25;
+	// liscia sì, ma è pasta: mai lucida come vetro
+	ROUGHNESS = mix(0.98, 0.78, liscio);
+	SPECULAR = 0.14;
+	RIM = 0.08;
 	RIM_TINT = 0.8;
 }

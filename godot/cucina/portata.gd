@@ -1,0 +1,255 @@
+extends RefCounted
+## Il piatto finito: la stoviglia dipinta (maiolica) o il coccio, il cibo di quella ricetta e il condimento.
+## Lo usano il gesto «impiatta» e la tavola della fine ricetta, così il piatto è lo stesso nei due posti.
+
+const Cibo := preload("res://cucina/cibo.gd")
+
+## Il piatto di ogni ricetta, dalla parola che lo riconosce (vale la prima che combacia):
+## [parola, colore del fondo («» = niente), [[cibo, quanti, grandezza], …], che cosa ci va sopra, in che cosa si serve]
+const PIATTI := [
+	["pasticciott", "", [[&"pasticciotto", 3, 1.35]], "", &"piatto"],
+	["pittul", "", [[&"pittula", 9, 0.9]], "", &"piatto"],
+	["fris", "", [[&"frisa", 1, 1.0], [&"pomodoro", 8, 0.9]], "olio", &"piatto"],
+	["(ciceri|tria\\b)", "b8842f", [[&"tria", 18, 0.85], [&"ceci", 22, 1.0], [&"tria_fritta", 7, 0.9]], "olio", &"coccio"],
+	["fav.*pane", "d8c46c", [[&"pane", 1, 1.0], [&"cicoria", 6, 0.62]], "olio", &"coccio"],
+	["fav", "d8c46c", [[&"cicoria", 8, 0.62]], "olio", &"coccio"],
+	["sagn", "a8341a", [[&"sagne", 14, 0.75]], "formaggio", &"piatto"],
+	["gnocch", "a8341a", [[&"gnocchi", 20, 0.95]], "formaggio", &"piatto"],
+	["orecchiett", "a8341a", [[&"orecchietta", 26, 0.95]], "formaggio", &"piatto"],
+	["grano", "", [[&"grano", 170, 1.0], [&"ceci", 16, 1.0], [&"peperone", 10, 0.8]], "prezzemolo", &"coccio"],
+	["zuppa", "b7843a", [[&"ceci", 46, 1.0], [&"pomodoro", 3, 0.7], [&"sedano", 3, 0.5]], "olio", &"coccio"],
+	["caviale", "8d7a45", [[&"pane", 1, 0.8], [&"pomodoro", 4, 0.6], [&"basilico", 2, 0.6]], "olio", &"piatto"],
+	["carciof", "", [[&"carciofo", 14, 1.0]], "zucchero", &"piatto"],
+	["(agnello|coniglio)", "", [[&"carne", 4, 1.0], [&"patata", 11, 0.95]], "", &"piatto"],
+]
+## sopra → [istruzione, colore dei granelli, misura]
+const SOPRA := {
+	"olio": ["Ora un filo d'olio: disegna in tondo", Color(0.86, 0.7, 0.1), Vector3(0.0075, 0.003, 0.0075)],
+	"formaggio": ["Ora una bella grattata: disegna in tondo", Color("fbf3d8"), Vector3(0.009, 0.0025, 0.0028)],
+	"prezzemolo": ["Ora il prezzemolo: disegna in tondo", Color("3f7a1e"), Vector3(0.008, 0.002, 0.007)],
+	"zucchero": ["Ora una punta di zucchero: disegna in tondo", Color("ffffff"), Vector3(0.0035, 0.003, 0.0035)],
+}
+## per un piatto che non è in elenco: che cosa si vede sopra, per ogni cibo nominato [quanti, grandezza]
+const A_PEZZI := {&"fave": [24, 1.0], &"ceci": [30, 1.0], &"cicoria": [5, 0.6], &"carne": [4, 0.9], &"patata": [8, 0.9],
+	&"pomodoro": [7, 0.8], &"peperone": [9, 0.9], &"cipolla": [12, 1.0], &"carciofo": [10, 1.0], &"orecchietta": [24, 0.95],
+	&"basilico": [3, 0.6], &"alloro": [1, 0.8]}
+
+
+## La riga di PIATTI: conta il nome della ricetta, se no le parole del passo; per un piatto che non si conosce,
+## un mucchio del colore di quello che si nomina, con sopra i cibi nominati
+static func riga_di(nome: String, testo: String, ingredienti: String) -> Array:
+	for t: String in [nome, testo]:
+		for r: Array in PIATTI:
+			if Cibo.dice(t, r[0]):
+				return r
+	var nominati := Cibo.quali("%s, %s, %s" % [nome, testo, ingredienti], A_PEZZI.keys())
+	var colore := "b9522a"
+	var primo: StringName = Cibo.primo([testo, nome, ingredienti], [&"fave", &"ceci", &"cicoria", &"carne", &"patata"])
+	colore = {&"fave": "cfae52", &"ceci": "cda45a", &"cicoria": "667026", &"carne": "8a4a2c", &"patata": "dfb95e"}.get(primo, colore)
+	if Cibo.dice(testo + " " + nome, "(dolc|crema|zucchero)"):
+		colore = "e2b25c"
+	var cibi: Array = []
+	for n in nominati.slice(0, 3):
+		cibi.append([n, A_PEZZI[n][0], A_PEZZI[n][1]])
+	return ["", colore, cibi, "olio", &"piatto"]
+
+
+# ---------------------------------------------------------------- le stoviglie
+
+
+static func _smalto_dipinto() -> StandardMaterial3D:
+	var m := Forme.materiale(Color.WHITE, 0.2)
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+
+## Il raggio e la quota del punto `i` di una sagoma campionata fitta, per dipingerla a fasce
+static func _fitta(punti: Array, passo: float = 0.0028) -> Array:
+	var s: Array = []
+	for i in punti.size() - 1:
+		var a: Vector2 = punti[i]
+		var b: Vector2 = punti[i + 1]
+		var n := maxi(1, ceili(a.distance_to(b) / passo))
+		for k in n:
+			s.append(a.lerp(b, float(k) / n))
+	s.append(punti[punti.size() - 1])
+	return s
+
+
+## Il piatto di maiolica: fondo color latte, filo ocra, fioretti blu e verdi sulla tesa, orlo cobalto
+static func _maiolica(padre: Node3D) -> void:
+	var sagoma := _fitta([Vector2(0.001, 0.006), Vector2(0.098, 0.0065), Vector2(0.12, 0.016), Vector2(0.14, 0.0255), Vector2(0.162, 0.029), Vector2(0.169, 0.026)])
+	var tinta := func(i: int, a: float) -> Color:
+		var r: float = (sagoma[i] as Vector2).x
+		var c := Color("f4ecd9").darkened(0.035 * absf(sin(r * 900.0 + a * 5.0)))
+		if r > 0.157:
+			return Color("1d477e")
+		if r > 0.146 and r < 0.151:
+			return Color("cf8d22")
+		if r > 0.104 and r < 0.109:
+			return Color("1d477e")
+		if r > 0.119 and r < 0.14:
+			var petalo := cos(a * 14.0)
+			var dentro := 1.0 - absf(r - 0.1295) / 0.0105
+			if petalo > 1.0 - dentro * 0.75:
+				return Color("24558f")
+			if cos(a * 14.0 + PI) > 0.93 and dentro > 0.55:
+				return Color("4f7a3a")
+		return c
+	Forme.pezzo(padre, Forme.tornio(sagoma, 112, tinta), _smalto_dipinto())
+	Forme.pezzo(padre, Forme.tornio([Vector2(0.001, -0.007), Vector2(0.09, -0.007), Vector2(0.135, 0.01), Vector2(0.169, 0.026)], 56), Forme.smalto())
+
+
+## La scodella di coccio: fuori terra rossa, dentro invetriata color miele con il filo chiaro sotto l'orlo
+static func _coccio(padre: Node3D) -> void:
+	var dentro := _fitta([Vector2(0.001, 0.008), Vector2(0.085, 0.01), Vector2(0.125, 0.028), Vector2(0.146, 0.052), Vector2(0.158, 0.058)], 0.004)
+	var tinta := func(i: int, a: float) -> Color:
+		var r: float = (dentro[i] as Vector2).x
+		var macchia := absf(sin(a * 7.0 + r * 260.0) * sin(a * 3.0 - r * 140.0))
+		if r > 0.152:
+			return Color("6e2f17")
+		if r > 0.137 and r < 0.143:
+			return Color("ecdcb2")
+		return Color("a85a26").lerp(Color("8a3f1a"), macchia)
+	Forme.pezzo(padre, Forme.tornio(dentro, 72, tinta), _smalto_dipinto())
+	Forme.pezzo(padre, Forme.tornio([Vector2(0.001, -0.008), Vector2(0.085, -0.008), Vector2(0.13, 0.012), Vector2(0.158, 0.046), Vector2(0.163, 0.056), Vector2(0.158, 0.058)], 56), Forme.coccio())
+
+
+static func stoviglia(padre: Node3D, quale: StringName) -> void:
+	if quale == &"coccio":
+		_coccio(padre)
+	else:
+		_maiolica(padre)
+
+
+# ---------------------------------------------------------------- il cibo
+
+
+## Quota della superficie del mucchio a distanza `r` dal centro (senza mucchio: il fondo del piatto)
+static func su(riga: Array, r: float) -> float:
+	if str(riga[1]) == "":
+		return 0.012 if riga[4] == &"coccio" else 0.008
+	if riga[4] == &"coccio":
+		return 0.043 - r * r * 0.7
+	return maxf(0.008, 0.048 - r * r * 4.6)
+
+
+## Il cibo nel piatto. Rende {"fondo": il mucchio o il sugo (o null), "materiale": il suo, "pezzi": i mucchi}
+static func porzione(padre: Node3D, riga: Array) -> Dictionary:
+	var fondo: MeshInstance3D = null
+	var m: StandardMaterial3D = null
+	if str(riga[1]) != "":
+		var colore := Color(str(riga[1]))
+		m = Forme.materiale(Color.WHITE, 0.3)
+		m.albedo_texture = Forme.tessitura("cibo" + str(riga[1]), colore.darkened(0.22), colore.lightened(0.22), Vector2.ONE, 0.13)
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 6.0
+		var mucchio: Array = [Vector2(0.104, 0.006), Vector2(0.095, 0.015), Vector2(0.082, 0.022), Vector2(0.064, 0.031), Vector2(0.046, 0.039), Vector2(0.03, 0.044), Vector2(0.015, 0.047), Vector2(0.001, 0.048)]
+		if riga[4] == &"coccio":  # nella scodella è quasi piatto, liquido
+			mucchio = [Vector2(0.134, 0.03), Vector2(0.12, 0.033), Vector2(0.09, 0.033), Vector2(0.06, 0.036), Vector2(0.03, 0.036), Vector2(0.001, 0.037)]
+		fondo = Forme.pezzo(padre, Forme.grumi(Forme.tornio(mucchio, 44), 0.006), m)
+	var pezzi: Array[MultiMeshInstance3D] = []
+	for c: Array in riga[2]:
+		pezzi.append(_metti(padre, riga, c[0], c[1], c[2], fondo, pezzi.size()))
+	return {"fondo": fondo, "materiale": m, "pezzi": pezzi}
+
+
+## I pezzi del piatto, ognuno dove starebbe: la frisa sotto, la verdura di lato, il resto a mucchio
+static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, grandezza: float, fondo: MeshInstance3D, gia: int) -> MultiMeshInstance3D:
+	var n := Cibo.mucchio(padre, nome, quanti)
+	var mm := n.multimesh
+	for i in quanti:
+		var k := sqrt((i + 0.5) / quanti)
+		var a := i * 2.39996 + 0.35 * Cibo.caso(i, 21)
+		var largo := 0.082
+		var dove := Vector3(cos(a) * largo * k, 0, sin(a) * largo * k)
+		var base := Basis(Vector3.UP, i * 4.1) * Basis(Vector3.RIGHT, sin(i * 5.3) * 0.28)
+		dove.y = su(riga, largo * k) + 0.004 + 0.0018 * (i % 3)
+		match nome:
+			&"frisa":
+				dove = Vector3(0, 0.022, 0)
+				base = Basis.IDENTITY
+			&"pane":
+				dove = Vector3(0, 0.014, 0)
+				base = Basis(Vector3.UP, 0.4)
+				if riga[4] == &"coccio":
+					dove = Vector3(-0.055, 0.042, 0.02)
+					base = Basis(Vector3.UP, 0.4) * Basis(Vector3.BACK, 0.18)
+				if fondo and riga[4] != &"coccio":
+					fondo.scale = Vector3(0.56, 0.85, 0.56)
+					fondo.position.y = 0.012
+			&"pasticciotto":
+				dove = Vector3(cos(i * TAU / 3.0 - 1.2) * 0.058, 0.02, sin(i * TAU / 3.0 - 1.2) * 0.058)
+				base = Basis(Vector3.UP, i * 1.9 + 0.5)
+			&"pittula":
+				# il mucchio delle pittule: sei sotto, tre sopra
+				var giu := i < 6
+				var ang := i * TAU / (6.0 if giu else 3.0) + 0.3 * Cibo.caso(i, 22)
+				dove = Vector3(cos(ang), 0, sin(ang)) * (0.056 if giu else 0.026) + Vector3(0, 0.026 if giu else 0.058, 0)
+				base = Basis(Vector3.UP, i * 4.1) * Basis(Vector3.RIGHT, Cibo.caso(i, 23) * 0.7)
+			&"pomodoro":
+				if gia > 0:
+					dove = Vector3(cos(a) * 0.052 * k, su(riga, 0.052 * k) + 0.014, sin(a) * 0.052 * k)
+					if riga[0] == "fris":
+						dove.y = 0.047
+			&"cicoria":
+				# le foglie di lato, come si servono
+				dove = Vector3(0.048 + 0.012 * sin(i * 2.0), su(riga, 0.05) + 0.004 + 0.0022 * i, -0.05 + i * 0.013)
+				base = Basis(Vector3.UP, 1.1 + 0.6 * sin(i * 3.0))
+			&"carne":
+				dove = Vector3(cos(i * TAU / 4.0 + 0.6) * 0.044, 0.028, sin(i * TAU / 4.0 + 0.6) * 0.044)
+			&"patata":
+				dove = Vector3(cos(a) * (0.03 + 0.062 * k), 0.018 + 0.002 * (i % 3), sin(a) * (0.03 + 0.062 * k))
+		mm.set_instance_transform(i, Transform3D(base.scaled_local(Cibo.misura(i, 0.8) * grandezza), dove))
+	return n
+
+
+## Il condimento già dato (per la tavola): olio a filo in una spirale larga, il resto a pioggia
+static func condisci(padre: Node3D, riga: Array) -> void:
+	var cosa := str(riga[3])
+	if not SOPRA.has(cosa):
+		return
+	if cosa == "olio":
+		_filo_olio(padre, riga)
+		return
+	var d: Array = SOPRA[cosa]
+	var goccia := SphereMesh.new()
+	goccia.radius = 0.5
+	goccia.height = 1.0
+	goccia.radial_segments = 6
+	goccia.rings = 2
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = goccia
+	mm.instance_count = 150
+	var alza := 0.006 if (riga[2] as Array).is_empty() else 0.022
+	for i in mm.instance_count:
+		var t := float(i) / mm.instance_count
+		var k := sqrt((i + 0.5) / mm.instance_count) * 0.084
+		var dove := Vector3(cos(i * 2.39996), 0, sin(i * 2.39996)) * k + Vector3(Cibo.caso(i, 24), 0, Cibo.caso(i, 25)) * 0.008
+		dove.y = su(riga, Vector2(dove.x, dove.z).length()) + alza + 0.003 * absf(Cibo.caso(i, 26))
+		var misura: Vector3 = d[2]
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, i * 2.3).scaled_local(misura), dove))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = Forme.materiale(d[1], 0.6)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.15, 0.4))
+	padre.add_child(n)
+
+
+## Il filo d'olio a crudo: un nastro sottile e lucido, versato a mano libera (né cerchi né perline)
+static func _filo_olio(padre: Node3D, riga: Array) -> void:
+	var alza := 0.004 if (riga[2] as Array).is_empty() else 0.02
+	var asse := func(t: float) -> Vector3:
+		# tre giri larghi e disuguali, come li fa il polso
+		var p := Vector3((t - 0.5) * 0.11 + sin(t * 17.0 + 0.6) * 0.022, 0, sin(t * 11.0) * 0.024 + sin(t * 4.3 + 1.0) * 0.022)
+		p.y = su(riga, Vector2(p.x, p.z).length()) + alza
+		return p
+	var traverso := func(t: float) -> Vector3:
+		var lungo: Vector3 = asse.call(minf(1.0, t + 0.006)) - asse.call(maxf(0.0, t - 0.006))
+		return Vector3(-lungo.z, 0, lungo.x).normalized() * (0.0003 + 0.0013 * sin(PI * t) * (1.0 + 0.6 * sin(t * 41.0)))
+	var n := Forme.pezzo(padre, Cibo.nastro(150, asse, traverso, Color("cfa514"), Color("a9820a")), Cibo.materiale(0.05))
+	n.name = "FiloDOlio"

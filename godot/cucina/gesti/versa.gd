@@ -12,6 +12,8 @@ var _pioggia: CPUParticles3D
 var _granelli: MultiMeshInstance3D
 var _china := 0.0
 var _dove := Vector3.ZERO
+var _dentro: StringName = &""  ## che cosa c'è già nella terrina (fave a bagno, frisa, lievito…)
+var _ammollo: Array[MultiMeshInstance3D] = []
 
 
 func prepara() -> void:
@@ -22,7 +24,7 @@ func prepara() -> void:
 	piano = 0.05
 	elevazione = 46.0
 	centro = Vector3(0, 0.09, 0)
-	istruzione = "Tieni premuto e muovi: la pioggia segue il dito" if modo == &"sprinkle" else "Tieni premuto per versare"
+	istruzione = "Tieni il dito giù e gira: spargi dappertutto" if modo == &"sprinkle" else "Tieni premuto per versare"
 	var colore := Color("d6a520")
 	if modo == &"water" or ha_parola(["acqua"]):
 		colore = Color(0.62, 0.8, 0.86)
@@ -46,7 +48,8 @@ func prepara() -> void:
 	Forme.ombra(self, 0.36, 0.36, Vector3(0, -0.008, 0), 0.6)
 	var sagoma := [Vector2(0.001, -0.006), Vector2(R * 0.55, -0.005), Vector2(R * 0.9, 0.025), Vector2(R * 1.08, 0.07), Vector2(R * 1.1, 0.078),
 		Vector2(R * 1.02, 0.076), Vector2(R * 0.84, 0.032), Vector2(R * 0.5, 0.01), Vector2(0.001, 0.009)]
-	Forme.pezzo(self, Forme.tornio(sagoma, 44), Forme.smalto())
+	# per le polveri la terrina è di coccio: sale e farina chiari ci si leggono bene
+	Forme.pezzo(self, Forme.tornio(sagoma, 44), Forme.coccio() if modo == &"sprinkle" else Forme.smalto())
 	var riga := TorusMesh.new()
 	riga.inner_radius = R * 1.065
 	riga.outer_radius = R * 1.115
@@ -57,7 +60,12 @@ func prepara() -> void:
 	if modo == &"sprinkle":
 		var ciotola := [Vector2(0.001, -0.02), Vector2(0.03, -0.018), Vector2(0.046, 0.012), Vector2(0.049, 0.018), Vector2(0.043, 0.017), Vector2(0.028, -0.008), Vector2(0.001, -0.01)]
 		Forme.pezzo(_brocca, Forme.tornio(ciotola, 28), Forme.coccio())
-		Forme.pezzo(_brocca, Forme.tornio(Forme.sagoma_palla(0.032, 0.012, 8), 20), Forme.materiale(polvere, 0.95), Vector3(0, -0.004, 0))
+		# nella ciotolina un mucchietto granuloso, non un disco liscio
+		var mucchietto := Forme.materiale(Color.WHITE, 0.95)
+		mucchietto.albedo_texture = Forme.tessitura("polvere" + polvere.to_html(), polvere.darkened(0.2), polvere, Vector2.ONE, 0.3)
+		mucchietto.uv1_triplanar = true
+		mucchietto.uv1_scale = Vector3.ONE * 12.0
+		Forme.pezzo(_brocca, Forme.grumi(Forme.tornio(Forme.sagoma_palla(0.036, 0.019, 12), 28), 0.008), mucchietto, Vector3(0, -0.006, 0))
 		_pioggia = Forme.nuvola(self, 60, 0.42, 0.006, polvere, Vector3(0, -1.2, 0), 0.05, 180.0)
 		_pioggia.emission_sphere_radius = 0.022
 		var mm := MultiMesh.new()
@@ -79,8 +87,6 @@ func prepara() -> void:
 		_granelli.material_override = Forme.materiale(polvere, 0.9)
 		_granelli.custom_aabb = AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.1, 0.4))
 		add_child(_granelli)
-		# il fondo di terrina più scuro fa vedere i granelli chiari
-		Forme.pezzo(self, Forme.tornio([Vector2(R * 0.55, 0.0112), Vector2(0.001, 0.0115)], 36), Forme.materiale(Color("8f4526"), 0.5))
 	else:
 		var brocca := [Vector2(0.001, -0.06), Vector2(0.038, -0.058), Vector2(0.056, -0.02), Vector2(0.046, 0.025), Vector2(0.028, 0.045), Vector2(0.036, 0.068), Vector2(0.031, 0.067), Vector2(0.022, 0.045), Vector2(0.001, 0.03)]
 		Forme.pezzo(_brocca, Forme.tornio(brocca, 32), Forme.coccio())
@@ -93,9 +99,10 @@ func prepara() -> void:
 		a.rotation.x = deg_to_rad(90.0)
 		var liquido := Forme.materiale(colore, 0.08)
 		liquido.metallic_specular = 0.8
-		if modo == &"water":
+		_riempi()
+		if modo == &"water" or _dentro != &"":
 			liquido.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			liquido.albedo_color.a = 0.72
+			liquido.albedo_color.a = 0.42 if _dentro != &"" else 0.66
 		var c := CylinderMesh.new()
 		c.top_radius = 0.0075
 		c.bottom_radius = 0.0045
@@ -112,8 +119,40 @@ func prepara() -> void:
 	_brocca.position = Vector3(0.1, 0.2, -0.01)
 
 
+## Che cosa si sta bagnando: lo dice il passo («metti le fave in ammollo») o la ricetta («scolale»)
+func _riempi() -> void:
+	if not ha_parola(["acqua", "ammollo", "bagno", "scola", "sciacqu", "coccio", "pentola"]):
+		return
+	_dentro = cibo([&"frisa", &"lievito", &"fave", &"ceci", &"grano"])
+	if _dentro == &"":
+		return
+	var quanti: int = {&"frisa": 1, &"lievito": 9, &"fave": 46, &"ceci": 80, &"grano": 130}[_dentro]
+	var n := Cibo.mucchio(self, _dentro, quanti)
+	_ammollo.append(n)
+	if _dentro == &"frisa":
+		n.multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.78), Vector3(0, 0.022, 0)))
+	else:
+		Cibo.spargi(n, R * 0.7, 0.014, 0.008)
+	# nel coccio insieme ai legumi ci va quello che il passo nomina
+	if _dentro in [&"ceci", &"fave"]:
+		var k := 0
+		for altro in Cibo.quali(testo_passo(), [&"aglio", &"pomodoro", &"sedano", &"alloro"]):
+			var m := Cibo.mucchio(self, altro, 2 if altro != &"alloro" else 1)
+			for i in m.multimesh.instance_count:
+				k += 1
+				var a := k * 2.2
+				m.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.055, 0.034, sin(a) * 0.05)))
+
+
 func guida(t: float) -> Vector3:
 	return Vector3(cos(t * 1.8) * 0.045, piano, sin(t * 2.6) * 0.04)
+
+
+## Spargendo la mano fa un giro largo sopra la terrina; versando sta ferma e preme
+func accenno(_t: float) -> Vector3:
+	if modo != &"sprinkle":
+		return guida(0.0)
+	return Vector3(cos(_t * 4.6) * 0.07, piano, sin(_t * 4.6) * 0.055)
 
 
 func _process(delta: float) -> void:
@@ -138,6 +177,12 @@ func _process(delta: float) -> void:
 		_filo.scale = Vector3(1.0 + sin(Time.get_ticks_msec() * 0.04) * 0.12, lungo, 1.0)
 		_fondo.visible = fatto > 0.01
 		_fondo.position.y = livello
+		if _dentro == &"lievito":
+			# il lievito si scioglie nell'acqua tiepida
+			var mm := _ammollo[0].multimesh
+			for i in mm.instance_count:
+				var p := mm.get_instance_transform(i)
+				mm.set_instance_transform(i, Transform3D(p.basis.orthonormalized().scaled(Vector3.ONE * maxf(0.001, 1.0 - fatto)), p.origin))
 		# il raggio segue la parete della terrina
 		var k := clampf(fatto * 1.4, 0.0, 1.0)
 		var largo := R * (lerpf(0.53, 0.93, k)) * clampf(fatto * 8.0, 0.2, 1.0)

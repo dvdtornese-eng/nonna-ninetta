@@ -1,11 +1,15 @@
 class_name Barra
 extends Control
 ## La barra in alto, su una riga anche a 320 punti: torna a tornil, ora e fase (tocco: passa il tempo),
-## stagione e tempo (se c'è posto), Solo nonna / Ricette, Dove va la nonna, audio, schermo intero.
+## stagione e tempo (se c'è posto), Solo nonna / Ricette, Dove va la nonna, audio, schermo intero (dove si può).
+## «?» (come si gioca) sta nella riga; sul telefono, che non ha posto, appena sotto a sinistra.
 
 signal solo_nonna_chiesto()
 signal audio_chiesto()
+signal aiuto_chiesto()
 
+const LARGO_VENTO := 600.0  ## da qui il vento è scritto accanto all'ora, come nel gioco di prima
+const BRANO_MINIMO := 110.0  ## con meno posto il titolo sarebbe illeggibile: lo dice una scritta breve
 const ICONE_FASE := {&"alba": &"alba", &"giorno": &"sole", &"tramonto": &"tramonto", &"notte": &"luna"}
 const ICONE_TEMPO := {&"sereno": &"sole", &"nuvoloso": &"nuvola", &"pioggia": &"pioggia"}
 
@@ -16,12 +20,14 @@ var nonna: Button
 var luoghi: Button
 var audio: Button
 var schermo: Button
+var aiuto: Button
 
 var _riga: HBoxContainer
 var _schermo := Vector2(390, 844)
 var _sicuri := Vector4.ZERO
 var _chiuso := false
 var _orologio := 0.0
+var _brano := ""  ## l'ultimo brano visto: si annuncia solo quando cambia
 
 
 func _ready() -> void:
@@ -38,10 +44,12 @@ func _ready() -> void:
 	molla.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	molla.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_riga.add_child(molla)
+	aiuto = _pillola(&"aiuto", "Come si gioca (?)", func() -> void: aiuto_chiesto.emit())
 	nonna = _pillola(&"occhio", "Solo nonna: chiudi il pannello e guarda la nonna", func() -> void: solo_nonna_chiesto.emit())
 	luoghi = _pillola(&"luoghi", "Dove va la nonna", _menu)
 	audio = _pillola(&"suono", "Suoni e voce", func() -> void: audio_chiesto.emit())
 	schermo = _pillola(&"espandi", "Schermo intero (F)", func() -> void: Ponte.schermo_intero())
+	schermo.visible = si_puo_intero()  # su iPhone il browser non lo permette: niente tasto che non fa niente
 	Eventi.fase_cambiata.connect(func(_f: StringName) -> void: aggiorna())
 	Eventi.ambiente_cambiato.connect(aggiorna)
 	Eventi.mondo_pronto.connect(aggiorna)
@@ -53,6 +61,7 @@ func _pillola(icona: StringName, nome: String, azione: Callable) -> Button:
 	b.accessibility_name = nome
 	b.tooltip_text = nome
 	b.mouse_filter = Control.MOUSE_FILTER_STOP
+	b.mouse_force_pass_scroll_events = false  # la rotella sulla barra non deve ingrandire la scena
 	_riga.add_child(b)
 	return b
 
@@ -62,6 +71,26 @@ func disponi(dimensioni: Vector2, sicuri: Vector4, pannello_chiuso: bool) -> voi
 	_sicuri = sicuri
 	_chiuso = pannello_chiuso
 	aggiorna()
+
+
+static func si_puo_intero() -> bool:
+	if not OS.has_feature("web"):
+		return true
+	var d := JavaScriptBridge.get_interface("document")
+	return d != null and (d.fullscreenEnabled == true or d.webkitFullscreenEnabled == true)
+
+
+## Nel browser lo schermo intero è della pagina intera, non della tela: Godot non lo sa, si chiede al documento
+static func a_tutto_schermo() -> bool:
+	if not OS.has_feature("web"):
+		return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	var d := JavaScriptBridge.get_interface("document")
+	return d != null and (d.fullscreenElement != null or d.webkitFullscreenElement != null)
+
+
+## Ciò che sporge sotto la riga (il «?» sul telefono): il fumetto gli gira intorno
+func ingombro() -> Rect2:
+	return aiuto.get_rect() if aiuto and aiuto.get_parent() == self else Rect2()
 
 
 ## Quanto è alta (serve a fumetto, avvisi e inquadratura)
@@ -75,13 +104,15 @@ func aggiorna() -> void:
 	var largo := Misure.largo(_schermo)
 	var stretto := _schermo.x < 370.0
 	var variante := &"BarraStretta" if stretto else &"Barra"
-	for b: Button in [casa, ora, meteo, nonna, luoghi, audio, schermo]:
+	_posto_aiuto(largo)
+	for b: Button in [casa, ora, meteo, aiuto, nonna, luoghi, audio, schermo]:
 		b.theme_type_variation = variante
 	_riga.add_theme_constant_override(&"separation", 4 if _schermo.x < 420.0 else 8)
 	var ora_testo := Ambiente.ora_scritta()
 	var fase: String = Ambiente.NOMI_FASE[Ambiente.fase]
 	ora.icon = Pezzi.icona(ICONE_FASE[Ambiente.fase])
-	ora.text = "%s · %s · %s" % [fase, ora_testo, Ambiente.vento_nome] if _schermo.x >= 1100.0 else ("%s · %s" % [fase, ora_testo] if _schermo.x >= (440.0 if casa.visible else 390.0) else ora_testo)
+	var fase_e_ora := "%s · %s" % [fase, ora_testo]
+	ora.text = "%s · %s" % [fase_e_ora, Ambiente.vento_nome] if _schermo.x >= LARGO_VENTO else (fase_e_ora if _schermo.x >= (440.0 if casa.visible else 390.0) else ora_testo)
 	var descrizione := "%s, %s. Fai passare il tempo. %s, %s." % [fase, ora_testo, Calendario.NOMI_STAGIONE[String(Ambiente.stagione)], Ambiente.tempo]
 	ora.accessibility_name = descrizione
 	ora.tooltip_text = descrizione
@@ -102,14 +133,76 @@ func aggiorna() -> void:
 			accesi += 1
 	audio.icon = Pezzi.icona(&"suono" if accesi > 0 or Suoni.canali.effetti.on else &"muto")
 	audio.text = ("Suoni" if accesi > 0 else "Silenzio") if _schermo.x >= 900.0 else ""
-	var intero := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	var intero := a_tutto_schermo()
 	schermo.icon = Pezzi.icona(&"riduci" if intero else &"espandi")
-	for b: Button in [casa, ora, meteo, nonna, luoghi, audio, schermo]:
+	for b: Button in [casa, ora, meteo, aiuto, nonna, luoghi, audio, schermo]:
 		b.custom_minimum_size.x = 44.0
 		# l'icona sta al centro solo quando è da sola, sennò copre la scritta
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if b.text == "" else HORIZONTAL_ALIGNMENT_LEFT
+	var posto := _schermo.x - 16.0 - _sicuri.x - _sicuri.z
+	# con la tacca di lato o una riga piena il vento lascia il posto: l'ultimo tasto non deve uscire
+	if _schermo.x >= LARGO_VENTO and _occupato() > posto:
+		ora.text = fase_e_ora
+	_scrivi_brano(posto)
+	if _occupato() > posto:  # a 320 punti con tutti i tasti: resta l'ora, senza il disegnino
+		ora.icon = null
+		ora.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_riga.position = Vector2(8.0 + _sicuri.x, 8.0 + _sicuri.y)
-	_riga.size = Vector2(_schermo.x - 16.0 - _sicuri.x - _sicuri.z, 44.0)
+	_riga.size = Vector2(posto, 44.0)
+	if aiuto.get_parent() == self:
+		aiuto.position = Vector2(8.0 + _sicuri.x, fondo() + 8.0)
+		aiuto.size = Vector2(44, 44)
+
+
+## Quanto è larga la riga con ciò che ha dentro adesso
+func _occupato() -> float:
+	var somma := 0.0
+	var quanti := 0
+	for c: Control in _riga.get_children():
+		if c.visible:
+			somma += c.get_combined_minimum_size().x
+			quanti += 1
+	return somma + maxi(0, quanti - 1) * _riga.get_theme_constant(&"separation")
+
+
+## Il tasto dei suoni dice il brano che suona (tagliato se serve); dove non ci sta lo dice una scritta breve
+func _scrivi_brano(posto: float) -> void:
+	var t := Suoni.traccia() if Suoni.canali.musica.on else {}
+	var nome := str(t.get("nome", ""))
+	var detto := "Suoni e voce" if nome == "" else "Suoni e voce. Ora suona %s, di %s" % [nome, t.autore]
+	audio.accessibility_name = detto
+	audio.tooltip_text = detto
+	audio.clip_text = false
+	audio.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	var nuovo := nome != _brano
+	_brano = nome
+	if nome == "":
+		return
+	var prima := audio.text
+	var libero := posto - _occupato() + audio.get_combined_minimum_size().x
+	audio.text = nome
+	audio.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if audio.get_combined_minimum_size().x <= libero:
+		return
+	if libero >= BRANO_MINIMO:
+		audio.clip_text = true
+		audio.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		audio.custom_minimum_size.x = libero
+		return
+	audio.text = prima
+	audio.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if prima == "" else HORIZONTAL_ALIGNMENT_LEFT
+	if nuovo:
+		Eventi.avviso.emit("Ora suona «%s» di %s." % [nome, t.autore])
+
+
+## Nella riga quando c'è posto, sotto quando no
+func _posto_aiuto(in_riga: bool) -> void:
+	var padre: Node = _riga if in_riga else self
+	if aiuto.get_parent() == padre:
+		return
+	aiuto.reparent(padre, false)
+	if in_riga:
+		_riga.move_child(aiuto, nonna.get_index())
 
 
 ## L'ora scorre: si riscrive solo il testo, due volte al secondo

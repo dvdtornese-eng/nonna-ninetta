@@ -25,9 +25,17 @@ static func foto_grande(r: Dictionary) -> Control:
 		return null
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override(&"separation", 4)
-	c.add_child(_immagine(url_foto(m, false), r, str(m.get("alt", m.get("titolo", "")))))
-	c.add_child(credito(m))
+	_con_credito(c, _immagine(url_foto(m, false), r, str(m.get("alt", m.get("titolo", "")))), m)
 	return c
+
+
+## Il credito compare insieme alla foto: sotto il piatto disegnato nominerebbe l'autore di un'altra immagine
+static func _con_credito(c: Control, f: FotoRete, m: Dictionary) -> void:
+	c.add_child(f)
+	var scritto := credito(m)
+	scritto.visible = f.ha_foto()
+	f.arrivata.connect(scritto.show)
+	c.add_child(scritto)
 
 
 ## Didascalia, autore, titolo dell'opera, licenza e i collegamenti che si aprono: la licenza li chiede tutti
@@ -181,6 +189,39 @@ static func procedimento(r: Dictionary) -> Control:
 	return c
 
 
+## La ricetta in testo semplice, da incollare in un messaggio: dosi per le porzioni scelte, avvisi e fonti compresi
+static func testo_da_copiare(r: Dictionary, porzioni: int) -> String:
+	var righe := PackedStringArray([str(r.get("titolo", ""))])
+	var fattore := float(porzioni) / maxf(1.0, float(r.get("porzioni") if r.get("porzioni") else 1))
+	righe.append("Per " + Formati.porzioni(porzioni, r.get("unita_porzioni")))
+	for avviso: String in [avviso_uova(r), avviso_sicurezza(r)]:
+		if avviso != "":
+			righe.append("Attenzione: " + avviso)
+	righe.append_array(["", "INGREDIENTI"])
+	for i: Dictionary in r.get("ingredienti", []):
+		var voce := "- %s: %s" % [i.nome, Formati.quantita(i.get("quantita"), _testo(i, "unita"), fattore)]
+		if i.get("facoltativo", false):
+			voce += " (facoltativo)"
+		if _testo(i, "nota") != "":
+			voce += " - " + _testo(i, "nota")
+		righe.append(voce)
+	righe.append_array(["", "PROCEDIMENTO"])
+	var n := 0
+	for p: Dictionary in r.get("passi", []):
+		n += 1
+		righe.append("%d. %s" % [n, p.testo])
+		if _testo(p, "nota") != "":
+			righe.append("   " + _testo(p, "nota"))
+	if _testo(r, "consigli") != "":
+		righe.append_array(["", "Consiglio: " + _testo(r, "consigli")])
+	righe.append_array(["", "FONTI"])
+	for f: Dictionary in r.get("fonti", []):
+		righe.append("- " + (_testo(f, "titolo") + " " + _testo(f, "url")).strip_edges())
+	if _testo(r, "verifica") != "":
+		righe.append("Stato di verifica: " + _testo(r, "verifica"))
+	return "\n".join(righe)
+
+
 ## Consiglio, storia, origine, territorio, feste, varianti; null se non c'è niente
 static func storia(r: Dictionary) -> Control:
 	var c := VBoxContainer.new()
@@ -202,7 +243,16 @@ static func storia(r: Dictionary) -> Control:
 		c.add_child(Pezzi.testo("Varianti", &"Forte"))
 		for v: Dictionary in varianti:
 			c.add_child(_variante(v))
-	return c if c.get_child_count() > 0 else null
+	if c.get_child_count() == 0:
+		c.free()
+		return null
+	return c
+
+
+## C'è qualcosa da mettere sotto «Storia»? Senza costruirlo: l'indice lo chiede a ogni disegno
+static func ha_storia(r: Dictionary) -> bool:
+	var liste := ["territori", "festivita", "varianti"].any(func(k: String) -> bool: return not (r.get(k, []) as Array).is_empty())
+	return liste or ["consigli", "storia", "origine"].any(func(k: String) -> bool: return _testo(r, k) != "")
 
 
 static func _variante(v: Dictionary) -> Control:
@@ -281,6 +331,5 @@ static func immagini(r: Dictionary) -> Control:
 	c.add_theme_constant_override(&"separation", 8)
 	c.add_child(Pezzi.testo("Immagini", &"Forte"))
 	for m: Dictionary in media:
-		c.add_child(_immagine(url_foto(m, true), r, _testo(m, "alt") if _testo(m, "alt") != "" else _testo(m, "titolo")))
-		c.add_child(credito(m))
+		_con_credito(c, _immagine(url_foto(m, true), r, _testo(m, "alt") if _testo(m, "alt") != "" else _testo(m, "titolo")), m)
 	return c

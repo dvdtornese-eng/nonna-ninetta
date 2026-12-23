@@ -24,7 +24,7 @@ func riempi(r: Dictionary, apri: Callable) -> void:
 	var m := foto_di(r)
 	_foto.imposta(Rete.gioco("ricettario.php?azione=media&id=%d&m=1" % int(m.id)) if not m.is_empty() else "", r)
 	_nome = Pezzi.testo(str(r.get("titolo", "")), &"Forte")
-	_nome.max_lines_visible = 3 if Grandezza.fattore() == 1.0 else 8  # col testo grande il nome resta intero
+	_nome.max_lines_visible = 5 if Grandezza.fattore() == 1.0 else 8  # il nome resta intero: la riga si fa più alta
 	_nome.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var minuti := int(r.get("tempo_preparazione") if r.get("tempo_preparazione") else 0) + int(r.get("tempo_cottura") if r.get("tempo_cottura") else 0)
 	var parti := [Pezzi.durata(minuti), NOMI_DIFF.get(int(r.get("difficolta") if r.get("difficolta") else 1), ""), NOMI_CLASSE.get(str(r.get("classificazione", "")), "")]

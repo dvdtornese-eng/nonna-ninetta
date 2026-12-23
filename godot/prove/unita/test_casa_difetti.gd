@@ -1,0 +1,96 @@
+extends GutTest
+## I difetti del secondo giro in casa: la pizza senza piatto, il secondo sportello del forno, i battenti lisci, la
+## dispensa che inquadrava il forno; e i disegni uniti (porta e finestre, fasci di luce), che non devono tornare tanti.
+
+
+func test_niente_pizza_e_un_solo_sportello_al_forno() -> void:
+	for leggera: bool in [false, true]:
+		var m := ModelloCasa.new(leggera)
+		assert_null(m.radice.find_child("piatto_pizza-margherita", true, false))
+		assert_null(m.radice.find_child("forno_ferro", true, false), "lo sportello è quello della nonna")
+		assert_not_null(m.radice.find_child("forno_pietra", true, false), "il forno resta")
+		m.radice.free()
+
+
+func test_porta_e_finestre_sono_un_disegno_solo() -> void:
+	var m := ModelloCasa.new(true)
+	m.unisci_arredi()
+	var vedute := m.radice.find_children("*", "MeshInstance3D", true, false).filter(
+		func(n: MeshInstance3D) -> bool: return n.material_override == m.pannelli or n.get_surface_override_material(0) == m.pannelli)
+	assert_eq(vedute.size(), 1)
+	assert_eq((vedute[0] as MeshInstance3D).mesh.get_surface_count(), 1)
+	m.radice.free()
+
+
+func test_i_battenti_lisci_si_tolgono() -> void:
+	for nome: String in ["interni", "interni-leggera"]:
+		var modello := (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate() as Node3D
+		var guscio := modello.find_child("casa", true, false) as MeshInstance3D
+		var a := guscio.mesh.surface_get_arrays(0)
+		var via := PuliziaCasa.da_togliere(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], guscio.transform).values()
+		assert_eq(via.count("anta_ovest"), 10, nome)
+		assert_eq(via.count("anta_est"), 10, nome)
+		modello.free()
+
+
+func test_la_dispensa_non_inquadra_il_forno() -> void:
+	var casa: Casa = (load("res://casa/casa.tscn") as PackedScene).instantiate()
+	add_child_autofree(casa)
+	var da := casa.to_local(casa.camera_di(&"dispensa"))
+	var lei := casa.to_local(casa.ancora(&"dispensa").origin) + Vector3(0, 1.2, 0)
+	var forno := casa.to_local(casa.punto(&"TOCCO_forno_bocca"))
+	# in pianta: un telefono in verticale vede circa 14° per parte dall'asse che va verso di lei
+	var verso_lei := Vector2(lei.x - da.x, lei.z - da.z)
+	var verso_forno := Vector2(forno.x - da.x, forno.z - da.z)
+	assert_gt(rad_to_deg(absf(verso_lei.angle_to(verso_forno))), 25.0, "il forno sta fuori dall'inquadratura da telefono")
+	assert_lt(da.x, -1.0, "non dietro il battente della porta")
+
+
+func test_lo_sportello_ha_le_misure_di_prima() -> void:
+	var mesh := ChiusinoCasa.maglia()
+	assert_eq(mesh.get_surface_count(), 1, "un disegno solo, non lamiera e ferro")
+	var a := mesh.get_aabb()
+	assert_almost_eq(a.position.y, 0.0, 0.015, "poggia sulla sua origine, come il pezzo delle clip")
+	assert_almost_eq(a.end.y, 0.36, 0.015)
+	assert_almost_eq(a.size.x, 0.37, 0.03)
+	assert_lt(a.size.z, 0.1)
+
+
+func test_i_fasci_sono_tre_disegni_e_solo_delle_stanze_viste() -> void:
+	var aria := AriaCasa.new(true)
+	add_child_autofree(aria)
+	assert_eq(aria.get_child_count(), 3, "fasci, macchie, polvere")
+	aria.aggiorna(Color.WHITE, 1.0, [StanzeCasa.SALA] as Array[StringName])
+	var sala := aria._fasci.mesh.get_aabb()
+	assert_gt(sala.position.x, 5.0, "della cucina e della cantina non resta niente")
+	assert_eq(aria._polvere.multimesh.visible_instance_count, 40)
+	aria.aggiorna(Color.WHITE, 1.0, [StanzeCasa.CUCINA, StanzeCasa.CANTINA] as Array[StringName])
+	assert_lt(aria._fasci.mesh.get_aabb().position.x, -6.0)
+	assert_eq(aria._polvere.multimesh.visible_instance_count, 120)
+
+
+func test_la_porta_accesa_fuori_e_quattro_disegni() -> void:
+	var porta := PortaAccesa.new()
+	add_child_autofree(porta)
+	assert_eq(porta.get_child_count(), 4, "chiarori, vetri, cappelli, aloni")
+
+
+func test_in_leggera_niente_fasci_con_la_pioggia_e_niente_aloni_di_giorno() -> void:
+	var tempo := Ambiente.tempo
+	var lk := Ambiente.lampade_k
+	Ambiente.tempo = &"pioggia"
+	Ambiente.lampade_k = 0.0
+	var aria := AriaCasa.new(true)
+	add_child_autofree(aria)
+	aria.aggiorna(Color.WHITE, 1.0, [StanzeCasa.SALA] as Array[StringName])
+	assert_false(aria._fasci.visible)
+	assert_true(aria._chiazze.visible, "la luce a terra resta")
+	var lampade := LampadeCasa.new({StanzeCasa.SALA: [Vector3(6.7, 2.3, -0.3), 3.75]}, StandardMaterial3D.new(), true)
+	add_child_autofree(lampade)
+	lampade.aggiorna(1.0, 1.0)
+	assert_false(lampade._nodi_alone[0].visible)
+	Ambiente.lampade_k = 1.0
+	lampade.aggiorna(1.0, 1.0)
+	assert_true(lampade._nodi_alone[0].visible, "la sera l'alone c'è")
+	Ambiente.tempo = tempo
+	Ambiente.lampade_k = lk
