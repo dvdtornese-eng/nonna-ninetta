@@ -37,6 +37,14 @@ in «auto» passano 12 s di soli suoni (`RESPIRO_S`); i dischi del 1917 e 1923 s
 `Suoni.musica.scegli_canzone()` apre il selettore (`web/ponte.js`); il file resta nel browser (blob:), modo `file`,
 `musica.ripeti` acceso di partenza; spento, finita la canzone si torna ad «auto».
 
+## Paesaggio e gesti
+- Voci sparse in più: campane (mattina, mezzogiorno, tramonto), gregge di giorno, raganelle al pozzo nelle notti calde,
+  cane lontano la sera, onde singole; con la pioggia tacciono, in casa non partono.
+- Tuono: `Suoni.ambiente.tuono(ritardo_s, forza)`, lo chiama `effetti/lampi.gd`; in casa arriva ovattato.
+- Forza per famiglia di suoni: `LIVELLO_DB` in `effetti_sonori.gd` (la controlla `misura.py`). Le varianti escono
+  tutte prima di ripetersi.
+- Si rigenera con `python3 sintesi.py [prefisso …]` (paesaggio e cicli) e `python3 sintesi_gesti.py` (solo i passi).
+
 ## Il pacco «voci» (web)
 Effetti, ambiente e frasi fisse stanno in `voci-comune.pck`: lo apre `Suoni` a `tutto_pronto`. Le voci delle ricette
 sono file sciolti in `voci/ricette/` accanto alla pagina.

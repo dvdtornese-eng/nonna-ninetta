@@ -339,3 +339,21 @@ func test_respiro_fra_un_brano_e_l_altro() -> void:
 	musica.corrente = ""
 	musica._motore.ferma(0.1)
 
+
+## «No, in silenzio» è silenzio davvero: niente cicale né passi
+func test_no_in_silenzio_fa_silenzio() -> void:
+	var prima: Dictionary = Suoni.canali.duplicate(true)
+	var risposta: Variant = Memoria.leggi(InvitoVoce.CHIAVE)
+	var invito := InvitoVoce.new()
+	add_child(invito)
+	invito.rispondi(false)
+	for canale: String in ["musica", "ambiente", "effetti", "voce"]:
+		assert_eq(Suoni.livello(canale), 0.0, canale)
+	for canale: String in ["ambiente", "effetti"]:
+		Suoni.imposta(canale, "on", prima[canale].on)
+	if risposta == null:
+		Memoria.togli(InvitoVoce.CHIAVE)
+	else:
+		Memoria.scrivi(InvitoVoce.CHIAVE, risposta)
+	await wait_frames(2)
+

@@ -1,6 +1,6 @@
 extends Node3D
-## Le lanterne a olio: una appesa al ferro del pozzo, una sul muro accanto alla porta di casa. Ferro, vetro e
-## fiammella con alone: un disegno per pezzo, condiviso dalle due. Si accendono con `Ambiente.lampade_k`, come le finestre.
+## Le lanterne a olio: una appesa al ferro del pozzo, una sul muro accanto alla porta di casa. Due disegni in tutto:
+## il ferro, e vetro con fiammella e alone insieme. Si accendono con `Ambiente.lampade_k`, come le finestre.
 ## La luce vera è una sola, al pozzo: alla porta c'è già quella del cielo (`mondo/cielo/luci_festa.gd`), così
 ## oltre al sole restano due luci anche in qualità leggera.
 
@@ -15,8 +15,7 @@ const RAGGIO := 6.0  ## m
 const ENERGIA := 4.0
 
 var luce := OmniLight3D.new()
-var _vetro := ShaderMaterial.new()
-var _fiamma := ShaderMaterial.new()
+var _mat := ShaderMaterial.new()  ## vetro e fiamma
 
 
 func _ready() -> void:
@@ -34,20 +33,8 @@ func _ready() -> void:
 	tutto.material_override = ferro
 	tutto.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tutto)
-	_vetro.shader = preload("res://effetti/lanterna_vetro.gdshader")
-	var vetro := CylinderMesh.new()
-	vetro.top_radius = 0.052
-	vetro.bottom_radius = 0.064
-	vetro.height = 0.15
-	vetro.radial_segments = 8
-	vetro.rings = 1
-	vetro.cap_top = false
-	vetro.cap_bottom = false
-	add_child(_gruppo(vetro, _vetro, posti))
-	_fiamma.shader = preload("res://effetti/lanterna_fiamma.gdshader")
-	var quadro := QuadMesh.new()
-	quadro.size = Vector2.ONE
-	add_child(_gruppo(quadro, _fiamma, posti))
+	_mat.shader = preload("res://effetti/lanterna_luce.gdshader")
+	add_child(_gruppo(_vetro_e_fiamma(), _mat, posti))
 	luce.light_color = COLORE
 	luce.omni_range = RAGGIO
 	luce.omni_attenuation = 1.3
@@ -65,9 +52,49 @@ func aggiorna(secondi: float) -> void:
 	var f := 1.0 if calmo else 1.0 + 0.06 * sin(secondi * 9.3) * sin(secondi * 3.7) + 0.03 * sin(secondi * 23.0)
 	luce.light_energy = ENERGIA * k * f
 	luce.visible = k > 0.01
-	_vetro.set_shader_parameter(&"accesa", k * f)
-	_fiamma.set_shader_parameter(&"accesa", k * f)
-	_fiamma.set_shader_parameter(&"moto", 0.0 if calmo else 1.0)
+	_mat.set_shader_parameter(&"accesa", k * f)
+	_mat.set_shader_parameter(&"moto", 0.0 if calmo else 1.0)
+
+
+## Il vetro (un tubo a otto facce) e il quadro della fiamma in una maglia sola: UV2.x = 1 segna la fiamma.
+## Il vetro viene prima, così la fiamma gli si disegna davanti.
+func _vetro_e_fiamma() -> ArrayMesh:
+	var vetro := CylinderMesh.new()
+	vetro.top_radius = 0.052
+	vetro.bottom_radius = 0.064
+	vetro.height = 0.15
+	vetro.radial_segments = 8
+	vetro.rings = 1
+	vetro.cap_top = false
+	vetro.cap_bottom = false
+	var quadro := QuadMesh.new()
+	quadro.size = Vector2.ONE
+	var punti := PackedVector3Array()
+	var normali := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var quale := PackedVector2Array()
+	var indici := PackedInt32Array()
+	var pezzi: Array[PrimitiveMesh] = [vetro, quadro]
+	for n in pezzi.size():
+		var d := pezzi[n].get_mesh_arrays()
+		var base := punti.size()
+		punti.append_array(d[Mesh.ARRAY_VERTEX])
+		normali.append_array(d[Mesh.ARRAY_NORMAL])
+		uv.append_array(d[Mesh.ARRAY_TEX_UV])
+		for i in (d[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			quale.append(Vector2(n, 0))
+		for i: int in d[Mesh.ARRAY_INDEX]:
+			indici.append(base + i)
+	var dati := []
+	dati.resize(Mesh.ARRAY_MAX)
+	dati[Mesh.ARRAY_VERTEX] = punti
+	dati[Mesh.ARRAY_NORMAL] = normali
+	dati[Mesh.ARRAY_TEX_UV] = uv
+	dati[Mesh.ARRAY_TEX_UV2] = quale
+	dati[Mesh.ARRAY_INDEX] = indici
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dati)
+	return m
 
 
 func _gruppo(maglia: Mesh, mat: Material, posti: Array) -> MultiMeshInstance3D:
