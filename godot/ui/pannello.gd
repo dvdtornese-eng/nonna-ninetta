@@ -116,6 +116,9 @@ func _ready() -> void:
 	_sfuma.size_flags_vertical = Control.SIZE_SHRINK_END
 	zona.add_child(_sfuma)
 	scorri.margine_sotto = _sfuma.get_combined_minimum_size().y
+	# il posto della sfumatura resta chiesto anche quando in fondo alla lista sparisce: sennò il foglio si abbassa, la lista
+	# non è più in fondo, la sfumatura torna, il foglio si rialza… senza fine nello stesso fotogramma (crollo del 23/12)
+	zona.custom_minimum_size.y = scorri.margine_sotto
 	scorri.visibility_changed.connect(func() -> void: zona.visible = scorri.visible)
 	var barretta := scorri.get_v_scroll_bar()
 	barretta.changed.connect(_aggiorna_sfumatura)
