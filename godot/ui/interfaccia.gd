@@ -24,6 +24,7 @@ var _mondo_visto := false
 var _invito: InvitoVoce
 var _da_invitare := false
 var _tastiera := 0.0  ## quanto dello schermo copre in basso la tastiera del telefono
+var _fuoco_tolto: Control  ## chi aveva il fuoco quando barra e pannello sono usciti di scena
 
 
 func _enter_tree() -> void:
@@ -73,6 +74,9 @@ func _ready() -> void:
 	Ricettario.caricato.connect(_ridisegna)
 	Ricettario.mio_cambiato.connect(_ridisegna)
 	Ponte.quando_cambia_ancora(_da_indirizzo)
+	Eventi.tutto_pronto.connect(_aggancia_mani)
+	Eventi.vista_cambiata.connect(func(_v: StringName, _s: String) -> void: _aggancia_mani())
+	_aggancia_mani.call_deferred()
 	disponi()
 	if Ricettario.rete == &"attesa":
 		Ricettario.carica()
@@ -226,6 +230,41 @@ func scopri_pannello() -> void:
 func scopri_scena() -> void:
 	if pannello.stato == &"pieno" and not pannello.largo():
 		pannello.metti_stato(&"ridotto")
+
+
+# --- «Lo faccio io»: barra e foglio lasciano la scena al gesto
+
+## La cucina delle mani arriva col pacco della casa: appena c'è si ascolta. Il gesto che nasce o se ne va è un suo figlio
+func _aggancia_mani() -> void:
+	var m := get_tree().get_first_node_in_group(&"cucina_mani")
+	if m and not m.child_entered_tree.is_connected(_mani_entra):
+		m.child_entered_tree.connect(_mani_entra)
+		m.child_exiting_tree.connect(_mani_esce)
+		guarda_mani()
+
+
+func _mani_entra(_nodo_nuovo: Node) -> void:
+	guarda_mani()
+
+
+func _mani_esce(_nodo_tolto: Node) -> void:
+	guarda_mani.call_deferred()
+
+
+## C'è un gesto in corso? Allora restano la scena, il lavoro e «Fai tu, nonna» (ed Esc)
+func guarda_mani() -> void:
+	var m := get_tree().get_first_node_in_group(&"cucina_mani") if is_inside_tree() else null
+	var si := m != null and m.get(&"gesto") != null
+	if si == barra.tolta:
+		return
+	if si:
+		var f := get_viewport().gui_get_focus_owner()
+		_fuoco_tolto = f if f and f.has_focus(true) else null
+	barra.togli(si)
+	pannello.togli(si)
+	disponi()
+	if not si and is_instance_valid(_fuoco_tolto) and _fuoco_tolto.is_visible_in_tree():
+		_fuoco_tolto.grab_focus()
 
 
 # --- la tastiera del telefono

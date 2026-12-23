@@ -16,6 +16,7 @@ const ALTO_MANIGLIA := 44.0
 const SPORGE := 12.0  ## quanto i 44 punti della lineetta salgono sulla scena: di più, toccando la nonna si apriva il pannello
 const CIMA := 62.0  ## sotto la barra in alto, nella colonna
 const LISTA_MINIMA := 88.0  ## punti di lista che a metà foglio restano sempre (due righe col testo più grande)
+const SCIVOLA := 48.0  ## punti di cui la colonna scivola uscendo di scena
 
 var stato: StringName = &"ridotto"
 var larghezza := 400.0
@@ -45,6 +46,9 @@ var _chiede := false
 var _cima: Control
 var _sfuma: Sfumatura
 var _dito := {"giu": false, "preso": false, "y": 0.0, "h": 0.0, "passi": []}
+var tolto := false  ## fuori scena: si cucina con le mani (interfaccia.gd)
+var _sparito := false  ## finita la dissolvenza: niente disegno e niente tocchi
+var _via: Tween
 
 
 func _init() -> void:
@@ -222,9 +226,47 @@ func largo() -> bool:
 	return Misure.largo(_schermo)
 
 
-## La parte di schermo che il pannello copre adesso (vuota se chiuso nella colonna)
+## La parte di schermo che il pannello copre adesso (vuota se chiuso nella colonna, o fuori scena)
 func coperto() -> Rect2:
-	return Rect2(position, size) if visible else Rect2()
+	return Rect2(position, size) if visible and not tolto else Rect2()
+
+
+## Esce di scena (e torna) con una dissolvenza: il foglio intanto scende da sé, la colonna scivola a destra
+func togli(si: bool) -> void:
+	if si == tolto:
+		return
+	tolto = si
+	_sparito = false
+	if _via:
+		_via.kill()
+	_vedi()
+	var pezzi: Array[Control] = [self, maniglia, bordo]
+	if Preferenze.calmo() or not is_inside_tree():
+		for c in pezzi:
+			c.modulate.a = 0.0 if si else 1.0
+		_fine_uscita()
+		return
+	_via = create_tween().set_parallel()
+	for c in pezzi:
+		_via.tween_property(c, ^"modulate:a", 0.0 if si else 1.0, 0.18)
+	if largo():
+		var x := _schermo.x - _sicuri.z - size.x - (8.0 if Misure.corto(_schermo) else MARGINE)
+		_via.tween_property(self, ^"position:x", x + (SCIVOLA if si else 0.0), 0.2).from(x + (0.0 if si else SCIVOLA)) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN if si else Tween.EASE_OUT)
+	_via.chain().tween_callback(_fine_uscita)
+
+
+func _fine_uscita() -> void:
+	_sparito = tolto
+	_vedi()
+
+
+## Chi si vede: dipende dalla larghezza, dallo stato e dall'essere o no in scena
+func _vedi() -> void:
+	var colonna := largo()
+	visible = not _sparito and (not (colonna and stato == &"linea") or tolto)
+	bordo.visible = colonna and visible
+	maniglia.visible = not colonna and not _sparito
 
 
 ## Ciò che sta fermo nel pannello è cresciuto o calato. Un Control che per un attimo ha chiesto troppo (un titolo non
@@ -302,9 +344,7 @@ func _applica(anima: bool) -> void:
 	var colonna := largo()
 	var chiuso := stato == &"linea"
 	var pieno := stato == &"pieno" and not colonna
-	visible = not (colonna and chiuso)
-	bordo.visible = colonna and visible
-	maniglia.visible = not colonna
+	_vedi()
 	_cima.visible = not colonna
 	# a tutto schermo la lineetta non ha scena sopra: si prende il suo posto, sennò copre le schede
 	_cima.custom_minimum_size.y = 34 if pieno else 26
@@ -415,7 +455,7 @@ func chiudi_chat() -> void:
 # --- il dito sulla testa del foglio (maniglia e schede): trascina fra le tre altezze
 
 func _input(evento: InputEvent) -> void:
-	if largo() or not is_visible_in_tree() or get_tree().has_group(&"sopra_tutto"):
+	if largo() or tolto or not is_visible_in_tree() or get_tree().has_group(&"sopra_tutto"):
 		return
 	var bottone := evento as InputEventMouseButton
 	if bottone and bottone.button_index == MOUSE_BUTTON_LEFT:

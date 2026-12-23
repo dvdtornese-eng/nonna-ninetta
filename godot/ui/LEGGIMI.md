@@ -25,6 +25,11 @@ rotella e dito arrivano alla camera (che ascolta `_unhandled_input`). Menu, guid
 `sopra_tutto`, hanno `chiudi()` e si chiudono anche col tasto Indietro. Schermo intero: il tasto c'è solo dove il browser
 lo permette (su iPhone no). Il fumetto gira intorno a `ingombri` (il «?», la scritta breve).
 
+## «Lo faccio io»
+Mentre `CucinaMani` ha un gesto, barra e foglio escono di scena (`interfaccia.guarda_mani`, lo capisce dai figli
+che nascono e se ne vanno nel gruppo `cucina_mani`); restano il lavoro, «Fai tu, nonna» ed Esc. Intanto `libero()`
+è tutto lo schermo e `barra.fondo()` solo il margine, così il gesto si compone più largo.
+
 ## Misure che si rincorrono
 Il posto della barretta del pannello è sempre tenuto (`SCROLL_MODE_RESERVE`, in `scorri.gd`): con `AUTO` la barretta
 comparendo stringe le carte, che strette sono più basse, quindi sparisce e si riallarga, senza fine: «Message queue out
