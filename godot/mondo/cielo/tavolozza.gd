@@ -149,7 +149,7 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	# appoggiato nel vuoto (il riempimento scende qui sotto, in `amb_energia`)
 	var netto := smoothstep(0.0, 0.3, h) * (1.0 - velo)
 	d.luce_energia *= 1.0 + SOLE_NETTO * netto
-	d.ombra_opacita = 0.93 - 0.62 * velo
+	d.ombra_opacita = lerpf(0.93, 0.84, Ambiente.notte_k) - 0.6 * velo  # sotto la luna il fondo non si chiude
 	# il disco e l'alone hanno il colore del sole, anche quando la luce accesa è la luna
 	d.sole_colore = Color("ff7a30").lerp(Color("fff0d0"), smoothstep(0.0, 0.35, h))
 	d.terra = Color("17181f").lerp(Color("8c7254"), Ambiente.giorno_k).lerp(Color("8a5c48"), crepuscolo * 0.5)
@@ -193,7 +193,7 @@ static func _luce_e_aria(d: Dictionary) -> void:
 static func _gradazione(netto: float, dorata: float, buio: float, velo: float) -> PackedColorArray:
 	var scuri := Color(0.25, 0.25, 0.25).lerp(Color(0.228, 0.238, 0.264), netto).lerp(Color(0.238, 0.224, 0.272), dorata)
 	var chiari := Color(0.75, 0.75, 0.75).lerp(Color(0.774, 0.762, 0.736), netto).lerp(Color(0.79, 0.755, 0.71), dorata)
-	scuri = scuri.lerp(Color(0.228, 0.24, 0.276), buio)
+	scuri = scuri.lerp(Color(0.246, 0.254, 0.292), buio)  # di notte il fondo non si chiude
 	chiari = chiari.lerp(Color(0.772, 0.752, 0.735), buio)
 	scuri = scuri.lerp(Color(0.246, 0.25, 0.262), velo * (1.0 - buio))
 	chiari = chiari.lerp(Color(0.748, 0.754, 0.762), velo * (1.0 - buio))
