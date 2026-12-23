@@ -380,7 +380,7 @@ function nn_semina_lotto(string $file, string $chiave, string $marca): void
  * principale se la ricetta non ne ha una. Il marcatore (nn_meta, chiave foto_piatti) la fa girare una volta per versione:
  * ogni volta aggiunge solo le foto dei giri nuovi (campo «giro», 1 se manca), così quelle tolte dalla redazione non tornano.
  */
-const NN_VERSIONE_FOTO_PIATTI = '2';
+const NN_VERSIONE_FOTO_PIATTI = '3';
 
 function nn_semina_foto_piatti(): void
 {
