@@ -55,12 +55,10 @@ func _notification(che: int) -> void:
 
 
 func _draw() -> void:
-	var s := StyleBoxFlat.new()
 	var tastiera := has_focus(true)  # dopo un trascinamento col dito o col mouse niente anello
-	s.bg_color = Color("a8854a") if _sopra or _preso or tastiera else Color(0.66, 0.52, 0.29, 0.6)
-	s.set_corner_radius_all(3)
+	var colore := Color("a8854a") if _sopra or _preso or tastiera else Color(0.66, 0.52, 0.29, 0.6)
 	var r := Rect2(32, size.y / 2.0 - 22, 4, 44)
-	draw_style_box(s, r)
+	Atlante.pieno(get_canvas_item(), r, 3.0, colore)
 	if tastiera:
 		var f := StyleBoxFlat.new()
 		f.draw_center = false

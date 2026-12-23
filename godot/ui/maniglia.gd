@@ -40,10 +40,7 @@ func _notification(che: int) -> void:
 
 func _draw() -> void:
 	var c := Vector2(size.x / 2.0, linea_y)
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color("c3a366")
-	s.set_corner_radius_all(3)
-	draw_style_box(s, Rect2(c - Vector2(22, 2.5), Vector2(44, 5)))
+	Atlante.pieno(get_canvas_item(), Rect2(c - Vector2(22, 2.5), Vector2(44, 5)), 3.0, Color("c3a366"))
 	if has_focus(true):  # l'anello è di chi usa la tastiera, non di chi ha appena toccato
 		var f := StyleBoxFlat.new()
 		f.draw_center = false

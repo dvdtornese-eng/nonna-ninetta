@@ -14,7 +14,11 @@ func _init() -> void:
 func _draw() -> void:
 	var y := floorf(size.y / 2.0) + 0.5
 	var mx := size.x - 8.0 if size.x < 200.0 else size.x / 2.0
-	draw_line(Vector2(0, y), Vector2(mx - 9, y), FILO, 1.0, true)
-	draw_line(Vector2(mx + 9, y), Vector2(size.x, y), FILO, 1.0, true) if mx + 9 < size.x else null
-	draw_colored_polygon(PackedVector2Array([Vector2(mx - 4.5, y), Vector2(mx, y - 4.5), Vector2(mx + 4.5, y), Vector2(mx, y + 4.5)]), ROMBO)
-	draw_circle(Vector2(mx, y), 1.3, Color("fff1d0"))
+	var ci := get_canvas_item()
+	Atlante.rettangolo(ci, Rect2(0, y - 0.5, maxf(0.0, mx - 9), 1), FILO)
+	if mx + 9 < size.x:
+		Atlante.rettangolo(ci, Rect2(mx + 9, y - 0.5, size.x - mx - 9, 1), FILO)
+	draw_set_transform(Vector2(mx, y), PI / 4.0)  # il rombo è un quadratino girato
+	Atlante.rettangolo(ci, Rect2(-3.2, -3.2, 6.4, 6.4), ROMBO)
+	draw_set_transform(Vector2.ZERO)
+	Atlante.cerchio(ci, Vector2(mx, y), 1.3, Color("fff1d0"))

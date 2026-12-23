@@ -17,6 +17,7 @@ const NOTTE := Color("0f3646")
 const ULIVO := Color("56653a")
 const FICO := Color("b02f5a")
 const OMBRA := Color(0.16, 0.1, 0.03, 0.16)
+const Stile := preload("res://ui/stile_atlante.gd")
 
 var t := Theme.new()
 var _testo: Font
@@ -61,29 +62,39 @@ func _caratteri() -> void:
 	_numero = _carattere("figtree-latin-700-normal", [figtree], {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1})
 
 
-func _scatola(fondo: Color, raggio: int, margine := Vector2(12, 8), bordo := Color.TRANSPARENT, spessore := 0, ombra := 0, giu := 0) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = fondo
-	s.set_corner_radius_all(raggio)
+## Un riquadro (StileAtlante: di fila costano una chiamata di disegno sola). Senza niente da vedere è vuoto:
+## un riquadro trasparente si disegnava lo stesso e spezzava le chiamate
+func _scatola(fondo: Color, raggio: int, margine := Vector2(12, 8), bordo := Color.TRANSPARENT, spessore := 0, ombra := 0, giu := 0) -> StyleBox:
+	var s: StyleBox
+	if fondo.a == 0.0 and (spessore == 0 or bordo.a == 0.0) and ombra == 0:
+		s = StyleBoxEmpty.new()
+	else:
+		var a: StileAtlante = Stile.new()
+		a.fondo = fondo
+		a.raggio = raggio
+		a.orlo = bordo
+		a.spessore = spessore
+		a.ombra = ombra
+		a.ombra_giu = giu
+		a.colore_ombra = OMBRA
+		s = a
 	s.content_margin_left = margine.x
 	s.content_margin_right = margine.x
 	s.content_margin_top = margine.y
 	s.content_margin_bottom = margine.y
-	if spessore > 0:
-		s.border_color = bordo
-		s.set_border_width_all(spessore)
-	if ombra > 0:
-		s.shadow_color = OMBRA
-		s.shadow_size = ombra
-		s.shadow_offset = Vector2(0, giu)
-	s.corner_detail = 8
 	return s
 
 
+## L'anello del fuoco resta di StyleBoxFlat: se ne vede uno alla volta, e solo a chi usa la tastiera
 func _fuoco(raggio: int, colore := FICO) -> StyleBoxFlat:
-	var s := _scatola(Color.TRANSPARENT, raggio + 3, Vector2.ZERO, colore, 3)
+	var s := StyleBoxFlat.new()
 	s.draw_center = false
+	s.set_corner_radius_all(raggio + 3)
+	s.set_content_margin_all(0)
+	s.border_color = colore
+	s.set_border_width_all(3)
 	s.set_expand_margin_all(3)
+	s.corner_detail = 8
 	return s
 
 
@@ -171,10 +182,9 @@ func _bottoni() -> void:
 	t.set_font_size(&"font_size", &"Scheda", 12)
 	t.set_constant(&"h_separation", &"Scheda", 0)
 	t.set_constant(&"icon_max_width", &"Scheda", 20)
-	var accesa := t.get_stylebox(&"pressed", &"Scheda") as StyleBoxFlat
-	accesa.shadow_color = OMBRA
-	accesa.shadow_size = 3
-	accesa.shadow_offset = Vector2(0, 1)
+	var accesa: StileAtlante = t.get_stylebox(&"pressed", &"Scheda")
+	accesa.ombra = 3
+	accesa.ombra_giu = 1
 	# voce di un elenco (menu «Dove va la nonna»)
 	_bottone(&"Voce", [Color.TRANSPARENT, PIETRA, Color("ddc98f")], [INCHIOSTRO, INCHIOSTRO], 10, Vector2(12, 8))
 	# le tessere dei luoghi: icona disegnata sopra, nome sotto

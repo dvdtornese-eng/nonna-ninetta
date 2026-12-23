@@ -16,6 +16,7 @@ const ALTO_MANIGLIA := 44.0
 const SPORGE := 12.0  ## quanto i 44 punti della lineetta salgono sulla scena: di più, toccando la nonna si apriva il pannello
 const CIMA := 62.0  ## sotto la barra in alto, nella colonna
 const LISTA_MINIMA := 88.0  ## punti di lista che a metà foglio restano sempre (due righe col testo più grande)
+const SCIVOLA := 48.0  ## punti di cui la colonna scivola uscendo di scena
 
 var stato: StringName = &"ridotto"
 var larghezza := 400.0
@@ -39,12 +40,16 @@ var _margini: MarginContainer
 var _segmenti: PanelContainer
 var _riga_schede: HBoxContainer
 var _schede: Dictionary = {}
+var _fila: Schede
 var _in_cucina := false
 var _chiedi: Button
 var _chiede := false
 var _cima: Control
 var _sfuma: Sfumatura
 var _dito := {"giu": false, "preso": false, "y": 0.0, "h": 0.0, "passi": []}
+var tolto := false  ## fuori scena: si cucina con le mani (interfaccia.gd)
+var _sparito := false  ## finita la dissolvenza: niente disegno e niente tocchi
+var _via: Tween
 
 
 func _init() -> void:
@@ -152,9 +157,9 @@ func _crea_schede() -> void:
 	_segmenti.theme_type_variation = &"Segmenti"
 	_segmenti.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	riga.add_child(_segmenti)
-	var dentro := HBoxContainer.new()
-	dentro.add_theme_constant_override(&"separation", 2)
-	_segmenti.add_child(dentro)
+	_fila = Schede.new()
+	_fila.add_theme_constant_override(&"separation", 2)
+	_segmenti.add_child(_fila)
 	for s: Array in SCHEDE:
 		var v: StringName = s[0]
 		var b := Pezzi.bottone(s[1], func() -> void: scheda_scelta.emit(v), &"Scheda", StringName(s[2]))
@@ -164,9 +169,8 @@ func _crea_schede() -> void:
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.custom_minimum_size = Vector2(44, 44)
-		b.add_theme_constant_override(&"icon_max_width", 18)
 		b.clip_text = true
-		dentro.add_child(b)
+		_fila.aggiungi(b)
 		_schede[v] = b
 
 
@@ -176,6 +180,8 @@ func segna_scheda(vista: StringName) -> void:
 	var accesa: StringName = sotto.get(vista, vista)
 	for v: StringName in _schede:
 		(_schede[v] as Button).set_pressed_no_signal(v == accesa)
+	if accesa in _schede:
+		_fila.accendi(_schede[accesa])
 	if _in_cucina != (vista == &"cucina"):
 		_in_cucina = vista == &"cucina"
 		_mostra_schede()
@@ -223,9 +229,47 @@ func largo() -> bool:
 	return Misure.largo(_schermo)
 
 
-## La parte di schermo che il pannello copre adesso (vuota se chiuso nella colonna)
+## La parte di schermo che il pannello copre adesso (vuota se chiuso nella colonna, o fuori scena)
 func coperto() -> Rect2:
-	return Rect2(position, size) if visible else Rect2()
+	return Rect2(position, size) if visible and not tolto else Rect2()
+
+
+## Esce di scena (e torna) con una dissolvenza: il foglio intanto scende da sé, la colonna scivola a destra
+func togli(si: bool) -> void:
+	if si == tolto:
+		return
+	tolto = si
+	_sparito = false
+	if _via:
+		_via.kill()
+	_vedi()
+	var pezzi: Array[Control] = [self, maniglia, bordo]
+	if Preferenze.calmo() or not is_inside_tree():
+		for c in pezzi:
+			c.modulate.a = 0.0 if si else 1.0
+		_fine_uscita()
+		return
+	_via = create_tween().set_parallel()
+	for c in pezzi:
+		_via.tween_property(c, ^"modulate:a", 0.0 if si else 1.0, 0.18)
+	if largo():
+		var x := _schermo.x - _sicuri.z - size.x - (8.0 if Misure.corto(_schermo) else MARGINE)
+		_via.tween_property(self, ^"position:x", x + (SCIVOLA if si else 0.0), 0.2).from(x + (0.0 if si else SCIVOLA)) \
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN if si else Tween.EASE_OUT)
+	_via.chain().tween_callback(_fine_uscita)
+
+
+func _fine_uscita() -> void:
+	_sparito = tolto
+	_vedi()
+
+
+## Chi si vede: dipende dalla larghezza, dallo stato e dall'essere o no in scena
+func _vedi() -> void:
+	var colonna := largo()
+	visible = not _sparito and (not (colonna and stato == &"linea") or tolto)
+	bordo.visible = colonna and visible
+	maniglia.visible = not colonna and not _sparito
 
 
 ## Ciò che sta fermo nel pannello è cresciuto o calato. Un Control che per un attimo ha chiesto troppo (un titolo non
@@ -303,9 +347,7 @@ func _applica(anima: bool) -> void:
 	var colonna := largo()
 	var chiuso := stato == &"linea"
 	var pieno := stato == &"pieno" and not colonna
-	visible = not (colonna and chiuso)
-	bordo.visible = colonna and visible
-	maniglia.visible = not colonna
+	_vedi()
 	_cima.visible = not colonna
 	# a tutto schermo la lineetta non ha scena sopra: si prende il suo posto, sennò copre le schede
 	_cima.custom_minimum_size.y = 34 if pieno else 26
@@ -353,10 +395,10 @@ func _applica(anima: bool) -> void:
 ## A tutto schermo niente angoli tondi: dietro non c'è la scena e si vedrebbe il grigio
 func _angoli(dritti: bool) -> void:
 	remove_theme_stylebox_override(&"panel")
-	var s := get_theme_stylebox(&"panel") as StyleBoxFlat
+	var s := get_theme_stylebox(&"panel") as StileAtlante
 	if dritti and s:
-		var d := s.duplicate() as StyleBoxFlat
-		d.set_corner_radius_all(0)
+		var d := s.duplicate() as StileAtlante
+		d.raggio = 0.0
 		add_theme_stylebox_override(&"panel", d)
 
 
@@ -416,7 +458,7 @@ func chiudi_chat() -> void:
 # --- il dito sulla testa del foglio (maniglia e schede): trascina fra le tre altezze
 
 func _input(evento: InputEvent) -> void:
-	if largo() or not is_visible_in_tree() or get_tree().has_group(&"sopra_tutto"):
+	if largo() or tolto or not is_visible_in_tree() or get_tree().has_group(&"sopra_tutto"):
 		return
 	var bottone := evento as InputEventMouseButton
 	if bottone and bottone.button_index == MOUSE_BUTTON_LEFT:
