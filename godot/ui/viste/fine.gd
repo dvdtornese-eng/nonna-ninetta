@@ -25,10 +25,7 @@ func _disegna() -> void:
 	titolo = "In tavola"
 	var frase := str(r.get("frase_fine", "")) if r.get("frase_fine") else ViaRicette.frase("fine")
 	var appena := str(Ricettario.da_registrare.get("slug", "")) == _slug
-	# prima il saluto: col foglio a metà si deve leggere senza scorrere
-	var saluto := Pezzi.titolo("%s è in tavola!" % r.titolo)
-	saluto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(saluto)
+	# prima il piatto, col saluto scritto sopra: col foglio a metà si vede tutto senza scorrere
 	add_child(PiattoFinale.new(r, appena))
 	add_child(Pezzi.fregio())
 	var box := Pezzi.riquadro(&"Festa")
@@ -64,10 +61,26 @@ func _registra() -> void:
 	Ricettario.timer.togli(_slug)
 	CucinaSalvata.togli(_slug)
 	Ricettario.registra_preparata(_slug, porzioni)
+	# Prima festeggia, poi parte col piatto: da ferma si volta verso chi gioca e batte le mani; se invece sente
+	# prima «ricetta finita» si incammina e festeggia di spalle. Col movimento ridotto compare già arrivata, e il
+	# salto cancellerebbe il saluto: lì festeggia dopo
+	var calmo := Preferenze.calmo()
+	if not calmo:
+		_fai_festeggiare()
 	Eventi.ricetta_finita.emit(_slug)  # la festa si sente e la frase la dice la nonna: ascoltano loro
-	if Gioco.nonna and Gioco.nonna.has_method(&"festeggia"):
-		Gioco.nonna.call(&"festeggia")
+	if calmo:
+		_fai_festeggiare()
 	Ponte.annuncia("%s è in tavola!" % Ricettario.ricetta(_slug).titolo)
+
+
+func _fai_festeggiare() -> void:
+	if not Gioco.nonna or not Gioco.nonna.has_method(&"festeggia"):
+		return
+	# se è ancora per strada (o al buio della porta) il saluto si perde o lo fa di spalle: la scena sta già
+	# cambiando, quindi compare arrivata dove andava e si volta da lì
+	if Gioco.nonna.get(&"in_cammino"):
+		Gioco.nonna.call(&"salta", Gioco.nonna.get(&"luogo"))
+	Gioco.nonna.call(&"festeggia")
 
 
 func _lascia(vista: StringName, slug: String = "") -> void:
