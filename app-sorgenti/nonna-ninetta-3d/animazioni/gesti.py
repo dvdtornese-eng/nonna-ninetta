@@ -175,6 +175,26 @@ def _sguardo_molla(rig, lisci, m, vmax, fps, ciclo, tempo=0.35):
             out[i] = occhi[i] + np.array([ce * np.sin(a[0]), np.sin(a[1]), ce * np.cos(a[0])]) * dist[i]
     return out
 
+def srotola(grezza, ciclo):
+    """la torsione fra mano e avambraccio di un gesto senza salti di un giro. Rende (continua, via): «continua»
+    prosegue oltre i 180 gradi invece di ricominciare da -180; in un ciclo che così finirebbe un giro più in là
+    dell'inizio, «via» toglie quel giro a poco a poco durante l'ultimo movimento della mano."""
+    continua = np.unwrap(np.asarray(grezza, float))
+    via = np.zeros_like(continua)
+    if not ciclo: return continua, via
+    passo = lambda d: np.arctan2(np.sin(d), np.cos(d))
+    giri = np.round((continua[-1] + passo(continua[0] - continua[-1]) - continua[0]) / (2 * np.pi))
+    if giri:
+        veloci = np.flatnonzero(np.abs(np.diff(continua)) > np.radians(2.0))
+        b = veloci[-1] + 1
+        a = veloci[-1]
+        for i in veloci[::-1]:
+            if a - i > 6: break                    # una sosta di 0,2 s: il movimento di prima è un altro
+            a = i
+        u = np.clip((np.arange(len(continua)) - a) / max(b - a, 1), 0.0, 1.0)
+        via = giri * 2 * np.pi * u * u * (3 - 2 * u)
+    return continua, via
+
 def cuoci(rig, scena, fps=30, liscio_corpo=0.07, liscio_mani=0.05):
     """rende {t, ossa: {nome: (n,4)}, bacino: (n,3), oggetti: {nome: (pos, rot, scala)}}"""
     dur = scena.durata; ciclo = getattr(scena, "ciclo", True)
@@ -204,11 +224,18 @@ def cuoci(rig, scena, fps=30, liscio_corpo=0.07, liscio_mani=0.05):
             g = grezze[lato][i]
             for k in campi: g[k] = campi[k][i] if len(campi[k][i]) > 1 else float(campi[k][i][0])
     ossa = {nome: np.zeros((n, 4)) for nome in rig.ordine}; bac = np.zeros((n, 3)); ogg = {}
+    def braccio(i, lato, **kw):
+        g = grezze[lato][i]
+        stati[i].braccio(lato, g["pos"], g["f"], g["n"], g["polo"], g["dita"], g["pollice"], allarga=g["allarga"], **kw)
+    # prima si guarda la torsione di tutto il gesto, poi si cuoce con la torsione continua
+    continua = {}
+    for lato in ("Left", "Right"):
+        for i in range(m): braccio(i, lato)
+        continua[lato] = srotola([stati[i].torsione[lato] for i in range(m)], ciclo)
     for i in range(m):
         S = stati[i]
         for lato in ("Left", "Right"):
-            g = grezze[lato][i]
-            S.braccio(lato, g["pos"], g["f"], g["n"], g["polo"], g["dita"], g["pollice"], allarga=g["allarga"])
+            braccio(i, lato, srotola=(continua[lato][0][i], continua[lato][1][i]))
             S.gamba(lato, **(C[i].get("piedi", {}).get(lato, {})))
         loc, b = S.chiudi()
         for nome in rig.ordine: ossa[nome][i] = loc[nome]

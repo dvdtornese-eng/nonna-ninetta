@@ -21,6 +21,7 @@ FALANGI = (72 * G, 92 * G, 62 * G)
 class Stato:
     def __init__(self, rig):
         self.rig = rig; self.D = {}; self.P = {}; self.bacino = rig.PW["Hips"].copy()
+        self.torsione = {}                  # lato -> torsione mano-avambraccio di questo fotogramma (rad)
 
     # ---- corpo: bacino, schiena, collo e testa
     def corpo(self, c):
@@ -65,8 +66,9 @@ class Stato:
     def direzione(self, osso, v): return qrot(self.D[osso], np.asarray(v, float))
 
     # ---- un braccio: clavicola, braccio, avambraccio, mano, dita
-    def braccio(self, lato, pos, f, n, polo=None, dita=0.25, pollice=None, alza=0.0, sparti=(0.2, 0.55), allarga=0.0):
-        """lato 'Left'/'Right'; pos = centro del palmo; f = verso delle dita; n = dove guarda il palmo."""
+    def braccio(self, lato, pos, f, n, polo=None, dita=0.25, pollice=None, alza=0.0, sparti=(0.2, 0.55), allarga=0.0, srotola=None):
+        """lato 'Left'/'Right'; pos = centro del palmo; f = verso delle dita; n = dove guarda il palmo.
+        srotola = (torsione continua, giri da togliere): la dà gesti.cuoci, vedi gesti.srotola()."""
         r = self.rig; D = self.D; m = r.mano[lato]; s = 1.0 if lato == "Left" else -1.0
         sh, ar, fo, ha = lato + "Shoulder", lato + "Arm", lato + "ForeArm", lato + "Hand"
         Dm = qbasi(m["f"], m["n"], f, n)
@@ -94,8 +96,14 @@ class Stato:
             if q[3] < 0: q = -q
             return torsione(q, asse_f)
         t = tors(Df)
-        Da = qmul(qasse(E - S, sparti[0] * t), Da); Df = avambraccio(Da); t = tors(Df)
-        Df = qmul(Df, qasse(asse_f, sparti[1] * t))
+        self.torsione[lato] = t
+        # l'angolo sta fra -180 e 180: passando di là saltava di un giro e braccio e avambraccio, che ne prendono una
+        # parte, si rovesciavano in un fotogramma (170° in Sala, Spargi e Ciotola)
+        vicino = lambda a, b: a + 2 * np.pi * np.round((b - a) / (2 * np.pi))
+        if srotola is not None: t = vicino(t, srotola[0]) - srotola[1]
+        Da = qmul(qasse(E - S, sparti[0] * t), Da); Df = avambraccio(Da); resto = tors(Df)
+        if srotola is not None: resto = vicino(resto, srotola[0] - sparti[0] * t) - srotola[1]
+        Df = qmul(Df, qasse(asse_f, sparti[1] * resto))
         D[ar], D[fo], D[ha] = Da, Df, Dm
         self.P[fo] = E; self.P[ha] = W
         # dita: chiusura 0 (aperte) .. 1 (pugno). Un numero solo o uno per dito (indice, medio, anulare, mignolo)
