@@ -203,6 +203,11 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 			&"patata":
 				dove = Vector3(cos(a) * (0.03 + 0.062 * k), 0.018 + 0.002 * (i % 3), sin(a) * (0.03 + 0.062 * k))
 		mm.set_instance_transform(i, Transform3D(base.scaled_local(Cibo.misura(i, 0.8) * grandezza), dove))
+		if nome == &"pasticciotto":
+			# esce dal forno color nocciola e lucido d'uovo: chiaro e opaco sembra una patata
+			mm.set_instance_color(i, Cibo.tinta(i) * Color(0.9, 0.83, 0.74))
+	if nome == &"pasticciotto":
+		n.material_override = Cibo.materiale(0.26)
 	return n
 
 

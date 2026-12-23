@@ -22,9 +22,7 @@ func _init(passo: int = 0, passi: int = 1) -> void:
 func _draw() -> void:
 	var vuoto := 4.0 if quanti <= 14 else 2.0
 	var largo := (size.x - vuoto * (quanti - 1)) / quanti
-	var stile := StyleBoxFlat.new()
-	stile.set_corner_radius_all(6)
 	for i in quanti:
 		var alto := 12.0 if i == ora else 7.0
-		stile.bg_color = ORA if i == ora else (FATTO if i < ora else DOPO)
-		draw_style_box(stile, Rect2(i * (largo + vuoto), (size.y - alto) / 2.0, largo, alto))
+		var colore := ORA if i == ora else (FATTO if i < ora else DOPO)
+		Atlante.pieno(get_canvas_item(), Rect2(i * (largo + vuoto), (size.y - alto) / 2.0, largo, alto), 6.0, colore)

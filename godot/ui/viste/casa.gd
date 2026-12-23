@@ -227,12 +227,9 @@ func _tutte_di(stagione: String) -> void:
 	Gioco.interfaccia.apri(&"archivio")
 
 
-## Le parti della Casa entrano una dopo l'altra, in fretta (mai se calmo)
+## Le parti della Casa entrano una dopo l'altra, in fretta; delle griglie, una carta alla volta
 func _entra() -> void:
-	if Preferenze.calmo() or not is_inside_tree():
-		return
-	var i := 0
-	for figlio: Control in get_children():
-		figlio.modulate.a = 0.0
-		figlio.create_tween().tween_property(figlio, ^"modulate:a", 1.0, 0.16).set_delay(minf(0.035 * i, 0.3))
-		i += 1
+	var pezzi: Array = []
+	for figlio in get_children():
+		pezzi.append_array(figlio.get_children() if figlio is Griglia else [figlio])
+	Moto.cascata(pezzi)

@@ -12,9 +12,9 @@ var _fase := 0  ## 0 dentro, 1 fuori la pala, 2 chiusino
 
 
 func prepara() -> void:
-	istruzione = "Spingi la pala nel forno: trascina in su"
-	raggio = 0.3
-	alto = 0.3
+	istruzione = "Inforna: trascina in su"
+	raggio = 0.255
+	alto = 0.27
 	piano = 0.04
 	elevazione = 34.0
 	centro = Vector3(0, 0.08, 0.14)
@@ -29,6 +29,7 @@ func prepara() -> void:
 	add_child(_pala)
 	Forme.pezzo(_pala, Forme.lastra(0.27, 0.25, 0.014, 0.04), Forme.legno(), Vector3.ZERO)
 	Forme.pezzo(_pala, Forme.lastra(0.03, 0.34, 0.018, 0.012), Forme.legno(), Vector3(0, 0, 0.28))
+	Forme.ombra(_pala, 0.36, 0.34, Vector3(0.012, -0.0095, 0.012), 0.55)
 	add_child(_teglia)
 	Forme.pezzo(_teglia, Forme.lastra(0.25, 0.21, 0.012, 0.025), Forme.materiale(Color("6a625a"), 0.4, 0.55), Vector3(0, 0.013, 0))
 	_carica()
@@ -48,6 +49,11 @@ func prepara() -> void:
 	_chiusino.position = Vector3(PARTENZA_CHIUSINO, 0.17, 0.045)
 	_chiusino.visible = false
 	suono(&"forno_apre")
+	var braci := Forme.nuvola(self, 16, 1.3, 0.009, Color(1.0, 0.55, 0.15), Vector3(0, 0.09, 0), 0.12, 45.0)
+	Forme.splendi(braci)
+	braci.emission_sphere_radius = 0.09
+	braci.position = Vector3(0, 0.07, -0.02)
+	braci.emitting = not calmo
 
 
 ## Che cosa si inforna: melanzane, la teglia con carne e patate, pane, pasticciotti (dal passo, se no dalla ricetta)
@@ -124,9 +130,10 @@ func muovi(p: Vector3) -> void:
 			fatto = maxf(fatto, 0.45 * (FUORI - _pala.position.z) / (FUORI - DENTRO))
 			if _pala.position.z <= DENTRO:
 				_fase = 1
-				istruzione = "Ora tira fuori la pala: trascina in giù"
+				istruzione = "Via la pala: trascina in giù"
 				suono(&"tonfo")
 				vibra(25)
+				sbuffo(&"stelle", Vector3(0, 0.1, 0), Color(1.0, 0.55, 0.15))
 		1:
 			_pala.position.z = clampf(_pala.position.z + maxf(d.z, 0.0) * 0.8, DENTRO, FUORI + 0.12)
 			fatto = maxf(fatto, 0.45 + 0.25 * (_pala.position.z - DENTRO) / (FUORI - DENTRO + 0.12))
@@ -138,7 +145,7 @@ func muovi(p: Vector3) -> void:
 				# bocca e chiusino di fianco: la vista si allarga da quella parte
 				centro = Vector3(0.17, 0.08, 0.1)
 				raggio = 0.41
-				istruzione = "Chiudi il forno: trascina il chiusino verso sinistra"
+				istruzione = "Chiudi: chiusino a sinistra"
 				vibra(20)
 		2:
 			_chiusino.position.x = clampf(_chiusino.position.x + minf(d.x, 0.0) * 0.8, 0.0, PARTENZA_CHIUSINO)
@@ -147,6 +154,7 @@ func muovi(p: Vector3) -> void:
 				fatto = 1.0
 				suono(&"forno_chiude")
 				vibra(40)
+				sbuffo(&"stelle", Vector3(0, 0.3, 0.07))
 
 
 func guida(t: float) -> Vector3:

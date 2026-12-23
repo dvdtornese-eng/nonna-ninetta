@@ -47,13 +47,10 @@ func _draw() -> void:
 	var w := 52.0
 	var h := 30.0
 	var o := Vector2((size.x - w) / 2.0, (size.y - h) / 2.0)
-	var s := StyleBoxFlat.new()
-	s.bg_color = SPENTO.lerp(ACCESO, _k)
-	s.set_corner_radius_all(15)
-	s.shadow_color = Color(0, 0, 0, 0.0)
-	draw_style_box(s, Rect2(o, Vector2(w, h)))
+	var ci := get_canvas_item()
+	Atlante.pieno(ci, Rect2(o, Vector2(w, h)), 15.0, SPENTO.lerp(ACCESO, _k))
 	var c := o + Vector2(15.0 + _k * 22.0, 15.0)
-	draw_circle(c + Vector2(0, 1.5), 12.0, Color(0, 0, 0, 0.22), true, -1.0, true)
-	draw_circle(c, 12.0, PALLINA, true, -1.0, true)
+	Atlante.cerchio(ci, c + Vector2(0, 1.5), 12.0, Color(0, 0, 0, 0.22))
+	Atlante.cerchio(ci, c, 12.0, PALLINA)
 	if _k > 0.5:
 		draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1.5, 3.5), c + Vector2(5, -3.5)]), ACCESO, 2.2, true)
