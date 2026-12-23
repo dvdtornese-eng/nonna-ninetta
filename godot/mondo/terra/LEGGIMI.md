@@ -50,7 +50,9 @@ Piena 1024×640: 46-131 mila triangoli, 15-37 chiamate. Leggera 390×844: 43-64 
 Prova nel browser (WebGL2), su Safari e su telefono vero `[DA VERIFICARE]`.
 
 ## Quinto giro (arredi, pietre, scogliera)
-- Gli arredi non fanno ombra vera (hanno la macchia di contatto). Stanno fuori dalle strade della nonna e a terra
+- Gli arredi hanno la macchia di contatto; in piena le zone `est` e `ovest` (`CON_OMBRA`) fanno anche l'ombra vera
+  del sole (13 mila triangoli nella passata delle ombre). Le pozze rispecchiano il cielo di adesso (`terra.gd` →
+  `_specchia`, `suolo.gdshaderinc` in fondo). Gli arredi stanno fuori dalle strade della nonna e a terra
   (`prove/unita/test_terra_arredi.gd`); chi rifà la griglia degli animali legga `arredi.gd` → `impronte()`.
 - Stagioni: rete e cassette delle olive in autunno e inverno, graticci sui terrazzi d'estate, bucato ritirato con la pioggia.
 - Massi al piede: sempre sotto il cavo dell'onda e più larghi in basso, con un filo di schiuma (`roccia.gdshader`).

@@ -45,7 +45,8 @@ class Sala(Scena):
         Dx.k(1.8, **B, polo=polo_d, **aperta).k(1.95, **B, polo=polo_d, **stretta)
         T_B0, T_B1 = 2.0, 4.35
         self.bic.prendi("Right", T_B0, T_B1, B)
-        luce = np.array([-0.08, 1.42, 0.30])
+        # controluce col braccio disteso e di lato: davanti al viso sembrava che bevesse (23/12)
+        luce = np.array([-0.21, 1.37, 0.40])
         def alzato(gradi, inclina=0.0):
             p0, q0 = self.bic.dove(T_B0); q = qmul(qasse(Y, gradi * G), qasse(X, -inclina * G))
             return mano_porta(B, p0, q0, luce, qmul(q, q0))

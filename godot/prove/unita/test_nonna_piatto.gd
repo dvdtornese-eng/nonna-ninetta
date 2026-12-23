@@ -101,5 +101,7 @@ func test_dal_focolare_lo_porta_in_tavola() -> void:
 	assert_false(vuoto.visible, "il piatto vuoto lascia il posto")
 	for i in 30:
 		nonna.passo_mondo(1.0 / 30.0)
-	assert_lt(nonna._piatto.piatto.global_position.distance_to(vuoto.global_position), 0.01, "posato al suo posto")
+	var posto: Vector3 = vuoto.global_position + nonna._piatto.SERVITO_SPOSTA
+	assert_lt(nonna._piatto.piatto.global_position.distance_to(posto), 0.01, "posato al suo posto")
+	assert_almost_eq(nonna._piatto.piatto.global_basis.get_scale().x, nonna._piatto.SERVITO_GRANDE, 0.01, "in tavola si vede bene")
 	gut.p("    in tavola dopo %.1f s" % passato)

@@ -8,6 +8,14 @@ const DA := Vector2(-8.8, -2.9)  ## l'angolo della piantina, locale della casa
 const LATI := Vector2(18.4, 5.8)  ## metri coperti (gli stessi numeri stanno nello shader)
 const PUNTI := Vector2i(368, 116)
 const RIPIANO := Vector2(0.68, 1.1)  ## fra queste quote un oggetto piccolo sta su un tavolo o una mensola
+const PIEDE := 0.035  ## m: i vertici fin qui sopra la base di un mobile sono i suoi piedi
+## ciò che sta a terra ma non è un pezzo del modello (dettagli_*.gd) o è murato nel guscio: [x, z, mezzo x, mezzo z]
+const FATTI_A_MANO := [
+	[2.65, -2.43, 0.36, 0.2], [2.6, -1.9, 0.2, 0.2], [1.45, -2.42, 0.13, 0.13], [-3.33, 2.55, 0.18, 0.18],  # catasta, cesta, secchio, sacco
+	[-3.38, 2.1, 0.13, 0.13], [3.18, 2.42, 0.22, 0.22], [-1.45, -2.42, 0.26, 0.26], [-2.2, 2.56, 0.5, 0.24],  # orci, capasa, pila
+	[-1.3, 2.5, 0.1, 0.07], [8.0, 1.9, 0.17, 0.17], [-4.55, -0.8, 0.34, 0.34], [-4.55, -1.55, 0.34, 0.34],  # scopa, pomodori, cassette
+	[-7.9, -0.85, 0.34, 0.34], [-4.4, 1.15, 0.15, 0.15], [-6.05, -2.3, 0.36, 0.36], [-4.55, 2.33, 0.22, 0.22],  # tino, aglio, capase
+	[-4.32, -2.38, 0.18, 0.18], [4.35, -2.38, 0.19, 0.19]]  # damigiana, limoni
 
 
 ## `radice` è il modello degli interni: le sue maglie sono ancora una per oggetto
@@ -28,10 +36,34 @@ static func disegna(radice: Node3D) -> ImageTexture:
 		if c.position.y < 0.07 and c.size.y > 0.08 and largo < 2.6:
 			# ciò che poggia a terra: fitta sotto le cose basse, leggera e sfumata sotto tavoli e sedie
 			var basso := c.size.y < 0.6
-			_stendi(dati, 0, area.grow(-0.02 if basso else -0.08), 0.13 if basso else 0.22, 0.75 if basso else 0.5, -1.0)
+			_stendi(dati, 0, area.grow(-0.02 if basso else -0.04), 0.14 if basso else 0.24, 0.85 if basso else 0.62, -1.0)
+			if not basso:
+				_piedi(dati, nodo, t, c.position.y)
 		elif c.position.y > RIPIANO.x and c.position.y < RIPIANO.y and largo < 0.7 and c.size.y > 0.025:
 			_stendi(dati, 1, area.grow(-largo * 0.18), 0.06, 0.6, c.position.y)
+	for f: Array in FATTI_A_MANO:
+		var mezzo := Vector2(f[2], f[3])
+		var area := Rect2(Vector2(f[0], f[1]) - mezzo, mezzo * 2.0)
+		_stendi(dati, 0, area, 0.18, 0.6, -1.0)  # l'alone largo
+		_stendi(dati, 0, area.grow(-0.04), 0.06, 0.9, -1.0)  # il buio dove tocca
 	return ImageTexture.create_from_image(Image.create_from_data(PUNTI.x, PUNTI.y, false, Image.FORMAT_RGB8, dati))
+
+
+## Un'ombra piccola e scura sotto ogni piede (sedie, tavoli, credenze): senza, i mobili alti parevano sospesi
+static func _piedi(dati: PackedByteArray, nodo: MeshInstance3D, t: Transform3D, base: float) -> void:
+	var gia := {}
+	var passo := LATI / Vector2(PUNTI)
+	for i in nodo.mesh.get_surface_count():
+		var v: PackedVector3Array = nodo.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		for p in v:
+			var q := t * p
+			if q.y > base + PIEDE:
+				continue
+			var cella := Vector2i(((Vector2(q.x, q.z) - DA) / passo).floor())
+			if gia.has(cella):
+				continue
+			gia[cella] = true
+			_stendi(dati, 0, Rect2(Vector2(q.x, q.z), Vector2.ZERO).grow(0.015), 0.07, 0.85, -1.0)
 
 
 ## Un rettangolo sfumato: `morbido` metri di sfumatura, `forza` 0…1; resta il più scuro di quelli che si toccano

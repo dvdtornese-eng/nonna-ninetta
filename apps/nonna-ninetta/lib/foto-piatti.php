@@ -74,10 +74,10 @@ $foto = [
 ];
 
 // Giro 4 (scelta di Davide del 23/12/2026): per ogni ricetta un'immagine simil-vera generata con un'IA libera
-// (strumenti/piatti/foto_ia.py), file ia-<slug>.webp; un'immagine rifatta cambia nome (ia2-, giro 5), perché il
+// (strumenti/piatti/foto_ia.py), file ia-<slug>.webp; un'immagine rifatta cambia nome (ia2- giro 5, ia3- giro 6), perché il
 // caricatore salta i nomi già in archivio. Le foto vere qui sopra restano; il server mostra l'immagine
 // nuova al loro posto (nn_scheda). Titolo e testo alternativo vengono dal nome della ricetta.
-foreach (['ia-' => 4, 'ia2-' => 5] as $prefisso => $giro) foreach (glob(__DIR__ . "/../foto-piatti/$prefisso*.webp") ?: [] as $file) {
+foreach (['ia-' => 4, 'ia2-' => 5, 'ia3-' => 6] as $prefisso => $giro) foreach (glob(__DIR__ . "/../foto-piatti/$prefisso*.webp") ?: [] as $file) {
     $foto[] = ['ricetta' => substr(basename($file, '.webp'), strlen($prefisso)), 'file' => basename($file), 'giro' => $giro,
         'licenza' => 'Illustrazione IA · FLUX.2 klein (licenza Apache 2.0)',
         'attribuzione' => 'Immagine generata con l\'IA per Nonna Ninetta: non è una fotografia del piatto.'];

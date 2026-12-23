@@ -22,7 +22,8 @@ const SNODI_FUORI := {
 ## dentro: [x, z, direzione, camera relativa alla stanza] come gli Empty ST_* e CAM_* di interni.glb
 const DENTRO := {
 	&"tavola": [0.0, 1.05, PI, Vector3(1.6, 1.75, 2.5)],
-	&"focolare": [0.0, -1.3, PI, Vector3(1.9, 1.7, 0.6)],
+	# girata di 0,08 rad attorno all'asse della pentola (le mani la trovano uguale): di lei si vede un po' più di fianco
+	&"focolare": [-0.076, -1.311, PI - 0.08, Vector3(1.9, 1.7, 0.6)],
 	&"forno": [-2.0, -0.7, PI + PI / 6.0, Vector3(-0.6, 1.7, 1.2)],
 	&"dispensa": [-2.3, 1.3, -PI / 2.0, Vector3(-0.4, 1.7, 2.4)],
 	&"sala": [6.7, 1.2, PI, Vector3(8.3, 1.75, 2.4)],
@@ -75,7 +76,12 @@ const GESTO := {
 	&"dispensa": [&"Dispensa", [&"touch", &"wait"]], &"uliveto": [&"Uliveto", [&"pick"]],
 }
 ## il secondo lavoro di un luogo: [clip, atti]; i suoi dati (libera, testa, mira) hanno il nome della clip in coda
-const GESTO_ALTRO := {&"focolare": [&"Legna", [&"wood"]], &"orto": [&"Semina", [&"sow"]]}
+## «Asciuga» c'è solo quando il passo parla di asciugare, «Sera» (senza atti suoi) prende il posto di «Belvedere»
+## quando non c'è sole: lo decide gesti.qui()
+const GESTO_ALTRO := {
+	&"focolare": [&"Legna", [&"wood"]], &"orto": [&"Semina", [&"sow"]],
+	&"cantina": [&"Asciuga", [&"wait"]], &"belvedere": [&"Sera", []],
+}
 ## gli atti che in un luogo hanno una clip tutta loro, al posto di quella del luogo: impastare non è stendere,
 ## mescolare non è assaggiare. I dati di scena portano il nome della clip in coda (libera_Stendi…).
 const GESTO_ATTO := {

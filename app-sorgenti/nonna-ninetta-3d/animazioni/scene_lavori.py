@@ -9,7 +9,7 @@ from prese import Oggetto
 VICINO_FOCOLARE = 0.44
 R_LEGNO, L_LEGNO = 0.024, 0.34
 CATASTA = np.array([-0.40, 0.0, 0.08])                    # alla sua destra, per terra
-IN_CIMA = CATASTA + (0, 0.34, 0)                          # il legnetto di sopra: quello che prende
+IN_CIMA = CATASTA + (0, 0.42, 0)                          # il legnetto di sopra: quello che prende
 NEL_FUOCO = np.array([-0.10, float(M(0.52)) + R_LEGNO, 0.40])
 PRESA_Z = -0.06                                           # lo stringe verso il fondo: la punta va nella brace
 T_PRENDE, T_LASCIA = 2.2, 4.3
@@ -53,11 +53,12 @@ class Legna(Scena):
         # ---- il corpo: si accovaccia voltata un poco a destra, poi si raddrizza
         def posa(t, china, gira=0.0, giu=0.0, avanti=0.0, anca=0.0, dx=0.0):
             self.schiena.k(t, (china * G, 0, gira * G)); self.bacino.k(t, (dx, -giu, avanti)); self.bacino_rot.k(t, (0, anca * G, 0))
-        basso = dict(giu=0.36, avanti=-0.17, anca=46)
+        # si piega sulle ginocchia col busto quasi dritto: china in avanti la testa finiva sopra la brace, accanto alla pentola
+        basso = dict(giu=0.41, avanti=-0.15, anca=24)
         posa(0, 0); posa(0.8, 0)
-        posa(1.8, 34, gira=-22, dx=-0.05, **basso); posa(2.4, 34, gira=-22, dx=-0.05, **basso)
-        posa(3.2, 26, gira=-6, giu=0.25, avanti=-0.12, anca=32)
-        posa(4.0, 30, giu=0.24, avanti=-0.09, anca=34); posa(4.35, 30, giu=0.24, avanti=-0.09, anca=34)
+        posa(1.8, 16, gira=-22, dx=-0.05, **basso); posa(2.4, 16, gira=-22, dx=-0.05, **basso)
+        posa(3.2, 14, gira=-6, giu=0.30, avanti=-0.12, anca=20)
+        posa(4.0, 18, giu=0.29, avanti=-0.09, anca=22); posa(4.35, 18, giu=0.29, avanti=-0.09, anca=22)
         posa(5.4, 2); posa(7.0, 3); posa(7.5, 7); posa(8.1, 0); posa(9, 0)
         davanti = (0.0, 1.45, 3.0)
         g = self.guarda = Traccia(davanti).k(0.6, davanti).k(1.4, IN_CIMA).k(2.4, IN_CIMA).k(3.3, NEL_FUOCO)

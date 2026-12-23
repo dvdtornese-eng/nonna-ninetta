@@ -79,7 +79,7 @@ class Stendi(Scena):
 # ------------------------------------------------------------------ formare
 RF = A.R_FILONE * K
 FILONE_Y = SU + RF
-PALLA = PASTA + (0.19, 0.0, -0.01)                    # il resto dell'impasto, alla sua sinistra
+PALLA = PASTA + (0.23, 0.0, 0.065)                    # il resto dell'impasto: in fondo a sinistra, fuori dal braccio e dalla mano
 LUNGO0, LUNGO1, TOLTO = 0.10, 0.33, 0.055             # il filone: corto, steso, quanto se ne va a ogni pezzo
 TAGLI = (5.0, 6.35, 7.7, 9.05)
 
