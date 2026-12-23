@@ -63,7 +63,9 @@ func test_due_maglie_per_stanza_e_leggere() -> void:
 		var volume := StanzeCasa.volume(d.stanza).grow(0.05)
 		volume.size.y += 0.4  # lo spago delle erbe arriva al colmo
 		assert_true(volume.encloses(n.mesh.get_aabb()), "%s dentro la stanza: %s" % [n.name, n.mesh.get_aabb()])
-	assert_lt(triangoli, 45000, "tutti i dettagli insieme")
+	# Erano 45000. Il tetto è salito a 57000: 7,7 mila triangoli sono pezzi usciti dal modello e rifatti a mano qui,
+	# 3,8 mila sono geometria nuova (salumi, lavello, damigiana)
+	assert_lt(triangoli, 57000, "tutti i dettagli insieme")
 	gut.p("triangoli dei dettagli: %d" % triangoli)
 
 
@@ -115,3 +117,30 @@ func test_la_notte_di_pioggia_non_e_buia_pesta() -> void:
 	assert_gt(serena.get_luminance(), 0.3, "di notte le pareti si leggono")
 	assert_lt(LuciCasa.diffusa(1.0, 0.0, LuciCasa.limpido(&"pioggia")).get_luminance(), LuciCasa.diffusa(1.0, 0.0, 1.0).get_luminance(),
 		"di giorno la pioggia la abbassa")
+
+
+func test_i_pezzi_rifatti_non_stanno_piu_nei_modelli() -> void:
+	for nome: String in ["interni", "interni-leggera"]:
+		var modello := (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate() as Node3D
+		for pezzo: String in ["botte_agrumi_rifatto", "wicker_basket_01", "rame", "ricordo_piazza-vizinada_rifatto"]:
+			assert_null(modello.find_child(pezzo, true, false), "%s: «%s» si toglie con casa/strumenti/togli.py" % [nome, pezzo])
+		modello.free()
+
+
+func test_i_ricordi_hanno_la_versione_leggera() -> void:
+	var pieni := _triangoli_per_nome("res://modelli/interni-ricordi.glb")
+	var leggeri := _triangoli_per_nome("res://modelli/interni-ricordi-leggera.glb")
+	assert_eq(leggeri.keys(), pieni.keys(), "gli stessi oggetti (casa/strumenti/ricordi.py)")
+	var tutti := 0
+	for nome: String in leggeri:
+		tutti += leggeri[nome]
+	assert_lt(tutti, 9000, "sui telefoni deboli")
+
+
+func _triangoli_per_nome(percorso: String) -> Dictionary:
+	var modello := (load(percorso) as PackedScene).instantiate() as Node3D
+	var r := {}
+	for n: MeshInstance3D in modello.find_children("*", "MeshInstance3D", true, false):
+		r[str(n.name)] = (n.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
+	modello.free()
+	return r

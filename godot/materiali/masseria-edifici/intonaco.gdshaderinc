@@ -12,9 +12,62 @@ uniform float polvere = 0.0;            // estate 1 (lo scrive terra.gd)
 uniform float lampade = 0.0;            // Ambiente.lampade_k (lo scrive terra.gd)
 uniform vec4 finestre[16];              // centro di ogni finestra, w = quanto è accesa
 uniform vec3 finestre_n[16];            // da che parte guarda
+uniform vec4 porte[7];                  // piede di ogni porta sul suo piano, w = mezza larghezza
+uniform vec4 porte_n[7];                // xyz da che parte guarda, w = altezza
 
 varying vec3 v_mondo;
 varying vec3 v_nor;
+
+// Distanza dal bordo di un riquadro (negativa dentro), in metri
+float riquadro(vec2 p, vec2 basso, vec2 alto) {
+	vec2 d = max(basso - p, p - alto);
+	return max(d.x, d.y);
+}
+
+// Il legno della porta in (u dal centro, v da terra): a due ante, tavole in piedi, specchiature che coincidono con i
+// riquadri in rilievo del modello (case.py), chiodi, toppa e anello di ferro, il piede consumato dall'acqua.
+// Torna il colore (lineare) e in a la ruvidità.
+vec4 legno_porta(vec2 p, float mezza, float alta, float seme) {
+	float anta = p.x < 0.0 ? -1.0 : 1.0;
+	vec2 q = vec2(abs(p.x), p.y);
+	float tavola = floor((p.x + mezza) / 0.165);
+	float tono = fract(sin(tavola * 17.3 + seme * 5.1) * 437.58);
+	float vena = texture(rumore, vec2(p.x * 3.1 + tono, p.y * 0.16)).b;
+	float nodi = texture(rumore, vec2(p.x * 1.7 + seme, p.y * 0.9)).g;
+	vec3 c = mix(vec3(0.15, 0.078, 0.034), vec3(0.28, 0.16, 0.072), clamp(vena * 1.1 - 0.05 + (tono - 0.5) * 0.5, 0.0, 1.0));
+	c *= 1.0 - 0.35 * smoothstep(0.72, 0.9, nodi);
+	float px = max(fwidth(p.x), 0.0015);
+	// le fughe fra le tavole
+	float fuga = abs(fract((p.x + mezza) / 0.165) - 0.5) * 0.165;
+	c *= 1.0 - 0.4 * smoothstep(0.0775 - px, 0.0825, fuga);
+	// specchiature: ombra tutto intorno, un filo di luce sul bordo alto
+	for (int i = 0; i < 2; i++) {
+		vec2 basso = vec2(0.04, i == 0 ? 0.25 : alta * 0.52);
+		vec2 su = vec2(mezza - 0.08, i == 0 ? alta * 0.45 : alta - 0.2);
+		float d = riquadro(q, basso, su);
+		c *= 1.0 - 0.55 * (1.0 - smoothstep(0.0, 0.035 + px, abs(d - 0.012)));
+		c *= 1.0 + 0.22 * step(d, 0.0);
+		c += vec3(0.07, 0.042, 0.02) * (1.0 - smoothstep(0.006, 0.016 + px, abs(q.y - su.y + 0.02))) * step(d, -0.004);
+	}
+	// lo spacco fra le due ante e il battente
+	c *= 1.0 - 0.75 * (1.0 - smoothstep(0.006, 0.01 + px, q.x));
+	// il legno esposto ingrigisce in basso, dove schizza la pioggia
+	float consumo = 1.0 - smoothstep(0.1, 0.75, p.y + (vena - 0.5) * 0.45);
+	c = mix(c, vec3(lumin(c)) * vec3(1.25, 1.15, 1.0) + 0.015, consumo * 0.7);
+	float ruvido = 0.62;
+	// chiodi a testa tonda sulle due traverse
+	vec2 g = vec2(q.x - mezza * 0.5, p.y - (p.y < alta * 0.3 ? 0.14 : (p.y < alta * 0.75 ? alta * 0.485 : alta - 0.1)));
+	g.x = abs(fract(g.x / 0.17 + 0.5) - 0.5) * 0.17;
+	float chiodo = (1.0 - smoothstep(0.016, 0.02 + px, length(g))) * step(q.x, mezza - 0.07) * step(0.07, q.x);
+	// l'anello sull'anta destra e la toppa sotto
+	vec2 a = p - vec2(0.13, 1.08);
+	float anello = 1.0 - smoothstep(0.009, 0.013 + px, abs(length(a) - 0.055));
+	float toppa = step(riquadro(a, vec2(-0.028, -0.17), vec2(0.028, -0.09)), 0.0) * step(0.0, anta);
+	float ferro = clamp(chiodo + anello + toppa, 0.0, 1.0);
+	c = mix(c, vec3(0.02, 0.018, 0.017) + vec3(0.09, 0.08, 0.07) * chiodo * smoothstep(0.0, 0.014, g.y), ferro);
+	ruvido = mix(ruvido, 0.4, ferro);
+	return vec4(c, ruvido);
+}
 
 void vertex() {
 	v_mondo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -94,6 +147,20 @@ void fragment() {
 
 	float ruvido = mix(0.93, 0.66, persiana);
 	ruvido = mix(ruvido, 0.72, porta);
+	// le porte di legno: dentro il loro vano, sopra la soglia
+	if (v_mondo.y < 2.9) {
+		for (int i = 0; i < 7; i++) {
+			vec3 dv = v_mondo - porte[i].xyz;
+			vec3 n = porte_n[i].xyz;
+			vec2 p = vec2(dv.x * n.z - dv.z * n.x, dv.y);
+			if (abs(p.x) < porte[i].w - 0.004 && p.y > 0.105 && p.y < porte_n[i].w - 0.002 && abs(dot(dv, n)) < 0.065) {
+				vec4 legno = legno_porta(p, porte[i].w, porte_n[i].w, float(i));
+				// ai lati e in alto il vano fa ombra
+				c = legno.rgb * mix(0.55, 1.0, smoothstep(0.0, 0.1, porte[i].w - abs(p.x))) * mix(0.5, 1.0, smoothstep(0.0, 0.28, porte_n[i].w - p.y));
+				ruvido = legno.a;
+			}
+		}
+	}
 	if (bagnato > 0.01) {
 		// la calce beve: si scurisce, di più in basso e lungo le colature
 		float beve = bagnato * clamp(0.45 + umido * 0.5 + colatura * 0.15 + sopra, 0.0, 1.0);

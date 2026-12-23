@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://l5yit56wkhxl"
-path="res://.godot/imported/wicker_basket_01_nor_gl_1k-6e840a50.webp-c818c88314add6eb9a460c2c3487c833.ctex"
+uid="uid://dbjefls3g10mb"
+path="res://.godot/imported/ape-colore-c9082f30.webp-076eec1ebfbbf6d744f7903df440b125.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://modelli/tex/wicker_basket_01_nor_gl_1k-6e840a50.webp"
-dest_files=["res://.godot/imported/wicker_basket_01_nor_gl_1k-6e840a50.webp-c818c88314add6eb9a460c2c3487c833.ctex"]
+source_file="res://modelli/tex/ape-colore-c9082f30.webp"
+dest_files=["res://.godot/imported/ape-colore-c9082f30.webp-076eec1ebfbbf6d744f7903df440b125.ctex"]
 
 [params]
 

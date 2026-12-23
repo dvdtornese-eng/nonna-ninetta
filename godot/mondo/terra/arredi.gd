@@ -6,6 +6,7 @@ extends Node3D
 
 const F := preload("res://mondo/terra/forme.gd")
 const O := preload("res://mondo/terra/oggetti.gd")
+const V := preload("res://mondo/terra/vasellame.gd")
 const Panni := preload("res://mondo/terra/panni.gd")
 
 const SU := PI  ## spalle a un muro che guarda a sud (il davanti verso il mare)
@@ -203,7 +204,7 @@ func _posa(f: RefCounted, cosa: StringName, p: Vector2, giro: float, e: Dictiona
 		y = e.h if cosa == &"graticcio" else Quote.altezza(p.x, p.y) + e.h - (0.02 if cosa == &"cesto" else 0.0)
 	var t := Transform3D(Basis(Vector3.UP, giro), Vector3(p.x, y, p.y))
 	match cosa:
-		&"giara": O.giara(f, t, e.get("alta", 0.85), e.get("smaltata", false))
+		&"giara": V.giara(f, t, e.get("alta", 0.85), e.get("smaltata", false))
 		&"vaso": O.vaso(f, t, e.get("r", 0.19))
 		&"panca": O.panca_pietra(f, t, e.get("lunga", 1.5))
 		&"sedia": O.sedia(f, t)

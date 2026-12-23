@@ -44,7 +44,7 @@ function riempi(px,l,a){
    if(al>.02){const t=px[o+3]/255;for(let c=0;c<3;c++)px[o+c]=Math.round(px[o+c]*t+g.p[q+c]/al*(1-t));break}}}
 }
 const FILTRI={9728:'vicino',9984:'vicino'};
-const elenco=fs.readdirSync(DA).filter(f=>f.endsWith('.glb')).map(f=>f.slice(0,-4)).filter(n=>process.argv.length<3||process.argv.slice(2).includes(n));
+const elenco=fs.readdirSync(DA).filter(f=>f.endsWith('.glb')).map(f=>f.slice(0,-4)).filter(n=>process.argv.length<3?!/^(ape|bici)/.test(n):process.argv.slice(2).includes(n)); // Ape e bici sono rifatte a mano: senza nome non si toccano
 for(const nome of elenco){
  const doc=await io.read(path.join(DA,nome+'.glb')),r=doc.getRoot(),info={materiali:{},istanze:{},extra:{}};
  const usi=new Map();

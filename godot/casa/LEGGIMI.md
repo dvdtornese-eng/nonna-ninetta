@@ -42,6 +42,10 @@ La nonna al tavolo porta una sua spianatoia con l'impasto (oggetto suo): copre q
 - Niente ombre dalle lampade: con l'ombra del fuoco si misuravano 380 000 triangoli e 138 chiamate. Il contatto è cotto nelle tessiture.
 - Una maglia sola per qualità, dentro `modelli/interni*.glb`. Dopo ogni conversione dei modelli, da `godot/`:
   `node strumenti/converti.mjs interni interni-leggera && node casa/strumenti/cuoci.mjs` (serve bpy, `BPY=…`).
+  Alla fine `cuoci.mjs` lancia `strumenti/togli.py`: leva dai modelli (e dalle immagini) i pezzi che la riduzione
+  rovinava e che rifanno `interni-ricordi.glb`, `rifatti.gd` e i dettagli. Si può lanciare da solo, anche due volte.
+- Ricordi, vaso, ramo e ripieno della zuppa: `strumenti/ricordi.py` (dagli originali) fa `interni-ricordi.glb` (25k triangoli)
+  e `interni-ricordi-leggera.glb` (8k, per la qualità leggera).
   Le scansioni sono ricotte nell'atlante `tex/interni-cotto*.ktx2`; botte degli agrumi intera (ridotta si sfaccetta).
 - Misure della casa (1280×800, senza interfaccia/animali/verde, nonna nascosta, vista larga):
   piena cucina 73 mila triangoli e 55 chiamate, sala 31 mila/22, cantina 40 mila/18;
