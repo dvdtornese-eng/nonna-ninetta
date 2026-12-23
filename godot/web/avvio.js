@@ -6,7 +6,7 @@
   const $ = id => document.getElementById(id);
   const dati = document.querySelector('meta[name="ninetta"]').dataset;
   const tela = $("canvas");
-  const QUOTA_MOTORE = 0.55; // il resto della barra lo riempiono i pacchi della masseria (nucleo/pacchi.gd)
+  const QUOTA_MOTORE = 0.35; // il resto della barra lo riempiono i pacchi della masseria (nucleo/pacchi.gd)
   const LENTO_MS = 12000;
   const FERMO_S = 45; // secondi senza un passo avanti prima di dirlo
   const inizio = Date.now();
@@ -125,6 +125,45 @@
     if (risorsa === "index.pck") return scarica("index.pck?v=" + dati.vPck, opzioni);
     return scarica(risorsa, opzioni);
   };
+
+  /* ---- il caricamento va avanti anche se non lo si guarda. A una scheda nascosta, o a una finestra coperta da
+     un'altra, il browser non dà più fotogrammi, e senza fotogrammi il motore si ferma: chi andava a fare altro ritrovava
+     la barra dove l'aveva lasciata. Finché la masseria non è aperta, se i fotogrammi veri mancano li batte battito.js.
+     Dopo no: a gioco aperto una scheda nascosta deve riposare. ---- */
+  const veroFotogramma = window.requestAnimationFrame, veroAnnulla = window.cancelAnimationFrame;
+  const SENZA_FOTOGRAMMI_MS = 250;
+  const PRIMO = 1e9; // i nostri numeri partono da qui: non si confondono con quelli del browser quando si annulla
+  let coda = new Map(), numero = PRIMO, prenotato = false, ultimoVero = performance.now(), orologio = null;
+  function fotogramma(t) {
+    const adesso = coda;
+    coda = new Map();
+    for (const f of adesso.values()) {
+      try { f(t); } catch (e) { window.reportError ? reportError(e) : console.error(e); }
+    }
+  }
+  function prenota() {
+    if (prenotato) return; // uno solo in attesa: da nascosti non arrivano mai e si accumulerebbero
+    prenotato = true;
+    veroFotogramma.call(window, t => { prenotato = false; ultimoVero = performance.now(); fotogramma(t); });
+  }
+  function finito() {
+    if (!orologio) return;
+    orologio.terminate();
+    orologio = null;
+    if (coda.size) prenota();
+  }
+  try {
+    orologio = new Worker("battito.js?v=" + dati.vBattito);
+    orologio.onmessage = () => {
+      if (performance.now() - ultimoVero > SENZA_FOTOGRAMMI_MS) fotogramma(performance.now());
+      if (orologio) orologio.postMessage(0);
+    };
+    orologio.onerror = finito;
+    orologio.postMessage(0);
+    window.requestAnimationFrame = f => { coda.set(++numero, f); prenota(); return numero; };
+    window.cancelAnimationFrame = id => { if (id > PRIMO) coda.delete(id); else veroAnnulla.call(window, id); };
+    addEventListener("ninetta-aperto", finito, { once: true });
+  } catch (_) { orologio = null; /* niente Worker: si carica solo in vista, come prima */ }
 
   /* ---- partenza ---- */
   const barra = quota => window.NinettaPonte.attesa(quota);

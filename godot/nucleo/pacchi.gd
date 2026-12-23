@@ -10,8 +10,8 @@ signal avanzamento(nome: StringName, quota: float)
 const ELENCO := "res://pacchi.json"
 ## I pacchi che servono prima di vedere la masseria, nell'ordine in cui arrivano, e la barra che riempiono
 const PRIMA_DEL_MONDO: Array[StringName] = [&"fuori", &"nonna"]
-const QUOTA_MOTORE := 0.55  ## la parte di barra già riempita da web/avvio.js
-const QUOTA_PACCHI := 0.8  ## fin qui arrivano i pacchi; il resto è la grafica che si prepara
+const QUOTA_MOTORE := 0.35  ## la parte di barra già riempita da web/avvio.js
+const QUOTA_PACCHI := 0.88  ## fin qui arrivano i pacchi; il resto è la grafica che si prepara
 const TENTATIVI := 3
 const FERMO_S := 20.0  ## se in questo tempo di gioco che gira non arriva neanche un byte, si ricomincia il file
 const PASSO_MAX_MS := 500  ## quanto di una pausa fra due fotogrammi entra nel conto qui sopra
@@ -62,10 +62,12 @@ func apri(nome: StringName) -> bool:
 		return true
 	_in_arrivo[nome] = true
 	var riuscito := true
-	for i in file.size():
-		if not await _scarica(nome, file[i], i, file.size()):
+	var arrivato := 0.0
+	for f: Dictionary in file:
+		if not await _scarica(nome, f, arrivato, _peso_di(file)):
 			riuscito = false
 			break
+		arrivato += float(f.peso)
 	_in_arrivo[nome] = false
 	if riuscito:
 		Eventi.pacco_pronto.emit(nome)
@@ -73,6 +75,7 @@ func apri(nome: StringName) -> bool:
 		# senza la masseria si gioca comunque con le ricette: via la schermata d'attesa
 		_mondo_visto = true
 		Ponte.attesa(1.0)
+		Ponte.aperto()
 	return riuscito
 
 
@@ -206,18 +209,41 @@ func _mondo_pronto() -> void:
 	for i in 2:
 		await get_tree().process_frame
 	Ponte.attesa(1.0)
+	Ponte.aperto()
 
 
 func _barra(nome: StringName, quota: float) -> void:
 	avanzamento.emit(nome, quota)
-	var i := PRIMA_DEL_MONDO.find(nome)
-	if _mondo_visto or i < 0:
+	if _mondo_visto or nome not in PRIMA_DEL_MONDO:
 		return
-	var testo := "Apro la masseria…" if nome == &"fuori" else "La nonna sta arrivando…"
-	Ponte.attesa(QUOTA_MOTORE + (QUOTA_PACCHI - QUOTA_MOTORE) * (i + quota) / PRIMA_DEL_MONDO.size(), testo)
+	var testo := "Apro la masseria… %d%%" if nome == &"fuori" else "La nonna sta arrivando… %d%%"
+	Ponte.attesa(QUOTA_MOTORE + (QUOTA_PACCHI - QUOTA_MOTORE) * _quota_prima(nome, quota), testo % floori(quota * 100.0))
 
 
-func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> bool:
+## Quanta parte di ciò che serve prima della masseria è arrivata, a peso: il pacco grosso muove la barra più del piccolo
+func _quota_prima(nome: StringName, quota: float) -> float:
+	var fatto := 0.0
+	var tutto := 0.0
+	for p: StringName in PRIMA_DEL_MONDO:
+		var voce: Dictionary = _elenco.get(String(p), {})
+		var peso := _peso_di(voce.get("comune", []) + voce.get(String(Preferenze.qualita()), []))
+		tutto += peso
+		if PRIMA_DEL_MONDO.find(p) < PRIMA_DEL_MONDO.find(nome):
+			fatto += peso
+		elif p == nome:
+			fatto += peso * quota
+	return fatto / maxf(1.0, tutto)
+
+
+func _peso_di(file: Array) -> float:
+	var somma := 0.0
+	for f: Dictionary in file:
+		somma += float(f.peso)
+	return somma
+
+
+## `gia` e `totale` in byte: quanto del pacco è già arrivato con gli altri suoi file, e quanto pesa in tutto
+func _scarica(nome: StringName, file: Dictionary, gia: float, totale: float) -> bool:
 	if _fermo != "":
 		return false
 	# Nella cartella temporanea: sul web è solo in memoria. In user:// finirebbe nell'archivio del browser due volte.
@@ -253,7 +279,7 @@ func _scarica(nome: StringName, file: Dictionary, indice: int, quanti: int) -> b
 				http.cancel_request()
 				esito = [HTTPRequest.RESULT_TIMEOUT, 0]
 				break
-			_barra(nome, (indice + clampf(arrivati / maxf(1.0, float(file.peso)), 0.0, 1.0)) / quanti)
+			_barra(nome, (gia + minf(arrivati, float(file.peso))) / maxf(1.0, totale))
 			await get_tree().process_frame
 		# il peso si controlla: una pagina d'accesso scaduto o un file a metà non devono passare per un pacco
 		if esito[0] == HTTPRequest.RESULT_SUCCESS and esito[1] == 200 and _peso(destinazione) == int(file.peso):
