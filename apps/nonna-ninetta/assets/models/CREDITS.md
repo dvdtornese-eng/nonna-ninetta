@@ -15,6 +15,9 @@ non da una libreria pubblica (D-94); i clip di gallina e pulcino e lo scheletro 
 Nella versione Godot (`godot/modelli/`) l'Ape e la bicicletta sono gli originali Meshy di Davide (versione del 6/12,
 circa 20.000 triangoli), ripresi il 23/12/2026 dalla storia del repository: colore a 512 px, ruvidità e metallo a 128
 (`app-sorgenti/nonna-ninetta-3d/godot_meshy.py`). Il gioco three.js tiene le riduzioni a 4.000 triangoli.
+Sempre nella versione Godot, i plastici dei viaggi, il basco, il ripieno della zuppa di pesce, il vaso e il ramo d'ulivo
+stanno in `interni-ricordi.glb` (e in `interni-ricordi-leggera.glb`, con meno triangoli, per i telefoni deboli):
+`godot/casa/strumenti/ricordi.py` li riprende dagli originali di Davide (`sorgenti/interni-arredi.glb`).
 La masseria viene dall'originale `Meshy_AI_Mediterranean_Vineyard_Villa_20261206_texture.glb`
 (copia in `app-sorgenti/nonna-ninetta-3d/sorgenti/masseria.glb`): ne restano le case, le scale e il portale.
 
