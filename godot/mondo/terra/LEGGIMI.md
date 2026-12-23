@@ -10,7 +10,7 @@ stagione, pioggia (`bagnato`) e lampade. `finestre.gd`: i 16 riquadri accesi di 
 | Muretti, pietre di copertura, scogliera | `materiali/muri/` |
 | Pozzo e acqua | `materiali/pozzo/` |
 | Funzioni e mappe comuni, arredi, panni, rete, ombre di contatto | `materiali/comune-terra/` |
-| Arredi della masseria (posti, zone, stagioni) | `arredi.gd` (dove), `oggetti.gd` (come), `forme.gd` (mattoni), `panni.gd` |
+| Arredi della masseria (posti, zone, stagioni) | `arredi.gd` (dove), `oggetti.gd` e `vasellame.gd` (come), `forme.gd` (mattoni), `panni.gd` |
 | Parete spezzata, costa ai lati, massi | `costa.gd` |
 
 `cuoci_pietre.py` cuoce `materiali/muri/pietre.webp` e `pietre-n.webp` (colore, normali, in A l'altezza).
