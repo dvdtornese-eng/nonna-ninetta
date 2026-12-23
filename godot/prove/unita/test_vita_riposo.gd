@@ -123,3 +123,24 @@ func test_il_cane_di_guardia_e_seduto_per_terra() -> void:
 func test_il_cane_che_dorme_e_steso() -> void:
 	var m := _controlla(&"cane", &"dorme")
 	assert_lt(m[1], 0.14, "il muso è giù, sulle zampe")
+
+
+func test_il_gatto_di_casa_ha_l_ombra_di_contatto() -> void:
+	var gatto: Gatto = animali.bestie.filter(func(b: Bestia) -> bool: return b is Gatto and not b.nel_mondo)[0]
+	var ombre := animali.find_children("*", "MeshInstance3D", true, false).filter(
+		func(n: Node) -> bool: return n is OmbraContatto and (n as OmbraContatto).chi == gatto)
+	assert_eq(ombre.size(), 1, "una sola ombra sotto il gatto di casa")
+	if ombre.is_empty():
+		return
+	var o: OmbraContatto = ombre[0]
+	animali._dentro_fuori(true)
+	o._process(0.0)
+	var scarto := Vector2(o.global_position.x - gatto.global_position.x, o.global_position.z - gatto.global_position.z).length()
+	gut.p("ombra del gatto di casa: a %.1f cm da lui, %.1f cm sopra le sue zampe" % [scarto * 100.0,
+		(o.global_position.y - gatto.global_position.y) * 100.0])
+	assert_true(o.visible, "in casa si vede")
+	assert_lt(scarto, 0.01, "sta sotto di lui")
+	assert_almost_eq(o.global_position.y - gatto.global_position.y, 0.008, 0.005, "appoggiata al pavimento")
+	animali._dentro_fuori(false)
+	o._process(0.0)
+	assert_false(o.visible, "fuori non si disegna")

@@ -62,6 +62,8 @@ func _popola() -> void:
 	var rosso := Gatto.new()
 	rosso.nel_mondo = false
 	_aggiungi(rosso, _dentro)
+	# la casa non trova questo gatto (sta qui, non fra i suoi nodi): l'ombra di contatto gliela diamo noi, sennò pare sospeso
+	_dentro.add_child(OmbraContatto.new(rosso, 0.3, _dentro.global_position.y))
 	rosso.position = Vector3(1.75, 0.0, -1.45)
 	rosso.rotation.y = -0.9
 	rosso._yaw = -0.9
