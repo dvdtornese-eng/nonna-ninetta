@@ -100,11 +100,11 @@ vec3 cupola(vec3 col, vec3 l, float grana, inout float r, inout vec3 piega) {
 	float fila = floor(l.y / 0.055);
 	float lungo = atan(q.y, q.x) * 6.0 + 0.5 * mod(fila, 2.0);
 	float dove = rumore3(l * 2.3 + 19.0) + 0.1 * minuto;
-	float caduta = smoothstep(0.8, 0.83, dove) * (muretto ? 0.0 : 1.0);
+	float caduta = smoothstep(0.83, 0.855, dove) * (muretto ? 0.0 : 1.0);
 	float fuga = step(0.16, fract(l.y / 0.055)) * step(0.08, fract(lungo));
 	vec3 mattone = mix(vec3(0.42, 0.35, 0.25), mix(vec3(0.36, 0.19, 0.1), vec3(0.5, 0.31, 0.16), h3(vec3(floor(lungo), fila, 2.0))), fuga);
 	c = mix(c, mattone * (0.8 + 0.4 * minuto), caduta);
-	c *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.025, abs(dove - 0.8))) * (muretto ? 0.0 : 1.0 - caduta);
+	c *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.025, abs(dove - 0.83))) * (muretto ? 0.0 : 1.0 - caduta);
 	// il fumo: nero sopra la chiave dell'arco, poi bruno, poi niente, a lingue
 	float lingue = rumore3(l * vec3(13.0, 4.0, 13.0)) - 0.5;
 	float fumo = (1.0 - smoothstep(0.3, 1.25, length(vec2(v / 0.27, (l.y - 1.36) / 0.3)) + lingue * 0.9)) * smoothstep(0.2, 0.55, u);
