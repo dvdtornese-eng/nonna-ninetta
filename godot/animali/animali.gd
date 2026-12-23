@@ -256,21 +256,39 @@ func tocca(pos_schermo: Vector2) -> bool:
 	if cam == null:
 		return false
 	var meglio: Bestia = null
-	var distanza := INF
+	var voto := 1.0
 	for b in bestie:
 		if not b.is_visible_in_tree():
 			continue
-		var centro := b.global_position + Vector3.UP * b.altezza_corpo() * 0.7
-		if cam.is_position_behind(centro):
-			continue
-		var p := cam.unproject_position(centro)
-		var mezzo := cam.unproject_position(centro + cam.global_basis.x * maxf(0.15, b.altezza_corpo() * 0.6))
-		var raggio := maxf(TOCCO_PUNTI, p.distance_to(mezzo))
-		var d := p.distance_to(pos_schermo)
-		if d < raggio and d / raggio < distanza:
-			distanza = d / raggio
+		var v := _quanto_sopra(cam, b, pos_schermo)
+		if v < voto:
+			voto = v
 			meglio = b
 	if meglio:
 		toccato = meglio  # prima della reazione: chi ascolta `Eventi.gesto` sa che è stato un tocco
 		meglio.reagisci()
 	return meglio != null
+
+
+## Quanto il punto è sull'animale: 0 = in pieno, sotto 1 = preso. Il bersaglio è la sua sagoma sullo schermo (dalla
+## coda al muso, testa compresa), non un cerchio in mezzo alla pancia: all'asino si clicca il muso
+func _quanto_sopra(cam: Camera3D, b: Bestia, punto: Vector2) -> float:
+	var h := b.altezza_corpo()
+	var piedi := b.global_position
+	var centro := piedi + Vector3.UP * h * 0.7
+	if cam.is_position_behind(centro):
+		return INF
+	var p := cam.unproject_position(centro)
+	var mezzo := cam.unproject_position(centro + cam.global_basis.x * maxf(0.15, h * 0.6))
+	var voto := p.distance_to(punto) / maxf(TOCCO_PUNTI, p.distance_to(mezzo))
+	var e := Ingombro.estremi(b)
+	var coda := Vector3(e[0].x, piedi.y + h * 0.7, e[0].y)
+	var muso := Vector3(e[1].x, piedi.y + h * 0.7, e[1].y)
+	var largo_b := maxf(Ingombro.raggio(b) * 1.3, h * 0.3)
+	var raggio := maxf(TOCCO_PUNTI * 0.7, p.distance_to(cam.unproject_position(centro + cam.global_basis.x * largo_b)))
+	for tratto: Array in [[coda, muso], [muso, muso + Vector3.UP * h * 0.6], [centro, piedi + Vector3.UP * h * 0.2]]:
+		if cam.is_position_behind(tratto[0]) or cam.is_position_behind(tratto[1]):
+			continue
+		var q := Geometry2D.get_closest_point_to_segment(punto, cam.unproject_position(tratto[0]), cam.unproject_position(tratto[1]))
+		voto = minf(voto, q.distance_to(punto) / raggio)
+	return voto

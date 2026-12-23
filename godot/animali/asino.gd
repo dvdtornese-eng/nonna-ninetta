@@ -98,7 +98,7 @@ func riposa_piedi() -> void:
 		corpo.andatura.pronta = false
 
 
-## Toccato, pianta le zampe: si volta, drizza le orecchie, raglia, si scrolla, fa sì con la testa e batte lo zoccolo
+## Toccato, sobbalza buttando su la testa; poi pianta le zampe, raglia, si scrolla, fa sì e batte lo zoccolo
 func reagisci() -> void:
 	super()
 	cambia(&"raglia", DURATA_TOCCO)
@@ -107,22 +107,33 @@ func reagisci() -> void:
 func _scena(dt: float) -> void:
 	var v := corpo.voglio
 	var t := da_tocco()
-	volgi_a(guarda_chi, dt, 0.7)
+	var scatto := t < 0.55
+	volgi_a(guarda_chi, dt, 0.7, 3.0 if scatto else 0.0)
 	var a := angolo_verso(guarda_chi, 1.2)
-	var raglio := t > 1.1 and t < 3.3
+	var raglio := t >= 0.55 and t < 3.0
 	var cenni := t > 4.4
+	corpo.alzata = 0.0 if calmo else balzo(t, 0.16, 0.45)
 	v.collo_gira = 0.0 if raglio else a * 0.55
 	v.testa_gira = 0.0 if raglio else a * 0.4
 	# il raglio: collo su, la testa che va su e giù; i cenni: sì, sì
 	v.collo = -0.45 if raglio else (-0.1 + (0.35 * maxf(0.0, sin((t - 4.4) * 7.0)) if cenni else 0.0))
 	v.testa = -0.75 + sin(t * 11.0) * 0.25 if raglio else -0.15
 	v.orecchie = 0.8 if raglio else -0.25
+	v.beccheggio = 0.0
+	v.allunga = 0.0
+	v.bruca = 0.0
+	v.abbassa = 0.0
+	if scatto:  # la testa in alto di colpo, orecchie dritte, il petto che si alza
+		v.collo = -0.7
+		v.testa = -0.9
+		v.orecchie = -0.5
+		v.beccheggio = 0.2
 	v.coda_alza = 0.4 if raglio else 0.1
 	v.coda_onda = 0.45
 	v.coda_ritmo = 5.0
-	v.scrolla = 1.0 if (t > 3.4 and t < 4.3) else 0.0
+	v.scrolla = 1.0 if (t > 3.1 and t < 4.0) else 0.0
 	v.zampa = 0.55 if (t > 4.6 and t < 5.8 and sin((t - 4.6) * 10.0) > -0.2) else 0.0
-	corpo.morbido = 5.0
+	corpo.morbido = 11.0 if t < 0.6 else 5.0
 
 
 ## La nonna si ferma lì vicino: le va incontro piano e allunga il muso
@@ -141,6 +152,7 @@ func _saluta(dt: float) -> void:
 func anima(dt: float) -> void:
 	var v := corpo.voglio
 	corpo.morbido = 2.2
+	corpo.alzata = 0.0
 	if fermo_per > 0.0:
 		_scena(dt)
 		corpo.velocita = velocita

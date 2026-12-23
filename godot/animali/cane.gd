@@ -86,7 +86,7 @@ func riposa_piedi() -> void:
 		corpo.andatura.pronta = false
 
 
-## Toccato, resta dov'è: si volta, si siede, dà la zampa, piega la testa e abbaia contento
+## Toccato, fa due salti di festa voltandosi; poi si siede, dà la zampa, piega la testa e abbaia contento
 func reagisci() -> void:
 	super()
 	cambia(&"tocco", DURATA_TOCCO)
@@ -95,13 +95,19 @@ func reagisci() -> void:
 func _scena(dt: float) -> void:
 	var v := corpo.voglio
 	var t := da_tocco()
-	var girato := volgi_a(guarda_chi, dt, 0.25)
+	var scatto := t < 0.95
+	volgi_a(guarda_chi, dt, 0.25, 7.0 if scatto else 0.0)
 	var a := angolo_verso(guarda_chi, 1.0)
-	v.seduto = 1.0 if t > 1.0 or (girato and t > 0.3) else 0.0
+	# due saltini subito, e uno piccolo a ogni «bau»
+	corpo.alzata = 0.0 if calmo else balzo(t, 0.24, 0.42) + balzo(t, 0.15, 0.36, 0.5) + balzo(t, 0.07, 0.2, 4.7) + balzo(t, 0.07, 0.2, 5.25)
+	v.sdraiato = 0.0
+	v.seduto = 0.0 if scatto else 1.0
 	v.collo_gira = a * 0.65
 	v.testa_gira = a * 0.4
-	v.collo = -0.2
-	v.testa = -0.15
+	v.collo = -0.45 if scatto else -0.2
+	v.testa = -0.4 if scatto else -0.15
+	v.orecchie = -0.5 if scatto else -0.2
+	v.coda_alza = 0.8 if scatto else 0.0
 	v.coda_onda = 0.6
 	v.coda_ritmo = 14.0
 	# dà la zampa (due volte se è la seconda carezza), poi testa di lato, poi due «bau»
@@ -110,7 +116,7 @@ func _scena(dt: float) -> void:
 	if t > 4.7 and t < 5.9 and fmod(t - 4.7, 0.55) < 0.2:
 		v.testa = -0.6
 		v.collo = -0.35
-	corpo.morbido = 7.0
+	corpo.morbido = 12.0 if t < 1.0 else 7.0
 
 
 func anima(dt: float) -> void:
@@ -118,6 +124,7 @@ func anima(dt: float) -> void:
 	corpo.morbido = 4.0
 	var d := distanza_nonna()
 	_pausa_incontro = maxf(0.0, _pausa_incontro - dt)
+	corpo.alzata = 0.0
 	if fermo_per > 0.0 and stato == &"tocco":
 		_scena(dt)
 		corpo.velocita = velocita

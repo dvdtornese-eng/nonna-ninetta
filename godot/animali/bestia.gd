@@ -104,13 +104,19 @@ func da_tocco() -> float:
 	return DURATA_TOCCO - fermo_per
 
 
-## Si volta verso un punto; true quando è arrivato a «basta» radianti
-func volgi_a(p: Vector3, dt: float, basta: float = 0.15) -> bool:
+## Si volta verso un punto; true quando è arrivato a «basta» radianti. «svelto» (rad/s) per gli scatti
+func volgi_a(p: Vector3, dt: float, basta: float = 0.15, svelto: float = 0.0) -> bool:
 	var scarto := angle_difference(_yaw, atan2(p.x - position.x, p.z - position.z))
 	if absf(scarto) <= basta:
 		return true
-	_yaw += clampf(scarto, -minf(giro_max, 2.2) * dt, minf(giro_max, 2.2) * dt)
+	var passo := (svelto if svelto > 0.0 else minf(giro_max, 2.2)) * dt
+	_yaw += clampf(scarto, -passo, passo)
 	return false
+
+
+## L'altezza (m) di un saltino alto «alto» che parte a «da» secondi e ne dura «durata»
+static func balzo(t: float, alto: float, durata: float, da: float = 0.0) -> float:
+	return alto * sin(PI * (t - da) / durata) if t > da and t < da + durata else 0.0
 
 
 ## Una spintarella (da un'altra bestia o dalla nonna), solo dove c'è posto

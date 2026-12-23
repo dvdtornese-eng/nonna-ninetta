@@ -130,7 +130,7 @@ func entra() -> void:
 			v.coda_alza = -0.3
 
 
-## Toccato, resta lì: si stira, si siede, ti guarda con la testa di lato, chiude gli occhi piano (il bacio del
+## Toccato, scatta: un salto con la gobba e la coda dritta; poi resta lì, si stira, si siede, ti guarda con la testa di lato, chiude gli occhi piano (il bacio del
 ## gatto) e si passa la zampa sul muso
 func reagisci() -> void:
 	super()
@@ -141,24 +141,27 @@ func reagisci() -> void:
 func _scena(dt: float) -> void:
 	var v := corpo.voglio
 	var t := da_tocco()
-	var girato := volgi_a(guarda_chi, dt, 1.3)
+	var scatto := t < 0.65
+	corpo.morbido = 12.0 if t < 0.9 else 5.0
+	corpo.alzata = 0.0 if calmo else balzo(t, 0.26, 0.45) + balzo(t, 0.09, 0.22, 0.45)
+	var girato := volgi_a(guarda_chi, dt, 1.3, 7.0 if scatto else 0.0)
 	rotation.y = _yaw
 	var a := angolo_verso(guarda_chi, 1.5)
 	var si_stira := t < 1.9
-	v.inarca = 1.0 if si_stira and girato else 0.0
+	v.inarca = -1.1 if scatto else (1.0 if si_stira and girato else 0.0)  # prima la gobba, poi si stiracchia
 	v.seduto = 0.0 if si_stira else 1.0
 	v.sdraiato = 0.0
-	v.coda_alza = 0.9 if si_stira else -0.25
+	v.coda_alza = 1.25 if scatto else (0.9 if si_stira else -0.25)
 	v.coda_gira = 0.0 if si_stira else 0.7
 	v.coda_onda = 0.25
 	v.coda_ritmo = 3.0
-	v.collo = 0.35 if si_stira else -0.1
-	v.testa = -0.1
+	v.collo = -0.3 if scatto else (0.35 if si_stira else -0.1)
+	v.testa = -0.3 if scatto else -0.1
 	v.collo_gira = a * 0.55
 	v.testa_gira = a * 0.45
 	v.testa_inclina = 0.4 if (t > 2.4 and t < 3.6) else 0.0
 	v.occhi = 0.08 if (t > 3.7 and t < 4.6) else 1.0
-	v.orecchie = -0.2
+	v.orecchie = -0.4 if scatto else -0.2
 	v.zampa = 0.85 if t > 4.9 else 0.0
 	if t > 4.9:
 		v.testa = 0.35 + sin(t * 10.0) * 0.15
@@ -239,6 +242,7 @@ func _nonna_qui() -> Vector3:
 
 func anima(dt: float) -> void:
 	var v := corpo.voglio
+	corpo.alzata = 0.0
 	if fermo_per > 0.0:
 		_scena(dt)
 		corpo.velocita = 0.0

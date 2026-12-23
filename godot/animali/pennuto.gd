@@ -14,6 +14,7 @@ var _anim: AnimationPlayer
 var _modello: Node3D
 var _clip := ""
 var _salto := 0.0
+var _giro_base := 0.0
 var _giu := 0.0
 var zampette: Zampette  ## gallina e gallo: piedi piantati sopra la clip
 var _sk: Skeleton3D
@@ -32,6 +33,7 @@ func prepara(che: StringName, modello: Node3D, s: float) -> void:
 	scala = s
 	_modello = modello
 	_modello.scale = Vector3.ONE * s
+	_giro_base = _modello.rotation.y
 	add_child(_modello)
 	_anim = _modello.find_child("AnimationPlayer", true, false)
 	# la clip avanza a mano: subito dopo si posano le zampe e si gira la testa
@@ -119,7 +121,8 @@ func entra() -> void:
 		fermati()
 
 
-## Toccata, non scappa: si volta, arruffa le piume, saltella, ti guarda di lato e becca; il gallo si impettisce e canta
+## Toccata, non scappa: salta arruffandosi (il pulcino fa una giravolta), ti guarda di lato e becca; il gallo si
+## impettisce e canta
 func reagisci() -> void:
 	super()
 	cambia(&"canta" if specie == &"gallo" else &"tocco", DURATA_TOCCO)
@@ -135,9 +138,11 @@ func _scena(dt: float) -> void:
 	volgi_a(global_position + verso.rotated(Vector3.UP, di_lato), dt, 0.2)
 	rotation.y = _yaw
 	var a := angolo_verso(guarda_chi, 1.1)
-	var arruffa := (t > 0.7 and t < 1.6) or (t > 3.3 and t < 4.0)
-	_modello.rotation.z = sin(t * 34.0) * 0.16 if arruffa and not calmo else 0.0
-	var gonfio := 1.0 + (0.12 if arruffa else 0.0)
+	var arruffa := t < 0.6 or (t > 0.9 and t < 1.6) or (t > 3.3 and t < 4.0)
+	_modello.rotation.z = sin(t * 34.0) * (0.3 if t < 0.6 else 0.16) if arruffa and not calmo else 0.0
+	var gonfio := 1.0 + ((0.3 if t < 0.6 else 0.12) if arruffa else 0.0)
+	if specie == &"pulcino" and not calmo:
+		_modello.rotation.y = _giro_base + TAU * smoothstep(0.0, 0.5, t)
 	_modello.scale = _modello.scale.lerp(Vector3(gonfio, 1.0 + (gonfio - 1.0) * 0.5, gonfio) * scala, 1.0 - exp(-10.0 * dt))
 	if t > 1.7 and t - dt <= 1.7 and not calmo and specie != &"gallo":  # il gallo canta: fermo sulle zampe
 		_salto = 0.55
@@ -157,6 +162,7 @@ func anima(dt: float) -> void:
 		_scena(dt)
 	elif stato != &"tocco":
 		_modello.rotation.z = 0.0
+		_modello.rotation.y = _giro_base
 		_modello.scale = Vector3.ONE * scala
 	# la nonna si ferma: accorrono; lei passa: si scostano di corsa
 	if chioccia == null and fermo_per <= 0.0 and _pausa_accorri <= 0.0 and nonna_ferma_da > 1.2 and d > 1.1 and d < 4.5 and stato != &"dorme" and stato != &"scappa":
@@ -183,7 +189,7 @@ func anima(dt: float) -> void:
 		_salto -= dt
 	_giu = move_toward(_giu, 1.0 if stato == &"dorme" else 0.0, dt * 1.5)
 	# accovacciata: il corpo scende fino a coprire le zampe; il saltino quando la si tocca
-	_modello.position.y = -_giu * (0.03 if specie == &"pulcino" else 0.11 * scala) + maxf(0.0, sin(PI * clampf(_salto / 0.55, 0.0, 1.0))) * (0.1 if specie == &"pulcino" else 0.28)
+	_modello.position.y = -_giu * (0.03 if specie == &"pulcino" else 0.11 * scala) + maxf(0.0, sin(PI * clampf(_salto / 0.55, 0.0, 1.0))) * (0.2 if specie == &"pulcino" else 0.36)
 	_modello.rotation.x = move_toward(_modello.rotation.x, -0.38 if stato == &"canta" else (-0.12 * sin(_t * 18.0) * clampf(_salto * 4.0, 0.0, 1.0)), dt * 2.0)
 	_sk.set_bone_pose_rotation(_testa, _testa_riposo)  # la clip non sempre la riscrive
 	if velocita > 0.03:
