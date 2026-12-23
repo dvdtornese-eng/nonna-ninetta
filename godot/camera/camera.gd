@@ -30,6 +30,7 @@ const PASSO_ARCO := 3.0  ## m/s: da una stanza all'altra
 const TESTA_LARGA := 1.35  ## m: in casa la camera non le viene più vicina di così
 const RAGGIO_NONNA := 0.3
 const DITO_PUNTI := 22.0  ## sul telefono la nonna è piccola: vale anche il tocco che le passa accanto
+const AL_POSTO := 1.4  ## m dalla sua postazione: fino a qui i passi (scansarsi, tornare al lavoro) non sono «in strada»
 
 var imbardata := 0.0
 var alzo := 0.0
@@ -298,7 +299,7 @@ func _campo_voluto() -> float:
 	var campo := _campo_schermo
 	var schermo := get_viewport().get_visible_rect().size
 	if Veduta.striscia(_libero):
-		var dove: StringName = &"" if Gioco.nonna.in_cammino else Gioco.nonna.luogo
+		var dove: StringName = &"" if _in_strada() else Gioco.nonna.luogo
 		campo = Veduta.campo(Veduta.ALTA_AL.get(dove, Veduta.ALTA), lontano, _quota_libera())
 	elif _in_colonna():
 		campo = Veduta.campo(Veduta.LARGA_COLONNA, lontano, _libero.size.x / maxf(1.0, schermo.y))
@@ -403,7 +404,8 @@ func _voluta() -> Vector3:
 	var p := nonna.global_position
 	var st: Dictionary = Luoghi.stazioni().get(nonna.luogo, {})
 	var off: Vector3
-	if nonna.in_cammino or st.is_empty():
+	var in_strada := _in_strada()
+	if in_strada or st.is_empty():
 		var h := nonna.direzione()
 		var avanti := Vector3(sin(h), 0, cos(h))
 		var lontano := 2.3 if nonna.dentro else 3.4
@@ -420,7 +422,7 @@ func _voluta() -> Vector3:
 		var serve := 1.35 / (_quota_libera() * 2.0 * tan(deg_to_rad(_campo_schermo) / 2.0))
 		off *= clampf(serve / maxf(0.1, off.length()), 1.0, 1.33)
 	if nonna.dentro:
-		if nonna.in_cammino and imbardata == 0.0 and alzo == 0.0:
+		if in_strada and imbardata == 0.0 and alzo == 0.0:
 			return _stanze.davanti(p, nonna.testa(), nonna.direzione(), _pos, _vede_in_casa, _stretto_in_casa, zoom)
 		return _in_casa(p, off)
 	var out := p + _girata(off, 1.0)
@@ -430,6 +432,16 @@ func _voluta() -> Vector3:
 	out = ostacoli.guarda_oltre(p, out)
 	out.y = maxf(out.y, Quote.altezza(out.x, out.z) + 0.5)
 	return ostacoli.scoperta(p, Gioco.nonna.testa(), out)
+
+
+## Sta andando da un luogo all'altro. I passi per rimettersi al suo posto dopo un gesto non contano: presi per un
+## cammino, la camera le andava davanti, cioè dietro lo stipite del camino
+func _in_strada() -> bool:
+	if not Gioco.nonna.in_cammino:
+		return false
+	var nodo: Dictionary = Luoghi.nodi().get(Gioco.nonna.luogo, {})
+	# la distanza è nello spazio: dentro e fuori hanno le stesse x e z, ma 200 m di quota in mezzo
+	return nodo.is_empty() or Gioco.nonna.global_position.distance_to(nodo.p) > AL_POSTO
 
 
 func _vede_in_casa(da: Vector3, a: Vector3) -> bool:

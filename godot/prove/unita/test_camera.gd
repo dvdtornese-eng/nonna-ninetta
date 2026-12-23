@@ -453,6 +453,32 @@ func test_al_focolare_la_pentola_si_vede() -> void:
 	get_tree().root.size = Vector2i(390, 844)
 
 
+## Finito un gesto al focolare lei torna al suo posto a passi: la camera non deve prenderlo per un cammino e
+## andarle davanti, cioè dietro lo stipite del camino (collaudo iphone2 P2)
+func test_dopo_il_gesto_al_focolare_non_finisce_dietro_il_camino() -> void:
+	var pentola := Vector3(0.1, Quote.INTERNI_Y + 0.85, -2.25)
+	libero = Rect2(0, 52, 390, 328)
+	camera.inquadra_libero(libero)
+	nonna.salta(&"focolare", &"stir")
+	camera.salta_dietro()
+	_avanti(1.0)
+	var mani := Vector3(0.1, Quote.INTERNI_Y + 0.9, -1.9)
+	camera.mani(Transform3D(Basis.IDENTITY, mani + Vector3(0, 0.6, 0.4)).looking_at(mani), 60.0, 0.0)
+	nonna.guarda_mani(mani)
+	_avanti(3.0)
+	camera.lascia_mani()
+	var passi := 0
+	var coperta := 0
+	for i in roundi(4.0 / DT):
+		nonna.passo_mondo(DT)
+		camera.passo_camera(DT)
+		passi += int(nonna.in_cammino)
+		if i * DT > 1.0:  # il primo secondo serve a venire via da sopra la pentola
+			coperta += int(camera.ostacoli.colpisce(camera.global_position, pentola, camera.ostacoli.maglie_casa()))
+	assert_gt(passi, 0, "la prova vale solo se lei torna al posto camminando")
+	assert_eq(coperta, 0, "fotogrammi col muro fra la camera e il focolare")
+
+
 ## La rotella sull'interfaccia scorre o non fa niente: lo zoom della scena lo muove solo sulla scena (MAC-04)
 func test_la_rotella_sull_interfaccia_non_ingrandisce() -> void:
 	get_tree().root.size = Vector2i(1280, 800)
