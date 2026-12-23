@@ -137,7 +137,7 @@ static func _caciocavallo(o: F, dove: Vector3, seme: int) -> void:
 		quote.append(p.x)
 	var fase := seme * 1.7
 	var paglia := Color(0.95, 0.79, 0.45).darkened(0.05 * (seme % 3))
-	o.rivoluzione(Transform3D(Basis(Vector3.UP, fase), dove), quote, F.angoli(16),
+	o.rivoluzione(Transform3D(Basis(Vector3.UP, fase), dove), quote, F.angoli(12),
 		func(q: float, a: float) -> float: return F.curva(q, profilo) * (1.0 + 0.045 * sin(a * 2.0 + fase) * float(q < 0.02) + 0.05 * sin(a * 9.0) * float(q > 0.04 and q < 0.1)),
 		func(q: float, a: float) -> Color:
 			var c := paglia.lerp(Color(0.7, 0.45, 0.17), smoothstep(-0.02, 0.09, q) * 0.7)
@@ -176,7 +176,7 @@ static func _salsiccia(o: F, sopra: Vector3, rocchi: int, seme: int) -> void:
 		var profilo := PackedVector2Array([Vector2(0.0, 0.004), Vector2(l * 0.06, r * 0.72), Vector2(l * 0.18, r), Vector2(l * 0.82, r), Vector2(l * 0.94, r * 0.72), Vector2(l, 0.004)])
 		var quote := PackedFloat32Array([0.0, l * 0.07, l * 0.2, l * 0.5, l * 0.8, l * 0.93, l])
 		var prima := o.vertici.size()
-		o.rivoluzione(t, quote, F.angoli(9),
+		o.rivoluzione(t, quote, F.angoli(8),
 			func(q: float, g: float) -> float: return F.curva(q, profilo) * (1.0 + 0.07 * sin(g * 3.0 + q * 130.0 + k)),
 			func(q: float, g: float) -> Color:
 				var carne := Color(0.72, 0.26, 0.15).lerp(Color(0.5, 0.15, 0.1), RifattiCasa.caso(k, seme, 3.0))

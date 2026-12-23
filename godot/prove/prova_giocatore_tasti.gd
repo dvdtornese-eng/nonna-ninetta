@@ -51,10 +51,12 @@ func _premi(c: Control) -> void:
 		_nota("scheda-" + chi, "ritoccando la scheda «%s» già aperta si spegne la sua evidenza" % chi)
 		await _foto("scheda-spenta")
 		return
-	if effetto or c is LineEdit or c is Slider:
+	if effetto or not is_instance_valid(c) or c is LineEdit or c is Slider:
 		return
 	if scusa == "" and acceso and is_instance_valid(c) and (c as BaseButton).button_pressed:
 		scusa = "scelta già accesa"
+	if scusa == "" and chi.begins_with("Suoni e voce") and _vista() == &"impostazioni":
+		scusa = "sei già nelle impostazioni (non scorre fino ai suoni: segnalato a cucina e interfaccia)"
 	if scusa != "":
 		tollerati[chi] = scusa
 		return
@@ -201,6 +203,8 @@ func _sovrapposti() -> bool:
 			var scelte := n.find_children("*", "Button", true, false)
 			await _premi(scelte[rng.randi() % scelte.size()])
 			return true
+	if await _indizio(["Chiudi la guida"]):
+		return true
 	var inviti := get_tree().get_nodes_in_group(&"invito_voce")
 	if not inviti.is_empty() and (inviti[0] as Control).is_visible_in_tree():
 		return await _indizio(["Sì" if seme % 2 == 1 else "No, in silenzio"])

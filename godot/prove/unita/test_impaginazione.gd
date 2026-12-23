@@ -741,3 +741,23 @@ func test_il_campo_toccato_col_dito_va_in_vista() -> void:
 	campo.grab_focus(true)  # come col dito: fuoco senza anello
 	s.porta_in_vista(campo)
 	assert_gt(s.scroll_vertical, 0, "si vede dove si scrive")
+
+
+## A 390×664 (iPhone con le barre di Safari) il foglio si alzava e si abbassava senza fine in fondo a una ricetta e il
+## gioco crollava: l'altezza deve essere la stessa con e senza la sfumatura
+func test_il_foglio_resta_fermo_in_fondo_alla_ricetta() -> void:
+	for misura: Vector2i in [Vector2i(390, 664), Vector2i(360, 640), Vector2i(320, 568)]:
+		await _apri_a(misura)
+		_ui.apri(&"ricetta", "pasticciotto")
+		_ui.pannello.metti_stato(&"ridotto", true)
+		await wait_process_frames(4)
+		var s: ScrollContainer = _ui.pannello.scorri
+		for dove: int in [900, 1500]:
+			s.scroll_vertical = dove
+			await wait_process_frames(2)
+		var alto: float = _ui.pannello.size.y
+		s.scroll_vertical = 99999
+		await wait_process_frames(3)
+		assert_gt(s.scroll_vertical, 1500, "la ricetta scorre fino in fondo %s" % misura)
+		assert_almost_eq(_ui.pannello.size.y as float, alto, 0.5, "il foglio non si muove %s" % misura)
+		await _chiudi()

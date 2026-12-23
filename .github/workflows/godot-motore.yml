@@ -100,8 +100,7 @@ jobs:
           rm -rf .godot-sorgenti
           godot/strumenti/ci-godot.sh .godot-motore
           MODELLO_WEB="$PWD/.motore-ridotto/web_nothreads_release.zip" godot/strumenti/pubblica.sh
-          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund playwright@1.63.0
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          godot/strumenti/ci-browser.sh "$RUNNER_TEMP/pw"
           PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" node godot/strumenti/prova-web.mjs --vista telefono --foto "$RUNNER_TEMP/foto" --attesa 600
 
       - name: Salva il motore provato
