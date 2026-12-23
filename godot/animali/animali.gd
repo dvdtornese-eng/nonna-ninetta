@@ -33,6 +33,7 @@ func _ready() -> void:
 	Preferenze.cambiate.connect(_preferenze)
 	Eventi.gesto.connect(_gesto_nonna)
 	Bestia.nonna_ferma_da = 0.0
+	Bestia.nonna_va = Vector2.ZERO
 	seed(Ambiente.data.get("day", 1) * 31 + 7)
 	_popola()
 	randomize()
@@ -61,12 +62,12 @@ func _popola() -> void:
 	var rosso := Gatto.new()
 	rosso.nel_mondo = false
 	_aggiungi(rosso, _dentro)
-	rosso.position = Vector3(1.2, 0.0, -1.75)
+	rosso.position = Vector3(1.75, 0.0, -1.45)
 	rosso.rotation.y = -0.9
 	rosso._yaw = -0.9
 	rosso.prepara(Color(0.82, 0.52, 0.2), Color(0.52, 0.24, 0.06), Color(0.93, 0.85, 0.72))
-	# dal suo posto al caldo, davanti al focolare, e ritorno
-	rosso.posti = PackedVector3Array([Vector3(1.2, 0.0, -1.75), Vector3(0.75, 0.0, -1.35)])
+	# dal suo posto al caldo, accanto al focolare, e ritorno (lo sgabello sta fra x 0,6 e 1,4: lì sotto spariva)
+	rosso.posti = PackedVector3Array([Vector3(1.75, 0.0, -1.45), Vector3(1.75, 0.0, -1.1)])
 
 	# il raggio gonfia muri e cose: sotto i 25 cm (una casella) non gonfierebbe niente
 	var recinto := Recinto.new(GALLINE, 0.26)
@@ -222,13 +223,16 @@ func passo(dt: float) -> void:
 		_posa_macchie()
 
 
-## Da quanto sta ferma la nonna: le galline accorrono e il gatto si struscia solo se si ferma
+## Come si muove la nonna e da quanto sta ferma: chi le sta davanti si toglie di lato; le galline accorrono e il gatto
+## si struscia solo se si ferma
 func _osserva_nonna(dt: float) -> void:
 	var n := Gioco.nonna
 	if n == null or not is_instance_valid(n) or dt <= 0.0:
 		return
 	var p := n.global_position
 	var mossa := _lei == Vector3.INF or p.distance_to(_lei) > 0.15 * dt
+	var va := Vector2.ZERO if _lei == Vector3.INF else Vector2(p.x - _lei.x, p.z - _lei.z) / dt
+	Bestia.nonna_va = va if va.length() < 4.0 else Vector2.ZERO  # più svelta è un salto di luogo, non un passo
 	Bestia.nonna_ferma_da = 0.0 if mossa else Bestia.nonna_ferma_da + dt
 	_lei = p
 
@@ -252,21 +256,39 @@ func tocca(pos_schermo: Vector2) -> bool:
 	if cam == null:
 		return false
 	var meglio: Bestia = null
-	var distanza := INF
+	var voto := 1.0
 	for b in bestie:
 		if not b.is_visible_in_tree():
 			continue
-		var centro := b.global_position + Vector3.UP * b.altezza_corpo() * 0.7
-		if cam.is_position_behind(centro):
-			continue
-		var p := cam.unproject_position(centro)
-		var mezzo := cam.unproject_position(centro + cam.global_basis.x * maxf(0.15, b.altezza_corpo() * 0.6))
-		var raggio := maxf(TOCCO_PUNTI, p.distance_to(mezzo))
-		var d := p.distance_to(pos_schermo)
-		if d < raggio and d / raggio < distanza:
-			distanza = d / raggio
+		var v := _quanto_sopra(cam, b, pos_schermo)
+		if v < voto:
+			voto = v
 			meglio = b
 	if meglio:
 		toccato = meglio  # prima della reazione: chi ascolta `Eventi.gesto` sa che è stato un tocco
 		meglio.reagisci()
 	return meglio != null
+
+
+## Quanto il punto è sull'animale: 0 = in pieno, sotto 1 = preso. Il bersaglio è la sua sagoma sullo schermo (dalla
+## coda al muso, testa compresa), non un cerchio in mezzo alla pancia: all'asino si clicca il muso
+func _quanto_sopra(cam: Camera3D, b: Bestia, punto: Vector2) -> float:
+	var h := b.altezza_corpo()
+	var piedi := b.global_position
+	var centro := piedi + Vector3.UP * h * 0.7
+	if cam.is_position_behind(centro):
+		return INF
+	var p := cam.unproject_position(centro)
+	var mezzo := cam.unproject_position(centro + cam.global_basis.x * maxf(0.15, h * 0.6))
+	var voto := p.distance_to(punto) / maxf(TOCCO_PUNTI, p.distance_to(mezzo))
+	var e := Ingombro.estremi(b)
+	var coda := Vector3(e[0].x, piedi.y + h * 0.7, e[0].y)
+	var muso := Vector3(e[1].x, piedi.y + h * 0.7, e[1].y)
+	var largo_b := maxf(Ingombro.raggio(b) * 1.3, h * 0.3)
+	var raggio := maxf(TOCCO_PUNTI * 0.7, p.distance_to(cam.unproject_position(centro + cam.global_basis.x * largo_b)))
+	for tratto: Array in [[coda, muso], [muso, muso + Vector3.UP * h * 0.6], [centro, piedi + Vector3.UP * h * 0.2]]:
+		if cam.is_position_behind(tratto[0]) or cam.is_position_behind(tratto[1]):
+			continue
+		var q := Geometry2D.get_closest_point_to_segment(punto, cam.unproject_position(tratto[0]), cam.unproject_position(tratto[1]))
+		voto = minf(voto, q.distance_to(punto) / raggio)
+	return voto
