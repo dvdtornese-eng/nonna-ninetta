@@ -253,9 +253,11 @@ def accompagna(p, stile, t, u, sigla, pari):
     fond, gradi, basso = accordo(sigla)
     voci = sorted(sopra((fond + g) % 12, 52) for g in gradi)  # accordo stretto per la chitarra
     giu, quinta = sopra(basso, 40), sopra((fond + 7) % 12, 40)
+    # col basso diverso dalla fondamentale (C/E) la terza è già sotto: in cima all'arpeggio va la fondamentale
+    colore = (fond + gradi[1]) % 12 if basso == fond else fond
     if stile == "arpeggio":
         r = sopra(basso, 45)
-        terza = sopra((fond + gradi[1]) % 12, r + 8)
+        terza = sopra(colore, r + 8)
         p.nota("basso", t, 3 * u, giu, 62)
         for i, n in enumerate([r, r + 7 if basso == fond else voci[1], r + 12, terza, voci[-1] + 12, terza]):
             p.nota("chitarra", t + i * u / 2, u * 1.4, n, 66 if i == 0 else 52)
@@ -268,7 +270,7 @@ def accompagna(p, stile, t, u, sigla, pari):
         r = sopra(basso, 41)
         p.nota("basso", t, 3 * u, giu, 60)
         p.nota("basso", t + 3 * u, 3 * u, quinta, 50)
-        terza = sopra((fond + gradi[1]) % 12, r + 12)
+        terza = sopra(colore, r + 12)
         for i, n in enumerate([r, sopra((fond + 7) % 12, r + 1), r + 12, terza, r + 12, sopra((fond + 7) % 12, r + 1)]):
             p.nota("arpa", t + i * u, u * 2, n, 62 if i % 3 == 0 else 46)
     else:  # pizzica: basso sui quattro battiti, chitarra battente, tamburello

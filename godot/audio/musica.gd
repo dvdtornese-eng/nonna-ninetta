@@ -35,6 +35,7 @@ var _volume := 0.0
 var respiro_s := RESPIRO_S  ## le prove lo accorciano
 var _ultimi: Array[String] = []  ## gli ultimi due suonati: in «auto» non tornano subito
 var _turno := 0  ## cambia a ogni brano avviato: un'attesa di prima non deve più far niente
+var _in_respiro := false  ## fra due brani: non suona niente e il cambio d'ora aspetta
 
 
 func _ready() -> void:
@@ -49,7 +50,7 @@ func _ready() -> void:
 
 ## È cambiata l'ora: in «auto», se il brano non va più bene per questa fase, si passa in dissolvenza a uno che va bene
 func fase_nuova() -> void:
-	if not Suoni.canali.musica.on or corrente == "" or Suoni.canali.musica.modo != "auto":
+	if not Suoni.canali.musica.on or corrente == "" or _in_respiro or Suoni.canali.musica.modo != "auto":
 		return
 	if not adatti(Ambiente.fase, Ambiente.stagione).has(corrente):
 		_suona(_scelta(), DISSOLVI_FASE_S)
@@ -74,6 +75,7 @@ func aggiorna(cambia: bool) -> void:
 	if not Suoni.canali.musica.on:
 		if corrente != "":
 			corrente = ""
+			_in_respiro = false
 			_motore.ferma(0.6)
 		return
 	if corrente == "file":
@@ -122,6 +124,8 @@ func _ripeti() -> bool:
 
 
 func traccia() -> Dictionary:
+	if _in_respiro:
+		return {}
 	if corrente == "file":
 		return {"nome": tua.nome, "autore": "la tua canzone"}
 	return {"nome": BRANI[corrente].nome, "autore": BRANI[corrente].autore} if BRANI.has(corrente) else {}
@@ -140,6 +144,7 @@ func _scelta() -> String:
 
 func _suona(k: String, dissolvi: float = DISSOLVI_S) -> void:
 	corrente = k
+	_in_respiro = false
 	_turno += 1
 	_ultimi.erase(k)
 	_ultimi.append(k)
@@ -168,6 +173,8 @@ func _finito() -> void:
 		_suona(_scelta())
 		return
 	_motore.ferma(0.1)  # sennò, tornando sulla scheda, il brano finito ripartirebbe
+	_in_respiro = true
+	Suoni.cambiati.emit()
 	var turno := _turno
 	get_tree().create_timer(respiro_s).timeout.connect(func() -> void:
 		if turno == _turno and Suoni.canali.musica.on and corrente != "":

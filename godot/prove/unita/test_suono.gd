@@ -327,7 +327,11 @@ func test_respiro_fra_un_brano_e_l_altro() -> void:
 	musica.respiro_s = 0.3
 	musica._suona("alba")
 	musica._finito()
-	assert_eq(musica.corrente, "alba", "durante il respiro non parte niente")
+	assert_eq(musica.traccia(), {}, "nel silenzio non si dice «ora suona»")
+	musica.corrente = "serenata"  # come se l'ora cambiata non lo volesse più
+	musica.fase_nuova()
+	assert_eq(musica.corrente, "serenata", "il cambio d'ora non accorcia il respiro")
+	musica.corrente = "alba"
 	await wait_seconds(0.6)
 	assert_ne(musica.corrente, "alba")
 	musica.respiro_s = Musica.RESPIRO_S
