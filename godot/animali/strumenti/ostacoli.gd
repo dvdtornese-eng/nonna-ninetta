@@ -43,11 +43,15 @@ func _initialize() -> void:
 	# l'Ape e la bici dove le mette la terra (le stesse costanti: se si spostano, basta rifare la griglia)
 	_appoggiato(g, "ape-camper-arancione", _terra.APE)
 	_appoggiato(g, "bici-vintage", _terra.BICI)
-	# il gradino del pozzo, il mare
+	# i sedili, le giare, le cassette…: le impronte delle cose della masseria
+	for r: Rect2 in (load("res://mondo/terra/arredi.gd") as GDScript).call(&"impronte"):
+		_rettangolo(g, r)
+	# il gradino del pozzo, il mare: sotto il ciglio della scogliera (la conca del belvedere, a -0,9, è prato)
 	_cerchio(g, Vector2.ZERO, 1.4)
+	var ciglio: float = (load("res://mondo/terra/costa.gd") as GDScript).get_script_constant_map().SOTTO
 	for k in NZ:
 		for i in NX:
-			if Quote.altezza(X0 + (i + 0.5) * PASSO, Z0 + (k + 0.5) * PASSO) < -0.6:
+			if Quote.altezza(X0 + (i + 0.5) * PASSO, Z0 + (k + 0.5) * PASSO) < ciglio:
 				g[k * NX + i] = 1
 	var bit := PackedByteArray()
 	bit.resize((NX * NZ + 7) / 8)
@@ -117,6 +121,14 @@ func _triangolo(g: PackedByteArray, a: Vector3, b: Vector3, c: Vector3) -> void:
 			var h := q.y - Quote.altezza(q.x, q.z)
 			if h > 0.22 and h < 1.3:
 				_segna(g, floori((q.x - X0) / PASSO), floori((q.z - Z0) / PASSO))
+
+
+## Le caselle col centro dentro il rettangolo
+func _rettangolo(g: PackedByteArray, r: Rect2) -> void:
+	for k in range(floori((r.position.y - Z0) / PASSO), floori((r.end.y - Z0) / PASSO) + 1):
+		for i in range(floori((r.position.x - X0) / PASSO), floori((r.end.x - X0) / PASSO) + 1):
+			if r.has_point(Vector2(X0 + (i + 0.5) * PASSO, Z0 + (k + 0.5) * PASSO)):
+				_segna(g, i, k)
 
 
 func _cerchio(g: PackedByteArray, centro: Vector2, raggio: float) -> void:
