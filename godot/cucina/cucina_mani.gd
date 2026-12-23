@@ -49,6 +49,7 @@ static var attiva: CucinaMani
 var gesto: GestoMani
 var _finito := Callable()
 var _strato: CanvasLayer
+var _penombra: CanvasLayer  ## i bordi scuriti: l'occhio resta sul lavoro
 var _area: Control
 var _anello: Control
 var _targa: PanelContainer  ## la targhetta col filo di quanto manca e la scritta del gesto
@@ -210,7 +211,10 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 		_campo = 44.0
 	if _posto == &"":
 		_banco = (load("res://cucina/banco.gd") as GDScript).call(&"fai", self, RIPIEGO)
+	if _posto != &"PENTOLA" and _posto != &"FORNO":  # lì il fuoco c'è già
+		_fai_luce()
 	_abbassa_pannello()
+	_fai_penombra()
 	_fai_strato()
 	_mostra_fumetto(false)
 	if not RenderingServer.frame_pre_draw.is_connected(_zittisci_disegno):
@@ -237,6 +241,43 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	Ponte.annuncia(parole(gesto.istruzione, Preferenze.tocco).get_slice("\n", 0) + ". Oppure tieni fermo %s, o tieni premuto spazio. Esc per lasciare." % dito, true)
 	set_process(true)
 	set_process_input(true)
+
+
+## Una lucetta calda da sinistra, solo sul lavoro (senza ombre: niente disegni in più)
+func _fai_luce() -> void:
+	var calda := OmniLight3D.new()
+	calda.light_color = Color(1.0, 0.8, 0.56)
+	calda.light_energy = 0.34
+	calda.omni_range = 0.95
+	calda.position = Vector3(-0.28, 0.45, 0.2)
+	gesto.add_child(calda)
+
+
+## La stanza intorno si fa più scura verso i bordi. Sta sotto l'interfaccia (strato -1) e non prende il dito
+func _fai_penombra() -> void:
+	_penombra = CanvasLayer.new()
+	_penombra.layer = -1
+	add_child(_penombra)
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.45, 0.75, 1.0])
+	var scuro := Color(0.09, 0.05, 0.02)
+	g.colors = PackedColorArray([Color(scuro, 0.0), Color(scuro, 0.0), Color(scuro, 0.3), Color(scuro, 0.62)])
+	var t := GradientTexture2D.new()
+	t.width = 64
+	t.height = 64
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(0.5, 1.02)
+	var velo := TextureRect.new()
+	velo.texture = t
+	velo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	velo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_penombra.add_child(velo)
+	if not gesto.calmo:
+		velo.modulate.a = 0.0
+		velo.create_tween().tween_property(velo, "modulate:a", 1.0, 0.6)
 
 
 ## Per le prove col regista (che non sa passare una Callable)
@@ -270,10 +311,11 @@ func lascia() -> void:
 	set_process_input(false)
 	gesto.queue_free()
 	gesto = null
-	for n: Node in [_strato, _banco, _camera]:
+	for n: Node in [_strato, _penombra, _banco, _camera]:
 		if is_instance_valid(n):
 			n.queue_free()
 	_strato = null
+	_penombra = null
 	_banco = null
 	if _camera:
 		_camera = null

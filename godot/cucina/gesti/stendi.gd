@@ -6,6 +6,7 @@ const VICINO := 0.235
 const LARGO := 0.285
 
 var _sfoglia: MeshInstance3D
+var _sotto: MeshInstance3D  ## l'ombra di contatto, che si allarga con la sfoglia
 var _matterello := Node3D.new()
 var _rullo: Node3D
 var _verso := 0.0
@@ -29,6 +30,7 @@ func prepara() -> void:
 	pasta.uv1_triplanar = true
 	pasta.uv1_scale = Vector3.ONE * 5.0
 	pasta.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_sotto = Forme.ombra(self, 0.27, 0.27, Vector3(0.006, 0.0006, 0.006), 0.5)
 	_sfoglia = Forme.pezzo(self, st, pasta, Vector3(0, 0.001, 0))
 	_sfoglia.scale = Vector3(1.0, 1.8, 0.85)
 	add_child(_matterello)
@@ -92,6 +94,7 @@ func _process(delta: float) -> void:
 	var forma := _largo / maxf(_largo.x, _largo.y)
 	var voluta := Vector3(k * lerpf(forma.x, 1.0, 0.5 + fatto * 0.5), lerpf(1.8, 0.45, fatto), k * lerpf(forma.y, 1.0, 0.5 + fatto * 0.5) * lerpf(0.85, 1.0, fatto))
 	_sfoglia.scale = _sfoglia.scale.lerp(voluta, 1.0 - exp(-delta * 10.0))
+	_sotto.scale = Vector3(_sfoglia.scale.x, 1.0, _sfoglia.scale.z)
 	raggio = VICINO if fatto < 0.35 else LARGO
 	if fatto >= 1.0:
 		_matterello.position.z = minf(0.19, _matterello.position.z + delta)  # si scosta e fa vedere la sfoglia

@@ -29,6 +29,7 @@ func prepara() -> void:
 	add_child(_pala)
 	Forme.pezzo(_pala, Forme.lastra(0.27, 0.25, 0.014, 0.04), Forme.legno(), Vector3.ZERO)
 	Forme.pezzo(_pala, Forme.lastra(0.03, 0.34, 0.018, 0.012), Forme.legno(), Vector3(0, 0, 0.28))
+	Forme.ombra(_pala, 0.36, 0.34, Vector3(0.012, -0.0095, 0.012), 0.55)
 	add_child(_teglia)
 	Forme.pezzo(_teglia, Forme.lastra(0.25, 0.21, 0.012, 0.025), Forme.materiale(Color("6a625a"), 0.4, 0.55), Vector3(0, 0.013, 0))
 	_carica()

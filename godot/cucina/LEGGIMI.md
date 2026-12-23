@@ -15,11 +15,19 @@
   nella terrina, in teglia, nell'olio e nel piatto ci va quello della ricetta; i colori del sugo in `mescola.COLORI`, i piatti in `portata.PIATTI`. Se una parola manca, forma generica.
 - Niente pezzi clonati: `Cibo.misura/tinta/caso` danno a ognuno misura e colore suoi (sempre uguali fra una prova e
   l'altra), `Cibo.maglia(nome, variante)` un'altra foglia.
-- Telefono sdraiato (basso e largo): scritta e anello a sinistra, tasto a destra (`di_lato`), in mezzo solo il lavoro.
-- La mano che fa vedere (`ombra_dito.gd`): un dito che percorre la strada tratteggiata (freccia sola se
+- La scritta sta su una targhetta (stile `Fumetto` del tema) insieme al filo di quanto manca; la riga dello Spazio
+  c'è solo col mouse. Frasi brevi (una riga, due al massimo sul telefono).
+- Telefono sdraiato (basso e largo): targhetta a sinistra, tasto a destra (`di_lato`), in mezzo solo il lavoro.
+- La camera sta in asse col tavolo e col camino (`FRONTE`): di sbieco il piano e i muri venivano storti. Il lavoro
+  riempie circa 60–85% della larghezza (`raggio` di ogni gesto). Attorno i bordi si scuriscono (`_penombra`, strato -1)
+  e al tavolo c'è una lucetta calda senza ombre.
+- Il «succo» (niente col movimento ridotto): rimbalzo degli oggetti all'ingresso; `sbuffo()` (farina, gocce, stelle) e
+  `pezzo_fatto()` nella base `gesto.gd`; stelline, colpetto alla targhetta e vibrazione a ogni quarto; alla fine due
+  scoppi di faville e la vista che fa un passo indietro.
+- La mano che fa vedere (`ombra_dito.gd`, triangoli messi insieme: cerchio per cerchio erano 100 disegni): un dito che percorre la strada tratteggiata (freccia sola se
   `sola_andata`, due se avanti e indietro, in tondo) finché non si tocca; torna dopo 6 s fermi. Strada corta = onde di
   «premi qui»; `tieni_fermo` = cerchio che si riempie; spargendo cadono i granelli. `accenno(t)` non cambia niente.
-- Quanto manca: un filo che si riempie (`anello.gd`), non un cerchio (sembrava un tasto spento).
+- Quanto manca: un filo che si riempie (`anello.gd`, nella targhetta), non un cerchio (sembrava un tasto spento).
 - Senza trascinare: dito o mouse fermo (entro 18 punti, anche se trema) per 0,6 s = come tenere spazio; un tocco = 0,7 s
   di movimento. Se il dito poi si muove, torna a chi gioca.
 - Riuscita: la nonna dice una riga fissa, suono `bravo`, faville dorate, spunta nel cerchio. Niente punti.
@@ -56,7 +64,8 @@ continui `mestolo versa friggere`; via `Eventi.gesto`: `farina mescola posa`. Il
 
 ## Numeri
 Gli oggetti di un gesto, contati sui passi veri: al massimo circa 35 000 triangoli (il grano nel piatto, gocce comprese)
-e 24 disegni (gli gnocchi). Misure fatte prima nel gioco vero (con e senza gesto): 700 – 19 000 triangoli, 1 – 11 chiamate.
+e 24 disegni (gli gnocchi). Nel gioco vero, qualità leggera, telefono in piedi, col suggerimento a schermo: 52 – 65
+chiamate in tutto (interfaccia compresa) e 45 000 – 64 000 triangoli; il tetto è 110 e 200 000.
 
 ## Trappole già viste
 - Nelle prove lente la camera impiega parecchi fotogrammi ad arrivare: prima di fotografare o toccare un punto preciso
