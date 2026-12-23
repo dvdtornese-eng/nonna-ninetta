@@ -69,3 +69,7 @@ Le foto CC BY richiedono l'attribuzione, il link alla licenza e la nota della mo
 - `panzarotti-lecce.webp` · Panzarotti di Lecce: «Panzerotti patate soleto.jpg» di Florixc, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Panzerotti_patate_soleto.jpg)
 - `risotto-alla-milanese-artusi.webp` · Risotto alla milanese: «Sun-rice (11027684905).jpg» di grobery, CC BY 2.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Sun-rice_(11027684905).jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/2.0/
 - `risotto-coi-piselli.webp` · Risotto coi piselli: «Risotto with peas.jpg» di Dithie, CC BY 3.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Risotto_with_peas.jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/3.0/
+
+## Immagini generate con l'IA (giro 4, 23/12/2026)
+
+I file `ia-<ricetta>.webp` sono immagini generate per Nonna Ninetta con FLUX.2 [klein] 4B di Black Forest Labs (licenza Apache 2.0), con `strumenti/piatti/foto_ia.py` e le descrizioni di `strumenti/piatti/descrizioni.tsv`. Non sono fotografie dei piatti e il gioco le mostra come «Illustrazione». Per scelta di Davide prendono il posto delle foto qui sopra, che restano in archivio.
