@@ -399,10 +399,18 @@ static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani
 			var r := Rect2(p, misura)
 			if not r.intersects(faccia) and not da_evitare.any(func(o: Rect2) -> bool: return o.has_area() and r.intersects(o)):
 				return p.round()
-	# non c'è un posto libero: quello che copre meno viso
+	# non c'è un posto libero: prima si salva il viso vero (dai capelli al mento), poi il «?» e la scritta, poi il
+	# margine sotto il mento. Il riquadro largo da solo faceva preferire la fronte al collo
+	var vero := Rect2(faccia.position, Vector2(faccia.size.x, minf(faccia.size.y, alto)))
+	var costo := func(p: Vector2) -> Vector3:
+		var r := Rect2(p, misura)
+		var sopra_altro := 0.0
+		for o in occupati:
+			sopra_altro += r.intersection(o).get_area()
+		return Vector3(r.intersection(vero).get_area(), sopra_altro, r.intersection(faccia).get_area())
 	var meglio := sopra
 	for p in scelte:
-		if Rect2(p, misura).intersection(faccia).get_area() < Rect2(meglio, misura).intersection(faccia).get_area():
+		if costo.call(p) < costo.call(meglio):
 			meglio = p
 	return meglio.round()
 
