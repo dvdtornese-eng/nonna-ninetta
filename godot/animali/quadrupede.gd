@@ -139,6 +139,11 @@ func in_piedi() -> bool:
 	return _adesso.sdraiato < 0.12 and _adesso.seduto < 0.12
 
 
+## Quanto è in piedi adesso: 0 seduta o sdraiata, 1 ritta
+func ritto() -> float:
+	return clampf(1.0 - (maxf(_adesso.sdraiato, _adesso.seduto) - 0.12) / 0.3, 0.0, 1.0)
+
+
 func posizione_osso(nome: StringName) -> Vector3:
 	return global_transform * _p[_nomi[nome]]
 

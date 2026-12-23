@@ -15,7 +15,7 @@ var _pausa_coccole := 3.0
 ## in casa il gatto sta sul pavimento libero a destra dello sgabello (Luoghi.SGABELLO, fino a x 1,36), accanto al
 ## focolare; se lei gli arriva addosso scappa anche più in là. La x parte da 1,65 perché testa e fianco sporgono
 ## di quasi 30 cm dal centro: più vicino si strusciava dentro lo sgabello
-const ZONA_CASA := Rect2(1.65, -1.6, 0.4, 0.6)
+const ZONA_CASA := Rect2(1.65, -1.6, 0.75, 0.35)
 const FUGA_CASA := Rect2(1.65, -1.6, 1.4, 1.25)
 var fondo := Color(0.86, 0.55, 0.24)
 var righe := Color(0.55, 0.27, 0.08)
@@ -35,6 +35,8 @@ func prepara(mantello: Color, strisce: Color, chiaro: Color) -> void:
 	corpo.passo_lungo = 0.3
 	corpo.alza_piede = 0.035
 	corpo.morbido = 2.5
+	corpo.andatura.durata_min = 0.24  # trottando via fa passi fitti: a passo lento le zampe restavano indietro
+	vel_scanso = 1.1
 	var maglia: MeshInstance3D = m.find_children("*", "MeshInstance3D", true, false)[0]
 	for s in maglia.mesh.get_surface_count():
 		var mat := maglia.mesh.surface_get_material(s) as ShaderMaterial
@@ -150,7 +152,7 @@ func _scena(dt: float) -> void:
 	var a := angolo_verso(guarda_chi, 1.5)
 	var si_stira := t < 1.9
 	v.inarca = -1.1 if scatto else (1.0 if si_stira and girato else 0.0)  # prima la gobba, poi si stiracchia
-	v.seduto = 0.0 if si_stira else 1.0
+	v.seduto = 0.0 if si_stira or in_scanso > 0.0 else 1.0
 	v.sdraiato = 0.0
 	v.coda_alza = 1.25 if scatto else (0.9 if si_stira else -0.25)
 	v.coda_gira = 0.0 if si_stira else 0.7
@@ -210,23 +212,30 @@ func _coccole(dt: float) -> void:
 		cambia(&"struscia", 6.0)
 
 
-## In casa non le sta fra i piedi: se lei gli arriva addosso si alza e si toglie di lato. Sul muretto no: è più in
-## alto della sua gonna e le strade passano a quasi un metro
+## In casa non le sta fra i piedi: quando lei sta per arrivargli addosso si alza, si volta e trotta di lato. Sul muretto
+## no: è più in alto della sua gonna e le strade passano a quasi un metro
 func _schiva(dt: float) -> void:
 	var lei := _nonna_qui()
 	if nel_mondo or lei == Vector3.INF:
 		return
-	var passo := scansata(Vector2(lei.x, lei.z), dt)
+	var qui := Vector2(lei.x, lei.z)
+	if in_arrivo(qui):
+		alzati()
+	var passo := scansata(qui, dt)
 	if passo == Vector2.ZERO:
 		return
+	alzati()
+	passo *= ritta()
 	var p := (piano() + passo).clamp(FUGA_CASA.position, FUGA_CASA.end)
 	if p.distance_to(piano()) < passo.length() * 0.5:  # è nell'angolo: passa dall'altra parte
 		p = (piano() - passo).clamp(FUGA_CASA.position, FUGA_CASA.end)
+	volta_scansando(p - piano(), dt)
 	position.x = p.x
 	position.z = p.y
-	if stato != &"scansa":
-		cambia(&"scansa", 1.2)
-	_resta = 1.2
+
+
+func ritta() -> float:
+	return 1.0 if corpo == null else corpo.ritto()
 
 
 func c_e_posto(p: Vector2) -> bool:
@@ -252,7 +261,7 @@ func anima(dt: float) -> void:
 		return
 	_coccole(dt)
 	_schiva(dt)
-	corpo.morbido = 9.0 if stato == &"scansa" else 2.5
+	corpo.morbido = 12.0 if stato == &"scansa" else 2.5
 	v.coda_onda = 0.04 if stato == &"dorme" else 0.22
 	v.coda_ritmo = 1.3 if stato == &"dorme" else 2.4
 	if stato == &"sveglio":
