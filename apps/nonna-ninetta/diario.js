@@ -120,10 +120,12 @@
     annota("ancora in attesa", punto() + " · " + fps + " fotogrammi/s" + (document.hidden ? " · scheda nascosta" : "") + " · blocco più lungo " + (bloccoMax / 1000).toFixed(1) + " s");
   }, s * 1000);
 
+  addEventListener("ninetta-scaricati", e => annota("scaricato", "ciò che serve alla masseria · " + e.detail));
   /* i file grossi man mano che arrivano: quanto pesano e in quanto tempo, cioè quanto va la rete di chi gioca */
   let scaricati = 0;
   try {
     new PerformanceObserver(elenco => {
+      if (window.NinettaScarichi) return; // la versione Godot scarica tutto insieme e manda un conto solo, qui sotto
       for (const r of elenco.getEntries()) {
         const file = r.name.split("?")[0].split("/").pop();
         if (!/\.(pck|wasm\.gz)$/.test(file) || scaricati >= 10) continue;

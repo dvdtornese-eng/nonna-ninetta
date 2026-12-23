@@ -199,15 +199,30 @@ function scrivi(elenco) {
   execFileSync(GODOT, ['--headless', '--path', PROGETTO, '-s', 'res://strumenti/impacchetta.gd', '--', file, USCITA], {stdio: ['ignore', 'ignore', 'inherit']});
 }
 const coppie = chiave => pacchi.get(chiave).sort().map(f => ['res://' + f, sorgente(f, chiave.endsWith('/leggera') ? ridotte.get(f) : null)]);
-const altri = {};
-for (const chiave of [...pacchi.keys()].sort()) if (chiave !== 'base/comune' && pacchi.get(chiave).length) altri[chiave.replace('/', '-') + '.pck'] = coppie(chiave);
+/* i pacchi grossi si dividono in pezzi da circa 2,5 MB, che la pagina scarica insieme (web/scarichi.js). Si taglia in
+   ordine di percorso: cambiato un file, di solito cambia un pezzo solo e gli altri restano nella memoria del browser */
+const PEZZO = 2.5e6;
+function aPezzi(coppie) {
+  const pesi = coppie.map(([, f]) => fs.statSync(f).size), quanti = Math.max(1, Math.round(pesi.reduce((a, b) => a + b, 0) / PEZZO));
+  const meta = pesi.reduce((a, b) => a + b, 0) / quanti, pezzi = Array.from({length: quanti}, () => []);
+  let finora = 0;
+  coppie.forEach((c, i) => { pezzi[Math.min(quanti - 1, Math.floor((finora + pesi[i] / 2) / meta))].push(c); finora += pesi[i]; });
+  return pezzi.filter(p => p.length);
+}
+const altri = {}, nomi = {};
+for (const chiave of [...pacchi.keys()].sort()) if (chiave !== 'base/comune' && pacchi.get(chiave).length) {
+  const pezzi = aPezzi(coppie(chiave));
+  nomi[chiave] = pezzi.map((p, i) => {
+    const nome = chiave.replace('/', '-') + (pezzi.length > 1 ? '-' + (i + 1) : '') + '.pck';
+    altri[nome] = p;
+    return nome;
+  });
+}
 scrivi(altri);
 
 const impronta = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0, 10);
 const lista = {};
-for (const pacco of ORDINE.slice(1)) for (const parte of PARTI) {
-  const nome = `${pacco}-${parte}.pck`;
-  if (!altri[nome]) continue;
+for (const pacco of ORDINE.slice(1)) for (const parte of PARTI) for (const nome of nomi[pacco + '/' + parte] || []) {
   const f = path.join(USCITA, nome);
   ((lista[pacco] ||= {})[parte] ||= []).push({nome, versione: impronta(f), peso: fs.statSync(f).size});
 }

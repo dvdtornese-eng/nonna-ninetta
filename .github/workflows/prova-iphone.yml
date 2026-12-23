@@ -162,7 +162,7 @@ jobs:
             if cmp -s "compilati/$f" "sito/$f"; then echo "= $f $(stat -c %s "sito/$f")"; else echo "✗ $f: $(stat -c %s "compilati/$f") compilato, $(stat -c %s "sito/$f" 2>/dev/null) sul server"; diversi=1; fi
           done
           echo "== come risponde il sito senza accesso"
-          for u in index.html index.wasm.gz fuori-piena.pck; do echo "-- $u"; curl -sS -o /dev/null -D - --max-time 40 "https://www.tornil.it/apps/nonna-ninetta/godot/$u" | tr -d '\r' | grep -iE '^(HTTP|server|via|content-|x-|cache|vary|location)' ; done
+          for u in index.html index-1.wasm.gz fuori-comune.pck; do echo "-- $u"; curl -sS -o /dev/null -D - --max-time 40 "https://www.tornil.it/apps/nonna-ninetta/godot/$u" | tr -d '\r' | grep -iE '^(HTTP|server|via|content-|x-|cache|vary|location)' ; done
 
   iphone:
     needs: esporta
