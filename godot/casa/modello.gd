@@ -61,6 +61,7 @@ func _aggiungi() -> void:
 	var ricordi := "interni-ricordi-leggera" if _leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
 	for nome_glb: String in ["interni-forno", "interni-oggetti", ricordi]:
 		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
+	_sposta_vaso()
 	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
 	_togli("forno_ferro")
 
@@ -89,6 +90,13 @@ func _rifatti() -> void:
 		ciotola.mesh = RifattiCasa.ciotola(ciotola.mesh)
 		ciotola.set_surface_override_material(0, mat)
 	_apparecchia(botte_mat)
+
+
+## Il vaso bianco della sala copriva il piatto apparecchiato e le mani della nonna: venti centimetri più in là
+func _sposta_vaso() -> void:
+	var vaso := radice.find_child("vaso_fiori", true, false) as Node3D
+	if vaso:
+		vaso.position += Vector3(0.08, 0.0, -0.18)
 
 
 ## Al posto dei due panini, pane e olive: stesso nodo (così il gruppo si toglie come prima), stesso materiale della botte

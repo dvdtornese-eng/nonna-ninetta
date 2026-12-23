@@ -180,14 +180,10 @@ func scalda() -> void:
 	await ScaldaCasa.fai(self)
 
 
-## Ombre di contatto sotto la nonna e sotto il gatto del focolare
+## Ombra di contatto sotto la nonna (il gatto del focolare ha già la sua)
 func _ombre() -> void:
 	if Gioco.nonna != null:
 		add_child(OmbraContatto.new(Gioco.nonna, 0.48, global_position.y))
-	if Gioco.dentro != null:
-		for n in Gioco.dentro.find_children("*", "Node3D", true, false):
-			if n is Gatto:
-				add_child(OmbraContatto.new(n as Node3D, 0.34, global_position.y))
 
 
 ## Quali muri devono aprirsi: quelli oltre i quali si trova la camera (coordinate globali)
