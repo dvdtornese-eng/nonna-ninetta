@@ -94,7 +94,7 @@ func _popola() -> void:
 	gallo.recinto = recinto
 	gallo.largo = 0.2
 	gallo.prepara(&"gallo", Modelli.snellisci(Modelli.scena("gallo"), "gallo", 1800), 0.88)
-	gallo.riparo = recinto.vicino(RIPARO + Vector2(0.4, -0.3))
+	gallo.riparo = recinto.vicino(RIPARO + Vector2(0.65, -0.4))  # la coda lunga non deve spingere i pulcini
 	gallo.metti(8.0, 1.0, 2.2)
 	gallo.scegli()
 	for i in (3 if leggera else 5):
@@ -123,15 +123,20 @@ func _popola() -> void:
 func _subito_notte() -> void:
 	for b in bestie:
 		if b is Pennuto:
-			var p := b as Pennuto
-			var dove := p.riparo if p.chioccia == null else p.chioccia.piano() + p.posto * 0.35
-			p.metti(dove.x, dove.y, p.rotation.y if p.chioccia == null else p.chioccia.rotation.y)
-			p.cambia(&"dorme", randf_range(15.0, 30.0))
-			p.accovaccia()
+			_a_dormire(b)
 		elif b is Cane or b is Asino:
 			b.scegli()
 			for i in 50:
 				b.anima(0.1)
+
+
+## Al riparo e giù, di colpo (quando nessuno guarda); le chiocce vengono prima dei loro pulcini nell'elenco
+func _a_dormire(p: Pennuto) -> void:
+	var dove := p.riparo if p.chioccia == null else p.chioccia.piano() + p.posto.rotated(-p.chioccia.rotation.y) * 0.35
+	# tutti col becco verso l'aia: di fianco l'uno all'altro non si toccano e nessuno deve spostarsi
+	p.metti(dove.x, dove.y, 0.0 if p.chioccia == null else p.chioccia.rotation.y)
+	p.cambia(&"dorme", randf_range(15.0, 30.0))
+	p.accovaccia()
 
 
 ## Le ombre vere costano un disegno in più per animale: restano ad asino, cane e gallo (in `leggera` a nessuno);
@@ -196,6 +201,12 @@ func _preferenze() -> void:
 func _dentro_fuori(dentro: bool) -> void:
 	_dentro.visible = dentro
 	_fuori.visible = not dentro
+	# mentre è in casa fuori sono tutti fermi: se intanto è scesa la notte, uscendo li trova già a dormire
+	# (sennò li vedeva rientrare alle due, partendo da dove li aveva lasciati di giorno)
+	if not dentro and Ambiente.notte_k > 0.5:
+		for b in bestie:
+			if b is Pennuto and b.fermo_per <= 0.0:
+				_a_dormire(b)
 
 
 func _fase(fase: StringName) -> void:

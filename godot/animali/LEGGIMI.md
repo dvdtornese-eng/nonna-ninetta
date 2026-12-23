@@ -30,6 +30,9 @@ gallo, pulcini; in aria rondini, gabbiani, farfalle e lucciole (`volanti.gd`, un
 - A riposo (`sdraiato`, `seduto`, `raccolto`, `curva`) ogni specie mette le zampe nei posti scritti in `ricette.gd`:
   il gatto a pagnotta o a ciambella, il cane a sfinge o seduto. Il piede dietro sta sempre davanti al garretto.
   Misura sulla maglia vestita: `prove/unita/test_vita_riposo.gd`.
+- Di notte galline, gallo e pulcini stanno al riparo, seduti e col collo rientrato (`Pennuto.COLLO`, `SI_ABBASSA`):
+  non accorrono alla nonna né al becchime; se la sera scende mentre lei è in casa, uscendo li trova già a dormire.
+  Sotto la chioccia i pulcini non si scansano fra loro. Misura: `prove/unita/test_vita_notte.gd`.
 - L'asino vive al belvedere (`Asino.CASA`), accanto alla panca che guarda il mare: si vede con la panca e la barchetta,
   lontano dal posto della nonna e dai percorsi (`prove/unita/test_vita_asino.gd`).
 - I gatti passeggiano fra `Gatto.posti` (cima del muretto, pavimento fino al focolare): punti scritti in `animali.gd`.
