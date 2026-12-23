@@ -39,7 +39,7 @@ La nonna al tavolo porta una sua spianatoia con l'impasto (oggetto suo): copre q
 - Qualità leggera: di una stanza vista solo da un arco si disegnano muri e pezzi grandi (`GRANDI`).
 
 ## Numeri scelti
-- Niente ombre dalle lampade: con l'ombra del fuoco si misuravano 380 000 triangoli e 138 chiamate. Il contatto è cotto nelle tessiture.
+- Niente ombre dalle lampade: con l'ombra del fuoco si misuravano 380 000 triangoli e 138 chiamate. Il contatto è cotto nelle tessiture e in `contatto.gd`.
 - Una maglia sola per qualità, dentro `modelli/interni*.glb`. Dopo ogni conversione dei modelli, da `godot/`:
   `node strumenti/converti.mjs interni interni-leggera && node casa/strumenti/cuoci.mjs` (serve bpy, `BPY=…`).
   Alla fine `cuoci.mjs` lancia `strumenti/togli.py`: leva dai modelli (e dalle immagini) i pezzi che la riduzione
@@ -61,6 +61,16 @@ La nonna al tavolo porta una sua spianatoia con l'impasto (oggetto suo): copre q
   casa da 45 a 40 (totale della scena con la nonna 78 → 73, prova a 1280×800 senza verde, animali e interfaccia).
   Rilanciare `snellisci.mjs` da solo semplifica ancora un poco la botte: si lancia solo dopo `cuoci.mjs`.
 - Tolti il piatto intagliato sul tavolo (sembrava un centrino) e le vecchie camere `CAM_GESTO`.
+
+## Giro AAA: superfici e atmosfera
+- **Guscio disegnato dallo shader** (`materiali/interni/muratura.gdshaderinc`): chianche in cucina, cementine in sala,
+  basole in cantina, conci di tufo, calce, stipiti di pietra leccese e ombre d'angolo. Chi è pavimento, muro o camino lo
+  dice `UV2.x` (`PuliziaCasa.tipi_muro`, per grandezza dei pezzi). Dall'atlante si prende solo l'ombra cotta: **per
+  questo sta a 1024 pixel** (`riduci_atlanti.mjs` lo tiene lì, e le maioliche a 512). In leggera `grana_muri` = 0.
+- **Ombre di contatto** (`contatto.gd`): una piantina 368×116 disegnata dalle scatole degli arredi; pavimento e ripiani.
+- Fuoco a sei lingue (tre in leggera); orci e capase hanno lo smalto che cola (`CoseCasa._smaltato`); friselle rifatte.
+- Immagini all'arrivo (390×844, densità 2): piena 93,9 MB (erano 101), leggera 49,3.
+- Restano: la brocca rossa sulla botte in cantina (è nel guscio), il provolone a fette sulla credenza, il vaso bianco.
 
 ## Secondo giro: difetti e disegni
 - Porta di casa: i due battenti lisci del guscio si tolgono (`PuliziaCasa`, «anta_ovest», «anta_est») e si rifanno di

@@ -24,7 +24,7 @@ func _init(env: Environment) -> void:
 	porta = _luce(Vector3(-0.4, 1.9, 2.15), Color.WHITE, 6.5, 1.2)
 	lampade[StanzeCasa.CUCINA] = _luce(Vector3(0.0, 2.45, 0.35), Color(1.0, 0.76, 0.5), 6.5, 1.1)
 	lampade[StanzeCasa.SALA] = _luce(Vector3(6.7, 2.35, -0.3), Color(1.0, 0.72, 0.42), 6.0, 1.1)
-	lampade[StanzeCasa.CANTINA] = _luce(Vector3(-6.3, 2.3, 0.0), Color(1.0, 0.72, 0.47), 5.5, 1.0)
+	lampade[StanzeCasa.CANTINA] = _luce(Vector3(-6.3, 2.3, 0.0), Color(1.0, 0.76, 0.56), 5.5, 1.0)
 	finestre[StanzeCasa.SALA] = _luce(Vector3(6.7, 1.8, 2.1), Color.WHITE, 5.5, 1.2)
 	finestre[StanzeCasa.CANTINA] = _luce(Vector3(-6.3, 1.9, 2.1), Color.WHITE, 4.5, 1.2)
 	viso = _luce(Vector3.ZERO, Color(1.0, 0.82, 0.62), 1.7, 1.0)

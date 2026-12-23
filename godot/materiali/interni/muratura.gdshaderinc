@@ -96,7 +96,7 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 			r = 0.55 + 0.3 * rum2(l.xz * 2.3);
 		} else {
 			float d = lastre(l.xz + vec2(0.0, 2.8), cantina ? vec2(0.74, 0.56) : vec2(0.66, 0.47), cantina ? 0.55 : 0.4, tono, bordo);
-			vec3 base = cantina ? mix(lin(vec3(0.60, 0.52, 0.41)), lin(vec3(0.68, 0.59, 0.47)), tono)
+			vec3 base = cantina ? mix(lin(vec3(0.64, 0.59, 0.50)), lin(vec3(0.72, 0.66, 0.56)), tono)
 				: mix(lin(vec3(0.80, 0.70, 0.56)), lin(vec3(0.88, 0.80, 0.66)), tono);
 			if (tono > 0.88) base *= vec3(1.0, 0.9, 0.82);
 			float chiazze = macchia(l.xz * 3.1 + tono * 17.0) * 0.6 + macchia(l.xz * 13.0) * 0.4;
@@ -130,8 +130,8 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 		vec2 p = volta ? l.xz : vec2(abs(n.x) > abs(n.z) ? l.z : l.x, alto);
 		if (cantina) {
 			float d = lastre(p, vec2(0.5, 0.262), 0.2, tono, bordo);
-			vec3 base = mix(lin(vec3(0.83, 0.73, 0.55)), lin(vec3(0.79, 0.68, 0.50)), smoothstep(0.15, 0.85, tono));
-			if (tono > 0.93) base = lin(vec3(0.86, 0.78, 0.62));
+			vec3 base = mix(lin(vec3(0.82, 0.75, 0.61)), lin(vec3(0.77, 0.69, 0.54)), smoothstep(0.15, 0.85, tono));
+			if (tono > 0.93) base = lin(vec3(0.85, 0.79, 0.67));
 			base *= 0.89 + 0.12 * macchia(vec2(p.x * 2.0, p.y * 17.0)) + 0.12 * macchia(p * 6.0);
 			if (fine > 0.0) base *= 1.0 - 0.18 * smoothstep(0.72, 0.95, macchia(p * 63.0)) * fine;
 			float giunto = 1.0 - smoothstep(0.004, 0.005 + aa, d);
