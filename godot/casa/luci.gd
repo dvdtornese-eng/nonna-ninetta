@@ -73,7 +73,7 @@ static func limpido(tempo: StringName) -> float:
 ## Quanto è forte la luce diffusa: piena di giorno, poco più di un terzo a lampade accese, sennò la notte in casa
 ## era uguale al giorno. Il buio resta caldo e le chiazze le fanno fuoco, lampade e la luna sulla porta.
 static func forza_diffusa(g: float, lk: float) -> float:
-	return lerpf(0.78, 0.6, g) * lerpf(1.0, 0.36, lk)
+	return lerpf(0.78, 0.6, g) * lerpf(1.0, 0.33, lk)
 
 
 ## La luce diffusa: chiara di giorno, bruna e calda la sera; la notte resta leggibile (mai pareti nere).
@@ -96,7 +96,7 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 	var cucina := visibili.has(StanzeCasa.CUCINA)
 	fuoco.visible = cucina and intensita > 0.01
 	# la sera il focolare comanda la stanza
-	fuoco.light_energy = 1.5 * (1.0 - 0.35 * g + lk * 1.0) * tremolio * intensita
+	fuoco.light_energy = 1.5 * (1.0 - 0.35 * g + lk * 0.45) * tremolio * intensita
 	fuoco.omni_range = lerpf(5.5, 6.2, lk)
 	fuoco.position = Vector3(0.05 + sin(Ambiente.secondi * 9.0) * 0.015, 0.85 + (tremolio - 1.0) * 0.08, -1.95 + 0.25 * lk)
 	porta.visible = cucina
@@ -106,7 +106,7 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 	for stanza: StringName in lampade:
 		var l: OmniLight3D = lampade[stanza]
 		l.visible = visibili.has(stanza)
-		var base := 0.42 - 0.15 * g + lk * 1.0 + (1.0 - coperto) * 0.3 * g
+		var base := 0.42 - 0.15 * g + lk * 0.65 + (1.0 - coperto) * 0.3 * g
 		l.light_energy = base * (0.96 + 0.04 * tremolio) * (2.3 if stanza == StanzeCasa.CANTINA else 1.0)
 		# accese, fanno una chiazza: raggio più corto e calo più ripido, gli angoli restano in penombra
 		l.omni_range = lerpf(6.5, 5.4, lk)
