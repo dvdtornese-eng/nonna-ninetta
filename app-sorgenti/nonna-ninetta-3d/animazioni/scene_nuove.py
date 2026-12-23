@@ -4,7 +4,7 @@ tocco. Entrano nella copia del modello che va a Godot (aggiungi_godot.py): il GL
 from scena import *
 from prese import presa_di_lato
 from scene_parole import PARLANDO, REAZIONI
-from scene_lavori import SCENE as LAVORI, R_LEGNO, L_LEGNO, IN_CIMA
+from scene_lavori import SCENE as LAVORI, R_LEGNO, L_LEGNO, IN_CIMA, NEL_FUOCO, CATASTA
 from scene_impasto import SCENE as IMPASTO
 from scene_pentola import SCENE as PENTOLA
 from scene_attesa import SCENE as ATTESA
@@ -85,14 +85,21 @@ NODO = np.array([0.24, 1.30, 1.02])                        # dove il ramo esce d
 # il ramo si piega, non si allunga: stessa distanza dal tronco del capo a riposo (se no restava 12 cm prima della mano)
 TIRATO = NODO + unita(np.array([0.10, 1.19, 0.31]) - NODO) * np.linalg.norm(CAPO - NODO)     # dove lo porta la sinistra
 OLIVE = [np.array(p) for p in ((-0.06, -0.05, 0.0), (-0.10, -0.035, 0.035), (-0.02, -0.06, 0.05), (-0.13, -0.05, -0.005))]   # rispetto al capo
-GREMBO = np.array([-0.03, 0.94, 0.22])
-CESTA = np.array([-0.42, 0.024, 0.28])
+# la cesta sta su uno sgabello alla sua destra: a terra era nascosta dall'erba e le olive non si vedevano cadere (23/12)
+SGABELLO_U, ALTO_U = np.array([-0.37, 0.0, 0.25]), 0.40      # ALTO_U in metri del mondo
+GRANDE_CESTA = 0.8
+CESTA = SGABELLO_U + (0, float(M(ALTO_U)), 0)
+# il palmo quando apre le dita: sopra la cesta, di qua dal manico
+SOPRA_CESTA = np.array([-0.30, 0.93, 0.19])
 T_PRESE = (3.2, 5.2, 7.2, 9.2)
+T_APRE = 1.05                                                # s dalla presa a quando le dita si aprono
+G_MODELLO = 9.8 / SCALA
 
 class Uliveto(Scena):
     nome = "Uliveto"; durata = 14.0; luogo = "uliveto"
 
     def prepara(self):
+        self._caduta = {}
         Sx, Dx = self.mano["Left"], self.mano["Right"]; gr = self.sul_grembiule
         ramo = dict(sp=None, f=(-1.0, 0.1, 0.25), n=(0.0, -0.3, 1.0), polo=(0.9, -0.55, -0.2), dita=0.6, pollice=0.5, allarga=0.0)
         aperta = dict(ramo, dita=0.2, pollice=0.15)
@@ -101,18 +108,23 @@ class Uliveto(Scena):
         Sx.k(9.9, pos=TIRATO, **ramo).k(10.8, pos=CAPO, **ramo).k(11.1, pos=CAPO, **aperta)
         Sx.k(12.0, arco=(0.05, 0, 0.02), **gr("Left")).k(14, **gr("Left"))
         pizzica = dict(sp=None, f=(0.3, 0.25, 1.0), n=(0.3, -1.0, -0.1), polo=(-0.9, -0.45, -0.2), allarga=0.0)
-        dentro = dict(sp=None, f=(0.6, -0.1, 0.8), n=(0.1, -1.0, 0.1), polo=(-0.9, -0.45, -0.2), allarga=0.0)
+        lascia = dict(sp=None, f=(0.25, -0.45, 0.85), n=(0.1, -0.85, -0.45), polo=(-0.9, -0.3, -0.35), allarga=0.0)
         Dx.k(0, **gr("Right")).k(2.2, **gr("Right"))
         for i, t in enumerate(T_PRESE):
             p = TIRATO + OLIVE[i] + (-0.015, 0.035, -0.045)
             Dx.k(t - 0.15, arco=(-0.05, 0, 0), pos=p, dita=0.25, pollice=0.2, **pizzica).k(t + 0.15, pos=p, dita=0.7, pollice=0.75, **pizzica)
-            Dx.k(t + 0.95, arco=(-0.07, 0.02, 0.02), pos=GREMBO, dita=0.55, pollice=0.55, **dentro).k(t + 1.2, pos=GREMBO, dita=0.15, pollice=0.1, **dentro)
-        Dx.k(11.1, **gr("Right")).k(14, **gr("Right"))
-        for t, china, gira in ((0, 0, 0), (0.7, 0, 0), (1.8, 9, 6), (2.9, 6, 4), (9.8, 6, 4), (10.8, 8, 6), (11.6, 0, 0), (12.5, -5, 0), (13.2, 0, 0), (14, 0, 0)):
-            self.schiena.k(t, (china * G, 0, gira * G))
+            Dx.k(t + 0.85, arco=(-0.07, 0.04, 0.02), pos=SOPRA_CESTA, dita=0.66, pollice=0.72, **lascia)
+            Dx.k(t + T_APRE, pos=SOPRA_CESTA, dita=0.66, pollice=0.72, **lascia).k(t + T_APRE + 0.18, pos=SOPRA_CESTA, dita=0.12, pollice=0.05, **lascia)
+        Dx.k(11.1, arco=(-0.05, 0.02, 0), **gr("Right")).k(14, **gr("Right"))
+        # si volta un filo verso la cesta mentre ci porta la mano, poi torna al ramo
+        def posa(t, china, gira=0.0, lato=0.0): self.schiena.k(t, (china * G, lato * G, gira * G))
+        posa(0, 0); posa(0.7, 0); posa(1.8, 9, 6); posa(2.9, 6, 4)
+        for t in T_PRESE:
+            posa(t + 0.1, 6, 4); posa(t + T_APRE, 9, -10, -5)
+        posa(11.6, 0); posa(12.5, -5); posa(13.2, 0); posa(14, 0)
         cima = CAPO + (0, 0.05, 0); g = self.guarda = Traccia(cima).k(0.8, cima).k(1.8, CAPO)
         for i, t in enumerate(T_PRESE):
-            g.k(t - 0.3, TIRATO + OLIVE[i]).k(t + 0.35, TIRATO + OLIVE[i]).k(t + 1.0, GREMBO + (0, -0.05, 0.1))
+            g.k(t - 0.3, TIRATO + OLIVE[i]).k(t + 0.25, TIRATO + OLIVE[i]).k(t + T_APRE - 0.1, CESTA + (0, 0.2, 0)).k(t + T_APRE + 0.3, CESTA + (0, 0.1, 0))
         g.k(11.0, CAPO).k(12.5, (0.2, 1.8, 2.0)).k(13.3, cima).k(14, cima)
         self.guarda_peso = Traccia(1.0)
         self.testa.k(0, (0, 0, 0)).k(12.3, (0, 0, 0)).k(12.6, (0, 7 * G, 0)).k(12.9, (0, -1 * G, 0)).k(13.2, (0, 0, 0)).k(14, (0, 0, 0))
@@ -125,6 +137,11 @@ class Uliveto(Scena):
             return CAPO + np.array([0, 0.035 * np.exp(-u * 3.0) * np.sin(u * 16.0), 0])
         return CAPO
 
+    def _fra_le_dita(self, S):
+        """appena oltre i polpastrelli di pollice e indice: lì il mazzetto di olive si vede"""
+        f, n, _ = S.assi_mano("Right")
+        return S.palmo("Right") + f * 0.062 + n * 0.024
+
     def oggetti(self, t, S):
         capo = np.asarray(self._capo(t, S), float)
         # il ramo è una maglia che va da 0 (tronco) al capo a riposo: ruota e si accorcia un filo per seguire la mano
@@ -132,34 +149,41 @@ class Uliveto(Scena):
         asse = np.cross(unita(a), unita(b)); s = np.linalg.norm(asse)
         q = qasse(asse / s, np.arctan2(s, float(np.dot(unita(a), unita(b))))) if s > 1e-6 else QI
         out = {"og_ramo": (NODO, q, (1, 1, 1))}
+        fondo = float(CESTA[1]) + 0.085                        # il mucchio di olive nella cesta
         for i, t0 in enumerate(T_PRESE):
-            sul = capo + OLIVE[i]
+            sul = capo + OLIVE[i]; giu = t0 + T_APRE
             if t < t0: p, v = sul, 1.0
-            elif t < t0 + 1.2: p, v = S.palmo("Right") + np.array([0.02, -0.02, 0.035]), 1.0
-            elif t < t0 + 1.45: p, v = GREMBO + (0, -0.02 - 0.12 * (t - t0 - 1.2) / 0.25, 0.02), max(0.001, 1 - (t - t0 - 1.2) / 0.25)
+            elif t < giu: p, v = self._fra_le_dita(S), 1.0
+            elif t < giu + 0.6:                                # cadono dalle dita nella cesta e si confondono col mucchio
+                if (i, "p0") not in self._caduta: self._caduta[(i, "p0")] = self._fra_le_dita(S)
+                p0 = self._caduta[(i, "p0")]; u = t - giu
+                y = max(fondo, float(p0[1]) - 0.5 * G_MODELLO * u * u)
+                p = np.array((p0[0], y, p0[2])); v = max(0.001, 1.0 - max(0.0, u - 0.4) / 0.2)
             else:
                 p, v = sul, max(0.001, min(1.0, (t - 11.5) / 1.5))     # sul ramo ne «compaiono» altre per il giro dopo
             out[f"og_oliva_{i + 1}"] = (p, QI, (v, v, v))
         return out
 
     def nodi(self):
-        g = "og_uliveto"
+        g = "og_uliveto"; kc = (K * GRANDE_CESTA,) * 3
         return ([dict(nome=g),
                  dict(nome="og_tronco", padre=g, mesh="tronco", pos=(0, 0, 0)),
                  dict(nome="og_ramo", padre=g, mesh="ramo", pos=NODO),
-                 dict(nome="og_cesta_u", padre=g, mesh="cesto", pos=CESTA, scala=(K, K, K)),
+                 dict(nome="og_sgabello_u", padre=g, mesh="sgabello", pos=SGABELLO_U, scala=(K, K * ALTO_U / 0.80, K)),
+                 dict(nome="og_cesta_u", padre=g, mesh="cesto", pos=CESTA, scala=kc),
                  dict(nome="og_cesta_u_manico", padre="og_cesta_u", mesh="cesto_manico"),
-                 dict(nome="og_cesta_olive", padre=g, mesh="mucchio", pos=CESTA + (0, 0.1, 0))] +
-                [dict(nome=f"og_oliva_{i + 1}", padre=g, mesh="oliva", pos=CAPO + OLIVE[i]) for i in range(4)])
+                 dict(nome="og_cesta_olive", padre=g, mesh="mucchio", pos=CESTA + (0, 0.085, 0), scala=(GRANDE_CESTA,) * 3)] +
+                [dict(nome=f"og_oliva_{i + 1}", padre=g, mesh="manciata", pos=CAPO + OLIVE[i]) for i in range(4)])
 
     def dati(self):
-        return dict(libera=[[0, 1.4], [11.3, 14]], testa=[], mira=[0.05, 1.18, 0.32])
+        return dict(libera=[[0, 1.4], [11.3, 14]], testa=[], mira=[-0.08, 1.1, 0.3])
 
 # ------------------------------------------------------------------ porta e serve
 def _tiene(lato, pos):
-    """la mano sotto il bordo del piatto, palmo in su e un filo verso il centro"""
+    """la mano sotto il bordo del piatto, palmo in su e un filo verso il centro: il piatto ha 12,6 cm di raggio, con i
+    palmi a 14 cm dal mezzo restavano quasi tutti fuori e il piatto galleggiava (23/12)"""
     s = 1.0 if lato == "Left" else -1.0
-    return dict(sp="Spine2", pos=(s * 0.145 + pos[0], pos[1], pos[2]), f=(-s * 0.25, -0.05, 1.0), n=(-s * 0.35, 1.0, 0.0),
+    return dict(sp="Spine2", pos=(s * 0.118 + pos[0], pos[1], pos[2]), f=(-s * 0.25, -0.05, 1.0), n=(-s * 0.35, 1.0, 0.0),
                 polo=(s * 0.7, -0.75, -0.55), dita=0.28, pollice=0.2, allarga=0.0)
 TENUTA = np.array([0.0, 1.045, 0.27])
 
