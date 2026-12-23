@@ -180,7 +180,7 @@ func _process(delta: float) -> void:
 		_goccia.visible = _fase == 1 and premuto
 		continuo(&"versa", 0.35 if _goccia.visible and sopra_cosa == "olio" else 0.0)
 		_goccia.position = Vector3(dito.x, 0.11, dito.z)
-	var meta := Vector3(-0.11, 0.05, 0.2)
+	var meta := Vector3(-0.152, 0.05, 0.115)  # di fianco al piatto: più avanti, col telefono sdraiato usciva dallo schermo
 	if _fase == 0:
 		if premuto:
 			meta = Vector3(dito.x, 0.12, dito.z)
