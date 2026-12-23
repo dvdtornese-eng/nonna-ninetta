@@ -140,7 +140,7 @@ static func farina() -> StandardMaterial3D:
 
 
 static func acciaio() -> StandardMaterial3D:
-	return materiale(Color(0.78, 0.79, 0.8), 0.28, 0.85)
+	return materiale(Color(0.84, 0.85, 0.87), 0.26, 0.4)  # pieno metallo, senza riflessi, veniva nero
 
 
 ## Mette un pezzo in scena

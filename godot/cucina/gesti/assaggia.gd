@@ -15,7 +15,7 @@ var _strada := 0.0
 
 func prepara() -> void:
 	istruzione = "Affonda il cucchiaio nel tegame e gira piano"
-	raggio = 0.22
+	raggio = 0.23
 	alto = 0.19
 	piano = 0.08
 	centro = Vector3(0, 0.07, -0.01)

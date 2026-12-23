@@ -32,7 +32,7 @@ func prepara() -> void:
 	PEZZI = COSE[cosa][0]
 	istruzione = COSE[cosa][2]
 	sola_andata = true
-	raggio = 0.245
+	raggio = 0.265
 	alto = 0.17
 	piano = 0.03
 	elevazione = 62.0

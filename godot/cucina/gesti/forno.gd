@@ -13,8 +13,8 @@ var _fase := 0  ## 0 dentro, 1 fuori la pala, 2 chiusino
 
 func prepara() -> void:
 	istruzione = "Spingi la pala nel forno: trascina in su"
-	raggio = 0.3
-	alto = 0.3
+	raggio = 0.255
+	alto = 0.27
 	piano = 0.04
 	elevazione = 34.0
 	centro = Vector3(0, 0.08, 0.14)

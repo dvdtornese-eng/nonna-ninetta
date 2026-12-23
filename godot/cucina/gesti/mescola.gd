@@ -65,7 +65,7 @@ static func pezzi(g: GestoMani) -> Array[StringName]:
 
 func prepara() -> void:
 	istruzione = "Gira il mestolo nel tegame, in tondo"
-	raggio = 0.22
+	raggio = 0.24
 	alto = 0.17
 	piano = 0.075
 	centro = Vector3(0, 0.05, 0)

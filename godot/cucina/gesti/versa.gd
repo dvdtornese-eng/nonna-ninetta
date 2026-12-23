@@ -19,8 +19,8 @@ var _ammollo: Array[MultiMeshInstance3D] = []
 func prepara() -> void:
 	tieni_fermo = true
 	modo = StringName(str(passo.get("azione", "pour")))
-	raggio = 0.22
-	alto = 0.2
+	raggio = 0.19 if modo == &"sprinkle" else 0.205
+	alto = 0.19
 	piano = 0.05
 	elevazione = 46.0
 	centro = Vector3(0, 0.09, 0)

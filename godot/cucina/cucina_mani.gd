@@ -29,6 +29,9 @@ const COLPO_S := 0.7
 ## incoraggiamenti della nonna: non dicono niente sulle ricette
 const FRASI := ["Brava gente, chi mette le mani in cucina!", "Così, con calma. La fretta lasciala fuori dalla porta.",
 	"Mi piace come lo fai.", "Ecco fatto. Lo vedi che sai fare?", "Bello! Mi hai fatto compagnia.", "Le tue mani stanno imparando."]
+## da che parte guarda la camera in cucina (assi della casa): dritta sul tavolo e dentro il camino, sennò il piano, i muri
+## e il pavimento dietro il lavoro vengono storti
+const FRONTE := {&"SPIANATOIA": Vector3(0, 0, -1), &"TAGLIERE": Vector3(0, 0, -1), &"PENTOLA": Vector3(0, 0, 1)}
 const RIPIEGO := Vector3(0, -400, 0)  ## lontano da tutto: il banco di ripiego
 ## i passi d'acqua che dicono «al pozzo» si fanno lì, su un banchetto: dove sta (nel mondo) e quanto è alta
 const AL_POZZO := Vector3(-1.05, 0, 1.55)
@@ -181,8 +184,8 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 			qui.y = casa.global_position.y + 0.952
 		else:
 			qui = casa.posto(_posto).origin
-			# il davanti del gesto (+z) guarda la camera consigliata dalla casa
-			occhio = casa.camera_mani(_posto).origin - qui
+			# il davanti del gesto (+z) sta dalla parte della camera consigliata dalla casa, ma in asse coi muri
+			occhio = casa.global_basis * (FRONTE[_posto] as Vector3)
 		gesto.global_transform = Transform3D(Basis(Vector3.UP, atan2(occhio.x, occhio.z)), qui)
 	else:
 		gesto.global_position = RIPIEGO

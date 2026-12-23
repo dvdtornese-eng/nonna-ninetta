@@ -14,8 +14,8 @@ var _lavoro := 0.0  ## metri di dito sulla pasta
 
 func prepara() -> void:
 	istruzione = "Premi la pasta e spingila col dito"
-	raggio = 0.21
-	alto = 0.175
+	raggio = 0.172
+	alto = 0.15
 	piano = 0.08
 	spianatoia(0.46, 0.34)
 	# il velo di farina sulla spianatoia, poi l'ombra della pasta

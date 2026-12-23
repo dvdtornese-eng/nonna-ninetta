@@ -47,8 +47,7 @@ static func scegli(testo: String) -> StringName:
 
 func prepara() -> void:
 	istruzione = "Passa il coltello sull'ortaggio, avanti e indietro"
-	raggio = 0.27
-	alto = 0.16
+	alto = 0.135
 	elevazione = 55.0
 	piano = 0.04
 	quale = scegli(testo_passo())
@@ -58,8 +57,12 @@ func prepara() -> void:
 	var d: Array = ORTAGGI[quale]
 	_lungo = d[1]
 	_r = d[2]
-	Forme.pezzo(self, Forme.lastra(0.48, 0.3, 0.035, 0.035, 0.008), Forme.legno(), Vector3(0, -0.0175, 0))
-	Forme.ombra(self, 0.58, 0.4, Vector3(0, -0.034, 0))
+	# la vista sta su quello che succede: l'ortaggio e le fette che si coricano alla sua destra (fino a x = 0,19)
+	var da := -_lungo / 2.0 - 0.02
+	centro = Vector3((da + 0.2) / 2.0, 0.035, 0.0)
+	raggio = (0.2 - da) / 2.0 + 0.032
+	Forme.pezzo(self, Forme.lastra(0.48, 0.3, 0.035, 0.035, 0.008), Forme.legno(), Vector3(0.02, -0.0175, 0))
+	Forme.ombra(self, 0.58, 0.4, Vector3(0.02, -0.034, 0))
 	_ombra = Forme.ombra(self, _lungo * 1.3, _r * 2.6, Vector3(-0.01, 0.001, 0), 0.5)
 	var mat := Forme.materiale(Color.WHITE, 0.42)
 	mat.vertex_color_use_as_albedo = true

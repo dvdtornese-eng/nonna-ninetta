@@ -1,6 +1,10 @@
 extends GestoMani
 ## Stendere: il mattarello segue il dito e la sfoglia si allarga nel verso in cui passa.
 
+## la vista parte vicina alla pasta e si allarga una volta sola, quando la sfoglia è cresciuta
+const VICINO := 0.235
+const LARGO := 0.285
+
 var _sfoglia: MeshInstance3D
 var _matterello := Node3D.new()
 var _rullo: Node3D
@@ -12,8 +16,8 @@ var _tagli: Node3D  ## le strisce, quando il passo dice di tagliare la sfoglia
 
 func prepara() -> void:
 	istruzione = "Passa il mattarello sulla pasta, in su e in giù"
-	raggio = 0.35
-	alto = 0.21
+	raggio = VICINO
+	alto = 0.19
 	piano = 0.04
 	elevazione = 62.0
 	spianatoia(0.66, 0.5)
@@ -86,6 +90,7 @@ func _process(delta: float) -> void:
 	var forma := _largo / maxf(_largo.x, _largo.y)
 	var voluta := Vector3(k * lerpf(forma.x, 1.0, 0.5 + fatto * 0.5), lerpf(1.8, 0.45, fatto), k * lerpf(forma.y, 1.0, 0.5 + fatto * 0.5) * lerpf(0.85, 1.0, fatto))
 	_sfoglia.scale = _sfoglia.scale.lerp(voluta, 1.0 - exp(-delta * 10.0))
+	raggio = VICINO if fatto < 0.35 else LARGO
 	if fatto >= 1.0:
 		_matterello.position.z = minf(0.19, _matterello.position.z + delta)  # si scosta e fa vedere la sfoglia
 		_affetta()
