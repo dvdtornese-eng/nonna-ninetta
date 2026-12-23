@@ -8,7 +8,7 @@ Godot **4.8**, GDScript tipizzato, renderer **Compatibility** (WebGL2), web **se
 | Che cosa | Comando (da `godot/`) |
 |---|---|
 | Importare e controllare script, scene, shader | `strumenti/controlla.sh` (prima di ogni commit) |
-| Prove senza schermo (GUT, `prove/unita/test_*.gd`) | `strumenti/unita.sh [test_nome]` |
+| Prove senza schermo (GUT, `prove/unita/test_*.gd`) | `strumenti/unita.sh [test_nome]` (tutte: in 4 parti insieme, circa 2 minuti) |
 | Vedere il gioco (foto, tocchi, misure) | `strumenti/prova.sh 390x844 '[{"attendi":"mondo_pronto"},{"salta":"pozzo"},{"aspetta":1},{"foto":"/tmp/x.png"},{"misure":"pozzo"}]' --densita=2 --tocco=1 --ora=0.42` |
 | Giocare col motore di Safari | `node strumenti/prova-iphone.mjs --apri "xvfb-run -a /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser"` (pacchetto `webkit2gtk-driver`, con `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` se si è root), oppure Actions → «Prova col motore di Safari» |
 | Solo una parte | aggiungere `--senza=mare,animali,…` (nomi delle scene in `nucleo/principale.gd`) |
@@ -77,7 +77,8 @@ qui dev'essere **almeno** pari e poi migliore. Un difetto visibile a occhio si c
 - **Audio**: spazio 3D per ciò che ha un posto, riverbero in casa, la musica si abbassa quando parla la nonna, nessun clic a inizio e fine, volumi coerenti.
 - **Codice**: GDScript tipizzato, `snake_case`, commenti in italiano che spiegano il perché, niente numeri magici senza unità, file sotto ~400 righe, niente
   `get_node` lunghi (`%Nome`), niente lavoro inutile in `_process` (fermi quando `not is_visible_in_tree()`). Nessuna allocazione per fotogramma nei cicli caldi.
-- **Tetti** (misure con `misure`): `piena` ≤ 350.000 triangoli e ≤ 160 chiamate; `leggera` ≤ 200.000 e ≤ 110; immagini in memoria ≤ 96 MB piena, ≤ 56 MB leggera.
+- **Tetti** (misure con `misure`): `piena` ≤ 350.000 triangoli e ≤ 160 chiamate; `leggera` ≤ 200.000 e ≤ 110; immagini in memoria ≤ 96 MB piena, ≤ 56 MB leggera
+  (si leggono con `{"memoria":25}`, voce «immagini in scena»: `immagini_mb` di `misure` ci somma i buffer di disegno, che crescono con la finestra).
   Scaricato prima di vedere la masseria: ≤ 26 MB piena, ≤ 18 MB leggera (motore compreso).
 - **WebGL2**: niente compute, niente SDFGI/SSAO/decal/volumetrici; `GPUParticles3D` sì (senza trail e collisioni), `CPUParticles3D` per pochi pezzi; `texture` con
   alfa in WebP/PNG, non KTX2. Gli shader si compilano al primo uso: tutto ciò che compare dopo va fatto vedere una volta dietro la schermata d'attesa.

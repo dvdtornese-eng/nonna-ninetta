@@ -11,7 +11,7 @@
 | `frutteto.gd` | frutti d'estate di fico e mandorlo e fiori del melograno, appesi alle chiome del modello |
 | `fico_india.gd` | fico d'India a pale, con frutti (estate, autunno) e fiori (primavera); le pale le disegna `pala.gdshader` |
 | `orto.gd`, `verdure.gd` | le aiuole di ogni stagione (porche di terra smossa) e gli ortaggi: pomodori, melanzane, peperoni, zucchine, angurie, meloni, zucche, basilico, cavoli, cime di rapa, finocchi, cicorie, lattughe, fave, piselli, carciofi, cipolle |
-| `piante_basse.gd` | gerani di cinque colori e vasi di basilico |
+| `piante_basse.gd` | vasi di coccio con gerani di cinque colori (foglie a coppa, ombrelle di fiorellini) e basilico; le agavi |
 | `spogli.gd` | le viti ad alberello pugliese (in tutte le stagioni, sotto le foglie) e i rametti nudi d'inverno di fico, mandorlo, melograno |
 | `erba.gd`, `suolo_verde.gd` | fili d'erba veri entro 12 m (7,5 in leggera, 2 MultiMesh rifatti quando la camera si muove), cartelli oltre; papaveri e margherite a chiazze; dove: miscela e sentieri del suolo del reparto terra |
 | `campagna.gd`, `pezzi_campagna.gd` | dove stanno uliveti, erba, muretti e filari lontani; le loro maglie |
@@ -20,7 +20,10 @@
 | `../../materiali/vegetazione/` | shader, materiali e tessiture: `foglie.webp`, `basse.webp`, `orto.webp`, corteccia d'olivo (le ridisegna `atlante.py`); `olivi.py` |
 | `../../modelli/vegetazione-ulivi.glb` | tronco e chioma degli ulivi secolari: li scrive `olivi.py`, che cuoce anche gli impostori (serve un Python con bpy, numpy, scipy, Pillow) |
 
-Chiamate: il verde ne fa una per materiale (13 all'arrivo, piena e leggera). Cose nuove a tinta unita vanno nella maglia
+Chiamate: il verde ne fa una per materiale (13 all'arrivo, piena e leggera), più una per i gerani, staccati dalle
+foglie dell'orto perché dal pozzo l'orto alle spalle non si disegni. Nel gioco il montaggio va a pezzi, un po' per
+fotogramma (`verde.gd` → `_respiro`, solo se sta in `Gioco.fuori`): nelle prove è tutto subito. Vasi e agavi hanno
+un'ombra di contatto nella maglia delle macchie degli alberi (scala Y quasi nulla, `ombra.gdshader`). Cose nuove a tinta unita vanno nella maglia
 `sodo`, fogliame nuovo in `chiome`. L'erba non nasce sotto le cose di `mondo/terra/arredi.gd` (`erba.gd`, `nelle_cose`).
 
 Numeri: LOD ulivi 11-14 m e 30-36 m (leggera 9-11 e 20-24), fichi d'India 15-19 m (10-13); pali e ortaggi dell'orto

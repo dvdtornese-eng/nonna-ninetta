@@ -11,8 +11,8 @@ var _sotto := -1
 
 
 func prepara() -> void:
-	istruzione = "Copri ogni stampino: gira col dito sul bordo per sigillare"
-	raggio = 0.215
+	istruzione = "Sigilla: gira col dito sul bordo"
+	raggio = 0.235
 	alto = 0.16
 	piano = 0.03
 	elevazione = 60.0
@@ -107,6 +107,7 @@ func muovi(p: Vector3) -> void:
 		suono(&"orecchietta", 100)
 		momento(&"posa", posto(i), 200)
 		vibra(25)
+		pezzo_fatto(posto(i))
 		_sotto = -1
 		if somma > PEZZI - 0.05:
 			fatto = 1.0

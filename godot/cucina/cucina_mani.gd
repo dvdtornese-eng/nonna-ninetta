@@ -29,6 +29,9 @@ const COLPO_S := 0.7
 ## incoraggiamenti della nonna: non dicono niente sulle ricette
 const FRASI := ["Brava gente, chi mette le mani in cucina!", "Così, con calma. La fretta lasciala fuori dalla porta.",
 	"Mi piace come lo fai.", "Ecco fatto. Lo vedi che sai fare?", "Bello! Mi hai fatto compagnia.", "Le tue mani stanno imparando."]
+## da che parte guarda la camera in cucina (assi della casa): dritta sul tavolo e dentro il camino, sennò il piano, i muri
+## e il pavimento dietro il lavoro vengono storti
+const FRONTE := {&"SPIANATOIA": Vector3(0, 0, -1), &"TAGLIERE": Vector3(0, 0, -1), &"PENTOLA": Vector3(0, 0, 1)}
 const RIPIEGO := Vector3(0, -400, 0)  ## lontano da tutto: il banco di ripiego
 ## i passi d'acqua che dicono «al pozzo» si fanno lì, su un banchetto: dove sta (nel mondo) e quanto è alta
 const AL_POZZO := Vector3(-1.05, 0, 1.55)
@@ -46,9 +49,14 @@ static var attiva: CucinaMani
 var gesto: GestoMani
 var _finito := Callable()
 var _strato: CanvasLayer
+var _penombra: CanvasLayer  ## i bordi scuriti: l'occhio resta sul lavoro
 var _area: Control
 var _anello: Control
+var _targa: PanelContainer  ## la targhetta col filo di quanto manca e la scritta del gesto
 var _scritta: Label
+var _nota: Label  ## la riga dello Spazio, solo col mouse
+var _tacca := 0  ## quarti di lavoro già festeggiati
+var _larga_targa := 300.0
 var _esci: Button
 var _camera: Camera3D
 var _prima: Camera3D
@@ -181,14 +189,19 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 			qui.y = casa.global_position.y + 0.952
 		else:
 			qui = casa.posto(_posto).origin
-			# il davanti del gesto (+z) guarda la camera consigliata dalla casa
-			occhio = casa.camera_mani(_posto).origin - qui
+			# il davanti del gesto (+z) sta dalla parte della camera consigliata dalla casa, ma in asse coi muri
+			occhio = casa.global_basis * (FRONTE[_posto] as Vector3)
 		gesto.global_transform = Transform3D(Basis(Vector3.UP, atan2(occhio.x, occhio.z)), qui)
 	else:
 		gesto.global_position = RIPIEGO
 	gesto.prepara()
 	if _posto == &"POZZO":
 		_pila()
+	if not gesto.calmo:
+		# gli oggetti arrivano con un piccolo rimbalzo, dal piano in su
+		gesto.scale = Vector3.ONE * 0.84
+		gesto.create_tween().tween_property(gesto, "scale", Vector3.ONE, 0.5).set_delay(0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tacca = 0
 	_campo = CAMPO
 	if _posto == &"PENTOLA":
 		# sopra il focolare c'è la cappa: si guarda da vicino e più basso, restandole sotto
@@ -198,7 +211,10 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 		_campo = 44.0
 	if _posto == &"":
 		_banco = (load("res://cucina/banco.gd") as GDScript).call(&"fai", self, RIPIEGO)
+	if _posto == &"SPIANATOIA" or _posto == &"TAGLIERE":  # solo al tavolo: altrove c'è già il fuoco o il sole
+		_fai_luce()
 	_abbassa_pannello()
+	_fai_penombra()
 	_fai_strato()
 	_mostra_fumetto(false)
 	if not RenderingServer.frame_pre_draw.is_connected(_zittisci_disegno):
@@ -225,6 +241,43 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	Ponte.annuncia(parole(gesto.istruzione, Preferenze.tocco).get_slice("\n", 0) + ". Oppure tieni fermo %s, o tieni premuto spazio. Esc per lasciare." % dito, true)
 	set_process(true)
 	set_process_input(true)
+
+
+## Una lucetta calda da sinistra, solo sul lavoro (senza ombre: niente disegni in più)
+func _fai_luce() -> void:
+	var calda := OmniLight3D.new()
+	calda.light_color = Color(1.0, 0.8, 0.56)
+	calda.light_energy = 0.34
+	calda.omni_range = 0.95
+	calda.position = Vector3(-0.28, 0.45, 0.2)
+	gesto.add_child(calda)
+
+
+## La stanza intorno si fa più scura verso i bordi. Sta sotto l'interfaccia (strato -1) e non prende il dito
+func _fai_penombra() -> void:
+	_penombra = CanvasLayer.new()
+	_penombra.layer = -1
+	add_child(_penombra)
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.45, 0.75, 1.0])
+	var scuro := Color(0.09, 0.05, 0.02)
+	g.colors = PackedColorArray([Color(scuro, 0.0), Color(scuro, 0.0), Color(scuro, 0.3), Color(scuro, 0.62)])
+	var t := GradientTexture2D.new()
+	t.width = 64
+	t.height = 64
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(0.5, 1.02)
+	var velo := TextureRect.new()
+	velo.texture = t
+	velo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	velo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_penombra.add_child(velo)
+	if not gesto.calmo:
+		velo.modulate.a = 0.0
+		velo.create_tween().tween_property(velo, "modulate:a", 1.0, 0.6)
 
 
 ## Per le prove col regista (che non sa passare una Callable)
@@ -258,10 +311,11 @@ func lascia() -> void:
 	set_process_input(false)
 	gesto.queue_free()
 	gesto = null
-	for n: Node in [_strato, _banco, _camera]:
+	for n: Node in [_strato, _penombra, _banco, _camera]:
 		if is_instance_valid(n):
 			n.queue_free()
 	_strato = null
+	_penombra = null
 	_banco = null
 	if _camera:
 		_camera = null
@@ -315,7 +369,7 @@ func _nascondi_casa(si: bool) -> void:
 
 ## Al pozzo: un banchetto d'ulivo su due fianchi, sotto la terrina (la pietra chiara al sole veniva bianca)
 func _pila() -> void:
-	Forme.pezzo(gesto, Forme.lastra(0.66, 0.46, 0.05, 0.03), Forme.legno(), Vector3(0, -0.036, 0))
+	Forme.pezzo(gesto, Forme.lastra(0.66, 0.46, 0.05, 0.03), Forme.legno(false), Vector3(0, -0.036, 0))  # al sole il chiaro sbiancava
 	var alti := ALTA_PILA - 0.06
 	for x: float in [-0.24, 0.24]:
 		Forme.pezzo(gesto, Forme.lastra(0.06, 0.36, alti, 0.015), Forme.legno(false), Vector3(x, -0.06 - alti / 2.0, 0))
@@ -382,9 +436,13 @@ func _sguardo() -> Transform3D:
 	var mezzo := tan(deg_to_rad(_campo / 2.0))
 	var lontano := maxf(gesto.raggio / (mezzo * aspetto), gesto.alto / (mezzo * quota)) * 1.04
 	_inquadrato = [_libero, gesto.centro, gesto.raggio]
+	if _chiude >= 0.0:
+		lontano *= 1.13  # finito: un passo indietro per guardare
 	var e := deg_to_rad(gesto.elevazione)
-	var meta := gesto.to_global(gesto.centro)
-	var davanti := gesto.global_basis.z
+	# senza la scala: il rimbalzo dell'ingresso non deve spostare la vista
+	var dove := gesto.global_transform.orthonormalized()
+	var meta := dove * gesto.centro
+	var davanti := dove.basis.z
 	return Transform3D(Basis.IDENTITY, meta + (davanti * cos(e) + Vector3.UP * sin(e)) * lontano).looking_at(meta)
 
 
@@ -403,17 +461,7 @@ func _fai_strato() -> void:
 	_area.mouse_filter = Control.MOUSE_FILTER_STOP
 	_area.gui_input.connect(_su_area)
 	_strato.add_child(_area)
-	_scritta = Pezzi.testo(parole(gesto.istruzione, Preferenze.tocco), &"Forte")
-	_scritta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_scritta.add_theme_color_override(&"font_color", Color("fff6e4"))
-	_scritta.add_theme_color_override(&"font_outline_color", Color("2a1c10"))
-	_scritta.add_theme_constant_override(&"outline_size", 8)
-	_scritta.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_area.add_child(_scritta)
-	_anello = (load("res://cucina/anello.gd") as GDScript).new()
-	_anello.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_anello.size = Vector2(200, 28)
-	_area.add_child(_anello)
+	_fai_targa()
 	_ombra_dito = (load("res://cucina/ombra_dito.gd") as GDScript).new()
 	_ombra_dito.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_area.add_child(_ombra_dito)
@@ -425,6 +473,64 @@ func _fai_strato() -> void:
 	_sicuri_di = Vector2.ZERO
 	_giri = 0
 	_disponi()
+
+
+## La targhetta: chiara e tonda come il resto del gioco, così si legge sopra qualsiasi scena
+func _fai_targa() -> void:
+	_targa = PanelContainer.new()
+	_targa.theme_type_variation = &"Fumetto"
+	_targa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var colonna := VBoxContainer.new()
+	colonna.add_theme_constant_override(&"separation", 6)
+	colonna.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_targa.add_child(colonna)
+	_anello = (load("res://cucina/anello.gd") as GDScript).new()
+	_anello.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_anello.custom_minimum_size = Vector2(120, 24)
+	_anello.size_flags_horizontal = Control.SIZE_FILL
+	colonna.add_child(_anello)
+	_scritta = Pezzi.testo("", &"Forte")
+	_scritta.add_theme_font_size_override(&"font_size", 17)
+	_nota = Pezzi.testo("", &"Piccolo")
+	for l: Label in [_scritta, _nota]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		colonna.add_child(l)
+	_scrivi(parole(gesto.istruzione, Preferenze.tocco))
+	_area.add_child(_targa)
+	if not gesto.calmo:
+		_targa.modulate.a = 0.0
+		_targa.scale = Vector2.ONE * 0.9
+		var t := _targa.create_tween().set_parallel()
+		t.tween_property(_targa, "modulate:a", 1.0, 0.25)
+		t.tween_property(_targa, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## La targhetta dà un colpetto: un quarto di lavoro fatto, o tutto
+func _pulsa(quanto: float) -> void:
+	if gesto.calmo:
+		return
+	var t := _targa.create_tween()
+	t.tween_property(_targa, "scale", Vector2.ONE * quanto, 0.1).set_trans(Tween.TRANS_QUAD)
+	t.tween_property(_targa, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## A ogni quarto di lavoro due scintille, un colpetto e una vibrazione brevissima
+func _passo_tacche() -> void:
+	var tacca := int(gesto.fatto * 4.0)
+	if tacca > _tacca and tacca < 4:
+		_tacca = tacca
+		gesto.sbuffo(&"stelle", gesto.centro + Vector3(0, 0.06, 0))
+		gesto.vibra(22)
+		_pulsa(1.05)
+
+
+## La prima riga è il gesto, in grande; la seconda (se c'è) dice dello Spazio
+func _scrivi(testo: String) -> void:
+	var righe := testo.split("\n")
+	_scritta.text = righe[0]
+	_nota.text = righe[1] if righe.size() > 1 else ""
+	_nota.visible = righe.size() > 1
 
 
 ## La parte dello schermo per il gesto: quella che l'interfaccia lascia libera, sotto la barra in alto
@@ -455,23 +561,28 @@ func _disponi() -> void:
 	_area.position = r.position
 	_area.size = r.size
 	_ombra_dito.size = r.size
-	_scritta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_esci.custom_minimum_size = Vector2(180, 48)
+	# mai sotto la tacca, anche se la barra in alto è nascosta
+	var cima := maxf(8.0, sicuri.y + 8.0 - r.position.y)
 	if di_lato(r.size):
-		# telefono sdraiato: scritta e anello in una colonna a sinistra, il tasto in basso a destra;
+		# telefono sdraiato: la targhetta in una colonna a sinistra, il tasto in basso a destra;
 		# in mezzo resta solo il lavoro, che così si vede grande
-		var colonna := minf(230.0, r.size.x * 0.27)
-		_scritta.position = Vector2(14 + sicuri.x, 64)
-		_scritta.size = Vector2(colonna - 14, 0)
-		_anello.size = Vector2(colonna - 28.0, 28)
-		_anello.position = Vector2(14 + sicuri.x, 18)
+		_larga_targa = minf(230.0, r.size.x * 0.27)
+		_targa.position = Vector2(12 + sicuri.x, cima + 6.0)
+		_misura_targa()
 		_esci.position = Vector2(r.size.x - 192 - sicuri.z, r.size.y - 48 - sotto)
 		return
-	_scritta.position = Vector2(16, 64)
-	_scritta.size = Vector2(r.size.x - 32, 0)
-	_anello.size = Vector2(clampf(r.size.x - 120.0, 120.0, 220.0), 28)
-	_anello.position = Vector2((r.size.x - _anello.size.x) / 2.0, 24)
+	# stretta quanto basta a lasciare libero il tasto dell'aiuto nell'angolo
+	_larga_targa = clampf(r.size.x - 112.0, 240.0, 330.0)
+	_targa.position = Vector2((r.size.x - _larga_targa) / 2.0, cima)
+	_misura_targa()
 	_esci.position = Vector2((r.size.x - 180) / 2.0, r.size.y - 48 - sotto)
+
+
+## Larga com'è stabilito e alta quanto il testo chiede (l'andata a capo si sa solo un fotogramma dopo)
+func _misura_targa() -> void:
+	_targa.size = Vector2(_larga_targa, 0)
+	_targa.pivot_offset = _targa.size / 2.0
 
 
 func _gia_nel_pannello(pannello: Control) -> bool:
@@ -588,11 +699,12 @@ func _process(delta: float) -> void:
 		_t_tasto += delta
 		gesto.muovi(gesto.guida(_t_tasto))
 	_anello.quota = gesto.fatto
+	_passo_tacche()
 	_mostra_fumetto(false)  # una battuta nuova lo riaccenderebbe sopra il lavoro
 	_passo_accenno(delta)
-	var detto := parole(gesto.istruzione, Preferenze.tocco)
-	if _scritta.text != detto and _chiude < 0.0:
-		_scritta.text = detto
+	if _chiude < 0.0:
+		_scrivi(parole(gesto.istruzione, Preferenze.tocco))
+	_misura_targa()
 	if gesto.fatto >= 1.0 and _chiude < 0.0:
 		_compiuto()
 	elif _chiude >= 0.0:
@@ -631,9 +743,12 @@ func _compiuto() -> void:
 	gesto.rilascia()
 	_tastiera = false
 	var frase: String = gesto.frase_fine if gesto.frase_fine else FRASI[randi() % FRASI.size()]
-	_scritta.text = frase
+	_scrivi(frase)
 	_esci.text = "Torna alla ricetta"
 	_luccichio()
+	_pulsa(1.09)
+	if not gesto.calmo:
+		_riinquadra(0.8)
 	gesto.vibra(60)
 	gesto.suono(&"bravo")
 	if Gioco.nonna:
@@ -641,13 +756,14 @@ func _compiuto() -> void:
 	Ponte.annuncia(frase)
 
 
-## Il segno della riuscita: un soffio di faville dorate sopra il lavoro (niente punti)
+## Il segno della riuscita: uno scoppio di faville dorate e qualche stella chiara sopra il lavoro (niente punti)
 func _luccichio() -> void:
 	if gesto.calmo:
 		return
-	var n := Forme.nuvola(gesto, 28, 1.1, 0.011, Color(1.0, 0.8, 0.35), Vector3(0, -0.12, 0), 0.16, 70.0)
-	n.position = gesto.centro + Vector3(0, 0.04, 0)
-	n.emission_sphere_radius = gesto.raggio * 0.45
-	n.one_shot = true
-	n.explosiveness = 0.85
-	n.emitting = true
+	# quante, per quanto, grandi quanto, di che colore, veloci quanto
+	for d: Array in [[36, 1.2, 0.032, Color(1.0, 0.76, 0.28), 0.34], [10, 1.0, 0.075, Color(1.0, 0.93, 0.72), 0.2]]:
+		var n := Forme.scoppio(Forme.nuvola(gesto, d[0], d[1], d[2], d[3], Vector3(0, -0.28, 0), d[4], 80.0))
+		Forme.stellata(n)
+		n.position = gesto.centro + Vector3(0, 0.04, 0)
+		n.emission_sphere_radius = gesto.raggio * 0.4
+		n.emitting = true

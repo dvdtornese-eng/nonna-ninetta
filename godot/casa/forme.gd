@@ -130,8 +130,10 @@ func rivoluzione(t: Transform3D, ys: PackedFloat32Array, angoli: PackedFloat32Ar
 	var p := PackedVector3Array()
 	for y in ys:
 		for a in angoli:
-			var r: float = raggio.call(y, a)
-			p.append(Vector3(cos(a) * r, y, sin(a) * r))
+			# il raggio, oppure (raggio, quota) quando l'orlo di una fascia non è in piano (lo smalto che cola)
+			var q: Variant = raggio.call(y, a)
+			var v: Vector2 = q if q is Vector2 else Vector2(q, y)
+			p.append(Vector3(cos(a) * v.x, v.y, sin(a) * v.x))
 	var gira := t.basis.inverse().transposed()
 	var base := vertici.size()
 	for j in righe:

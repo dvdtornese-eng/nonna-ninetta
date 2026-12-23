@@ -3,14 +3,16 @@ extends RefCounted
 ## Prepara il modello degli interni (già alleggerito da strumenti/cuoci.mjs e ripulito da strumenti/togli.py): il guscio diviso per stanza, i materiali del modello portati nel nostro shader di superficie.
 
 const F := preload("res://casa/forme.gd")
+const Pane := preload("res://casa/dettagli_pane.gd")
 const SUPERFICIE := preload("res://materiali/interni/superficie.gdshader")
 const SUPERFICIE_DUE := preload("res://materiali/interni/superficie_due.gdshader")
 const VISTA := preload("res://materiali/interni/vista.gdshader")
+const MURATURA := preload("res://materiali/interni/muratura.gdshader")  ## pavimenti, tufo e calce del guscio
 const DETTAGLIO := "res://materiali/interni/dettaglio.webp"  ## si apre con load: lo script sta nella base, l'immagine nel pacco casa
 ## il forno vecchio nel guscio (mattoni piatti): questi triangoli non si tengono, al loro posto c'è interni-forno.glb
 const VECCHIO_FORNO := AABB(Vector3(-3.575, 0.015, -2.77), Vector3(1.735, 1.71, 1.75))
 ## ciò che in qualità leggera si disegna anche di una stanza vista solo da un arco (muri, botti, credenza)
-const GRANDI: Array[String] = ["interni_casa", "botte", "wine_barrel_01", "vintage_wooden_drawer_01"]
+const GRANDI: Array[String] = ["interni_casa", "muratura", "botte", "wine_barrel_01", "vintage_wooden_drawer_01"]
 ## il cassettone del modello è montato al contrario (i cassetti verso il muro): si gira intorno a questo asse
 const CASSETTONE := Vector3(6.7, 0.0, -2.39)
 ## la legna sotto il forno era un fascio di tubetti: la rifà dettagli_cucina.gd
@@ -30,27 +32,45 @@ var pannelli: ShaderMaterial  ## porta e finestre
 var arredi: Array[Dictionary] = []  ## {nodo, stanza, gruppo}: il gruppo è ciò che si può togliere
 var _fatti: Dictionary = {}
 var _nascoste: Array = []  ## [nodo, superficie] da non disegnare
+var _leggera := false
 
 
-func _init(leggera: bool) -> void:
+## `subito` falso: solo il modello coi suoi segni; il resto a passi (`passi()`), uno per fotogramma
+func _init(leggera: bool, subito := true) -> void:
+	_leggera = leggera
 	var nome := "interni-leggera" if leggera else "interni"
 	radice = (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate() as Node3D
 	radice.name = "Modello"
 	pannelli = ShaderMaterial.new()
+	if subito:
+		for passo in passi():
+			passo.call()
+
+
+## Ciò che resta da fare dopo aver letto il modello, nell'ordine
+func passi() -> Array[Callable]:
+	return [_aggiungi, _vesti_tutto, _rifatti, _dividi_guscio.bind(_leggera)]
+
+
+## Il forno, la ciotola e i ricordi, che hanno un modello loro
+func _aggiungi() -> void:
 	pannelli.shader = VISTA
+	pannelli.set_shader_parameter("ricca", not _leggera)
 	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
 	_togli("piatto_pizza-margherita")
-	var ricordi := "interni-ricordi-leggera" if leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
+	var ricordi := "interni-ricordi-leggera" if _leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
 	for nome_glb: String in ["interni-forno", "interni-oggetti", ricordi]:
 		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
+	_sposta_vaso()
 	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
 	_togli("forno_ferro")
+
+
+func _vesti_tutto() -> void:
 	_togli_legnaia()
 	_gira_cassettone()
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		_vesti(nodo)
-	_rifatti()
-	_dividi_guscio()
 
 
 ## La botte e il rame rifatti a mano (un disegno ciascuno, come quelli che c'erano) e i pomodori nella ciotola
@@ -58,8 +78,9 @@ func _rifatti() -> void:
 	var botte := F.new()
 	botte.appoggia(0.0, 0.14)
 	RifattiCasa.botte(botte)
-	_pezzo("botte", botte.maglia(), _materiale_rifatto("botte", SUPERFICIE_DUE,
-		{"albedo_tex": load(DettagliCasa.ATLANTE), "ruvido": 0.7, "speculare": 0.35, "riflesso": 0.1, "rimbalzo": 0.8}))
+	var botte_mat := _materiale_rifatto("botte", SUPERFICIE_DUE,
+		{"albedo_tex": load(DettagliCasa.ATLANTE), "ruvido": 0.7, "speculare": 0.35, "riflesso": 0.1, "rimbalzo": 0.8})
+	_pezzo("botte", botte.maglia(), botte_mat)
 	var rame := F.new()
 	RifattiCasa.rame(rame)
 	_pezzo("rame", rame.maglia(), _materiale_rifatto("rame", SUPERFICIE, {"ruvido": 0.42, "metallo": 0.55, "riflesso": 0.6, "rimbalzo": 0.85}))
@@ -68,6 +89,36 @@ func _rifatti() -> void:
 		var mat := ciotola.get_surface_override_material(0)
 		ciotola.mesh = RifattiCasa.ciotola(ciotola.mesh)
 		ciotola.set_surface_override_material(0, mat)
+	_apparecchia(botte_mat)
+
+
+## Il vaso bianco della sala copriva il piatto apparecchiato e le mani della nonna: venti centimetri più in là
+func _sposta_vaso() -> void:
+	var vaso := radice.find_child("vaso_fiori", true, false) as Node3D
+	if vaso:
+		vaso.position += Vector3(0.08, 0.0, -0.18)
+
+
+## Al posto dei due panini, pane e olive: stesso nodo (così il gruppo si toglie come prima), stesso materiale della botte
+func _apparecchia(materiale: ShaderMaterial) -> void:
+	for nome: StringName in Pane.POSTI:
+		var nodo := radice.find_child(nome, true, false) as Node3D
+		if nodo == null:
+			continue
+		for figlio: Node in nodo.find_children("*", "MeshInstance3D", true, false):
+			figlio.get_parent().remove_child(figlio)
+			figlio.free()
+		var n := MeshInstance3D.new()
+		if nodo is MeshInstance3D:
+			(nodo as MeshInstance3D).mesh = Pane.maglia(nome)
+			(nodo as MeshInstance3D).set_surface_override_material(0, materiale)
+			nodo.transform = _verso_radice(nodo.get_parent() as Node3D).affine_inverse() if nodo.get_parent() != radice else Transform3D.IDENTITY
+			n.free()
+			continue
+		n.mesh = Pane.maglia(nome)
+		n.set_surface_override_material(0, materiale)
+		n.transform = _verso_radice(nodo).affine_inverse()  # la maglia è già in misure della casa
+		nodo.add_child(n)
 
 
 func _materiale_rifatto(nome: String, shader: Shader, valori: Dictionary) -> ShaderMaterial:
@@ -210,6 +261,8 @@ func _materiale(v: BaseMaterial3D, colori: bool) -> ShaderMaterial:
 		p["albedo_tex"] = load(DETTAGLIO)
 		p["solo_grana"] = true
 		p["rimbalzo"] = 0.6
+		p["calce_forno"] = nome == "forno_pietra"
+		p["calce_rilievo"] = not _leggera
 		match nome:
 			"forno_camera":
 				p["bagliore"] = 2.4
@@ -246,7 +299,7 @@ func materiale_legno(colore: Color) -> ShaderMaterial:
 
 
 ## Il guscio (muri, volte, pavimenti) è una maglia sola: tre pezzi, uno per stanza, così quelle lontane si spengono
-func _dividi_guscio() -> void:
+func _dividi_guscio(leggera: bool) -> void:
 	var casa := radice.find_child("casa", true, false) as MeshInstance3D
 	if casa == null:
 		return
@@ -257,6 +310,13 @@ func _dividi_guscio() -> void:
 	var gruppi: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	var t := casa.transform
 	var rovinati := PuliziaCasa.da_togliere(v, ind, t)  # gli oggetti minuti che rifà dettagli.gd
+	a[Mesh.ARRAY_TEX_UV2] = PuliziaCasa.tipi_muro(v, ind, t)
+	var muro := (mat as ShaderMaterial).duplicate() as ShaderMaterial
+	muro.resource_name = "muratura"
+	muro.shader = MURATURA
+	muro.set_shader_parameter("grana_k", 0.0)
+	muro.set_shader_parameter("grana_muri", 0.0 if leggera else 1.0)
+	materiali.append(muro)
 	for i in range(0, ind.size(), 3):
 		var c := t * ((v[ind[i]] + v[ind[i + 1]] + v[ind[i + 2]]) / 3.0)
 		@warning_ignore("integer_division")
@@ -271,7 +331,7 @@ func _dividi_guscio() -> void:
 		pezzo.name = "guscio_" + String(StanzeCasa.ORDINE[k])
 		pezzo.mesh = _compatta(a, gruppi[k])
 		pezzo.transform = t
-		pezzo.set_surface_override_material(0, mat)
+		pezzo.set_surface_override_material(0, muro)
 		casa.get_parent().add_child(pezzo)
 	casa.get_parent().remove_child(casa)
 	casa.free()
@@ -292,7 +352,7 @@ static func _compatta(a: Array, ind: PackedInt32Array) -> ArrayMesh:
 		nuovi[i] = n
 	var b := []
 	b.resize(Mesh.ARRAY_MAX)
-	for canale: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+	for canale: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR]:
 		if a[canale] == null or a[canale].size() == 0:
 			continue
 		var s: Variant = a[canale]

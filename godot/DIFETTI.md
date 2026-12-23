@@ -26,7 +26,7 @@ già a posto basta dirlo nella consegna. Il divario dal gioco di prima è piccol
 3. Sportello del forno nero come una lapide; la «dispensa» inquadra il forno; lastra turchese vicino al tavolo; cantina vuota.
 4. Pizza napoletana senza piatto sul tavolo (`piatto_pizza-margherita` in `app-sorgenti/nonna-ninetta-3d/interni.py`).
 5. Mancano le foglie d'autunno (prima: foglie secche sotto gli ulivi in ogni stagione).
-6. Tetti superati in nativo: immagini circa 132 MB (max 96), vista di partenza 169 chiamate (max 160), 346k triangoli (max 350k).
+6. Tetti, misura del 23/12 sera: immagini in scena 52 MB piena e 31 MB leggera (dentro). Leggera, vista d'arrivo: 122 chiamate (max 110), di cui 63 dell'interfaccia: tocca a cucina e interfaccia.
 
 ## effetti, audio e voci
 1. Pioggia quasi invisibile, anelli bianchi duri degli schizzi, la nonna fa come se fosse asciutto.
@@ -38,4 +38,4 @@ già a posto basta dirlo nella consegna. Il divario dal gioco di prima è piccol
 1. Mai provato su telefono o tablet veri.
 2. Lettori di schermo coperti a metà; senza WebGL2 si cade su `leggi.html`, senza cucina, chat e timer.
 3. Nessuna prova automatica per cielo, terra ed effetti.
-4. Attesa all'avvio sul Mac di prova: circa 20 s (piena) e blocco di 5 s (lo segue l'integratore).
+4. Avvio: punti BR-04, 05, 06, 13 e IPAD-19 corretti il 23/12 (PR 33); scarichi in parallelo (PR 34). Da vedere su iPhone vero: tastiera e zoom dei campi.

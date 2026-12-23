@@ -15,6 +15,7 @@ const FicoIndia := preload("res://mondo/verde/fico_india.gd")
 const Orto := preload("res://mondo/verde/orto.gd")
 const Macchia := preload("res://mondo/verde/macchia.gd")
 const MATERIALI := "res://materiali/vegetazione/"
+const FIATO_US := 22000
 const CORTECCIA_CHIARA := {"tinta": Color(0.76, 0.68, 0.58), "cielo": 0.2, "forza_rilievo": 0.5}
 const STAGIONI := { # quando si vede; chi non c'è si vede sempre
 	"vite0_foglie": ["primavera", "estate", "autunno"], "vite1_foglie": ["primavera", "estate", "autunno"], "vite2_foglie": ["primavera", "estate", "autunno"],
@@ -33,26 +34,45 @@ var _unite: Array[Dictionary] = [] ## {nodo, nomi, materiale, morbide, ombra, ch
 var _alberi: Node3D
 var _stagionali: Array[Array] = [] ## [nodo, stagioni]
 var _erbe: Array[ShaderMaterial] = []
+var _a_rate := false ## nel gioco il montaggio si spalma su più fotogrammi; nelle prove è tutto subito
+var _da := 0 ## µs: quando è cominciato il montaggio in questo fotogramma
 
 
 func _ready() -> void:
 	_leggera = Preferenze.leggera()
+	# nel gioco la masseria è già a vista quando arriva il verde: montato in un fotogramma solo fermava la discesa
+	# per mezzo secondo, così va un passo alla volta
+	_a_rate = get_parent() == Gioco.fuori
+	_da = Time.get_ticks_usec()
 	_leggi_modello()
-	Basse.aggiungi(_maglie)
+	await _respiro()
+	_olivi_nuovi()
+	await _respiro()
+	Basse.aggiungi(_maglie, _leggera)
 	Spogli.viti(_maglie)
 	_frutti_appesi()
 	_fichi_india()
-	if _leggera: # in leggera tronchi degli alberi da frutto e fico d'India lontano con meno triangoli
-		for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0", "ficoindia0_lontane"]:
+	if _leggera: # in leggera i tronchi degli alberi da frutto con meno triangoli
+		for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"]:
 			var intera: Mesh = _maglie[nome][0]
 			var poca := G.semplifica(intera, 0.07)
 			poca.surface_set_material(0, intera.surface_get_material(0))
 			_maglie[nome][0] = poca
+	await _respiro()
 	_riva()
-	_monta_alberi()
+	await _respiro()
+	await _monta_alberi()
+	await _respiro()
 	_monta_fissi()
-	_monta_erba()
+	var s := str(Ambiente.stagione)
+	_prepara_orto(s)
+	await _respiro()
+	for u in _unite:
+		_rifai_una(u, s)
+		await _respiro()
+	await _monta_erba()
 	_monta_lontano()
+	await _respiro()
 	Eventi.ambiente_cambiato.connect(_stagione)
 	Preferenze.cambiate.connect(_stagione)
 	_stagione()
@@ -71,7 +91,13 @@ func _leggi_modello() -> void:
 			var una: Array[Transform3D] = [(n as Node3D).transform]
 			_maglie[str(n.name)] = [(n as MeshInstance3D).mesh, una]
 	scena.free()
-	_olivi_nuovi()
+
+
+## Fra un pezzo del montaggio e l'altro: se questo fotogramma ha già lavorato abbastanza, si passa al prossimo
+func _respiro() -> void:
+	if _a_rate and Time.get_ticks_usec() - _da > FIATO_US:
+		await get_tree().process_frame
+		_da = Time.get_ticks_usec()
 
 
 ## Tronco e chioma degli olivi vengono da modelli/vegetazione-ulivi.glb (materiali/vegetazione/olivi.py);
@@ -141,7 +167,6 @@ func _monta_alberi() -> void:
 		_alberi.vicino = Vector2(9.0, 11.0)
 		_alberi.medio = Vector2(20.0, 24.0)
 		_alberi.pale = Vector2(10.0, 13.0)
-	add_child(_alberi)
 	var ombre: Array[Transform3D] = []
 	var ulivi: Array[Transform3D] = []
 	for i in 3:
@@ -150,8 +175,10 @@ func _monta_alberi() -> void:
 		dove.append_array(_maglie[tipo + "_tronco"][1])
 		_alberi.ulivi_vicini([_maglie[tipo + "_tronco"][0], _maglie[tipo + "_foglie"][0]], dove)
 		ulivi.append_array(dove)
+	await _respiro()
 	ulivi.append_array(Campagna.ulivi(_leggera))
 	_alberi.ulivi_lontani("ulivo0", [_maglie["ulivo0_tronco"][0], _maglie["ulivo0_foglie"][0]], ulivi, _leggera)
+	await _respiro()
 	for x in ulivi:
 		ombre.append(_ombra(x, 3.2))
 	# l'ombra vera la fa per tutti una chioma sola, con un terzo delle carte: è sfocata, e costa una chiamata invece di tre
@@ -169,7 +196,14 @@ func _monta_alberi() -> void:
 	for i in 2:
 		for x: Transform3D in _maglie["macchia%d" % i][1]:
 			ombre.append(_ombra(x, 1.15))
+	# vasi e agavi senza un'ombra ai piedi parevano sospesi: stessa maglia, nessuna chiamata in più
+	for x: Transform3D in _maglie["geranio_vaso"][1]:
+		ombre.append(_contatto(x, 0.36))
+	for x: Transform3D in _maglie["agave"][1]:
+		ombre.append(_contatto(x, 0.85))
 	_alberi.ombre(ombre, Vector2(-1, 0) if _leggera else Vector2(26.0, 36.0))
+	# in scena solo adesso: a metà, le liste aggiunte dopo resterebbero vuote finché la camera non si muove
+	add_child(_alberi)
 
 
 func _ombra(x: Transform3D, raggio: float) -> Transform3D:
@@ -178,43 +212,34 @@ func _ombra(x: Transform3D, raggio: float) -> Transform3D:
 	return Transform3D(Basis.from_scale(Vector3.ONE * raggio * x.basis.get_scale().x), Vector3(p.x, y, p.z))
 
 
+## L'ombra di contatto (scala Y quasi nulla: lo shader la distingue da quella di un albero)
+func _contatto(x: Transform3D, raggio: float) -> Transform3D:
+	var r := raggio * x.basis.get_scale().x
+	var p := x.origin
+	p.y = maxf(p.y, Quote.altezza(p.x, p.z)) + 0.018
+	return Transform3D(Basis.from_scale(Vector3(r, 0.01, r)), p)
+
+
 ## Le piante che non cambiano livello, unite per materiale
 func _monta_fissi() -> void:
-	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.1, "tinta": Color(0.96, 0.95, 0.9)}
+	# verde oliva chiaro anche dentro la chioma, e niente carte di taglio
+	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.22, "tinta": Color(1.1, 1.05, 1.1), "di_taglio": 0.36}
 	_unita("chiome", ["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0", "fico_rami", "mandorlo_rami", "melograno_rami", "macchia0", "macchia1"], _materiale("foglie", albero), true, true)
 	_unita("frutti", ["fico_frutti", "mandorlo_frutti", "melograno_frutti_0", "melograno_fiori", "ficoindia0_frutti", "ficoindia1_frutti", "ficoindia0_fiori", "ficoindia1_fiori"], _materiale("frutti"), false)
-	_unita("orto_foglie", ["orto_{s}_foglie", "geranio_pianta"], _materiale("orto_foglie"), false)
+	_unita("orto_foglie", ["orto_{s}_foglie"], _materiale("orto_foglie"), false)
+	# i gerani a parte (stanno davanti a casa, l'orto a ovest): dal pozzo le verdure alle spalle non si disegnano
+	# più per colpa loro, e sono 11 mila triangoli in meno al prezzo di una chiamata
+	_unita("gerani", ["geranio_pianta"], _materiale("orto_foglie"), false)
 	_unita("orto_solidi", ["orto_{s}_solidi"], _materiale("frutti"), false)
 	# pali e ortaggi da lontano sono pochi punti: restano le porche e le foglie
 	(get_node("unite_orto_solidi") as MeshInstance3D).visibility_range_end = 22.0 if _leggera else 32.0
 	# tutto ciò che è a tinta unita e c'è sempre (porche, vasi dei gerani, agavi) è una maglia sola
-	_maglie["agave_tinta"] = [_tinta(G.semplifica(_maglie["agave"][0], 0.16 if _leggera else 0.12), "agave"), _maglie["agave"][1]]
-	_maglie["vaso_tinta"] = [_tinta(_maglie["geranio_vaso"][0], "vaso"), _maglie["geranio_vaso"][1]]
-	_unita("sodo", ["orto_{s}_terra", "agave_tinta", "vaso_tinta", "secche"], _materiale("frutti"), false)
+	_maglie["agave"][0] = Basse.agave(_leggera)
+	_unita("sodo", ["orto_{s}_terra", "agave", "geranio_vaso", "secche"], _materiale("frutti"), false)
 	_unita("viti", ["vite0_foglie", "vite1_foglie", "vite2_foglie", "vite0_uva", "vite1_uva", "vite2_uva"], _materiale("foglie_vite", {"unite": true}), false)
 	# corteccia grigio-bruna chiara, la stessa per fico, mandorlo, melograno e viti
 	_unita("ceppi", ["vite0_tronco", "vite1_tronco", "vite2_tronco", "fico_tronco", "mandorlo_tronco", "melograno_tronco_0"],
 		_materiale("ulivo_corteccia", CORTECCIA_CHIARA), false)
-
-
-## La tinta unita di un materiale liscio scritta nei vertici (l'alfa è quanto è ruvido), per disegnarla insieme
-## a porche e frutti con lo shader `colore`
-func _tinta(mesh: Mesh, nome: String) -> ArrayMesh:
-	var m := load(MATERIALI + nome + ".tres") as ShaderMaterial
-	var base: Color = (m.get_shader_parameter(&"tinta") as Color).srgb_to_linear()
-	var punte := float(m.get_shader_parameter(&"punte") if m.get_shader_parameter(&"punte") != null else 0.0)
-	var ruvido := float(m.get_shader_parameter(&"ruvido"))
-	var arr := mesh.surface_get_arrays(0)
-	var col := PackedColorArray()
-	for p: Vector3 in arr[Mesh.ARRAY_VERTEX]:
-		var chiara := Color(base.r * 1.5 + 0.03, base.g * 1.5 + 0.03, base.b * 1.5 + 0.03)
-		var c := base.lerp(chiara, punte * smoothstep(0.1, 0.65, p.y)).linear_to_srgb()
-		c.a = ruvido
-		col.append(c)
-	arr[Mesh.ARRAY_COLOR] = col
-	var fuori := ArrayMesh.new()
-	fuori.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return fuori
 
 
 ## «{s}» in un nome è la stagione di adesso
@@ -275,34 +300,39 @@ func _posti(nome: String) -> Array:
 func _rifai_unite(stagione: String) -> void:
 	_prepara_orto(stagione)
 	for u in _unite:
-		var scelti: Array = []
-		for n: String in u.nomi:
-			var vero := n.replace("{s}", stagione)
-			if not STAGIONI.has(vero) or STAGIONI[vero].has(stagione):
-				scelti.append(vero)
-		var chiave := ",".join(PackedStringArray(scelti))
-		if chiave == u.chiave:
-			continue
-		u.chiave = chiave
-		var pezzi: Array = []
-		for n: String in scelti:
-			var maglia := _ritocca(n)
-			if maglia.get_surface_count() > 0:
-				pezzi.append([maglia, _posti(n)])
-		var nodo := u.nodo as MeshInstance3D
-		nodo.mesh = G.unisci(pezzi, u.materiale, u.morbide)
-		nodo.visible = nodo.mesh.get_surface_count() > 0
-		# i rametti d'inverno non fanno ombra vera (c'è la macchia ai piedi): una chiamata in meno
-		if u.ombra:
-			var rami := scelti.all(func(n: String) -> bool: return n.ends_with("_rami") or n.begins_with("macchia"))
-			nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if rami else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+		_rifai_una(u, stagione)
+
+
+func _rifai_una(u: Dictionary, stagione: String) -> void:
+	var scelti: Array = []
+	for n: String in u.nomi:
+		var vero := n.replace("{s}", stagione)
+		if not STAGIONI.has(vero) or STAGIONI[vero].has(stagione):
+			scelti.append(vero)
+	var chiave := ",".join(PackedStringArray(scelti))
+	if chiave == u.chiave:
+		return
+	u.chiave = chiave
+	var pezzi: Array = []
+	for n: String in scelti:
+		var maglia := _ritocca(n)
+		if maglia.get_surface_count() > 0:
+			pezzi.append([maglia, _posti(n)])
+	var nodo := u.nodo as MeshInstance3D
+	nodo.mesh = G.unisci(pezzi, u.materiale, u.morbide)
+	nodo.visible = nodo.mesh.get_surface_count() > 0
+	# i rametti d'inverno non fanno ombra vera (c'è la macchia ai piedi): una chiamata in meno
+	if u.ombra:
+		var rami := scelti.all(func(n: String) -> bool: return n.ends_with("_rami") or n.begins_with("macchia"))
+		nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if rami else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
 
 func _monta_erba() -> void:
 	var erba := Erba.new()
 	erba.name = "Erba"
 	add_child(erba)
-	erba.monta(_maglie["erba"][1], _maglie["erba_secca"][1], _leggera)
+	await erba.monta(_maglie["erba"][1], _maglie["erba_secca"][1], _leggera, _respiro)
+	erba.papaveri.visible = Ambiente.stagione == &"primavera"
 	_materiali.append_array(erba.materiali)
 	_erbe.append_array(erba.materiali)
 	_stagionali.append([erba.papaveri, ["primavera"]])

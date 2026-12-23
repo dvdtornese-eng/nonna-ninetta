@@ -1,7 +1,7 @@
 class_name InvitoVoce
 extends PanelContainer
 ## «Vuoi sentire la voce della nonna?»: al primo tocco, una volta sola, per far sapere che il gioco parla.
-## I suoni partono spenti; con «Sì» si accendono voce, ambiente e musica bassa.
+## Con «Sì» si accendono voce, ambiente e musica bassa; con «No, in silenzio» tace tutto, anche ambiente ed effetti.
 
 const CHIAVE := "ninetta-invito"
 const MUSICA_BASSA := 0.25
@@ -61,9 +61,11 @@ func rispondi(si: bool) -> void:
 		remove_from_group(&"invito_voce")  # sennò il fumetto aspetta ancora l'invito e tace
 		if Gioco.nonna:
 			Gioco.nonna.di("Eccomi, ora mi senti?")
-		var ui: Variant = Gioco.interfaccia
-		if ui and ui.vista() == &"impostazioni":
-			ui.nodo_vista().mostra("")  # gli interruttori mostrano subito la scelta
 	else:
+		Suoni.imposta("ambiente", "on", false)
+		Suoni.imposta("effetti", "on", false)
 		Eventi.avviso.emit("Va bene. La voce si accende quando vuoi dal tasto dei suoni, in alto.")
+	var ui: Variant = Gioco.interfaccia
+	if ui and ui.vista() == &"impostazioni":
+		ui.nodo_vista().mostra("")  # gli interruttori mostrano subito la scelta
 	queue_free()

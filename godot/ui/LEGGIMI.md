@@ -13,6 +13,8 @@ Tutto parte da `interfaccia.tscn` (la carica `nucleo/principale.gd`). Il tema è
 | `ingresso.gd`, `sfumatura.gd` | titolo d'ingresso sopra la masseria; il foglio che svanisce in fondo alla lista |
 | `invito_voce.gd` | «Vuoi sentire la voce?» al primo tocco, una volta (`nn-invito`); `?invito=1` lo forza nelle prove |
 | `pezzi/disegno_piatto.gd`, `disegno_cose.gd`, `disegno_forno.gd`, `disegno_tratti.gd` | il piatto disegnato: forma da categoria e nome, ingredienti veri dentro e accanto; una maglia sola, con la scritta «DISEGNO». Un ingrediente nuovo: una riga in `DisegnoCose.PAROLE` e il suo ramo in `disegna` |
+| `atlante.gd`, `stile_atlante.gd` | l'immagine comune di icone e forme piatte, e il riquadro del tema che ci pesca |
+| `moto.gd`, `schede.gd` | i piccoli movimenti (tasto, pagina, carte) e l'indicatore che scorre fra le schede |
 | `avvisi.gd`, `misure.gd` | scritte brevi (mai su barra e schede: di lato in cima alla scena, sul telefono in fondo); soglie (colonna da 600, girato sotto 500 di altezza) e tacca |
 | `pezzi/` | i mattoni per chi scrive viste (`pezzi.gd`) |
 | `viste/casa, mappa, impostazioni` | le viste di questo reparto |
@@ -23,6 +25,21 @@ Ciò che sta sopra la scena e si tocca ha `MOUSE_FILTER_STOP` **e** `mouse_force
 rotella e dito arrivano alla camera (che ascolta `_unhandled_input`). Menu, guida e domande stanno nel gruppo
 `sopra_tutto`, hanno `chiudi()` e si chiudono anche col tasto Indietro. Schermo intero: il tasto c'è solo dove il browser
 lo permette (su iPhone no). Il fumetto gira intorno a `ingombri` (il «?», la scritta breve).
+
+## Movimenti
+
+Tutti fra 0,12 e 0,24 s, fatti con un Tween: a riposo non resta niente acceso e `Preferenze.calmo()` li ferma tutti.
+
+- si muove solo il disegno (`offset_transform_*`), mai `position` o `scale`: i contenitori non li rimettono a posto, il
+  dito tocca dove toccava e le prove misurano come prima;
+- un tasto fatto con `Pezzi.bottone` si schiaccia (0,97) e col mouse si alza di 2 punti da sé; il `SopraCarta` muove la carta;
+- la pagina nuova entra di lato (`interfaccia.verso_di`): fra le schede nel loro ordine, a fondo da destra, Indietro da sinistra;
+- le carte entrano in cascata (`Moto.cascata`) quando la vista si apre, non scorrendo né filtrando.
+
+## «Lo faccio io»
+Mentre `CucinaMani` ha un gesto, barra e foglio escono di scena (`interfaccia.guarda_mani`, lo capisce dai figli
+che nascono e se ne vanno nel gruppo `cucina_mani`); restano il lavoro, «Fai tu, nonna» ed Esc. Intanto `libero()`
+è tutto lo schermo e `barra.fondo()` solo il margine, così il gesto si compone più largo.
 
 ## Misure che si rincorrono
 Il posto della barretta del pannello è sempre tenuto (`SCROLL_MODE_RESERVE`, in `scorri.gd`): con `AUTO` la barretta
@@ -61,10 +78,17 @@ caratteri, messo su pannello e fumetto (le schede si fermano a 1,15). Barra, men
 `fumetto.segna_ia(si)` mette «Risposta dell'IA»; il fumetto evita viso e mani (mano destra e il suo specchio).
 `Pezzi.versione_da_leggere(slug)` apre `leggi.html` accanto al gioco.
 
-## Chiamate di disegno (misura del quarto giro, da sola a 1280×800, scheda Casa)
-87 in tutto: barra 14, contenuto del pannello 53, schede e cornice 19. L'obiettivo di 70 non è raggiunto: ogni
-`StyleBoxFlat` è un poligono, cioè una chiamata a sé, e testo e icone spezzano il resto. Scendere vuol dire disegnare
-l'interfaccia in una sua immagine da rifare solo quando cambia: non fatto.
+## Chiamate di disegno
+Il motore mette in una chiamata sola i rettangoli di fila che pescano dalla stessa immagine; ogni `StyleBoxFlat`,
+ogni `draw_polygon` e ogni icona in un file suo ne costano una a testa. Per questo:
+- icone, angoli tondi, orli, ombre e tinta unita stanno in un'immagine sola (`atlante.gd`, riempita a gioco acceso);
+- il tema usa `StileAtlante` (stessi nomi di `StyleBoxFlat`); un fondo trasparente è `StyleBoxEmpty`, non si disegna;
+- chi disegna a mano usa `Atlante.pieno/orlo/rettangolo/cerchio/sfuma`, non `draw_rect` o `draw_style_box` piatti.
+L'anello del fuoco resta di `StyleBoxFlat` (uno alla volta, solo da tastiera). Spezzano la fila le scritte (una
+immagine per carattere e corpo), le foto e i ritagli delle liste che scorrono.
+
+Misure (solo interfaccia, 3D spento, senza fumetto), prima → dopo. 390×844 leggera: arrivo 71→35, orto 64→32,
+cucina 66→34. 1280×800: arrivo 112→69, cucina 87→56, ricettario 89→63, impostazioni 91→61.
 
 ## Prove
 `strumenti/unita.sh test_interfaccia`: cinque misure (nulla fuori schermo o tagliato, bersagli da 44, giro col Tab), dito

@@ -2,6 +2,7 @@
 """Ambiente ed effetti della masseria, tutti creati con la sintesi (nessun campione di altri).
 
     nice -n 10 /home/claude/voci/v/bin/python sintesi.py        # riscrive audio/effetti/*.ogg
+    nice -n 10 /home/claude/voci/v/bin/python sintesi.py amb_ tuono   # solo i nomi che cominciano così
 
 Il caso ha un seme fisso per ogni suono: rifacendo il giro escono gli stessi file.
 I suoni che si ripetono hanno più varianti (nome_1, nome_2…), scelte a caso dal gioco.
@@ -22,37 +23,66 @@ QUI = Path(__file__).resolve().parent / "effetti"
 
 
 # ---------- ambiente (cicli) ----------
+# Cicli senza giunta: rumori filtrati «in tondo» e curve con un numero intero di giri, così fine e inizio combaciano.
+def periodico(x, basso=None, alto=None, ordine=2):
+    """banda() senza transitorio: il filtro gira su tre copie e si tiene quella di mezzo."""
+    n = len(x)
+    return banda(np.tile(x, 3), basso, alto, ordine)[n:2 * n]
+
+
+def morbida(sec, cicli):
+    """Curva casuale fra 0 e 1 senza spigoli: poche sinusoidi, ognuna con `cicli` giri interi."""
+    u = t(sec) / sec
+    y = sum(np.sin(2 * np.pi * k * u + rng.uniform(0, 2 * np.pi)) / (i + 1) ** 0.5 for i, k in enumerate(cicli))
+    return (y - y.min()) / (y.max() - y.min())
+
+
 def mare():
-    s = 14.0
-    x = ciclo(banda(rosa(s + 1), 60, 500), 1.0) * (0.35 + 0.25 * lento(s, 0.3))
-    for k, q in enumerate([0.5, 5.2, 9.6]):     # tre onde: si gonfiano, rompono, si ritirano
-        d = rng.uniform(4.0, 4.8)
+    s = 15.0
+    x = periodico(rosa(s), 55, 420) * (0.22 + 0.2 * morbida(s, [1, 2, 3]))                  # il respiro di fondo
+    x += periodico(rosa(s), 400, 1600) * 0.05 * (0.5 + morbida(s, [2, 3, 5]))
+    for q, forza in [(0.3, 0.9), (4.4, 0.55), (7.1, 1.0), (11.8, 0.7)]:  # onde diverse, a distanze diverse
+        d = rng.uniform(4.0, 5.2)
         u = t(d) / d
-        su = np.where(u < 0.4, (u / 0.4) ** 2, np.exp(-(u - 0.4) * 5))
-        metti(x, banda(rosa(d), 120, 1400) * su, q, 0.55, giro=True)
-        sch = np.clip((u - 0.34) / 0.1, 0, 1) * np.exp(-np.maximum(0, u - 0.44) * 4.5)
-        metti(x, banda(rumore(d), 1500, 6000) * sch * (0.6 + 0.4 * lento(d, 14)), q, 0.09, giro=True)
+        fine = np.clip((1 - u) / 0.2, 0, 1)
+        su = np.where(u < 0.38, (u / 0.38) ** 2.2, np.exp(-(u - 0.38) * 4.6)) * fine
+        metti(x, banda(rosa(d), 100, rng.uniform(900, 1700)) * su, q, 0.5 * forza, giro=True)
+        sch = np.clip((u - 0.32) / 0.09, 0, 1) * np.exp(-np.maximum(0, u - 0.41) * rng.uniform(3.8, 5.0)) * fine
+        metti(x, banda(rumore(d), 1400, 6500) * sch * (0.45 + 0.75 * lento(d, 22)), q, 0.085 * forza, giro=True)
+        risacca = np.clip((u - 0.55) / 0.15, 0, 1) * np.clip((1 - u) / 0.3, 0, 1)   # l'acqua che torna fra i sassi
+        metti(x, banda(rumore(d), 700, 3000) * risacca * np.clip(lento(d, 30) * 2 - 0.6, 0, 1), q, 0.06 * forza, giro=True)
     return x
 
 
 def vento():
-    s = 11.0
-    a = banda(rosa(s + 1), 90, 420)
-    b = banda(rosa(s + 1), 420, 1100)
-    c = banda(rumore(s + 1), 1800, 4500)
-    g1, g2 = lento(s + 1, 0.35), lento(s + 1, 0.5)
-    return ciclo(a * (0.5 + 0.7 * g1) + b * 0.55 * g2 ** 2 + c * 0.03 * (g1 * g2), 1.0)
+    s = 12.0
+    folata, alta, dove = morbida(s, [1, 3, 4]), morbida(s, [2, 5, 7]), morbida(s, [1, 2, 6])
+    x = periodico(rosa(s), 70, 380) * (0.35 + 0.75 * folata ** 1.5)
+    # il corpo del soffio sale e scende di tono: tre fasce, e si passa dall'una all'altra
+    for centro, basso, alto in [(0.15, 300, 520), (0.5, 520, 850), (0.85, 850, 1400)]:
+        x += periodico(rosa(s), basso, alto) * np.exp(-((dove - centro) / 0.28) ** 2) * (0.25 + 0.75 * folata) * 0.75
+    x += periodico(rumore(s), 900, 990) * alta ** 4 * 0.09                             # il fischio nella cornice
+    x += periodico(rumore(s), 2500, 7000) * np.clip(lento(s, 22) * 2 - 0.7, 0, 1) * folata ** 2 * 0.07  # le foglie d'olivo
+    return x + periodico(rumore(s), 1800, 4500) * folata * alta * 0.02
 
 
 def cicale():
-    s = 9.0
+    s = 10.0
+    u = t(s)
     x = np.zeros(int(s * FREQ))
-    for f, ritmo, fase, forza in [(4600, 182, 0.0, 1.0), (5350, 214, 2.1, 0.6), (4150, 161, 4.0, 0.45)]:
-        porta = banda(rumore(s), f * 0.92, f * 1.08, 3)
-        battito = np.clip(np.sin(2 * np.pi * ritmo * t(s)), 0, 1) ** 0.4     # il «tremito» delle cicale
-        onda = 0.45 + 0.55 * np.sin(2 * np.pi * (2 / s) * t(s) + fase) ** 2  # sale e cala, intera nel ciclo
-        x += porta * battito * onda * forza
-    return x
+    # le grandi: un ronzio teso che monta e cala a ondate, col tremito che non è mai uguale
+    for f, ritmo, forza, ondate in [(4600, 182, 1.0, 3), (5350, 214, 0.55, 2), (4150, 161, 0.45, 5)]:
+        porta = periodico(rumore(s), f * 0.93, f * 1.07, 3)
+        battito = np.clip(np.sin(2 * np.pi * ritmo * u + 14 * lento(s, 6)), 0, 1) ** 0.4
+        onda = 0.5 + 0.5 * np.sin(2 * np.pi * (ondate / s) * u + rng.uniform(0, 2 * np.pi))
+        x += porta * battito * (0.2 + 0.8 * onda ** 2) * (0.75 + 0.5 * morbida(s, [7, 11])) * forza
+    # le piccole, sugli ulivi: «zì-zì-zì» a colpetti, a frasi che si fermano e ricominciano
+    for f, colpi, forza in [(4850, 52, 0.95), (4400, 43, 0.55)]:
+        porta = periodico(rumore(s), f * 0.9, f * 1.1, 3)
+        zi = np.clip(np.sin(2 * np.pi * (colpi / s) * u + 4 * morbida(s, [2, 3])), 0, 1) ** 1.6
+        frase = np.clip(morbida(s, [2, 3, 5]) * 2.4 - 0.7, 0, 1)
+        x += porta * zi * (0.55 + 0.45 * np.sin(2 * np.pi * 240 * u)) * frase * forza
+    return x + periodico(rumore(s), 3600, 6800) * (0.05 + 0.03 * morbida(s, [3, 4]))     # il coro lontano
 
 
 def grilli():
@@ -257,8 +287,117 @@ def tetto():
     return banda(x, None, 2000)
 
 
+# ---------- il paesaggio: suoni singoli (al massimo 3,5 s), il gioco decide quando e da dove ----------
+def lontano(x, echi, taglio):
+    """Da lontano: spento in alto, con qualche rimbalzo sui muri e sui campi. `echi` = [(ritardo s, forza)]."""
+    y = np.concatenate([x, np.zeros(int((max(r for r, _ in echi) + 0.05) * FREQ))])
+    for ritardo, forza in echi:
+        metti(y, banda(x, None, taglio * 0.6), ritardo, forza)
+    return banda(y, None, taglio)
+
+
+def campana():
+    """Un rintocco della chiesa del paese: le parziali di una campana (bordone, fondamentale, terza minore, quinta,
+    nominale), l'attacco ammorbidito dalla distanza e due echi. I rintocchi li mette in fila il gioco."""
+    d, f = 3.0, 392.0
+    x = modi(d, [(f * 0.5, 0.3, 1.8), (f, 0.75, 1.3), (f * 1.004, 0.3, 1.3), (f * 1.19, 0.5, 0.9), (f * 1.5, 0.25, 0.7),
+                 (f * 2.0, 0.9, 0.8), (f * 2.008, 0.3, 0.8), (f * 2.52, 0.2, 0.35), (f * 3.0, 0.22, 0.3), (f * 4.1, 0.1, 0.15)])
+    y = lontano(x * np.minimum(1, t(d) / 0.012), [(0.17, 0.25), (0.37, 0.13)], 1900)
+    return y * np.clip((1 - np.arange(len(y)) / len(y)) / 0.45, 0, 1) ** 1.5
+
+
+def campanaccio(f, d=0.45):
+    """Il campanaccio di una pecora: lamiera stonata che si spegne presto, col colpo del battaglio."""
+    x = modi(d, [(f, 1, 0.13), (f * 1.02, 0.5, 0.1), (f * 1.48, 0.7, 0.09), (f * 2.13, 0.45, 0.06), (f * 2.9, 0.25, 0.04)])
+    return (x + banda(rumore(d), 1500, 6000) * colpo(d, 0.0005, 0.004) * 0.5) * np.minimum(1, t(d) / 0.003)
+
+
+def gregge(v):
+    d = 3.3
+    x = np.zeros(int(d * FREQ))
+    for f, forza in [(620, 1.0), (840, 0.55), (505, 0.75), (990, 0.35)][:3 + v]:
+        q = rng.uniform(0.02, 0.7)
+        while q < 2.6:  # la testa che si muove bruca: uno, due, tre tocchi, poi silenzio
+            for _ in range(rng.integers(1, 4)):
+                metti(x, campanaccio(f * rng.uniform(0.985, 1.015)), q, forza * rng.uniform(0.35, 1.0))
+                q += rng.uniform(0.09, 0.2)
+            q += rng.uniform(0.4, 1.1)
+    return banda(x, None, 3500) * curva(d, [(0, 1), (0.85, 1), (1, 0)])
+
+
+def raganella(v):
+    """Le raganelle del pozzo: «cra-cra-cra» svelti e nasali; nelle varianti due o tre si rispondono."""
+    x = np.zeros(int(3.0 * FREQ))
+    fine = 0.0
+    for q, quante, f, forza in [[(0.02, 11, 150, 1.0)], [(0.02, 8, 165, 1.0), (0.7, 10, 132, 0.55)],
+                                [(0.02, 7, 142, 0.9), (0.45, 9, 178, 0.55), (1.35, 6, 128, 0.4)]][v]:
+        for i in range(quante):
+            d = 0.055
+            nota = voce_animale(curva(d, [(0, f * 0.92), (0.4, f * 1.05), (1, f)]), d,
+                                [(1150, 1), (2300, 0.7), (3300, 0.2)], 0.05, 0.12, 24)
+            metti(x, nota * np.sin(np.pi * t(d) / d) ** 0.7, q, forza * min(1.0, 0.4 + 0.2 * i))
+            q += rng.uniform(0.11, 0.14)
+        fine = max(fine, q)
+    return x[:int((fine + 0.06) * FREQ)]
+
+
+def cane_lontano(v):
+    """Il cane di un'altra masseria: abbaia a gruppi, e l'eco risponde."""
+    x = np.zeros(int(2.3 * FREQ))
+    for q, forza, alto in [[(0.02, 1.0, 1.0), (0.38, 0.85, 0.94), (1.55, 0.65, 0.97)],
+                           [(0.02, 0.8, 1.16), (0.27, 1.0, 1.12), (0.52, 0.7, 1.1), (1.5, 0.9, 1.14), (1.76, 0.55, 1.08)]][v]:
+        d = 0.19
+        f = curva(d, [(0, 300), (0.25, 500), (1, 250)]) * alto
+        metti(x, voce_animale(f, d, [(600, 1), (1200, 0.7), (2200, 0.15)], 0.2, 0.35)
+              * curva(d, [(0, 0), (0.1, 1), (0.5, 0.6), (1, 0)]), q, forza)
+    return lontano(x, [(0.21, 0.3), (0.47, 0.15)], 1500)
+
+
+def onda(v):
+    """Una sola onda che arriva, frange e si ritira: va sopra il ciclo del mare, a intervalli irregolari."""
+    d = 3.45
+    u = t(d) / d
+    rompe = [0.30, 0.37, 0.23][v]
+    su = np.where(u < rompe, (u / rompe) ** 2.5, np.exp(-(u - rompe) * 4.2))
+    x = banda(rosa(d), 90, 1500) * su * 0.5
+    botto = np.clip((u - rompe + 0.03) / 0.03, 0, 1) * np.exp(-np.maximum(0, u - rompe) * 16)
+    x += banda(rumore(d), 60, 260) * botto * [0.45, 0.6, 0.3][v]
+    schiuma = np.clip((u - rompe + 0.04) / 0.07, 0, 1) * np.exp(-np.maximum(0, u - rompe - 0.05) * 3.2)
+    x += banda(rumore(d), 1500, 7000) * schiuma * (0.35 + 0.8 * lento(d, 24)) * 0.14
+    risacca = np.clip((u - rompe - 0.22) / 0.15, 0, 1)
+    x += banda(rumore(d), 700, 3200) * risacca * np.clip(lento(d, 30) * 2 - 0.55, 0, 1) * 0.09
+    return x * np.clip((1 - u) / 0.3, 0, 1) ** 1.5
+
+
+def tuono(v):
+    """0 = vicino: lo schiocco che strappa l'aria e poi il rotolare. 1 = lontano: solo il brontolio."""
+    d = 3.45
+    punti = ([(0, 0), (0.02, 1), (0.1, 0.55), (0.22, 0.9), (0.45, 0.45), (0.6, 0.6), (1, 0)] if v == 0
+             else [(0, 0), (0.16, 0.7), (0.3, 1), (0.52, 0.5), (0.68, 0.75), (1, 0)])
+    corpo = curva(d, punti)
+    x = banda(rosa(d), 35, [240, 170][v]) * corpo * (0.45 + 0.9 * lento(d, 6))
+    # il rotolare in mezzo: è ciò che si sente dalle casse piccole del telefono
+    x += banda(rosa(d), 160, [1200, 700][v]) * corpo ** 1.5 * np.clip(lento(d, 11) * 1.8 - 0.35, 0, 1) * [1.6, 1.1][v]
+    if v == 0:
+        for _ in range(40):
+            k = rng.uniform(0.006, 0.05)
+            g = banda(rumore(k), rng.uniform(200, 900), rng.uniform(2500, 7000)) * colpo(k, 0.0004, k / 4)
+            metti(x, g, 0.03 + rng.exponential(0.09), rng.uniform(0.15, 0.8))
+    return x
+
+
+def tuono_casa():
+    """Il tuono sentito da dentro: i muri di tufo lasciano passare solo il grave, e il vetro trema."""
+    d = 3.45
+    x = banda(rosa(d), 35, 190, 3) * curva(d, [(0, 0), (0.08, 1), (0.3, 0.55), (0.45, 0.75), (1, 0)]) * (0.5 + 0.8 * lento(d, 6))
+    vetro = banda(rumore(d), 300, 520) * np.clip(np.sin(2 * np.pi * 31 * t(d)), 0, 1) ** 3
+    return x + vetro * curva(d, [(0, 0), (0.08, 1), (0.35, 0), (1, 0)]) * 0.07
+
+
 # ---------- scrittura ----------
 def scrivi(nome, fn, picco_db, giro=False, filtro=40):
+    if sys.argv[1:] and not nome.startswith(tuple(sys.argv[1:])):
+        return
     rng.bit_generator.state = np.random.default_rng(zlib.crc32(nome.encode())).bit_generator.state
     x = np.asarray(fn(), dtype=np.float64)
     if giro:
@@ -287,6 +426,16 @@ def main():
     for nome, fn in [("amb_mare", mare), ("amb_vento", vento), ("amb_cicale", cicale), ("amb_grilli", grilli),
                      ("amb_pioggia", pioggia), ("amb_fuoco", fuoco)]:
         scrivi(nome, fn, -6, giro=True)
+    # il paesaggio: suoni singoli lontani
+    scrivi("campana_1", campana, -6, filtro=120)
+    for v in range(3):
+        scrivi(f"raganella_{v + 1}", lambda: raganella(v), -8, filtro=300)
+        scrivi(f"onda_{v + 1}", lambda: onda(v), -5, filtro=60)
+    for v in range(2):
+        scrivi(f"gregge_{v + 1}", lambda: gregge(v), -8, filtro=250)
+        scrivi(f"cane_lontano_{v + 1}", lambda: cane_lontano(v), -8, filtro=180)
+        scrivi(f"tuono_{v + 1}", lambda: tuono(v), -4, filtro=30)
+    scrivi("tuono_casa_1", tuono_casa, -7, filtro=30)
     for v in range(4):
         scrivi(f"uccello_{v + 1}", lambda: uccello(v), -6, filtro=800)
     for v in range(3):
@@ -326,9 +475,7 @@ def main():
     for fn, picco, quante in [(voltapagina, -16, 3), (foglio, -14, 2), (pala, -9, 2)]:
         for v in range(quante):
             scrivi(f"{fn.__name__}_{v + 1}", lambda: fn(v), picco)
-    for suolo, picco in [("ghiaia", -8), ("terra", -9), ("erba", -11), ("foglie", -10), ("bagnato", -10), ("pietra", -9), ("cotto", -9)]:
-        for v in range(3):
-            scrivi(f"passo_{suolo}_{v + 1}", lambda: passo(v, suolo), picco)
+    passi(scrivi)
     print("fatti", len(list(QUI.glob("*.ogg"))), "file,", sum(f.stat().st_size for f in QUI.glob("*.ogg")) // 1024, "KB")
 
 

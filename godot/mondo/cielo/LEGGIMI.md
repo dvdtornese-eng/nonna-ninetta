@@ -6,7 +6,7 @@
 | `cielo.tscn` / `cielo.gd` | `WorldEnvironment` (cielo, ambiente, AgX, bagliore, nebbia, correzione colore) e una sola `DirectionalLight3D`: sole, poi luna. Applica e basta |
 | `tavolozza.gd` | **tutti i colori, le energie e la nebbia**: tabella per altezza del sole (mattino e sera), poi stagione e tempo. Si ritocca qui |
 | `cielo.gdshader` + `cielo_colori.gdshaderinc` | gradiente, alone, sole, luna con la fase di oggi, stelle, Via Lattea, cirri, cumuli, coltre e veli di pioggia. Il gradiente è lo stesso usato dal mare |
-| `luci_festa.gd` | lanterna del portale e lucine (natale, immacolata), accese con `Ambiente.lampade_k` |
+| `luci_festa.gd` | lanterna del portale e lucine (natale, immacolata), accese con `Ambiente.lampade_k`. Con la nonna lontana da portale e pozzo la luce del portale passa a lei (da spenta) |
 | `rumore.gd` | le immagini di rumore fatte all'avvio: `nubi` (frattale), `cumuli` (forme, gobbe, trama), `onde` (mare) |
 | `../mare/` | griglia fitta in riva e rada al largo, onde nel vertice, increspature per pixel, profondità e schiuma |
 
@@ -21,6 +21,11 @@ Il mare è `unshaded`: non riceve luci né ombre e non costa passate in più.
   costa chiamate nelle ombre), nebbiolina del mattino d'autunno e d'inverno (`foschia_mattina()`).
 - **Notte**: blu vero, non nero (riga `NOTTE`); luna forte e poco satura, stelle e Via Lattea discrete.
 - Ombre ortogonali, atlante 2048 / 36 m (piena), 1024 / 28 m (leggera). In leggera niente bagliore.
+  `normal_bias` 1,3 (con 2,2 si staccavano dal piede) e `blur` 1,5.
+- **Sole netto**: col sereno il sole dà il 20% in più e il riempimento scende a 0,4 (`SOLE_NETTO`, `RIEMPIMENTO_NETTO`):
+  con più riempimento le ombre sparivano (le luci con ombra in Compatibility si sommano in sRGB).
+- **Profondità**: nebbia a curva 0,65 da 20 m, colore che vira all'azzurro di giorno.
+- **Correzione colore**: una curva per canale (`_gradazione`): ombre fredde e luci calde; mezzi toni fermi.
 - Sole mai sotto `ALTEZZA_MINIMA_LUCE` (ombre non infinite).
 
 Di notte suolo, muri, intonaco e pozzo perdono colore (`notturno()` in `materiali/comune-terra/`); le luci calde no.

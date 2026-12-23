@@ -14,6 +14,8 @@
     ["godot/strumenti/profilo-motore.mjs", "integratore"],
     ["godot/strumenti/pacchi.mjs", "integratore"],
     ["godot/strumenti/elenco-file.mjs", "integratore"],
+    ["godot/strumenti/numeri-fissi.mjs", "integratore"],
+    ["godot/strumenti/ci-browser.sh", "integratore"],
     ["godot/strumenti/proprieta.mjs", "integratore"],
     ["godot/web/leggi", "cucina-interfaccia"],
     ["godot/web/", "integratore"],

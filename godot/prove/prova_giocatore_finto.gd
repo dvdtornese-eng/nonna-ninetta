@@ -137,7 +137,7 @@ func _tappa_quaderno() -> void:
 
 
 func _tappa_mappa() -> void:
-	if await _raggiungi("i luoghi delle ricette", func() -> bool: return _vista() == &"mappa", ["I luoghi", "Casa", _e_apri_ricette], 900):
+	if await _raggiungi("i luoghi delle ricette", func() -> bool: return _vista() == &"mappa", ["La mappa", "Casa", _e_apri_ricette], 900):
 		await _curiosa(3)
 
 

@@ -1,5 +1,6 @@
 shader_type spatial;
 // Macchia morbida a terra sotto gli alberi: allungata dalla parte opposta al sole, rotta da piccoli buchi di luce.
+// Con la scala Y quasi nulla (vasi, agavi) è invece un'ombra di contatto: tonda, piena, ferma sotto il piede.
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 global uniform float tempo_mondo;
 global uniform vec3 vento;
@@ -11,16 +12,19 @@ uniform vec2 sfuma = vec2(-1.0, 0.0); // da che distanza comincia (vicino c'è l
 varying vec2 v_q;
 varying vec3 v_w;
 varying float v_k;
+varying flat float v_contatto;
 
 void vertex() {
 	vec3 base = MODEL_MATRIX[3].xyz;
 	vec2 sc = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz));
 	v_q = VERTEX.xz * 2.0;
-	float l = length(allunga);
-	vec2 d = l > 0.001 ? allunga / l : vec2(1.0, 0.0);
+	v_contatto = 1.0 - step(0.05, length(MODEL_MATRIX[1].xyz));
+	vec2 cade = allunga * (1.0 - v_contatto);
+	float l = length(cade);
+	vec2 d = l > 0.001 ? cade / l : vec2(1.0, 0.0);
 	vec2 lato = vec2(-d.y, d.x);
 	vec2 p = d * VERTEX.x * 2.0 * (1.0 + l * 0.45) + lato * VERTEX.z * 2.0;
-	vec3 w = base + vec3(p.x * sc.x + allunga.x * 1.3, 0.0, p.y * sc.x + allunga.y * 1.3);
+	vec3 w = base + vec3(p.x * sc.x + cade.x * 1.3, 0.0, p.y * sc.x + cade.y * 1.3);
 	v_w = w;
 	float dist = distance(CAMERA_POSITION_WORLD, base);
 	// da vicino c'è anche l'ombra vera: la macchia resta leggera, per il contatto del tronco
@@ -46,4 +50,7 @@ void fragment() {
 	float a = (1.0 - smoothstep(0.35, 1.0, r + (n - 0.5) * 0.55)) * (0.7 + 0.5 * n);
 	ALBEDO = vec3(0.012, 0.016, 0.035);
 	ALPHA = clamp(a, 0.0, 1.0) * quanto * v_k;
+	if (v_contatto > 0.5) {
+		ALPHA = 0.66 * (1.0 - smoothstep(0.3, 1.0, r));
+	}
 }
