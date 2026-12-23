@@ -73,7 +73,7 @@ static func limpido(tempo: StringName) -> float:
 ## La luce diffusa: chiara di giorno, bruna e calda la sera; la notte resta leggibile (mai pareti nere).
 ## Il grigio delle nuvole vale solo quanto c'è giorno `g`: sennò la notte di pioggia la casa diventava buia pesta.
 static func diffusa(g: float, cr: float, coperto: float) -> Color:
-	var c := Color(0.39, 0.31, 0.32).lerp(Color(0.63, 0.58, 0.51), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
+	var c := Color(0.41, 0.31, 0.30).lerp(Color(0.66, 0.58, 0.48), g).lerp(Color(0.58, 0.35, 0.23), cr * 0.6)
 	return c.lerp(Color(0.5, 0.52, 0.56), (1.0 - coperto) * g)
 
 
@@ -97,8 +97,8 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 	for stanza: StringName in lampade:
 		var l: OmniLight3D = lampade[stanza]
 		l.visible = visibili.has(stanza)
-		var base := 0.3 - 0.15 * g + lk * 1.0 + (1.0 - coperto) * 0.3
-		l.light_energy = base * (0.96 + 0.04 * tremolio) * (1.5 if stanza == StanzeCasa.CANTINA else 1.0)
+		var base := 0.42 - 0.15 * g + lk * 1.0 + (1.0 - coperto) * 0.3
+		l.light_energy = base * (0.96 + 0.04 * tremolio) * (2.3 if stanza == StanzeCasa.CANTINA else 1.0)
 	for stanza: StringName in finestre:
 		var l: OmniLight3D = finestre[stanza]
 		l.visible = visibili.has(stanza)

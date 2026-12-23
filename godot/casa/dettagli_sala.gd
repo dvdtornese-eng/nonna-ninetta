@@ -33,7 +33,7 @@ static func _tappeto(o: F) -> void:
 		# tre teli cuciti: le righe non sono tutte uguali
 		var x0 := 5.2 + k * 1.0
 		o.quadro(Vector3(x0, y, 1.2), Vector3(x0 + 1.0, y, 1.2), Vector3(x0 + 1.0, y, -1.2), Vector3(x0, y, -1.2), F.TAPPETO,
-			Color(0.95, 0.9, 0.84), Rect2(0.0, 0.0, 1.0, 1.0) if k != 1 else Rect2(1.0, 1.0, -1.0, -1.0))
+			Color(0.95, 0.9, 0.84) if k != 1 else Color(0.9, 0.86, 0.82), Rect2(0.0, 0.0, 1.0, 1.0))
 	for s: Array in [[Vector3(6.7, 0.0065, 1.2), Vector3(3.0, 0.013, 0.008)], [Vector3(6.7, 0.0065, -1.2), Vector3(3.0, 0.013, 0.008)]]:
 		o.scatola(s[0], s[1], F.JUTA, Color(0.45, 0.25, 0.17))
 	for k in 60:

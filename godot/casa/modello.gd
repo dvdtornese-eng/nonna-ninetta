@@ -6,11 +6,12 @@ const F := preload("res://casa/forme.gd")
 const SUPERFICIE := preload("res://materiali/interni/superficie.gdshader")
 const SUPERFICIE_DUE := preload("res://materiali/interni/superficie_due.gdshader")
 const VISTA := preload("res://materiali/interni/vista.gdshader")
+const MURATURA := preload("res://materiali/interni/muratura.gdshader")  ## pavimenti, tufo e calce del guscio
 const DETTAGLIO := "res://materiali/interni/dettaglio.webp"  ## si apre con load: lo script sta nella base, l'immagine nel pacco casa
 ## il forno vecchio nel guscio (mattoni piatti): questi triangoli non si tengono, al loro posto c'è interni-forno.glb
 const VECCHIO_FORNO := AABB(Vector3(-3.575, 0.015, -2.77), Vector3(1.735, 1.71, 1.75))
 ## ciò che in qualità leggera si disegna anche di una stanza vista solo da un arco (muri, botti, credenza)
-const GRANDI: Array[String] = ["interni_casa", "botte", "wine_barrel_01", "vintage_wooden_drawer_01"]
+const GRANDI: Array[String] = ["interni_casa", "muratura", "botte", "wine_barrel_01", "vintage_wooden_drawer_01"]
 ## il cassettone del modello è montato al contrario (i cassetti verso il muro): si gira intorno a questo asse
 const CASSETTONE := Vector3(6.7, 0.0, -2.39)
 ## la legna sotto il forno era un fascio di tubetti: la rifà dettagli_cucina.gd
@@ -257,6 +258,12 @@ func _dividi_guscio() -> void:
 	var gruppi: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	var t := casa.transform
 	var rovinati := PuliziaCasa.da_togliere(v, ind, t)  # gli oggetti minuti che rifà dettagli.gd
+	a[Mesh.ARRAY_TEX_UV2] = PuliziaCasa.tipi_muro(v, ind, t)
+	var muro := (mat as ShaderMaterial).duplicate() as ShaderMaterial
+	muro.resource_name = "muratura"
+	muro.shader = MURATURA
+	muro.set_shader_parameter("grana_k", 0.0)
+	materiali.append(muro)
 	for i in range(0, ind.size(), 3):
 		var c := t * ((v[ind[i]] + v[ind[i + 1]] + v[ind[i + 2]]) / 3.0)
 		@warning_ignore("integer_division")
@@ -271,7 +278,7 @@ func _dividi_guscio() -> void:
 		pezzo.name = "guscio_" + String(StanzeCasa.ORDINE[k])
 		pezzo.mesh = _compatta(a, gruppi[k])
 		pezzo.transform = t
-		pezzo.set_surface_override_material(0, mat)
+		pezzo.set_surface_override_material(0, muro)
 		casa.get_parent().add_child(pezzo)
 	casa.get_parent().remove_child(casa)
 	casa.free()
@@ -292,7 +299,7 @@ static func _compatta(a: Array, ind: PackedInt32Array) -> ArrayMesh:
 		nuovi[i] = n
 	var b := []
 	b.resize(Mesh.ARRAY_MAX)
-	for canale: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+	for canale: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR]:
 		if a[canale] == null or a[canale].size() == 0:
 			continue
 		var s: Variant = a[canale]

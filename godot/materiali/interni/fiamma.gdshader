@@ -28,7 +28,7 @@ void fragment() {
 	float x = abs((p.x - 0.5) * 2.0 + (d - 0.5) * 0.9 * p.y);
 	float w = mix(0.8, 0.06, pow(p.y, 0.8)) * (0.7 + 0.4 * forza);
 	float a = (1.0 - smoothstep(w * 0.35, w, x)) * smoothstep(0.0, 0.12, p.y) * (1.0 - smoothstep(0.2 + d * 0.55, 0.98, p.y / (0.7 + 0.3 * forza)));
-	vec3 c = mix(vec3(0.9, 0.2, 0.02), vec3(1.0, 0.72, 0.28), smoothstep(0.45, 1.0, a) * (1.0 - p.y));
+	vec3 c = mix(vec3(0.9, 0.2, 0.02), vec3(1.0, 0.8, 0.36), smoothstep(0.45, 1.0, a) * (1.0 - p.y));
 	ALBEDO = c * a * min(forza, 1.3);
 	ALPHA = 1.0;
 }
