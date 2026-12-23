@@ -183,7 +183,7 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	d.nebbia_curva = lerpf(0.65, 0.85, velo)
 	d.nebbia_sole = 0.25 * crepuscolo * (1.0 - velo)
 	d.saturazione = 1.14 - 0.16 * velo - 0.2 * buio - 0.05 * crepuscolo
-	d.bagliore = lerpf(0.4, 0.95, Ambiente.lampade_k)
+	d.bagliore = lerpf(0.4, 0.8, Ambiente.lampade_k)  # oltre 0,8 le luci si sciolgono in un alone
 	d.gradazione = _gradazione(netto, dorata, buio, velo)
 
 
