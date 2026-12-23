@@ -24,7 +24,7 @@ func _init(env: Environment) -> void:
 	porta = _luce(Vector3(-0.4, 1.9, 2.15), Color.WHITE, 6.5, 1.2)
 	lampade[StanzeCasa.CUCINA] = _luce(Vector3(0.0, 2.45, 0.35), Color(1.0, 0.76, 0.5), 6.5, 1.1)
 	lampade[StanzeCasa.SALA] = _luce(Vector3(6.7, 2.35, -0.3), Color(1.0, 0.72, 0.42), 6.0, 1.1)
-	lampade[StanzeCasa.CANTINA] = _luce(Vector3(-6.3, 2.3, 0.0), Color(1.0, 0.62, 0.3), 5.5, 1.1)
+	lampade[StanzeCasa.CANTINA] = _luce(Vector3(-6.3, 2.3, 0.0), Color(1.0, 0.76, 0.56), 5.5, 1.0)
 	finestre[StanzeCasa.SALA] = _luce(Vector3(6.7, 1.8, 2.1), Color.WHITE, 5.5, 1.2)
 	finestre[StanzeCasa.CANTINA] = _luce(Vector3(-6.3, 1.9, 2.1), Color.WHITE, 4.5, 1.2)
 	viso = _luce(Vector3.ZERO, Color(1.0, 0.82, 0.62), 1.7, 1.0)
@@ -73,7 +73,7 @@ static func limpido(tempo: StringName) -> float:
 ## La luce diffusa: chiara di giorno, bruna e calda la sera; la notte resta leggibile (mai pareti nere).
 ## Il grigio delle nuvole vale solo quanto c'è giorno `g`: sennò la notte di pioggia la casa diventava buia pesta.
 static func diffusa(g: float, cr: float, coperto: float) -> Color:
-	var c := Color(0.39, 0.31, 0.32).lerp(Color(0.63, 0.58, 0.51), g).lerp(Color(0.55, 0.34, 0.24), cr * 0.6)
+	var c := Color(0.41, 0.31, 0.30).lerp(Color(0.66, 0.58, 0.48), g).lerp(Color(0.58, 0.35, 0.23), cr * 0.6)
 	return c.lerp(Color(0.5, 0.52, 0.56), (1.0 - coperto) * g)
 
 
@@ -97,8 +97,8 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 	for stanza: StringName in lampade:
 		var l: OmniLight3D = lampade[stanza]
 		l.visible = visibili.has(stanza)
-		var base := 0.3 - 0.15 * g + lk * 1.0 + (1.0 - coperto) * 0.3
-		l.light_energy = base * (0.96 + 0.04 * tremolio) * (1.5 if stanza == StanzeCasa.CANTINA else 1.0)
+		var base := 0.42 - 0.15 * g + lk * 1.0 + (1.0 - coperto) * 0.3
+		l.light_energy = base * (0.96 + 0.04 * tremolio) * (2.3 if stanza == StanzeCasa.CANTINA else 1.0)
 	for stanza: StringName in finestre:
 		var l: OmniLight3D = finestre[stanza]
 		l.visible = visibili.has(stanza)

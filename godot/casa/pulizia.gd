@@ -85,6 +85,51 @@ static func da_togliere(v: PackedVector3Array, ind: PackedInt32Array, t: Transfo
 	return via
 
 
+## Per ogni vertice del guscio: 1 pavimento, 2 muri, volte e cappa, 3 pietra del camino, 0 altro.
+## Si riconoscono dalla grandezza dei pezzi staccati: il resto (mensole, travi, cornici) tiene la sua immagine.
+static func tipi_muro(v: PackedVector3Array, ind: PackedInt32Array, t: Transform3D) -> PackedVector2Array:
+	var posti := {}
+	var di := PackedInt32Array()
+	di.resize(v.size())
+	for i in v.size():
+		var chiave := Vector3i((t * v[i] * 500.0).round())
+		var n: int = posti.get(chiave, -1)
+		if n < 0:
+			n = posti.size()
+			posti[chiave] = n
+		di[i] = n
+	var padre: Array = range(posti.size())
+	for i in range(0, ind.size(), 3):
+		var a := _radice(padre, di[ind[i]])
+		for k in [1, 2]:
+			var b := _radice(padre, di[ind[i + k]])
+			if a != b:
+				padre[b] = a
+	var area := {}
+	var casse := {}
+	for i in range(0, ind.size(), 3):
+		var r := _radice(padre, di[ind[i]])
+		var p0 := t * v[ind[i]]
+		var p1 := t * v[ind[i + 1]]
+		var p2 := t * v[ind[i + 2]]
+		area[r] = area.get(r, 0.0) + (p1 - p0).cross(p2 - p0).length() * 0.5
+		var c: AABB = casse.get(r, AABB(p0, Vector3.ZERO))
+		casse[r] = c.expand(p0).expand(p1).expand(p2)
+	var tipi := PackedVector2Array()
+	tipi.resize(v.size())
+	for i in v.size():
+		var r := _radice(padre, di[i])
+		var c: AABB = casse.get(r, AABB())
+		var a: float = area.get(r, 0.0)
+		var m := c.get_center()
+		if a > 10.0:
+			tipi[i] = Vector2(1.0 if c.size.y < 0.01 and c.position.y < 0.01 else 2.0, 0.0)
+		elif absf(m.x) < 1.35 and m.z < -1.8 and a > 0.3 and (c.size.z > 0.06 or c.size.y < 0.1):
+			# il camino: stipiti, architrave, piano e base di pietra leccese; la cappa è di calce
+			tipi[i] = Vector2(3.0 if c.end.y < 2.05 else 2.0, 0.0)
+	return tipi
+
+
 static func scatola(nome: String, scatole: Dictionary = SCATOLE) -> AABB:
 	var s: Array = scatole[nome]
 	var a := Vector3(s[0], s[1], s[2])

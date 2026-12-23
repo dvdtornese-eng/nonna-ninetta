@@ -33,7 +33,7 @@ static func _tappeto(o: F) -> void:
 		# tre teli cuciti: le righe non sono tutte uguali
 		var x0 := 5.2 + k * 1.0
 		o.quadro(Vector3(x0, y, 1.2), Vector3(x0 + 1.0, y, 1.2), Vector3(x0 + 1.0, y, -1.2), Vector3(x0, y, -1.2), F.TAPPETO,
-			Color(0.95, 0.9, 0.84), Rect2(0.0, 0.0, 1.0, 1.0) if k != 1 else Rect2(1.0, 1.0, -1.0, -1.0))
+			Color(0.95, 0.9, 0.84) if k != 1 else Color(0.9, 0.86, 0.82), Rect2(0.0, 0.0, 1.0, 1.0))
 	for s: Array in [[Vector3(6.7, 0.0065, 1.2), Vector3(3.0, 0.013, 0.008)], [Vector3(6.7, 0.0065, -1.2), Vector3(3.0, 0.013, 0.008)]]:
 		o.scatola(s[0], s[1], F.JUTA, Color(0.45, 0.25, 0.17))
 	for k in 60:
@@ -54,19 +54,39 @@ static func _friselle(o: F, l: F, dove: Vector3) -> void:
 	for k in 21:
 		filo.append(dove + Vector3(cos(TAU * k / 20.0) * 0.167, 0.027, sin(TAU * k / 20.0) * 0.167))
 	l.tubo(filo, PackedFloat32Array([0.0045]), F.LISCIO, Color(0.16, 0.3, 0.55), 4)
-	var pane := C.profilo([[0.018, 0.0], [0.058, 0.0], [0.066, 0.014], [0.052, 0.028], [0.028, 0.026], [0.016, 0.012], [0.018, 0.0]])
+	# la frisella è una ciambella bassa e ruvida: tostata fuori, chiara dove è tagliata, col buco in mezzo
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 7
+	var giri := PackedFloat32Array([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+	var sezione := PackedVector2Array([Vector2(0.018, 0.004), Vector2(0.03, 0.0), Vector2(0.06, 0.002), Vector2(0.068, 0.012),
+		Vector2(0.06, 0.022), Vector2(0.032, 0.024), Vector2(0.018, 0.014)])
 	for k in 3:
 		var an := TAU * k / 3.0 + 0.5
-		var p := dove + Vector3(cos(an) * 0.068, 0.012 + 0.003 * k, sin(an) * 0.068)
-		o.tornio(pane, C.a(p.x, p.y, p.z), F.PAGLIA, Color(1.0, 0.86, 0.6).darkened(0.05 * k), 12)
-		for m in 7:  # il pomodoro a pezzetti
-			var q := p + Vector3(caso.randf_range(-0.035, 0.035), 0.031, caso.randf_range(-0.035, 0.035))
-			l.scatola(q, Vector3(0.017, 0.012, 0.015), F.LISCIO, Color(0.74, 0.12, 0.05).lightened(caso.randf() * 0.14),
-				Basis(Vector3.UP, caso.randf() * TAU) * Basis(Vector3.RIGHT, caso.randf_range(-0.4, 0.4)))
+		var p := dove + Vector3(cos(an) * 0.07, 0.011 + 0.004 * k, sin(an) * 0.07)
+		o.rivoluzione(C.a(p.x, p.y, p.z), giri, F.angoli(17),
+			func(q: float, a: float) -> Vector2:
+				var v := sezione[int(q)]
+				var storto := 1.0 + 0.07 * sin(a * 3.0 + k * 2.0) + 0.04 * sin(a * 8.0 + q)
+				return Vector2(v.x * storto, v.y + 0.0022 * sin(a * 6.0 + q * 2.0 + k)),
+			func(q: float, a: float) -> Color:
+				var crosta := Color(0.7, 0.53, 0.3)  # sotto e fuori
+				if int(q) == 3:
+					crosta = Color(0.8, 0.64, 0.38)
+				elif int(q) >= 4:  # il taglio: mollica secca, chiara
+					crosta = Color(0.96, 0.87, 0.65) if int(q) < 6 else Color(0.84, 0.69, 0.45)
+				return crosta.darkened(0.17 * RifattiCasa.caso(q * 3.0, a * 7.0, k)),
+			F.LISCIO)
+		for m in 4:  # mezzi pomodorini schiacciati, sparsi sull'anello
+			var b := an + TAU * m / 4.0 + caso.randf_range(-0.4, 0.4)
+			var q := p + Vector3(cos(b) * 0.04, 0.026, sin(b) * 0.04)
+			l.palla(q, Vector3(0.013, 0.006, 0.011) * caso.randf_range(0.85, 1.15), F.LISCIO,
+				Color(0.72, 0.13, 0.04).lightened(caso.randf() * 0.16), 8, 4, Basis(Vector3.UP, caso.randf() * TAU))
+		for m in 9:  # origano
+			var b := caso.randf() * TAU
+			l.scatola(p + Vector3(cos(b) * 0.04, 0.027 + 0.004 * caso.randf(), sin(b) * 0.04), Vector3(0.005, 0.0015, 0.003), F.LISCIO,
+				Color(0.2, 0.32, 0.1), Basis(Vector3.UP, caso.randf() * TAU))
 		var verso := Vector3(cos(an + 2.0), 0.15, sin(an + 2.0)).normalized()
-		o.foglia(p + Vector3(0, 0.042, 0), verso, verso.cross(Vector3.UP), 0.045, 0.014, Color(0.24, 0.45, 0.14))
+		o.foglia(p + Vector3(0, 0.038, 0), verso, verso.cross(Vector3.UP), 0.04, 0.013, Color(0.34, 0.6, 0.2))
 
 
 static func _crocifisso(o: F, dove: Vector3) -> void:

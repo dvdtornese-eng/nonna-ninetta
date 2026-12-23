@@ -58,7 +58,9 @@ void fragment() {
 	// rumori: larghi (decine di metri), medi (metri), fini (decine di centimetri)
 	float n_largo = texture(rumore, xz / 190.0).r;
 	vec4 n_medio = texture(rumore, xz / 37.0);
-	float n_vicino = texture(rumore, xz / 9.0).g;
+	vec4 n_fine = texture(rumore, xz / 9.0);
+	float n_vicino = n_fine.g;
+	vec4 n_paese = texture(rumore, xz / 143.0);  // chiazze di un centinaio di metri, per la campagna lontana
 	float n1 = n_largo * 0.6 + n_medio.g * 0.4;
 	float n2 = n_medio.a * 0.55 + n_vicino * 0.45;
 
@@ -70,6 +72,8 @@ void fragment() {
 	// la campagna intorno: appezzamenti di 26 × 18 m girati appena, con i bordi mossi; arato, prato o uliveto.
 	// La formula del tipo è la stessa di mondo.js: il reparto verde la usa per piantare gli ulivi.
 	vec2 q = mat2(vec2(0.98, -0.2), vec2(0.2, 0.98)) * xz;
+	// oltre i muretti veri (90 m) i confini serpeggiano: a righe diritte, dall'alto, la campagna era una scacchiera
+	q += (n_paese.gb - 0.5) * 30.0 * smoothstep(95.0, 175.0, length(xz));
 	vec2 q_dritto = q;  // senza i bordi mossi: è la linea su cui il reparto verde mette i muretti veri
 	q += vec2(n_medio.r, n_medio.g) * 1.4 - 0.7;
 	float riga = floor(q.y / 18.0);
@@ -92,16 +96,30 @@ void fragment() {
 	float fw = max(0.1, fwidth(d_dritto));
 	float fq = fwidth(q.y) * 2.4;
 	float fuori = 1.0 - kp;
-	float muro = (1.0 - smoothstep(0.34 - fw, 0.34 + fw, d_dritto + 0.14 * (n2 - 0.5))) * min(1.0, 0.34 / fw) * fuori * (1.0 - con_muri);
-	float ombra_muro = (1.0 - smoothstep(0.3, 1.3 + fw, d_dritto)) * (1.0 - muro) * fuori;
+	// le righe dipinte lontane sbiadiscono e a tratti mancano (come i muretti veri, che non chiudono ogni campo)
+	float resta = (1.0 - smoothstep(130.0, 330.0, dist)) * smoothstep(0.3, 0.55, n_paese.r);
+	float muro = (1.0 - smoothstep(0.34 - fw, 0.34 + fw, d_dritto + 0.14 * (n2 - 0.5))) * min(1.0, 0.34 / fw) * fuori * (1.0 - con_muri) * resta;
+	float ombra_muro = (1.0 - smoothstep(0.3, 1.3 + fw, d_dritto)) * (1.0 - muro) * fuori * max(resta, con_muri * 0.6);
 	float arato = step(tipo, 0.38) * fuori;
-	float solchi = sin(q.y * 2.4 + tipo * 40.0) * (1.0 - smoothstep(0.6, 1.6, fq)) * arato;
+	// i solchi: nelle vigne (tipo < 0,21, i filari del verde) lungo x; negli altri arati metà per traverso
+	float traverso = step(0.21, tipo) * step(0.5, fract(tipo * 29.0));
+	float fitti = step(0.21, tipo);  // nelle vigne un solco per filare (2,6 m), negli altri un passo e mezzo metro
+	float passo_s = mix(2.4, 4.3, fitti);
+	float asse = mix(q.y, q.x, traverso) + (n_vicino - 0.5) * 0.45;  // l'aratro non va col righello
+	fq = mix(fwidth(q.y), fwidth(q.x), traverso) * passo_s;
+	float solchi = sin(asse * passo_s + tipo * 40.0) * (1.0 - smoothstep(0.6, 1.9, fq)) * arato;
 	vec3 campagna = tipo < 0.38 ? vec3(1.0, 0.0, 0.0) : (tipo < 0.72 ? vec3(0.12, 0.88, 0.0) : mix(vec3(0.6, 0.4, 0.0), vec3(0.85, 0.15, 0.0), smoothstep(0.35, 0.75, n1)));
 	// capezzagna: fra i campi e il muretto una striscia di terra chiara battuta
 	float capezzagna = (1.0 - smoothstep(0.7, 1.7, d_bordo)) * step(0.55, fract(tipo * 7.3)) * fuori;
 	campagna = mix(campagna, vec3(0.0), capezzagna);
+	// sul confine le erbacce, a orlo sfrangiato: due campi non si toccano a filo
+	float ciglione = (1.0 - smoothstep(0.3, 2.1, d_bordo + (n_vicino - 0.5) * 2.6)) * fuori * (1.0 - capezzagna);
+	campagna = mix(campagna, vec3(0.1, 0.82, 0.0), ciglione * 0.85);
 
-	vec3 m = mix(campagna, texture(miscela, clamp(p, 0.0, 1.0)).rgb, kp);
+	// i prati e la terra del plastico hanno l'orlo sfrangiato; l'aia no: le lastre si aprivano a pozzanghere
+	vec3 disegnata = texture(miscela, clamp(p + (n_fine.rb - 0.5) * 1.3 / RETT_L, 0.0, 1.0)).rgb;
+	disegnata.b = texture(miscela, clamp(p, 0.0, 1.0)).b;
+	vec3 m = mix(campagna, disegnata, kp);
 	vec4 w = vec4(m, max(0.0, 1.0 - m.r - m.g - m.b));
 	vec4 mappe = texture(mappa, clamp(uv_mappa(xz), 0.0, 1.0));
 	// sentieri battuti verso i luoghi: l'erba e la zolla lasciano il posto allo sterrato
@@ -118,7 +136,7 @@ void fragment() {
 
 	vec2 uv0 = xz / 2.5;
 	vec2 uv1 = xz / 2.2;
-	vec2 uv2 = xz / 3.0;
+	vec2 uv2 = xz / 4.0;  // un giro di chianche: lastre fra mezzo metro e un metro e mezzo
 	vec2 uv3 = xz / 2.2;
 #ifndef LEGGERA
 	// chianche in rilievo: il raggio della vista scende nell'altezza delle lastre, così le fughe stanno più in basso
@@ -128,7 +146,7 @@ void fragment() {
 		if (k > 0.001) {
 			vec2 g1 = dFdx(uv2), g2 = dFdy(uv2);
 			float passo = 1.0 / floor(mix(12.0, 6.0, clamp(vd.y, 0.0, 1.0)));
-			vec2 dp = -vd.xz / max(vd.y, 0.4) * (0.022 / 3.0 * k * passo);
+			vec2 dp = -vd.xz / max(vd.y, 0.4) * (0.022 / 4.0 * k * passo);
 			vec2 u = uv2, ua = uv2;
 			float h_l = 1.0, h = textureGrad(s_chianche, u, g1, g2).a, ha = h, la = 1.0;
 			for (int i = 0; i < 12; i++) {
@@ -153,14 +171,14 @@ void fragment() {
 	{
 		float l = lumin(c1.rgb);
 		float macchie = clamp(erba_secca * (0.25 + n_medio.r * 1.1 + (n_vicino - 0.5) * 0.7), 0.0, 1.0);
-		c1.rgb = mix(c1.rgb, vec3(l) * vec3(2.0, 1.55, 0.8) + vec3(0.012, 0.01, 0.002), macchie);
+		c1.rgb = mix(c1.rgb, vec3(l) * vec3(1.78, 1.5, 0.92) + vec3(0.012, 0.01, 0.004), macchie);
 		c1.rgb = mix(c1.rgb, vec3(l) * vec3(0.98, 1.36, 0.55), erba_fresca * (0.35 + 0.4 * n_medio.g));
 	}
 	// la terra rossa salentina: calda e mai nera; le pietre bianche un filo meno sparate
 	c0.rgb = mix(c0.rgb * vec3(0.9, 0.9, 0.95), c0.rgb * 0.6, smoothstep(0.3, 0.8, c0.a));
-	c0.rgb = mix(vec3(lumin(c0.rgb)), c0.rgb, 0.78);
+	c0.rgb = mix(vec3(lumin(c0.rgb)), c0.rgb, 0.7) * 0.93;
 	// zolle: il colore gira dal bruno al rosso a chiazze di pochi metri
-	c0.rgb *= mix(vec3(0.74, 0.76, 0.8), vec3(1.16, 1.08, 0.98), smoothstep(0.2, 0.8, n_vicino * 0.55 + n_medio.g * 0.45));
+	c0.rgb *= mix(vec3(0.85, 0.86, 0.89), vec3(1.1, 1.05, 0.98), smoothstep(0.2, 0.8, n_vicino * 0.55 + n_medio.g * 0.45));
 	c3.rgb = mix(c3.rgb, c3.rgb * vec3(1.12, 1.1, 1.0), riva);
 	// lastre di calcare: chiare e calde, non grigio ardesia
 	c2.rgb *= vec3(0.9, 0.855, 0.76);
@@ -176,8 +194,8 @@ void fragment() {
 	if (b.z > 0.01) {
 		float fuga = 1.0 - smoothstep(0.3, 0.65, c2.a);
 		float portata = smoothstep(0.45, 0.8, texture(rumore, xz / 6.5 + 0.55).r * 0.7 + n_vicino * 0.3);
-		c *= mix(1.0, 0.76 + 0.48 * texture(rumore, xz / 4.3 + 0.21).g, b.z);
-		c = mix(c, vec3(0.23, 0.155, 0.09) * (0.7 + 0.6 * n2), b.z * clamp(fuga * 0.32 + portata * 0.24, 0.0, 0.48));
+		c *= mix(1.0, 0.82 + 0.36 * texture(rumore, xz / 5.7 + 0.21).g, b.z);
+		c = mix(c, vec3(0.23, 0.155, 0.09) * (0.7 + 0.6 * n2), b.z * clamp(fuga * 0.16 + portata * 0.22, 0.0, 0.34));
 		c *= mix(1.0, 0.82, polvere * b.z);
 	}
 
@@ -186,7 +204,10 @@ void fragment() {
 	c *= mix(0.8 + 0.42 * n2, clamp(lm / 0.2, 0.8, 1.2), kp * 0.55);
 	c *= 0.9 + 0.22 * n_largo;
 	c = mix(c, c * vec3(1.12, 1.0, 0.82), smoothstep(0.55, 0.85, n_medio.g) * 0.5);
-	c *= 1.0 - fuori * (0.12 * solchi + 0.2 * ombra_muro);
+	c *= 1.0 - fuori * (0.2 * solchi + 0.2 * ombra_muro);
+	// ogni campo il suo tono: chi appena zappato, chi stinto dal sole
+	float suo = fract(tipo * 17.13 + 0.31);
+	c *= mix(vec3(1.0), mix(vec3(0.84, 0.9, 0.93), vec3(1.2, 1.1, 0.96), suo), fuori);
 	c = mix(c, vec3(0.3, 0.26, 0.19) * (0.6 + 0.8 * n2), muro * 0.9);
 
 	// le stagioni a colpo d'occhio: polvere chiara d'estate, terra scura e muschio d'inverno, fiori in primavera
@@ -217,11 +238,19 @@ void fragment() {
 			vec4 f1 = texture(rumore, xz / 2.9);
 			vec4 f2 = texture(rumore, xz.yx / 2.1 + 0.5);
 			float f = max(smoothstep(0.86 - quante * 0.2, 0.9 - quante * 0.2, f1.b), smoothstep(0.88 - quante * 0.18, 0.92 - quante * 0.18, f2.b));
-			vec3 cf_col = mix(vec3(0.34, 0.12, 0.015), vec3(0.4, 0.27, 0.035), smoothstep(0.3, 0.7, f1.g));
-			cf_col = mix(cf_col, vec3(0.25, 0.13, 0.04), smoothstep(0.6, 0.8, f2.g));
-			c = mix(c, cf_col, f * step(0.02, quante));
+			// secche di ulivo, fico e vite: paglierine e brune (arancio vivo su terra bagnata parevano coriandoli)
+			vec3 cf_col = mix(vec3(0.21, 0.105, 0.03), vec3(0.3, 0.235, 0.085), smoothstep(0.3, 0.7, f1.g));
+			cf_col = mix(cf_col, vec3(0.13, 0.135, 0.06), smoothstep(0.6, 0.8, f2.g));
+			c = mix(c, cf_col, f * step(0.02, quante) * 0.8);
 		}
 	}
+
+	// lontano i campi si fondono in chiazze larghe (oliveti, stoppie, terra): niente tasselli fino all'orizzonte
+	float lontananza = smoothstep(75.0, 380.0, dist) * fuori * (1.0 - riva);
+	vec3 paese = mix(vec3(0.16, 0.135, 0.058), vec3(0.17, 0.082, 0.04), smoothstep(0.42, 0.66, n_medio.b * 0.4 + n_largo * 0.6));
+	paese = mix(paese, vec3(0.085, 0.1, 0.045), smoothstep(0.55, 0.75, n_paese.a));
+	paese *= mix(vec3(1.0), vec3(0.8, 0.68, 0.6), terra_umida * 0.6);
+	c = mix(c, paese * (0.75 + 0.5 * n2), lontananza * 0.68);
 
 	// piede scuro sotto edifici, muretti e pozzo (solo dentro la mappa)
 	vec2 um = uv_mappa(xz);
@@ -276,7 +305,8 @@ void fragment() {
 		nx += b.z * (texture(n_23, uv2).rg * 2.0 - 1.0);
 		nx += b.w * (texture(n_23, uv3).ba * 2.0 - 1.0);
 		// solchi dell'arato anche nella luce
-		nx.y += cos(q.y * 2.4 + tipo * 40.0) * 0.22 * arato * (1.0 - smoothstep(0.4, 1.2, fq));
+		float onda_solco = cos(asse * passo_s + tipo * 40.0) * 0.22 * arato * (1.0 - smoothstep(0.4, 1.4, fq));
+		nx += onda_solco * vec2(traverso, 1.0 - traverso);
 		nx *= (1.0 - pozza) * (1.0 - scoglio * 0.5);
 		vec3 tg = normalize(vec3(1.0, 0.0, 0.0) - ng * ng.x);
 		vec3 bt = normalize(vec3(0.0, 0.0, 1.0) - ng * ng.z);

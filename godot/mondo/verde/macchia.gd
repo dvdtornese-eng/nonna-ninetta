@@ -36,25 +36,29 @@ static func cespugli(specie: int) -> Array[Transform3D]:
 	return fuori
 
 
-## Un cespuglio di raggio 1: rametti a cupola, scuri dentro e sotto, chiari in cima
+## Un cespuglio di raggio 1: un cuore fitto e scuro, poi i rametti a cupola fino a terra, chiari in cima
 static func cespuglio(specie: int, leggera: bool) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = 17 + specie
 	var st := C.new()
-	var tinta := Color(0.78, 0.9, 0.66) if specie == 0 else Color(0.74, 0.82, 0.74)
-	var quante := 46 if leggera else 70
-	var grande := 0.46 if leggera else 0.38
+	var tinta := Color(0.86, 0.92, 0.70) if specie == 0 else Color(0.80, 0.86, 0.80)
+	var quante := 68 if leggera else 110
+	var cuore := 12 if leggera else 22
+	var grande := 0.40 if leggera else 0.33
 	for i in quante:
-		var su := (i + 0.5) / quante # dalla base alla cima, girando a spirale
+		var dentro := i < cuore
+		# dalla base alla cima, girando a spirale
+		var su := (i + 0.5) / cuore * 0.8 if dentro else (i - cuore + 0.5) / (quante - cuore)
 		var a := i * 2.39996 + r.randf_range(-0.3, 0.3)
 		var fuori := Vector3(cos(a) * sqrt(1.0 - su * su * 0.85), su, sin(a) * sqrt(1.0 - su * su * 0.85)).normalized()
-		var p := fuori * Vector3(0.82, 0.72, 0.82) * r.randf_range(0.65, 1.0)
+		var p := fuori * Vector3(0.82, 0.72, 0.82) * (r.randf_range(0.2, 0.45) if dentro else r.randf_range(0.7, 1.02))
 		var lato := fuori.cross(Vector3.UP).normalized().rotated(fuori, r.randf_range(-1.2, 1.2))
 		var punta := (fuori + Vector3.UP * 0.5).normalized()
-		var luce := 0.6 + 0.4 * su + r.randf_range(-0.1, 0.1)
+		var luce := 0.52 if dentro else 0.68 + 0.36 * su + r.randf_range(-0.12, 0.12)
+		var mezzo := grande * (0.8 if dentro else 0.5)
 		# il lentisco ha la sua casella in foglie.webp; il rosmarino usa le foglie strette dell'olivo
 		var casella := Rect2(0.75, 0.75, 0.25, 0.25) if specie == 0 else Rect2(0.25 * (i % 3), 0.0, 0.25, 0.25)
-		st.carta(p, lato * grande * 0.5, punta * grande * 0.5, fuori, casella, Color(tinta.r * luce, tinta.g * luce, tinta.b * luce))
+		st.carta(p, lato * mezzo, punta * mezzo, fuori, casella, Color(tinta.r * luce, tinta.g * luce, tinta.b * luce))
 	return st.maglia()
 
 

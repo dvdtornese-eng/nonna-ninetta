@@ -7,6 +7,8 @@ import crypto from 'node:crypto';
 import { mezza } from '../../strumenti/mezza-misura.mjs';
 
 const MASSIMO = 2048; // lato più grande ammesso, pixel
+// il guscio della casa a 1024 (pavimenti e muri li disegna lo shader, dall'immagine prende l'ombra), le maioliche a 512
+const massimo = nome => nome.startsWith('interni-colore') ? 1024 : nome.startsWith('piatti') ? 512 : MASSIMO;
 
 // chi nomina le tessiture: le schede dei modelli e i materiali fatti a mano
 const nominanti = fs.readdirSync('modelli').filter(f => f.endsWith('.json')).map(f => `modelli/${f}`)
@@ -14,8 +16,8 @@ const nominanti = fs.readdirSync('modelli').filter(f => f.endsWith('.json')).map
 const lato = d => Math.max(d.readUInt32LE(20), d.readUInt32LE(24)); // larghezza e altezza nell'intestazione KTX2
 for (const vecchio of fs.readdirSync('modelli/tex').filter(f => f.endsWith('.ktx2'))) {
   let dati = fs.readFileSync(`modelli/tex/${vecchio}`);
-  if (lato(dati) <= MASSIMO) continue;
-  while (lato(dati) > MASSIMO) {
+  if (lato(dati) <= massimo(vecchio)) continue;
+  while (lato(dati) > massimo(vecchio)) {
     dati = mezza(vecchio, dati);
     if (!dati) throw new Error(`${vecchio}: non si può ridurre (formato senza mipmap?)`);
   }
