@@ -69,13 +69,12 @@ func test_ogni_brano_ha_il_file_e_in_auto_prima_o_poi_suona() -> void:
 	var scelti: Array[String] = []
 	for fase: StringName in [&"alba", &"giorno", &"tramonto", &"notte"]:
 		for stagione: StringName in [&"primavera", &"estate", &"autunno", &"inverno"]:
-			for festa: StringName in [&"", &"natale"]:
-				for k: String in Musica.adatti(fase, stagione, festa):
-					if not scelti.has(k):
-						scelti.append(k)
+			for k: String in Musica.adatti(fase, stagione):
+				if not scelti.has(k):
+					scelti.append(k)
 	for k: String in Musica.BRANI:
 		assert_true(FileAccess.file_exists(cartella.path_join(Musica.BRANI[k].file)), "manca " + Musica.BRANI[k].file)
-		assert_true(scelti.has(k), "mai scelto in automatico: " + k)
+		assert_true(scelti.has(k) or Musica.BRANI[k].get("a_mano", false), "mai scelto in automatico: " + k)
 
 
 func test_saluti_passi_ripresi_e_feste_hanno_la_voce() -> void:

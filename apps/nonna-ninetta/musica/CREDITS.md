@@ -19,6 +19,18 @@ Licenze lette sulla pagina di ogni brano il 9/12/2026 (i quattro CC0) e il 16/12
 
 Per la tarantella con zampogna la vita + 70 anni in Italia degli autori (Lentine e Papariello) non è verificata: rischio basso, da controllare.
 
+## Brani composti per questo gioco (solo versione Godot)
+
+| File | Brano | Autore | Fonte | Licenza |
+|---|---|---|---|---|
+| `alba-in-masseria.mp3` | Alba in masseria | questo progetto | `godot/audio/brani.py` | opera del progetto |
+| `pizzica-della-nonna.mp3` | Pizzica della nonna | questo progetto | `godot/audio/brani.py` | opera del progetto |
+| `serenata-sotto-la-pergola.mp3` | Serenata sotto la pergola | questo progetto | `godot/audio/brani.py` | opera del progetto |
+| `barchetta-al-tramonto.mp3` | Barchetta al tramonto | questo progetto | `godot/audio/brani.py` | opera del progetto |
+
+Gli strumenti sono quelli campionati del soundfont FluidR3 GM di Frank Wen, licenza MIT
+(«I hereby release Fluid under the MIT license»), letta il 23/12/2026 nel pacchetto `fluid-soundfont-gm`.
+
 ## Come sono stati preparati
 
 - Scaricati dai file originali delle pagine (FLAC o OGG) e convertiti in MP3 96 kbps stereo, 44,1 kHz, con ffmpeg.
@@ -27,14 +39,14 @@ Per la tarantella con zampogna la vita + 70 anni in Italia degli autori (Lentine
 - Le due tarantelle vengono dai file originali (WAV) del National Jukebox della Library of Congress: tagliato il
   silenzio iniziale e finale, dissolvenza breve, volume portato a circa −18 LUFS (un limitatore a −5 dB sul disco
   del 1923), mono perché i due canali della sorgente sono identici; MP3 96 kbps, 44,1 kHz. Nessun altro intervento.
-- Peso totale circa 10 MB. Il gioco li scarica solo quando la musica è accesa, uno alla volta.
+- Peso totale circa 14 MB con i quattro nuovi. Il gioco li scarica solo quando la musica è accesa, uno alla volta.
 
 ## Brani scartati
 
 - «Sunset Plains» (OpenGameArt, CC0): la pagina e gli altri brani dello stesso autore hanno i segni della musica
   generata con l'intelligenza artificiale. In quel caso i diritti dipendono dalle condizioni del servizio usato,
   che non conosciamo: per un'app da vendere è un dubbio che non serve correre.
-- I brani generati dal codice di prima (pizzica, tarantella, serenata) non ci sono più.
+- I brani di prima, fatti di toni sintetici dal codice del gioco (pizzica, tarantella, serenata), non ci sono più.
 - Le altre due tarantelle trovate dalla ricerca, «Tarantella Siciliana» (The Three Vagrants, Victor 69341, 1917) e
   «Tarantella pazza» (Banda Alba, Victor 72362, 1919), restano fuori finché non si controllano le date di morte dei
   compositori (Frank Lucanese, B. Alba): la registrazione è in pubblico dominio, la composizione in Italia (vita + 70
