@@ -8,12 +8,12 @@ const CANALI := [
 	["effetti", "Effetti", "Timer, sfrigolio, piccoli suoni dei pulsanti."],
 	["voce", "Voce della nonna", "Legge il fumetto ad alta voce. Senza, resta il fumetto."],
 ]
-const BRANI := [["auto", "Segue l'ora"], ["mare", "Seaside Village"], ["bossa", "Bossa Town"], ["villaggio", "Quiet Village"], ["casa", "A Place I Call Home"], ["calabrese", "Tarantella calabrese (1923)"], ["zampogna", "Tarantella con zampogna (1917)"]]
+const BRANI := [["auto", "Segue l'ora"], ["alba", "Alba in masseria"], ["pizzica", "Pizzica della nonna"], ["serenata", "Serenata sotto la pergola"], ["barchetta", "Barchetta al tramonto"], ["mare", "Seaside Village"], ["bossa", "Bossa Town"], ["villaggio", "Quiet Village"], ["casa", "A Place I Call Home"], ["calabrese", "Tarantella calabrese (1923)"], ["zampogna", "Tarantella con zampogna (1917)"]]
 ## Che cosa usa il gioco e di chi è (dettagli in audio/CREDITI.md e nei CREDITS del gioco di prima)
 const CREDITI := [
 	["Motore", "Godot Engine (MIT). Ripiego di decompressione fflate (MIT). Prove con GUT (MIT)."],
 	["Voce della nonna", "Voce sintetica: Kokoro-82M (Apache 2.0), voce italiana «if_sara», con kokoro-onnx (MIT) ed eSpeak NG per generare i file. Non imita nessuna persona scelta da noi."],
-	["Musica", "«Seaside Village» e «Bossa Town» di Karate Studios, «Quiet Village» di Holizna, «A Place I Call Home» di Tsorthan Grove (CC0, OpenGameArt.org). «Tarantella calabrese» (Verrecchia e Di Meo, 1923) e «Tarantella con zampogna» (Lentine e Papariello, 1917), dischi Victor di pubblico dominio: Library of Congress, National Jukebox."],
+	["Musica", "«Alba in masseria», «Pizzica della nonna», «Serenata sotto la pergola» e «Barchetta al tramonto» composte per questo gioco, con gli strumenti di FluidR3 (licenza MIT). «Seaside Village» e «Bossa Town» di Karate Studios, «Quiet Village» di Holizna, «A Place I Call Home» di Tsorthan Grove (CC0, OpenGameArt.org). «Tarantella calabrese» (Verrecchia e Di Meo, 1923) e «Tarantella con zampogna» (Lentine e Papariello, 1917), dischi Victor di pubblico dominio: Library of Congress, National Jukebox."],
 	["Suoni", "Ambiente ed effetti sintetizzati per questo gioco."],
 	["Modelli 3D", "Nonna, case, Ape, bici, galline e oggetti: creati con Meshy. Cane e gatto di Quaternius, gallo di CDmir (CC0). Mobili e superfici della casa: Poly Haven (CC0). Terreno, piante, muretti e asino fatti per il gioco."],
 	["Caratteri", "Gloock, Figtree e Kalam (SIL Open Font License 1.1)."],
