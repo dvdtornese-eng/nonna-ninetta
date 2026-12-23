@@ -11,6 +11,7 @@ var _forma := Vector3.ONE
 var _mm: MultiMesh
 var _schiumarola := Node3D.new()
 var _bolle: CPUParticles3D
+var _fumo: CPUParticles3D
 var _posti: Array[Vector3] = []
 var _giri := PackedInt32Array()
 var _salto := PackedFloat32Array()  ## secondi che restano alla capriola
@@ -18,7 +19,7 @@ var _sopra := -1  ## il pezzo sotto la schiumarola
 
 
 func prepara() -> void:
-	istruzione = "Tocca l'olio e trascina: cala i pezzi uno a uno"
+	istruzione = "Tocca l'olio: cala i pezzi"
 	raggio = 0.22
 	alto = 0.17
 	piano = 0.055
@@ -67,6 +68,9 @@ func prepara() -> void:
 	_schiumarola.position = Vector3(-0.1, 0.11, 0.12)
 	_bolle = Forme.nuvola(self, 70, 0.45, 0.0075, Color(1.0, 0.86, 0.45, 0.8), Vector3.ZERO, 0.012, 60.0)
 	_bolle.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	_fumo = Forme.nuvola(self, 10, 1.6, 0.07, Color(1, 0.96, 0.88, 0.13), Vector3(0, 0.02, 0), 0.07, 18.0, true)
+	_fumo.emission_sphere_radius = R * 0.55
+	_fumo.position = Vector3(0, 0.09, -0.03)
 
 
 ## Il cucchiaio (cucchiaio.gd) ne vuole un numero suo
@@ -88,10 +92,12 @@ func _cala(p: Vector3) -> void:
 	_mm.set_instance_color(i, COLORI[0])
 	_metti(i)
 	_punti_bolle()
+	sbuffo(&"gocce", q, Color("ffcf52"))
+	_fumo.emitting = not calmo
 	vibra(15)
 	fatto = 0.3 * _posti.size() / PEZZI
 	if _posti.size() == PEZZI and fatto < 1.0:
-		istruzione = "Ora girali: passaci sopra con la schiumarola, due volte"
+		istruzione = "Girali due volte con la schiumarola"
 
 
 ## Le bolle stanno tutt'attorno ai pezzi
@@ -132,6 +138,9 @@ func muovi(p: Vector3) -> void:
 		_mm.set_instance_color(sotto, COLORI[_giri[sotto]])
 		momento(&"posa", p, 200)
 		vibra(12)
+		sbuffo(&"gocce", _posti[sotto], Color("ffcf52"))
+		if _giri[sotto] >= 2:
+			pezzo_fatto(_posti[sotto])
 		var tutti := 0
 		for g in _giri:
 			tutti += g

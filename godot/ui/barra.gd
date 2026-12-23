@@ -10,6 +10,7 @@ signal aiuto_chiesto()
 
 const LARGO_VENTO := 600.0  ## da qui il vento è scritto accanto all'ora, come nel gioco di prima
 const BRANO_MINIMO := 110.0  ## con meno posto il titolo sarebbe illeggibile: lo dice una scritta breve
+const SALE := 40.0  ## punti di cui la barra sale uscendo di scena
 const ICONE_FASE := {&"alba": &"alba", &"giorno": &"sole", &"tramonto": &"tramonto", &"notte": &"luna"}
 const ICONE_TEMPO := {&"sereno": &"sole", &"nuvoloso": &"nuvola", &"pioggia": &"pioggia"}
 
@@ -28,6 +29,8 @@ var _sicuri := Vector4.ZERO
 var _chiuso := false
 var _orologio := 0.0
 var _brano := ""  ## l'ultimo brano visto: si annuncia solo quando cambia
+var tolta := false  ## fuori scena: si cucina con le mani (interfaccia.gd)
+var _via: Tween
 
 
 func _ready() -> void:
@@ -90,12 +93,34 @@ static func a_tutto_schermo() -> bool:
 
 ## Ciò che sporge sotto la riga (il «?» sul telefono): il fumetto gli gira intorno
 func ingombro() -> Rect2:
-	return aiuto.get_rect() if aiuto and aiuto.get_parent() == self else Rect2()
+	return aiuto.get_rect() if aiuto and aiuto.get_parent() == self and not tolta else Rect2()
 
 
-## Quanto è alta (serve a fumetto, avvisi e inquadratura)
+## Quanto è alta (serve a fumetto, avvisi e inquadratura); fuori scena resta solo il margine
 func fondo() -> float:
-	return _sicuri.y + 8.0 + 44.0
+	return _sicuri.y + 8.0 + (0.0 if tolta else 44.0)
+
+
+## Esce di scena verso l'alto (e torna), con una dissolvenza
+func togli(si: bool) -> void:
+	if si == tolta:
+		return
+	tolta = si
+	if _via:
+		_via.kill()
+	if not si:
+		visible = true
+	if Preferenze.calmo() or not is_inside_tree():
+		modulate.a = 1.0
+		position.y = 0.0
+		visible = not si
+		return
+	_via = create_tween().set_parallel()
+	_via.tween_property(self, ^"modulate:a", 0.0 if si else 1.0, 0.18)
+	_via.tween_property(self, ^"position:y", -SALE if si else 0.0, 0.2).set_trans(Tween.TRANS_CUBIC) \
+		.set_ease(Tween.EASE_IN if si else Tween.EASE_OUT)
+	if si:
+		_via.chain().tween_callback(hide)
 
 
 func aggiorna() -> void:

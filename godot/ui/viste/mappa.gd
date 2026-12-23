@@ -163,6 +163,7 @@ func _salento() -> void:
 			var slug: String = r.slug
 			carte.append(Pezzi.scheda_ricetta(r, func() -> void: Gioco.interfaccia.apri(&"ricetta", slug)))
 		add_child(Pezzi.griglia(carte))
+		Moto.cascata(carte)
 		for legame: String in p.legami:
 			add_child(Pezzi.testo(legame, &"Muto"))
 
