@@ -86,12 +86,15 @@ func _carica() -> void:
 			t = Transform3D(Basis(Vector3.UP, PI / 2.0 + (i - 1) * 0.12), Vector3((i - 1) * 0.074, 0.046, 0))
 		n.multimesh.set_instance_transform(i, t)
 	if cosa == &"pasticciotto":
-		# ognuno nel suo stampino
+		# crudi e lucidi d'uovo, ognuno nel suo stampino ovale
+		n.multimesh.mesh = Cibo.maglia(&"pasticciotto", 1)
 		var latta := Forme.materiale(Color("b9b4a8"), 0.35, 0.8)
-		var stampo := Forme.tornio([Vector2(0.001, 0.0), Vector2(0.03, 0.0), Vector2(0.04, 0.018), Vector2(0.043, 0.019), Vector2(0.036, 0.008), Vector2(0.001, 0.006)], 24)
+		var stampo := Forme.tornio([Vector2(0.001, 0.0), Vector2(0.027, 0.0), Vector2(0.0385, 0.016), Vector2(0.042, 0.017), Vector2(0.0355, 0.008), Vector2(0.001, 0.006)], 28)
 		for i in quanti:
-			var m := Forme.pezzo(_teglia, stampo, latta, Vector3((i % 3 - 1) * 0.078, 0.019, (i / 3 - 0.5) * 0.09))
-			m.scale = Vector3(1.0, 1.0, 0.76)
+			var dove := Vector3((i % 3 - 1) * 0.082, 0.019, (i / 3 - 0.5) * 0.092)
+			Forme.pezzo(_teglia, stampo, latta, dove).scale = Vector3(1.0, 1.0, 0.74)
+			n.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(1.02, 1.0, 1.02)), dove + Vector3(0, 0.003, 0)))
+			n.multimesh.set_instance_color(i, Cibo.tinta(i, 0.3))
 
 
 ## Carne, cipolla e pomodorini stesi nella teglia; le patate solo quando il passo le ha aggiunte

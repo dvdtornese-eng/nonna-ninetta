@@ -36,7 +36,7 @@ func prepara() -> void:
 	for i in PEZZI:
 		var stampo := Node3D.new()
 		stampo.position = posto(i)
-		stampo.scale = Vector3(1.22, 1.0, 0.95)  # il pasticciotto è ovale
+		stampo.scale = Vector3(1.28, 1.0, 0.86)  # il pasticciotto è ovale, e si deve vedere
 		add_child(stampo)
 		Forme.ombra(stampo, 0.13, 0.13, Vector3(0, 0.001, 0), 0.55)
 		Forme.pezzo(stampo, forma, latta)

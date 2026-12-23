@@ -7,7 +7,7 @@ const Cibo := preload("res://cucina/cibo.gd")
 ## Il piatto di ogni ricetta, dalla parola che lo riconosce (vale la prima che combacia):
 ## [parola, colore del fondo («» = niente), [[cibo, quanti, grandezza], …], che cosa ci va sopra, in che cosa si serve]
 const PIATTI := [
-	["pasticciott", "", [[&"pasticciotto", 3, 1.35]], "", &"piatto"],
+	["pasticciott", "", [[&"pasticciotto", 2, 1.55], [&"pasticciotto_aperto", 1, 1.55]], "", &"piatto"],
 	["pittul", "", [[&"pittula", 9, 0.9]], "", &"piatto"],
 	["fris", "", [[&"frisa", 1, 1.0], [&"pomodoro", 8, 0.9]], "olio", &"piatto"],
 	["(ciceri|tria\\b)", "b8842f", [[&"tria", 18, 0.85], [&"ceci", 22, 1.0], [&"tria_fritta", 7, 0.9]], "olio", &"coccio"],
@@ -181,8 +181,12 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 					fondo.scale = Vector3(0.56, 0.85, 0.56)
 					fondo.position.y = 0.012
 			&"pasticciotto":
-				dove = Vector3(cos(i * TAU / 3.0 - 1.2) * 0.058, 0.02, sin(i * TAU / 3.0 - 1.2) * 0.058)
-				base = Basis(Vector3.UP, i * 1.9 + 0.5)
+				# due interi dietro, quello spezzato davanti: la crema si deve vedere
+				dove = Vector3(-0.056 + i * 0.11, 0.0072, -0.03 - i * 0.014)
+				base = Basis(Vector3.UP, 0.55 - i * 1.25)
+			&"pasticciotto_aperto":
+				dove = Vector3(0.0, 0.0074, 0.056)
+				base = Basis(Vector3.UP, PI / 2.0 - 0.32)
 			&"pittula":
 				# il mucchio delle pittule: sei sotto, tre sopra
 				var giu := i < 6
@@ -203,11 +207,9 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 			&"patata":
 				dove = Vector3(cos(a) * (0.03 + 0.062 * k), 0.018 + 0.002 * (i % 3), sin(a) * (0.03 + 0.062 * k))
 		mm.set_instance_transform(i, Transform3D(base.scaled_local(Cibo.misura(i, 0.8) * grandezza), dove))
-		if nome == &"pasticciotto":
-			# esce dal forno color nocciola e lucido d'uovo: chiaro e opaco sembra una patata
-			mm.set_instance_color(i, Cibo.tinta(i) * Color(0.9, 0.83, 0.74))
-	if nome == &"pasticciotto":
-		n.material_override = Cibo.materiale(0.26)
+		if nome in [&"pasticciotto", &"pasticciotto_aperto"]:
+			# la cottura sta già nei colori della frolla: fra uno e l'altro solo un filo
+			mm.set_instance_color(i, Cibo.tinta(i, 0.3))
 	return n
 
 

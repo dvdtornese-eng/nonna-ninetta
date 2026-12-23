@@ -137,3 +137,47 @@ func test_col_pannello_riaperto() -> void:
 	var largo := _punto(cam, g.centro + Vector3(g.raggio, 0, 0)).x - _punto(cam, g.centro - Vector3(g.raggio, 0, 0)).x
 	assert_lte(largo, (_ui.call(&"libero") as Rect2).size.x, "la pentola ci sta tutta")
 	_mani.lascia()
+
+
+## serve il piatto tenendo il dito fermo sul centro: rende il gesto a porzione finita, col dito ancora giù
+func _servi(testo: String) -> GestoMani:
+	_apri(Vector2i(390, 844))
+	_mani.prova_gesto("plate", testo)
+	var g := _mani.gesto
+	g.premi(Vector3(0, g.piano, 0))
+	for i in 80:
+		g.call(&"_process", 0.05)
+	return g
+
+
+## il pasticciotto si posa con la paletta (col mestolo pareva un uovo) e uno è spezzato, con la crema (collaudo P1)
+func test_il_pasticciotto_si_posa_con_la_paletta() -> void:
+	var g := _servi("Impiatta il pasticciotto")
+	assert_true(g.get(&"_paletta"), "paletta, non mestolo")
+	var nomi: Array = []
+	for n: MultiMeshInstance3D in g.get(&"_pezzi"):
+		nomi.append(String(n.name))
+		assert_eq(n.multimesh.visible_instance_count, n.multimesh.instance_count, "%s: tutti nel piatto" % n.name)
+	assert_eq(nomi, ["pasticciotto", "pasticciotto_aperto"])
+	_mani.lascia()
+
+
+## un piatto senza condimento, col dito ancora giù: niente errore, e il mestolo non resta appeso in aria (P11, LG-03)
+func test_senza_condimento_nessun_errore_e_l_attrezzo_se_ne_va() -> void:
+	for testo: String in ["Impiatta il pasticciotto", "Servi le pittule"]:
+		var g := _servi(testo)
+		assert_eq(g.fatto, 1.0, testo)
+		g.muovi(Vector3(0.03, g.piano, 0.02))
+		assert_false((g.get(&"_mestolo") as Node3D).visible, "%s: attrezzo ancora in scena" % testo)
+		_mani.lascia()
+		_mani.queue_free()
+
+
+## il piatto col sugo e l'olio: finita la porzione il mestolo esce anche qui
+func test_il_mestolo_esce_prima_del_filo_d_olio() -> void:
+	var g := _servi("Impiatta le fave")
+	assert_false((g.get(&"_mestolo") as Node3D).visible)
+	g.muovi(Vector3(0.06, g.piano, 0.0))
+	g.muovi(Vector3(0.0, g.piano, 0.06))
+	assert_gt((g.get(&"_olio") as MultiMeshInstance3D).multimesh.visible_instance_count, 0, "l'olio scende")
+	_mani.lascia()
