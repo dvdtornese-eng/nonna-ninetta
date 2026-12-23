@@ -14,6 +14,7 @@ Tutto parte da `interfaccia.tscn` (la carica `nucleo/principale.gd`). Il tema è
 | `invito_voce.gd` | «Vuoi sentire la voce?» al primo tocco, una volta (`nn-invito`); `?invito=1` lo forza nelle prove |
 | `pezzi/disegno_piatto.gd`, `disegno_cose.gd`, `disegno_forno.gd`, `disegno_tratti.gd` | il piatto disegnato: forma da categoria e nome, ingredienti veri dentro e accanto; una maglia sola, con la scritta «DISEGNO». Un ingrediente nuovo: una riga in `DisegnoCose.PAROLE` e il suo ramo in `disegna` |
 | `atlante.gd`, `stile_atlante.gd` | l'immagine comune di icone e forme piatte, e il riquadro del tema che ci pesca |
+| `moto.gd`, `schede.gd` | i piccoli movimenti (tasto, pagina, carte) e l'indicatore che scorre fra le schede |
 | `avvisi.gd`, `misure.gd` | scritte brevi (mai su barra e schede: di lato in cima alla scena, sul telefono in fondo); soglie (colonna da 600, girato sotto 500 di altezza) e tacca |
 | `pezzi/` | i mattoni per chi scrive viste (`pezzi.gd`) |
 | `viste/casa, mappa, impostazioni` | le viste di questo reparto |
@@ -24,6 +25,16 @@ Ciò che sta sopra la scena e si tocca ha `MOUSE_FILTER_STOP` **e** `mouse_force
 rotella e dito arrivano alla camera (che ascolta `_unhandled_input`). Menu, guida e domande stanno nel gruppo
 `sopra_tutto`, hanno `chiudi()` e si chiudono anche col tasto Indietro. Schermo intero: il tasto c'è solo dove il browser
 lo permette (su iPhone no). Il fumetto gira intorno a `ingombri` (il «?», la scritta breve).
+
+## Movimenti
+
+Tutti fra 0,12 e 0,24 s, fatti con un Tween: a riposo non resta niente acceso e `Preferenze.calmo()` li ferma tutti.
+
+- si muove solo il disegno (`offset_transform_*`), mai `position` o `scale`: i contenitori non li rimettono a posto, il
+  dito tocca dove toccava e le prove misurano come prima;
+- un tasto fatto con `Pezzi.bottone` si schiaccia (0,97) e col mouse si alza di 2 punti da sé; il `SopraCarta` muove la carta;
+- la pagina nuova entra di lato (`interfaccia.verso_di`): fra le schede nel loro ordine, a fondo da destra, Indietro da sinistra;
+- le carte entrano in cascata (`Moto.cascata`) quando la vista si apre, non scorrendo né filtrando.
 
 ## «Lo faccio io»
 Mentre `CucinaMani` ha un gesto, barra e foglio escono di scena (`interfaccia.guarda_mani`, lo capisce dai figli

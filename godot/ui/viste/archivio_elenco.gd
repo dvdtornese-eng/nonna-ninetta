@@ -16,6 +16,7 @@ var _larga := 0.0
 var _riga := ALTEZZA_PRIMA
 var _da_rimisurare := true  ## la prossima misura vale anche se è più bassa (larghezza o ricette cambiate)
 var _scorre: ScrollContainer
+var _entra := true  ## le prime carte entrano in cascata; quelle che si creano scorrendo o filtrando no
 
 
 func _init() -> void:
@@ -95,6 +96,9 @@ func _aggiorna() -> void:
 			c.minimum_size_changed.connect(_misura, CONNECT_DEFERRED)
 			_misura.call_deferred()
 	_disponi()
+	if _entra and not _carte.is_empty():
+		_entra = false
+		Moto.cascata(_carte.values())
 
 
 ## Tutte le righe alte uguali: quanto la carta più alta che si è vista

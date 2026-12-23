@@ -40,6 +40,7 @@ var _margini: MarginContainer
 var _segmenti: PanelContainer
 var _riga_schede: HBoxContainer
 var _schede: Dictionary = {}
+var _fila: Schede
 var _in_cucina := false
 var _chiedi: Button
 var _chiede := false
@@ -156,9 +157,9 @@ func _crea_schede() -> void:
 	_segmenti.theme_type_variation = &"Segmenti"
 	_segmenti.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	riga.add_child(_segmenti)
-	var dentro := HBoxContainer.new()
-	dentro.add_theme_constant_override(&"separation", 2)
-	_segmenti.add_child(dentro)
+	_fila = Schede.new()
+	_fila.add_theme_constant_override(&"separation", 2)
+	_segmenti.add_child(_fila)
 	for s: Array in SCHEDE:
 		var v: StringName = s[0]
 		var b := Pezzi.bottone(s[1], func() -> void: scheda_scelta.emit(v), &"Scheda", StringName(s[2]))
@@ -169,7 +170,7 @@ func _crea_schede() -> void:
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.custom_minimum_size = Vector2(44, 44)
 		b.clip_text = true
-		dentro.add_child(b)
+		_fila.aggiungi(b)
 		_schede[v] = b
 
 
@@ -179,6 +180,8 @@ func segna_scheda(vista: StringName) -> void:
 	var accesa: StringName = sotto.get(vista, vista)
 	for v: StringName in _schede:
 		(_schede[v] as Button).set_pressed_no_signal(v == accesa)
+	if accesa in _schede:
+		_fila.accendi(_schede[accesa])
 	if _in_cucina != (vista == &"cucina"):
 		_in_cucina = vista == &"cucina"
 		_mostra_schede()

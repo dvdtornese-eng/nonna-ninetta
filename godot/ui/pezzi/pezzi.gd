@@ -36,6 +36,7 @@ static func bottone(contenuto: String, azione: Callable, variante: StringName = 
 	b.pressed.connect(func() -> void:
 		Suoni.effetto(&"tocco")
 		azione.call())
+	Moto.tasto(b)
 	return b
 
 

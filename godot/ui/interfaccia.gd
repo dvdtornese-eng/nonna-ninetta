@@ -324,9 +324,10 @@ func apri(nuova: StringName, nuovo_slug: String = "", da: StringName = &"tocco")
 	var prima_volta := _vista == &""
 	var fuoco := get_viewport().gui_get_focus_owner()
 	var aveva_fuoco := fuoco != null and pannello.is_ancestor_of(fuoco)
+	var verso := 0.0 if prima_volta else verso_di(_vista, nuova, da)
 	_vista = nuova
 	_slug = nuovo_slug
-	_monta()
+	_monta(verso)
 	if da != &"indirizzo":
 		Ponte.imposta_ancora(_ancora_di(nuova, nuovo_slug))
 	Eventi.vista_cambiata.emit(nuova, nuovo_slug)
@@ -347,7 +348,14 @@ func scopri_pannello_se(da: StringName) -> void:
 		scopri_pannello()
 
 
-func _monta() -> void:
+## Da che parte entra la pagina nuova: fra le schede segue il loro ordine; andando a fondo da destra, tornando da sinistra
+static func verso_di(prima: StringName, dopo: StringName, da: StringName) -> float:
+	if prima in RADICI and dopo in RADICI:
+		return signf(RADICI.find(dopo) - RADICI.find(prima))
+	return -1.0 if da == &"indietro" or dopo in RADICI else 1.0
+
+
+func _monta(verso: float) -> void:
 	if _nodo:
 		_nodo.get_parent().remove_child(_nodo)
 		_nodo.queue_free()
@@ -361,9 +369,7 @@ func _monta() -> void:
 	_nodo.mostra(_slug)
 	_titolo(_nodo.titolo)
 	pannello.segna_scheda(_vista)
-	if not Preferenze.calmo():
-		_nodo.modulate.a = 0.0
-		create_tween().tween_property(_nodo, ^"modulate:a", 1.0, 0.18)
+	Moto.scivola(_nodo, verso)
 
 
 func _mancante() -> Vista:
