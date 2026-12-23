@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://3yo31qfgup37"
-path="res://.godot/imported/Image_2-55481595.webp-99dcc30a4aba7321c2106c84c04592b5.ctex"
+uid="uid://dbjefls3g10mb"
+path="res://.godot/imported/ape-colore-c9082f30.webp-076eec1ebfbbf6d744f7903df440b125.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://modelli/tex/Image_2-55481595.webp"
-dest_files=["res://.godot/imported/Image_2-55481595.webp-99dcc30a4aba7321c2106c84c04592b5.ctex"]
+source_file="res://modelli/tex/ape-colore-c9082f30.webp"
+dest_files=["res://.godot/imported/ape-colore-c9082f30.webp-076eec1ebfbbf6d744f7903df440b125.ctex"]
 
 [params]
 

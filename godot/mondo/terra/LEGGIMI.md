@@ -21,7 +21,10 @@ terreno, edifici, muri, pozzo, alberi o percorsi). R = piede scuro, G = foglie s
 ## Numeri scelti
 - Nodi del pozzo (`pozzo_*`): quelli del modello, non rinominati né uniti. Secchio e corda stanno nel GLB della nonna (`og_*`).
 - Ape a `(19,9 · −6,35)`, giro 0, lunga 2,6 m: contro il muro del cortile, a est del portale, alle spalle di chi guarda il pozzo.
-  Bici a `(−8,4 · −9,3)`, contro l'ala ovest. Solo in qualità piena, come prima.
+  Bici a `(−8,4 · −9,3)`, contro l'ala ovest. Solo in qualità piena, come prima. Si coricano sul pendio, ombra compresa.
+- Ape e bici: originali Meshy (20.000 triangoli), **non** da `converti.mjs` (che li rifarebbe dai modelli a 4.000, rotti: si
+  rifanno con `app-sorgenti/nonna-ninetta-3d/godot_meshy.py`). `banco_importa.gd` aggiunge la copia da lontano (Ape oltre
+  22 m, bici oltre 14 m) e l'ombra leggera dell'Ape; i LOD di Godot su queste maglie non riducono niente.
 - Pietre di copertura: un pezzo ogni 16 m, visibile entro 26 m, senza ombra.
 - **Chiamate**: ogni pezzo è una chiamata, i riquadri piccoli costavano più di quel che risparmiavano. Terreno intero (semplificato
   all'importazione da `banco_importa.gd`, scritto in `terreno*.glb.import`; idem il pozzo), edifici e muretti a riquadri di 48 m,
