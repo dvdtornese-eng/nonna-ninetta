@@ -114,9 +114,10 @@ void fragment() {
 	float ciglione = (1.0 - smoothstep(0.3, 2.1, d_bordo + (n_vicino - 0.5) * 2.6)) * fuori * (1.0 - capezzagna);
 	campagna = mix(campagna, vec3(0.1, 0.82, 0.0), ciglione * 0.85);
 
-	// anche l'aia, i prati e la terra del plastico hanno l'orlo sfrangiato
-	vec2 p_orlo = p + (texture(rumore, xz / 6.3).rg - 0.5) * 1.7 / RETT_L;
-	vec3 m = mix(campagna, texture(miscela, clamp(p_orlo, 0.0, 1.0)).rgb, kp);
+	// i prati e la terra del plastico hanno l'orlo sfrangiato; l'aia no: le lastre si aprivano a pozzanghere
+	vec3 disegnata = texture(miscela, clamp(p + (texture(rumore, xz / 6.3).rg - 0.5) * 1.3 / RETT_L, 0.0, 1.0)).rgb;
+	disegnata.b = texture(miscela, clamp(p, 0.0, 1.0)).b;
+	vec3 m = mix(campagna, disegnata, kp);
 	vec4 w = vec4(m, max(0.0, 1.0 - m.r - m.g - m.b));
 	vec4 mappe = texture(mappa, clamp(uv_mappa(xz), 0.0, 1.0));
 	// sentieri battuti verso i luoghi: l'erba e la zolla lasciano il posto allo sterrato
@@ -235,9 +236,10 @@ void fragment() {
 			vec4 f1 = texture(rumore, xz / 2.9);
 			vec4 f2 = texture(rumore, xz.yx / 2.1 + 0.5);
 			float f = max(smoothstep(0.86 - quante * 0.2, 0.9 - quante * 0.2, f1.b), smoothstep(0.88 - quante * 0.18, 0.92 - quante * 0.18, f2.b));
-			vec3 cf_col = mix(vec3(0.34, 0.12, 0.015), vec3(0.4, 0.27, 0.035), smoothstep(0.3, 0.7, f1.g));
-			cf_col = mix(cf_col, vec3(0.25, 0.13, 0.04), smoothstep(0.6, 0.8, f2.g));
-			c = mix(c, cf_col, f * step(0.02, quante));
+			// secche di ulivo, fico e vite: paglierine e brune (arancio vivo su terra bagnata parevano coriandoli)
+			vec3 cf_col = mix(vec3(0.21, 0.105, 0.03), vec3(0.3, 0.235, 0.085), smoothstep(0.3, 0.7, f1.g));
+			cf_col = mix(cf_col, vec3(0.13, 0.135, 0.06), smoothstep(0.6, 0.8, f2.g));
+			c = mix(c, cf_col, f * step(0.02, quante) * 0.8);
 		}
 	}
 
