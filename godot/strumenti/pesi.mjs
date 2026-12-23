@@ -10,14 +10,14 @@ import zlib from 'node:zlib';
 const [DIR, TETTI = '1'] = process.argv.slice(2);
 const LIMITI = {piena: 26e6, leggera: 18e6};
 const PRIMA = ['fuori', 'nonna']; // come PRIMA_DEL_MONDO in nucleo/pacchi.gd
-const PAGINA = ['index.html', 'stile.css', 'ponte.js', 'avvio.js', 'index.js', 'index.audio.worklet.js', 'index.audio.position.worklet.js',
+const PAGINA = ['index.html', 'stile.css', 'ponte.js', 'avvio.js', 'scarichi.js', 'battito.js', 'index.js', 'index.audio.worklet.js', 'index.audio.position.worklet.js',
   'font/gloock-latin-400-normal.woff2', 'font/figtree-latin-600-normal.woff2'];
 const peso = f => fs.existsSync(path.join(DIR, f)) ? fs.statSync(path.join(DIR, f)).size : 0;
 const mb = n => (n / 1e6).toFixed(2).padStart(7) + ' MB';
 const lista = JSON.parse(fs.readFileSync(path.join(DIR, 'pacchi.json'), 'utf8'));
 const somma = (pacco, parte) => (lista[pacco]?.[parte] || []).reduce((n, f) => n + f.peso, 0);
 
-const pagina = PAGINA.reduce((n, f) => n + peso(f), 0), motore = peso('index.wasm.gz'), base = peso('index.pck');
+const pagina = PAGINA.reduce((n, f) => n + peso(f), 0), motore = [1, 2, 3].reduce((n, i) => n + peso(`index-${i}.wasm.gz`), 0), base = peso('index.pck');
 console.log('\n  che cosa                       comune      piena    leggera');
 console.log('  pagina e script          ' + mb(pagina));
 console.log('  motore (wasm compresso)  ' + mb(motore));

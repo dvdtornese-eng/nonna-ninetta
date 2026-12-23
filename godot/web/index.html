@@ -13,7 +13,9 @@
 <link rel="icon" type="image/png" href="icona-192.png">
 <title>Cucina di Nonna Ninetta</title>
 <!-- i pesi del motore (decompressi) e le versioni dal contenuto: li scrive strumenti/pubblica.sh -->
-<meta name="ninetta" data-wasm="__PESO_WASM__" data-pck="__PESO_PCK__" data-v-wasm="__V_WASM__" data-v-pck="__V_PCK__" data-v-motore="__V_MOTORE__" data-v-ripiego="__V_RIPIEGO__" data-v-battito="__V_BATTITO__">
+<meta name="ninetta" data-wasm="__PESO_WASM__" data-pck="__PESO_PCK__" data-v-pck="__V_PCK__" data-v-motore="__V_MOTORE__" data-v-ripiego="__V_RIPIEGO__" data-v-battito="__V_BATTITO__">
+<!-- i file grossi che si scaricano insieme (scarichi.js): li scrive strumenti/elenco-file.mjs -->
+<meta name="ninetta-file" content='__ELENCO_FILE__'>
 <link rel="stylesheet" href="stile.css?v=__V_STILE__">
 </head>
 <body>
@@ -36,7 +38,7 @@
 	</div>
 	<h1>Cucina di Nonna Ninetta</h1>
 	<div class="barra" role="progressbar" aria-label="Caricamento della masseria" aria-valuemin="0" aria-valuemax="100"><span id="attesa-barra"></span></div>
-	<p id="attesa-testo" role="status">Accendo il focolare…</p>
+	<p><span id="attesa-testo" role="status">Accendo il focolare…</span> <span id="attesa-quota" aria-hidden="true"></span></p>
 	<p id="attesa-lento" class="nota" hidden>Ci sta mettendo un po': la prima volta si scarica tutta la masseria.</p>
 	<p id="attesa-dettagli" class="nota" hidden></p>
 	<div class="azioni">
@@ -45,6 +47,9 @@
 		<a id="prima" href="../prima.html">Gioco di prima</a>
 	</div>
 </main>
+
+<!-- chi legge le ricette mentre arriva la masseria: a che punto è, senza coprire niente (ponte.js) -->
+<div id="filo" aria-hidden="true" hidden><span id="filo-barra"></span><p id="filo-testo"></p></div>
 
 <!-- avvisi a tutto schermo: niente WebGL2, grafica persa, caricamento non riuscito -->
 <div id="guasto" class="velo" role="alertdialog" aria-modal="true" aria-labelledby="guasto-titolo" aria-describedby="guasto-testo" hidden>
@@ -66,6 +71,7 @@
 
 <script src="diario.js?v=__V_DIARIO__"></script>
 <script src="ponte.js?v=__V_PONTE__"></script>
+<script src="scarichi.js?v=__V_SCARICHI__"></script>
 <script src="index.js?v=__V_MOTORE__"></script>
 <script src="avvio.js?v=__V_AVVIO__"></script>
 </body>

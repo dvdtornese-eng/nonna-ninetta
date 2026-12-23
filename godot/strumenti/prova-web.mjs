@@ -174,7 +174,7 @@ async function pagine(browser, indirizzo, lanciaSenzaGl) {
   const pagina = await contesto.newPage();
   // il motore si fa aspettare: intanto si fotografa la schermata d'attesa
   let molla; const fermo = new Promise(si => { molla = si; });
-  await pagina.route('**/index.wasm.gz*', async r => { await fermo; await r.continue(); });
+  await pagina.route('**/index-1.wasm.gz*', async r => { await fermo; await r.continue(); });
   // e si finge un iPhone vecchio, senza DecompressionStream: deve aprirlo fflate
   await pagina.addInitScript(() => { delete window.DecompressionStream; });
   let ripiego = false;
@@ -208,15 +208,15 @@ async function pagine(browser, indirizzo, lanciaSenzaGl) {
 /* ---- un pacco che non arriva: al suo posto l'ingresso del sito (accesso scaduto), o il gioco aggiornato nel frattempo ---- */
 async function guasti(browser, indirizzo) {
   let bene = true;
-  for (const [caso, parola] of [['scaduto', 'scaduto'], ['nuova', 'aggiornata']]) {
+  for (const [caso, parola, volte] of [['scaduto', 'scaduto', 1], ['nuova', 'aggiornata', 1], ['guasto', 'non è arrivata', 5]]) {
     const contesto = await browser.newContext({...VISTE.telefono, deviceScaleFactor: 1, qualita: undefined, locale: 'it-IT'});
     const pagina = await contesto.newPage();
     let chiesti = 0;
     const ingresso = r => r.fulfill({status: 200, contentType: 'text/html', body: '<!doctype html><title>Entra</title>'});
-    await pagina.route('**/nonna-comune.pck*', r => { chiesti++; return ingresso(r); });
+    await pagina.route('**/nonna-comune-1.pck*', r => { chiesti++; return caso === 'guasto' ? r.fulfill({status: 500, body: ''}) : ingresso(r); });
     // la domanda «che cosa è successo?» (ponte.js) è una fetch della pagina: la navigazione resta quella vera
     await pagina.route(u => u.pathname.endsWith('/godot/'), async r => {
-      if (r.request().resourceType() !== 'fetch') return r.continue();
+      if (r.request().resourceType() !== 'fetch' || caso === 'guasto') return r.continue();
       if (caso === 'scaduto') return ingresso(r);
       const vera = await r.fetch();
       return r.fulfill({response: vera, body: (await vera.text()).replace(/data-v-pck="[^"]*"/, 'data-v-pck="altra"')});
@@ -226,7 +226,7 @@ async function guasti(browser, indirizzo) {
     await pagina.goto(u.href);
     const visto = await pagina.waitForSelector('#striscia', {timeout: ATTESA}).then(e => e.textContent(), () => '');
     await pagina.screenshot({path: path.join(FOTO, 'striscia-' + caso + '.png'), timeout: 0});
-    const ok = visto.includes(parola) && chiesti === 1;
+    const ok = visto.includes(parola) && chiesti === volte;
     console.log(`  ${ok ? '✓' : '✗'} pacco non arrivato, «${caso}»: avviso ${visto ? '«' + visto.slice(0, 50) + '…»' : 'assente'}, richieste ${chiesti}`);
     bene &&= ok;
     await contesto.close();

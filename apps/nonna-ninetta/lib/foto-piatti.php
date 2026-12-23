@@ -5,7 +5,7 @@
  * Le CC BY hanno link alla licenza e nota della modifica (ridotta, in WebP), come chiede la licenza.
  * «giro»: il numero di NN_VERSIONE_FOTO_PIATTI con cui la foto è arrivata (1 se manca).
  */
-return [
+$foto = [
     ['ricetta' => 'frisa', 'file' => 'frisa.webp', 'titolo' => 'Frisa salentina', 'didascalia' => 'Frisa condita con rucola e scaglie di cacioricotta.', 'alt' => 'Frisa pugliese con rucola e scaglie di formaggio, in un piatto bianco', 'licenza' => 'CC0 1.0', 'attribuzione' => '«Lyon 7e - Restaurant Veronatuti - Frisella pugliese (antipasti originaire des Pouilles).jpg» di Romainbehar, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Lyon_7e_-_Restaurant_Veronatuti_-_Frisella_pugliese_(antipasti_originaire_des_Pouilles).jpg)'],
     ['ricetta' => 'pittule', 'file' => 'pittule.webp', 'titolo' => 'Pittule', 'didascalia' => 'Pettole, nel Salento pittule: palline di pasta lievitata fritte.', 'alt' => 'Piatto bianco di palline di pasta lievitata fritte, dorate', 'licenza' => 'CC0 1.0', 'attribuzione' => '«Pettole Pugliesi.jpg» di DinaBenedettoFerrandina, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Pettole_Pugliesi.jpg)'],
     ['ricetta' => 'ciceri-e-tria', 'file' => 'ciceri-e-tria.webp', 'titolo' => 'Ciceri e tria', 'didascalia' => 'Ciceri e tria: la pasta con i ceci, in parte fritta.', 'alt' => 'Piatto di ciceri e tria con la pasta in parte fritta sopra ai ceci', 'licenza' => 'CC0 1.0', 'attribuzione' => '«Piatto ciceri e tria.jpg» di Florixc, CC0 1.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Piatto_ciceri_e_tria.jpg)'],
@@ -72,3 +72,14 @@ return [
     ['ricetta' => 'risotto-alla-milanese-artusi', 'file' => 'risotto-alla-milanese-artusi.webp', 'titolo' => 'Risotto alla milanese', 'didascalia' => 'Risotto allo zafferano, qui con qualche pezzetto che la ricetta non prevede.', 'alt' => 'Piatto bianco con un risotto giallo di zafferano', 'licenza' => 'CC BY 2.0', 'attribuzione' => '«Sun-rice (11027684905).jpg» di grobery, CC BY 2.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Sun-rice_(11027684905).jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/2.0/', 'giro' => 3],
     ['ricetta' => 'risotto-coi-piselli', 'file' => 'risotto-coi-piselli.webp', 'titolo' => 'Risotto coi piselli', 'didascalia' => 'Risotto coi piselli.', 'alt' => 'Piatto fondo bianco di risotto con piselli verdi e pepe', 'licenza' => 'CC BY 3.0', 'attribuzione' => '«Risotto with peas.jpg» di Dithie, CC BY 3.0, da Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Risotto_with_peas.jpg). Ridotta e convertita in WebP. Licenza: https://creativecommons.org/licenses/by/3.0/', 'giro' => 3],
 ];
+
+// Giro 4 (scelta di Davide del 23/12/2026): per ogni ricetta un'immagine simil-vera generata con un'IA libera
+// (strumenti/piatti/foto_ia.py), file ia-<slug>.webp. Le foto vere qui sopra restano; il server mostra l'immagine
+// nuova al loro posto (nn_scheda). Titolo e testo alternativo vengono dal nome della ricetta.
+foreach (glob(__DIR__ . '/../foto-piatti/ia-*.webp') ?: [] as $file) {
+    $foto[] = ['ricetta' => substr(basename($file, '.webp'), 3), 'file' => basename($file), 'giro' => 4,
+        'licenza' => 'Illustrazione IA · FLUX.2 klein (licenza Apache 2.0)',
+        'attribuzione' => 'Immagine generata con l\'IA per Nonna Ninetta: non è una fotografia del piatto.'];
+}
+
+return $foto;

@@ -1,4 +1,4 @@
-/* Avvio della versione Godot: controlla il browser, scarica il motore (spedito compresso) e il primo pacco, tiene
+/* Avvio della versione Godot: controlla il browser, apre il motore che scarichi.js sta scaricando (compresso), tiene
    la schermata d'attesa e gli avvisi. File a parte perché la CSP vieta gli script nell'HTML.
    I pesi e le versioni stanno in <meta name="ninetta">, scritti da strumenti/pubblica.sh. */
 (function () {
@@ -6,9 +6,9 @@
   const $ = id => document.getElementById(id);
   const dati = document.querySelector('meta[name="ninetta"]').dataset;
   const tela = $("canvas");
-  const QUOTA_MOTORE = 0.35; // il resto della barra lo riempiono i pacchi della masseria (nucleo/pacchi.gd)
   const LENTO_MS = 12000;
   const FERMO_S = 45; // secondi senza un passo avanti prima di dirlo
+  const DETTAGLI_S = 15;
   const inizio = Date.now();
   let guasto = false, partito = false;
 
@@ -47,7 +47,8 @@
       fermato = true;
       fallito("La masseria non si apre", "Il caricamento si è fermato. Ricarica la pagina; se succede ancora, usa il gioco di prima.", true);
     }
-    if (Date.now() - inizio > 20000) { $("attesa-dettagli").hidden = false; $("attesa-dettagli").textContent = dettagli(); }
+    $("attesa-dettagli").hidden = fermo < DETTAGLI_S; // la riga tecnica solo quando non si muove più niente
+    if (fermo >= DETTAGLI_S) $("attesa-dettagli").textContent = dettagli();
   }, 1000);
   // il motore non aspetta l'esito di WebAssembly: senza questo un errore lì lascerebbe la schermata ferma
   addEventListener("unhandledrejection", e => {
@@ -77,18 +78,6 @@
     setTimeout(() => location.reload(), 1800);
   });
 
-  /* ---- rete lenta o risparmio dati: si parte in leggera e lo si dice al gioco (?rete=lenta).
-     Una qualità scelta a mano, in pagina o nelle impostazioni, vince. ---- */
-  const rete = navigator.connection;
-  if (rete && (rete.saveData || /(^|-)[23]g$/.test(rete.effectiveType || ""))) {
-    const q = new URLSearchParams(location.search);
-    let scelta = "";
-    try { scelta = JSON.parse(localStorage.getItem("ninetta-pref") || "{}").qualita || ""; } catch (_) { /* memoria negata */ }
-    if (!q.has("qualita") && scelta !== "piena") q.set("qualita", "leggera");
-    q.set("rete", "lenta");
-    history.replaceState(null, "", location.pathname + "?" + q + location.hash);
-  }
-
   /* ---- serve WebGL2 ---- */
   if (!document.createElement("canvas").getContext("webgl2")) {
     $("attesa").remove();
@@ -96,7 +85,7 @@
     return;
   }
 
-  /* ---- il motore viaggia compresso: index.wasm.gz aperto qui nel browser ---- */
+  /* ---- il motore viaggia compresso e in pezzi (index-1.wasm.gz…), aperti qui nel browser e rimessi in fila ---- */
   function caricaScript(indirizzo) {
     return new Promise((si, no) => {
       const s = document.createElement("script");
@@ -104,26 +93,36 @@
       document.head.appendChild(s);
     });
   }
-  const scarica = window.fetch.bind(window);
-  async function motoreCompresso(opzioni) {
-    const r = await scarica("index.wasm.gz?v=" + dati.vWasm, opzioni);
-    if (!r.ok || !r.body) return r;
-    let corpo;
-    if (/gzip/i.test(r.headers.get("content-encoding") || "")) {
-      corpo = r.body; // il server lo ha già segnato come compresso: il browser lo ha aperto da sé, aprirlo due volte fallisce
-    } else if (window.DecompressionStream) {
-      corpo = r.body.pipeThrough(new DecompressionStream("gzip"));
-    } else {
-      // browser senza DecompressionStream (iOS prima del 16.4): si scarica tutto e si apre con fflate
-      await caricaScript("terzi/fflate.js?v=" + dati.vRipiego);
-      corpo = new Blob([window.fflate.gunzipSync(new Uint8Array(await r.arrayBuffer()))]).stream();
-    }
-    return new Response(corpo, { status: 200, headers: { "content-type": "application/wasm" } });
+  async function apriPezzo(r) {
+    if (!r.ok || !r.body) throw new Error("il motore non arriva: " + r.status);
+    if (/gzip/i.test(r.headers.get("content-encoding") || "")) return r.body; // già aperto dal browser: aprirlo due volte fallisce
+    if (window.DecompressionStream) return r.body.pipeThrough(new DecompressionStream("gzip"));
+    // browser senza DecompressionStream (iOS prima del 16.4): si scarica tutto e si apre con fflate
+    if (!window.fflate) await caricaScript("terzi/fflate.js?v=" + dati.vRipiego);
+    return new Blob([window.fflate.gunzipSync(new Uint8Array(await r.arrayBuffer()))]).stream();
+  }
+  const scarichi = window.NinettaScarichi, scarica = window.fetch.bind(window);
+  async function motoreIntero() {
+    const pezzi = scarichi.motore.map(p => scarichi.prendi(p) || scarica(p));
+    return new Response(new ReadableStream({
+      async start(tutto) {
+        try {
+          for (const p of pezzi) {
+            for (const lettore = (await apriPezzo(await p)).getReader(); ;) {
+              const { done, value } = await lettore.read();
+              if (done) break;
+              tutto.enqueue(value);
+            }
+          }
+          tutto.close();
+        } catch (e) { tutto.error(e); }
+      },
+    }), { status: 200, headers: { "content-type": "application/wasm" } });
   }
   window.fetch = function (risorsa, opzioni) {
-    if (risorsa === "index.wasm") return motoreCompresso(opzioni);
-    if (risorsa === "index.pck") return scarica("index.pck?v=" + dati.vPck, opzioni);
-    return scarica(risorsa, opzioni);
+    if (risorsa === "index.wasm") return motoreIntero();
+    if (risorsa === "index.pck") risorsa = scarichi.base;
+    return scarichi.prendi(risorsa) || scarica(risorsa, opzioni);
   };
 
   /* ---- il caricamento va avanti anche se non lo si guarda. A una scheda nascosta, o a una finestra coperta da
@@ -166,9 +165,8 @@
   } catch (_) { orologio = null; /* niente Worker: si carica solo in vista, come prima */ }
 
   /* ---- partenza ---- */
-  const barra = quota => window.NinettaPonte.attesa(quota);
   const lento = setTimeout(() => { if (!guasto && $("attesa")) $("attesa-lento").hidden = false; }, LENTO_MS);
-  $("attesa-ricette").addEventListener("click", () => { window.NinettaPonte.attesa(1); tela.focus(); });
+  $("attesa-ricette").addEventListener("click", () => { window.NinettaPonte.leggoIntanto(); tela.focus(); });
 
   const motore = new Engine({
     // niente archivio IndexedDB: il gioco non ci scrive (le preferenze stanno in localStorage), e il motore ne aspetterebbe
@@ -182,19 +180,11 @@
     experimentalVK: true, // campo HTML vero sopra il disegno: apre la tastiera del telefono per i LineEdit
     fileSizes: { "index.wasm": Number(dati.wasm), "index.pck": Number(dati.pck) },
     gdextensionLibs: [],
-    onProgress(fatto, totale) {
-      if (partito || totale <= 0) return;
-      barra(QUOTA_MOTORE * fatto / totale);
-      const testo = $("attesa-testo");
-      if (testo) testo.textContent = fatto < totale ? "Porto la legna… " + Math.round(100 * fatto / totale) + "%" : "Accendo il focolare…";
-      const b = document.querySelector(".barra");
-      if (b) b.setAttribute("aria-valuenow", String(Math.round(100 * QUOTA_MOTORE * fatto / totale)));
-    },
     onExit(codice) { if (codice !== 0) fallito("La masseria si è chiusa", "Il gioco si è fermato. Ricarica la pagina.", true); },
   });
 
   motore.startGame().then(() => {
-    partito = true;
+    partito = scarichi.partito = true;
     clearTimeout(lento);
     const tasto = $("attesa-ricette");
     if (tasto) tasto.hidden = false; // l'interfaccia c'è già: le ricette si leggono mentre arriva la masseria

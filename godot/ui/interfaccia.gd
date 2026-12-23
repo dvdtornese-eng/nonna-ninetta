@@ -4,7 +4,6 @@ extends Control
 const VISTE := "res://ui/viste/%s.tscn"
 const RADICI: Array[StringName] = [&"casa", &"archivio", &"quaderno", &"impostazioni"]
 const GENITORE := {&"ricetta": &"archivio", &"cucina": &"archivio", &"fine": &"archivio"}
-const ATTESA_MASSIMA := 25.0  ## secondi: se la masseria non arriva, si toglie comunque la schermata d'attesa
 
 var pannello: Pannello
 var barra: Barra
@@ -80,7 +79,6 @@ func _ready() -> void:
 	# subito, dietro la schermata d'attesa: così l'interfaccia non compare per poi sparire
 	if Ingresso.serve(Preferenze.calmo(), _vista, Avvio.parametro("prova"), Avvio.parametro("intro")):
 		_velo.call_deferred()
-	get_tree().create_timer(ATTESA_MASSIMA).timeout.connect(_togli_attesa)
 	_da_invitare = InvitoVoce.serve(Avvio.parametro("prova"), Avvio.parametro("invito"))
 
 

@@ -12,7 +12,7 @@ const ELENCO := "res://pacchi.json"
 const PRIMA_DEL_MONDO: Array[StringName] = [&"fuori", &"nonna"]
 const QUOTA_MOTORE := 0.35  ## la parte di barra già riempita da web/avvio.js
 const QUOTA_PACCHI := 0.88  ## fin qui arrivano i pacchi; il resto è la grafica che si prepara
-const TENTATIVI := 3
+const TENTATIVI := 5  ## con pause di 1, 3, 5 e 7 secondi: un server che inciampa ha il tempo di riprendersi
 const FERMO_S := 20.0  ## se in questo tempo di gioco che gira non arriva neanche un byte, si ricomincia il file
 const PASSO_MAX_MS := 500  ## quanto di una pausa fra due fotogrammi entra nel conto qui sopra
 const PREPARA_MAX_S := 45.0  ## oltre, si apre lo stesso: ciò che manca compare man mano
@@ -71,11 +71,14 @@ func apri(nome: StringName) -> bool:
 	_in_arrivo[nome] = false
 	if riuscito:
 		Eventi.pacco_pronto.emit(nome)
-	elif not _mondo_visto and nome in PRIMA_DEL_MONDO:
-		# senza la masseria si gioca comunque con le ricette: via la schermata d'attesa
-		_mondo_visto = true
-		Ponte.attesa(1.0)
-		Ponte.aperto()
+	else:
+		if _fermo == "":
+			_avvisa("pacco")
+		if not _mondo_visto and nome in PRIMA_DEL_MONDO:
+			# senza la masseria si gioca comunque con le ricette: via la schermata d'attesa
+			_mondo_visto = true
+			Ponte.attesa(1.0)
+			Ponte.aperto()
 	return riuscito
 
 
@@ -216,8 +219,8 @@ func _barra(nome: StringName, quota: float) -> void:
 	avanzamento.emit(nome, quota)
 	if _mondo_visto or nome not in PRIMA_DEL_MONDO:
 		return
-	var testo := "Apro la masseria… %d%%" if nome == &"fuori" else "La nonna sta arrivando… %d%%"
-	Ponte.attesa(QUOTA_MOTORE + (QUOTA_PACCHI - QUOTA_MOTORE) * _quota_prima(nome, quota), testo % floori(quota * 100.0))
+	var testo := "Apro la masseria…" if nome == &"fuori" else "La nonna sta arrivando…"
+	Ponte.attesa(QUOTA_MOTORE + (QUOTA_PACCHI - QUOTA_MOTORE) * _quota_prima(nome, quota), testo)
 
 
 ## Quanta parte di ciò che serve prima della masseria è arrivata, a peso: il pacco grosso muove la barra più del piccolo
