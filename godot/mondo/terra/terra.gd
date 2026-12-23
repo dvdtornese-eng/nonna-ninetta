@@ -26,6 +26,7 @@ var _materiali: Array[ShaderMaterial] = []  ## quelli che cambiano con stagione,
 var _finestre: Node3D
 var _bagnato := -1.0
 var _lampade := -1.0
+var _orizzonte := Color(-1, -1, -1)  ## l'ultimo dato alle pozze
 var _verso_mare: Array[Node3D] = []  ## si vedono solo dal mare o dal ciglio
 
 
@@ -98,11 +99,23 @@ func _process(delta: float) -> void:
 		# si bagna in pochi secondi, asciuga più piano
 		_bagnato = move_toward(_bagnato, meta, delta / (4.0 if meta > _bagnato else 25.0))
 		_scrivi(&"bagnato", _bagnato)
+	if _bagnato > 0.0:
+		_specchia()
 	var l := Ambiente.lampade_k
 	if absf(l - _lampade) > 0.004 or (l == 0.0 and _lampade != 0.0):
 		_lampade = l
 		_scrivi(&"lampade", l)
 		_finestre.accendi(l)
+
+
+## Alle pozze i colori del cielo di adesso
+func _specchia() -> void:
+	var cielo: Dictionary = TavolozzaCielo.ora
+	if cielo.is_empty() or (cielo.orizzonte as Color).is_equal_approx(_orizzonte):
+		return
+	_orizzonte = cielo.orizzonte
+	_scrivi(&"cielo_basso", _orizzonte)
+	_scrivi(&"cielo_alto", cielo.zenit)
 
 
 func _stagione() -> void:
@@ -115,7 +128,7 @@ func _stagione() -> void:
 	_scrivi(&"polvere", 1.0 if s == &"estate" else 0.0)
 
 
-func _scrivi(nome: StringName, valore: float) -> void:
+func _scrivi(nome: StringName, valore: Variant) -> void:
 	for m in _materiali:
 		m.set_shader_parameter(nome, valore)
 
