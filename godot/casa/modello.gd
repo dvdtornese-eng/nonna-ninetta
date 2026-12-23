@@ -40,7 +40,8 @@ func _init(leggera: bool) -> void:
 	pannelli.shader = VISTA
 	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
 	_togli("piatto_pizza-margherita")
-	for nome_glb: String in ["interni-forno", "interni-oggetti", "interni-ricordi"]:
+	var ricordi := "interni-ricordi-leggera" if leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
+	for nome_glb: String in ["interni-forno", "interni-oggetti", ricordi]:
 		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
 	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
 	_togli("forno_ferro")

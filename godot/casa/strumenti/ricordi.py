@@ -1,7 +1,8 @@
 """Riprende dagli originali (app-sorgenti/nonna-ninetta-3d/sorgenti/interni-arredi.glb) gli oggetti che la riduzione
 aveva rovinato: i cinque ricordi di viaggio, il ripieno della zuppa di pesce, il vaso e il ramo d'olivo. Ne fa
-modelli/interni-ricordi.glb con un atlante solo (modelli/tex/interni-ricordi-*.webp) e un materiale solo.
-La piazza (25.000 triangoli, un pezzo di tessitura per faccia) si semplifica qui e si ricuoce faccia per faccia.
+modelli/interni-ricordi.glb e interni-ricordi-leggera.glb (telefoni deboli), ciascuno con un atlante solo
+(modelli/tex/interni-ricordi*.webp) e un materiale solo. Le tessiture originali sono in centinaia di pezzetti: per
+togliere triangoli si semplifica qui e si ricuoce faccia per faccia (la piazza in tutte e due, il resto in leggera).
 Uso, da godot/: python3 casa/strumenti/ricordi.py     (servono numpy e pillow; poi si reimporta)"""
 import hashlib
 import heapq
@@ -29,7 +30,11 @@ CASELLE = {
     "vaso_fiori": (256, 512, 256),
     "ramo_ulivo": (512, 512, 256),
 }
-FACCE_PIAZZA = 4400
+# nome -> triangoli dopo la semplificazione (chi non c'è resta intero)
+FACCE_PIENA = {"ricordo_piazza-vizinada": 4400}
+FACCE_LEGGERA = {"ricordo_piazza-vizinada": 1600, "piatto_zuppa-di-pesce": 1400, "ramo_ulivo": 1400, "vaso_fiori": 1000,
+                 "ricordo_basco-frutti-bosco": 600, "ricordo_cittadella-deserto": 800, "ricordo_costa-sarda": 800,
+                 "ricordo_mappa-illinois": 500}
 BORDO = 4  # punti di margine dentro ogni casella, perché le miniature non peschino dalla vicina
 
 TIPI = {5126: np.float32, 5123: np.uint16, 5125: np.uint32, 5121: np.uint8}
@@ -405,16 +410,17 @@ def scrivi_glb(percorso, oggetti):
                          + struct.pack("<I4s", len(corpo), b"BIN\0") + corpo)
 
 
-def main():
+def fai(nome_file, presi, facce):
+    """scrive modelli/<nome_file>.glb con la sua scheda e il suo atlante"""
     atlante = Image.new("RGB", ATLANTE, (128, 110, 90))
     oggetti = {}
-    for nome, (pos, nor, uv, ind, img) in originali().items():
+    for nome, (pos, nor, uv, ind, img) in presi.items():
         x, y, lato = CASELLE[nome]
         dentro = lato - 2 * BORDO
-        if nome == "ricordo_piazza-vizinada":
-            pos, nor, uv, ind, img = ricuoci(pos, uv, ind, img, dentro, FACCE_PIAZZA)
-        elif nome == "piatto_zuppa-di-pesce":
+        if nome == "piatto_zuppa-di-pesce":
             ind = ripieno_zuppa(pos, ind)
+        if nome in facce:
+            pos, nor, uv, ind, img = ricuoci(pos, uv, ind, img, dentro, facce[nome])
         img = ritocca(nome, img).resize((dentro, dentro), Image.LANCZOS)
         a = np.pad(np.asarray(img), ((BORDO, BORDO), (BORDO, BORDO), (0, 0)), mode="edge")
         atlante.paste(Image.fromarray(a), (x, y))
@@ -423,8 +429,8 @@ def main():
         print("%-28s %5d triangoli" % (nome, len(ind)))
     buf = io.BytesIO()
     atlante.save(buf, "WEBP", quality=90, method=6)
-    nome_tex = "interni-ricordi-%s.webp" % hashlib.sha1(buf.getvalue()).hexdigest()[:8]
-    for vecchio in MODELLI.glob("tex/interni-ricordi-*.webp*"):
+    nome_tex = "%s-%s.webp" % (nome_file, hashlib.sha1(buf.getvalue()).hexdigest()[:8])
+    for vecchio in MODELLI.glob("tex/%s-????????.webp*" % nome_file):
         if not vecchio.name.startswith(nome_tex):
             vecchio.unlink()
     (MODELLI / "tex" / nome_tex).write_bytes(buf.getvalue())
@@ -434,13 +440,19 @@ def main():
         importa.write_text('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[deps]\n\n'
                            'source_file="res://modelli/tex/%s"\n\n[params]\n\ncompress/mode=4\ncompress/lossy_quality=0.85\ncompress/uastc_level=1\n'
                            'compress/rdo_quality_loss=2.0\nmipmaps/generate=true\ndetect_3d/compress_to=0\n' % nome_tex)
-    scrivi_glb(MODELLI / "interni-ricordi.glb", oggetti)
+    scrivi_glb(MODELLI / (nome_file + ".glb"), oggetti)
     materiale = {"colore": nome_tex, "normali": None, "orm": None, "emissione": None, "occlusione": None,
                  "base": [1, 1, 1, 1], "emette": [0, 0, 0], "ruvido": 0.75, "metallo": 0, "alfa": "OPAQUE",
                  "taglio": 0.5, "due": True, "normale": 1, "ripeti": False, "trasmissione": 0, "speculare": 0.6}
-    (MODELLI / "interni-ricordi.json").write_text(json.dumps(
+    (MODELLI / (nome_file + ".json")).write_text(json.dumps(
         {"materiali": {"ricordi_cotto": materiale}, "istanze": {}, "extra": {}}, separators=(",", ":")))
-    print("atlante", nome_tex, len(buf.getvalue()) // 1024, "KB")
+    print(nome_file, sum(len(o[3]) for o in oggetti.values()), "triangoli, atlante", len(buf.getvalue()) // 1024, "KB")
+
+
+def main():
+    presi = originali()
+    fai("interni-ricordi", presi, FACCE_PIENA)
+    fai("interni-ricordi-leggera", presi, FACCE_LEGGERA)
 
 
 if __name__ == "__main__":
