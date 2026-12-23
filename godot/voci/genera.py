@@ -43,7 +43,7 @@ MODELLO = os.environ.get("VOXCPM", "openbmb/VoxCPM2")     # Apache 2.0
 RIFERIMENTO = QUI / "riferimento.flac"                  # la voce, nata da una descrizione: nessuna persona copiata
 TESTO_RIFERIMENTO = ("Ciao, bèddu mèu! Oggi facciamo le orecchiette, come le faceva mia madre. "
                      "Piano piano, con le mani: la pasta non vuole fretta. E assaggia, che il sale si sente solo così.")
-KBPS = "32k"
+KBPS = "48k"
 
 _modello = None
 
