@@ -58,7 +58,9 @@ void fragment() {
 	// rumori: larghi (decine di metri), medi (metri), fini (decine di centimetri)
 	float n_largo = texture(rumore, xz / 190.0).r;
 	vec4 n_medio = texture(rumore, xz / 37.0);
-	float n_vicino = texture(rumore, xz / 9.0).g;
+	vec4 n_fine = texture(rumore, xz / 9.0);
+	float n_vicino = n_fine.g;
+	vec4 n_paese = texture(rumore, xz / 143.0);  // chiazze di un centinaio di metri, per la campagna lontana
 	float n1 = n_largo * 0.6 + n_medio.g * 0.4;
 	float n2 = n_medio.a * 0.55 + n_vicino * 0.45;
 
@@ -71,7 +73,7 @@ void fragment() {
 	// La formula del tipo è la stessa di mondo.js: il reparto verde la usa per piantare gli ulivi.
 	vec2 q = mat2(vec2(0.98, -0.2), vec2(0.2, 0.98)) * xz;
 	// oltre i muretti veri (90 m) i confini serpeggiano: a righe diritte, dall'alto, la campagna era una scacchiera
-	q += (texture(rumore, xz / 143.0).gb - 0.5) * 30.0 * smoothstep(95.0, 175.0, length(xz));
+	q += (n_paese.gb - 0.5) * 30.0 * smoothstep(95.0, 175.0, length(xz));
 	vec2 q_dritto = q;  // senza i bordi mossi: è la linea su cui il reparto verde mette i muretti veri
 	q += vec2(n_medio.r, n_medio.g) * 1.4 - 0.7;
 	float riga = floor(q.y / 18.0);
@@ -95,7 +97,7 @@ void fragment() {
 	float fq = fwidth(q.y) * 2.4;
 	float fuori = 1.0 - kp;
 	// le righe dipinte lontane sbiadiscono e a tratti mancano (come i muretti veri, che non chiudono ogni campo)
-	float resta = (1.0 - smoothstep(130.0, 330.0, dist)) * smoothstep(0.3, 0.55, texture(rumore, xz / 61.0 + 0.4).r);
+	float resta = (1.0 - smoothstep(130.0, 330.0, dist)) * smoothstep(0.3, 0.55, n_paese.r);
 	float muro = (1.0 - smoothstep(0.34 - fw, 0.34 + fw, d_dritto + 0.14 * (n2 - 0.5))) * min(1.0, 0.34 / fw) * fuori * (1.0 - con_muri) * resta;
 	float ombra_muro = (1.0 - smoothstep(0.3, 1.3 + fw, d_dritto)) * (1.0 - muro) * fuori * max(resta, con_muri * 0.6);
 	float arato = step(tipo, 0.38) * fuori;
@@ -115,7 +117,7 @@ void fragment() {
 	campagna = mix(campagna, vec3(0.1, 0.82, 0.0), ciglione * 0.85);
 
 	// i prati e la terra del plastico hanno l'orlo sfrangiato; l'aia no: le lastre si aprivano a pozzanghere
-	vec3 disegnata = texture(miscela, clamp(p + (texture(rumore, xz / 6.3).rg - 0.5) * 1.3 / RETT_L, 0.0, 1.0)).rgb;
+	vec3 disegnata = texture(miscela, clamp(p + (n_fine.rb - 0.5) * 1.3 / RETT_L, 0.0, 1.0)).rgb;
 	disegnata.b = texture(miscela, clamp(p, 0.0, 1.0)).b;
 	vec3 m = mix(campagna, disegnata, kp);
 	vec4 w = vec4(m, max(0.0, 1.0 - m.r - m.g - m.b));
@@ -246,7 +248,7 @@ void fragment() {
 	// lontano i campi si fondono in chiazze larghe (oliveti, stoppie, terra): niente tasselli fino all'orizzonte
 	float lontananza = smoothstep(75.0, 380.0, dist) * fuori * (1.0 - riva);
 	vec3 paese = mix(vec3(0.16, 0.135, 0.058), vec3(0.17, 0.082, 0.04), smoothstep(0.42, 0.66, n_medio.b * 0.4 + n_largo * 0.6));
-	paese = mix(paese, vec3(0.085, 0.1, 0.045), smoothstep(0.55, 0.75, texture(rumore, xz / 320.0 + 0.2).g));
+	paese = mix(paese, vec3(0.085, 0.1, 0.045), smoothstep(0.55, 0.75, n_paese.a));
 	paese *= mix(vec3(1.0), vec3(0.8, 0.68, 0.6), terra_umida * 0.6);
 	c = mix(c, paese * (0.75 + 0.5 * n2), lontananza * 0.68);
 

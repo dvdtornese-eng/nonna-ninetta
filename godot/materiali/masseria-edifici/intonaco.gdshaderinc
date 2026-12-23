@@ -25,9 +25,9 @@ const vec4 CORPI[8] = { vec4(-9.75, 0.2, -38.0, -9.65), vec4(0.2, 21.4, -38.0, -
 	vec4(18.15, 21.4, -8.0, -7.5), vec4(7.85, 18.15, -8.45, -7.05) };
 const float SOTTO_CORNICE[8] = { 5.13, 7.23, 5.68, 6.88, 8.18, 3.0, 3.0, 5.3 };
 
-// Una riga di fuga antialiasata: 1 sulla fuga, 0 fuori (d = distanza in metri dalla mezzeria, l = mezza larghezza)
-float fessura(float d, float l) {
-	float px = fwidth(d);
+// Una riga di fuga antialiasata: 1 sulla fuga, 0 fuori (d = distanza in metri dalla mezzeria, l = mezza larghezza,
+// px = quanto è largo un punto dello schermo, in metri: si misura fuori dai rami, sennò ai bordi sfarfalla)
+float fessura(float d, float l, float px) {
 	return (1.0 - smoothstep(l - px, l + px, d)) * min(1.0, l * 1.6 / max(px, 0.0001));
 }
 
@@ -160,6 +160,7 @@ void fragment() {
 
 	float muratura = calce * parete;
 	float rilievo_y = 0.0;  // smusso delle fughe per la normale
+	float px_su = fwidth(v_mondo.y), px_lungo = fwidth(v_mondo.x + v_mondo.z);
 	if (muratura > 0.3) {
 		// i conci di tufo si indovinano sotto la calce: filari di 27 cm, di più dove l'intonaco è magro
 		float fila = floor(v_mondo.y / 0.27);
@@ -167,12 +168,12 @@ void fragment() {
 		float da_fila = (0.5 - abs(fract(v_mondo.y / 0.27) - 0.5)) * 0.27;
 		float da_testa = (0.5 - abs(fract(lungo / 0.68) - 0.5)) * 0.68;
 		float magro = smoothstep(0.3, 0.75, r_largo.g + (r_medio.r - 0.5) * 0.5);
-		float giunto = max(fessura(da_fila, 0.008), fessura(da_testa, 0.006)) * (0.1 + 0.9 * magro) * muratura;
+		float giunto = max(fessura(da_fila, 0.008, px_su), fessura(da_testa, 0.006, px_lungo)) * (0.1 + 0.9 * magro) * muratura;
 		c *= 1.0 - 0.09 * giunto;
 		// ogni concio beve la calce a modo suo
 		float suo = fract(sin(fila * 12.9898 + floor(lungo / 0.68) * 78.233) * 43758.5453);
 		c *= 1.0 + (suo - 0.5) * 0.065 * magro * muratura;
-		rilievo_y = (fract(v_mondo.y / 0.27) - 0.5 > 0.0 ? 1.0 : -1.0) * fessura(da_fila, 0.02) * magro;
+		rilievo_y = (fract(v_mondo.y / 0.27) - 0.5 > 0.0 ? 1.0 : -1.0) * fessura(da_fila, 0.02, px_su) * magro;
 	}
 	// lo zoccolo di conci a vista: quello che stacca la casa dalla terra
 	if (muratura > 0.3 && alto < 0.5) {
@@ -182,11 +183,11 @@ void fragment() {
 		float concio = floor(lungo / 0.74);
 		float suo = fract(sin(concio * 41.3 + fila * 9.7) * 43758.5453);
 		vec3 tufo = mix(vec3(0.37, 0.27, 0.15), vec3(0.5, 0.41, 0.27), suo) * (0.6 + 0.8 * d.r) * (0.85 + 0.3 * dl.g);
-		float giunti = max(fessura((0.5 - abs(fract(lungo / 0.74) - 0.5)) * 0.74, 0.008), fessura(abs(alto - 0.22), 0.007));
+		float giunti = max(fessura((0.5 - abs(fract(lungo / 0.74) - 0.5)) * 0.74, 0.008, px_lungo), fessura(abs(alto - 0.22), 0.007, px_su));
 		tufo *= 1.0 - 0.45 * giunti;
 		tufo *= mix(0.62, 1.0, smoothstep(0.0, 0.2, alto + (d.g - 0.5) * 0.12));  // schizzi al piede
 		tufo *= 1.0 + 0.3 * smoothstep(alt_z - 0.035, alt_z - 0.02, alto);        // il filo di luce sullo spigolo
-		float px = max(fwidth(alto), 0.002);
+		float px = max(px_su, 0.002);
 		c = mix(c, tufo, (1.0 - smoothstep(alt_z - px, alt_z + px, alto)) * muratura);
 		// il gradino fa un filo d'ombra sopra, dove la calce gli si appoggia
 		c *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.035, abs(alto - alt_z - 0.02))) * muratura;
@@ -202,6 +203,7 @@ void fragment() {
 				c *= 1.0 - (0.34 * k * k + 0.12 * (1.0 - smoothstep(0.05, 0.08, giu))) * parete;
 			}
 		}
+#ifndef LEGGERA
 		// sotto i davanzali: l'ombra della pietra e le lacrime di pioggia
 		for (int i = 0; i < 16; i++) {
 			vec3 dv = v_mondo - finestre[i].xyz;
@@ -210,10 +212,11 @@ void fragment() {
 			if (lato > 0.75) continue;
 			float giu = -dv.y - 0.6;
 			c *= 1.0 - 0.24 * (1.0 - smoothstep(0.0, 0.2, giu)) * step(0.0, giu) * (1.0 - smoothstep(0.52, 0.72, lato));
-			float lacrima = smoothstep(0.42, 0.72, texture(rumore, vec2(u_muro * 0.9, v_mondo.y * 0.045)).a);
+			float lacrima = smoothstep(0.42, 0.72, textureLod(rumore, vec2(u_muro * 0.9, v_mondo.y * 0.045), 0.0).a);
 			float ai_lati = smoothstep(0.2, 0.55, lato) * (1.0 - smoothstep(0.55, 0.75, lato + (d.g - 0.5) * 0.25));  // dalle punte del davanzale
 			c *= mix(vec3(1.0), vec3(0.82, 0.78, 0.68), lacrima * ai_lati * step(0.0, giu) * (1.0 - smoothstep(0.05, 0.9, giu + (d.r - 0.5) * 0.4)) * calce);
 		}
+#endif
 	}
 
 	float ruvido = mix(0.93, 0.66, persiana);
