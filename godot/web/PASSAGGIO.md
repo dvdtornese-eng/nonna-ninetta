@@ -1,6 +1,6 @@
 # Il passaggio: il gioco Godot al posto di quello three.js
 
-**Non è attivo.** Si fa con `godot/strumenti/passaggio.sh`, si annulla con `godot/strumenti/passaggio.sh --annulla`.
+**È attivo dal 23/12/2026** (scelto da Davide: «Subito», senza la prova sul telefono vero). Si fa con `godot/strumenti/passaggio.sh`, si annulla con `godot/strumenti/passaggio.sh --annulla`.
 
 ## Prima
 
