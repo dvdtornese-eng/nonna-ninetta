@@ -38,6 +38,7 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # l'atlante si guarda quasi sempre ristretto
 	_scena = Control.new()
 	_scena.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_scena.mouse_filter = Control.MOUSE_FILTER_IGNORE

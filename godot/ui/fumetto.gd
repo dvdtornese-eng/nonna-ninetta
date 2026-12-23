@@ -431,6 +431,4 @@ class Coda extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var p := PackedVector2Array([Vector2(punta - 11, 0), Vector2(punta, 11), Vector2(punta + 11, 0)])
-		draw_colored_polygon(p, Color("fffaec"))
-		draw_polyline(p, Color("e0cc9a"), 1.0, true)
+		Atlante.punta(get_canvas_item(), Vector2(punta, 0), Color("fffaec"), Color("e0cc9a"))

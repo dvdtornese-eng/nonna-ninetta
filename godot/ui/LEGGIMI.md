@@ -13,6 +13,7 @@ Tutto parte da `interfaccia.tscn` (la carica `nucleo/principale.gd`). Il tema è
 | `ingresso.gd`, `sfumatura.gd` | titolo d'ingresso sopra la masseria; il foglio che svanisce in fondo alla lista |
 | `invito_voce.gd` | «Vuoi sentire la voce?» al primo tocco, una volta (`nn-invito`); `?invito=1` lo forza nelle prove |
 | `pezzi/disegno_piatto.gd`, `disegno_cose.gd`, `disegno_forno.gd`, `disegno_tratti.gd` | il piatto disegnato: forma da categoria e nome, ingredienti veri dentro e accanto; una maglia sola, con la scritta «DISEGNO». Un ingrediente nuovo: una riga in `DisegnoCose.PAROLE` e il suo ramo in `disegna` |
+| `atlante.gd`, `stile_atlante.gd` | l'immagine comune di icone e forme piatte, e il riquadro del tema che ci pesca |
 | `avvisi.gd`, `misure.gd` | scritte brevi (mai su barra e schede: di lato in cima alla scena, sul telefono in fondo); soglie (colonna da 600, girato sotto 500 di altezza) e tacca |
 | `pezzi/` | i mattoni per chi scrive viste (`pezzi.gd`) |
 | `viste/casa, mappa, impostazioni` | le viste di questo reparto |
@@ -61,10 +62,17 @@ caratteri, messo su pannello e fumetto (le schede si fermano a 1,15). Barra, men
 `fumetto.segna_ia(si)` mette «Risposta dell'IA»; il fumetto evita viso e mani (mano destra e il suo specchio).
 `Pezzi.versione_da_leggere(slug)` apre `leggi.html` accanto al gioco.
 
-## Chiamate di disegno (misura del quarto giro, da sola a 1280×800, scheda Casa)
-87 in tutto: barra 14, contenuto del pannello 53, schede e cornice 19. L'obiettivo di 70 non è raggiunto: ogni
-`StyleBoxFlat` è un poligono, cioè una chiamata a sé, e testo e icone spezzano il resto. Scendere vuol dire disegnare
-l'interfaccia in una sua immagine da rifare solo quando cambia: non fatto.
+## Chiamate di disegno
+Il motore mette in una chiamata sola i rettangoli di fila che pescano dalla stessa immagine; ogni `StyleBoxFlat`,
+ogni `draw_polygon` e ogni icona in un file suo ne costano una a testa. Per questo:
+- icone, angoli tondi, orli, ombre e tinta unita stanno in un'immagine sola (`atlante.gd`, riempita a gioco acceso);
+- il tema usa `StileAtlante` (stessi nomi di `StyleBoxFlat`); un fondo trasparente è `StyleBoxEmpty`, non si disegna;
+- chi disegna a mano usa `Atlante.pieno/orlo/rettangolo/cerchio/sfuma`, non `draw_rect` o `draw_style_box` piatti.
+L'anello del fuoco resta di `StyleBoxFlat` (uno alla volta, solo da tastiera). Spezzano la fila le scritte (una
+immagine per carattere e corpo), le foto e i ritagli delle liste che scorrono.
+
+Misure (solo interfaccia, 3D spento, senza fumetto), prima → dopo. 390×844 leggera: arrivo 71→35, orto 64→32,
+cucina 66→34. 1280×800: arrivo 112→69, cucina 87→56, ricettario 89→63, impostazioni 91→61.
 
 ## Prove
 `strumenti/unita.sh test_interfaccia`: cinque misure (nulla fuori schermo o tagliato, bersagli da 44, giro col Tab), dito

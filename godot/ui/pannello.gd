@@ -164,7 +164,6 @@ func _crea_schede() -> void:
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.custom_minimum_size = Vector2(44, 44)
-		b.add_theme_constant_override(&"icon_max_width", 18)
 		b.clip_text = true
 		dentro.add_child(b)
 		_schede[v] = b
@@ -353,10 +352,10 @@ func _applica(anima: bool) -> void:
 ## A tutto schermo niente angoli tondi: dietro non c'è la scena e si vedrebbe il grigio
 func _angoli(dritti: bool) -> void:
 	remove_theme_stylebox_override(&"panel")
-	var s := get_theme_stylebox(&"panel") as StyleBoxFlat
+	var s := get_theme_stylebox(&"panel") as StileAtlante
 	if dritti and s:
-		var d := s.duplicate() as StyleBoxFlat
-		d.set_corner_radius_all(0)
+		var d := s.duplicate() as StileAtlante
+		d.raggio = 0.0
 		add_theme_stylebox_override(&"panel", d)
 
 

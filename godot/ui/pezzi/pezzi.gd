@@ -64,10 +64,9 @@ static func chip(contenuto: String, acceso: bool, azione: Callable, icona: Strin
 	return b
 
 
-## Un'icona di res://ui/icone/<nome>.svg
+## Un'icona di res://ui/icone/<nome>.svg, presa dall'atlante (di fila non costa una chiamata di disegno a testa)
 static func icona(nome: StringName) -> Texture2D:
-	var p := "res://ui/icone/%s.svg" % nome
-	return load(p) if ResourceLoader.exists(p) else null
+	return Atlante.icona(nome)
 
 
 ## L'icona come figura ferma (per titoli e righe di dati)
