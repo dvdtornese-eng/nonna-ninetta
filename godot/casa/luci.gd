@@ -45,11 +45,23 @@ func _luce(dove: Vector3, colore: Color, raggio: float, calo: float) -> OmniLigh
 
 ## Il chiarore segue la nonna: poco davanti e sopra il viso, forte solo quando le lampade sono accese
 func viso_su(nonna: Node3D) -> void:
+	_fuoco_addosso(nonna)
 	viso.visible = nonna != null
 	if nonna == null:
 		return
 	viso.global_position = nonna.global_position + nonna.global_basis.z.normalized() * 0.7 + Vector3(0.0, 1.75, 0.0)
 	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.65
+
+
+## Al focolare il grembiule sta a mezzo metro dal fuoco e usciva bianco pieno. Più lei è vicina, più la luce si
+## ritira nel camino e cala meno con la distanza: addosso arriva un quarto, a due metri la stanza resta com'era.
+func _fuoco_addosso(nonna: Node3D) -> void:
+	var k := 1.0
+	if nonna != null:
+		k = smoothstep(0.7, 1.7, fuoco.global_position.distance_to(nonna.global_position + Vector3.UP * 0.9))
+	fuoco.omni_attenuation = lerpf(0.4, 1.4, k)
+	fuoco.light_energy *= lerpf(0.5, 1.0, k)
+	fuoco.position.z = lerpf(-2.15, fuoco.position.z, k)
 
 
 ## Il colore del sole secondo la stagione: freddo d'inverno, fresco in primavera, dorato d'estate, ramato d'autunno
