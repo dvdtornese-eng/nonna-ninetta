@@ -4,6 +4,7 @@ extends Node3D
 ## I nodi del pozzo (pozzo_*) restano quelli del modello: non si rinominano e non si uniscono.
 
 const Costa := preload("res://mondo/terra/costa.gd")
+const Muretti := preload("res://mondo/terra/muretti.gd")
 const ORIZZONTE := 900.0  ## metri: fin dove arriva la campagna
 const EXT := 14.0  ## di quanto il terreno della masseria esce dal plastico
 const RIQUADRO := 16.0  ## metri di lato dei gruppi di pietre di copertura
@@ -47,7 +48,9 @@ func _ready() -> void:
 	_campagna(suolo)
 	_scogliera(muri)
 	_raggruppa_coperture(muri)
-	_spezza(muri.get_node("muri") as MeshInstance3D, LATO_EDIFICI)
+	var fianchi := muri.get_node("muri") as MeshInstance3D
+	fianchi.mesh = Muretti.storto(fianchi.mesh)
+	_spezza(fianchi, LATO_EDIFICI)
 
 	var pozzo := _modello("pozzo")
 	for m: MeshInstance3D in pozzo.find_children("*", "MeshInstance3D", true, false):
