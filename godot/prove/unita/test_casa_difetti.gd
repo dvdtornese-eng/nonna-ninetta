@@ -148,3 +148,26 @@ func test_in_tavola_pane_e_olive_al_posto_dei_panini() -> void:
 			assert_lt(Vector2(c.get_center().x - posto.x, c.get_center().z - posto.z).length(), 0.12, "sul tavolo al suo posto")
 			assert_almost_eq(c.position.y, Pane.PIANO, 0.02, "posato sul piano")
 		m.radice.free()
+
+
+func test_montata_a_rate_la_casa_e_la_stessa() -> void:
+	var casa: Casa = (load("res://casa/casa.tscn") as PackedScene).instantiate()
+	casa.a_rate = true
+	add_child_autofree(casa)
+	assert_false(casa.pronta, "non tutto in un fotogramma")
+	# ciò che gli altri reparti chiedono appena la casa è in scena
+	assert_eq(casa.stanza_di(casa.ancora(&"sala").origin), StanzeCasa.SALA)
+	assert_gt(casa.to_local(casa.punto(&"brace_cima")).length(), 0.1)
+	casa.nascondi(&"SPIANATOIA", true)
+	casa.fuoco(&"forno", 0.25)
+	var fotogrammi := 0
+	while not casa.pronta and fotogrammi < 60:
+		await get_tree().process_frame
+		fotogrammi += 1
+	assert_true(casa.pronta)
+	assert_between(fotogrammi, 8, 20, "un passo per fotogramma")
+	assert_eq(casa._fuoco.intensita[&"forno"], 0.25)
+	assert_true(casa._modello.radice.visible)
+	assert_eq(casa._dettagli.pezzi.size(), 6)
+	for d in casa._modello.arredi.filter(func(d: Dictionary) -> bool: return d.gruppo == &"panini"):
+		assert_false((d.nodo as Node3D).visible, "ciò che era stato tolto resta tolto")

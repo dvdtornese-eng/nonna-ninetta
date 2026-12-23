@@ -35,17 +35,21 @@ func _init() -> void:
 ## Le maglie ferme, stanza per stanza: vanno sotto `radice`, accanto agli arredi del modello
 func costruisci(radice: Node3D) -> void:
 	for stanza: StringName in STANZE:
-		var o: F = F.new()
-		var l: F = F.new()
-		STANZE[stanza].costruisci(o, l)
-		for coppia: Array in [[o, opaco, "opaco"], [l, lucido, "lucido"]]:
-			var forme: F = coppia[0]
-			if forme.indici.is_empty():
-				continue
-			var n := _nodo(forme.maglia(), coppia[1])
-			n.name = "dettagli_%s_%s" % [stanza, coppia[2]]
-			radice.add_child(n)
-			pezzi.append({"nodo": n, "stanza": stanza, "gruppo": &"", "grande": false})
+		costruisci_stanza(radice, stanza)
+
+
+func costruisci_stanza(radice: Node3D, stanza: StringName) -> void:
+	var o: F = F.new()
+	var l: F = F.new()
+	STANZE[stanza].costruisci(o, l)
+	for coppia: Array in [[o, opaco, "opaco"], [l, lucido, "lucido"]]:
+		var forme: F = coppia[0]
+		if forme.indici.is_empty():
+			continue
+		var n := _nodo(forme.maglia(), coppia[1])
+		n.name = "dettagli_%s_%s" % [stanza, coppia[2]]
+		radice.add_child(n)
+		pezzi.append({"nodo": n, "stanza": stanza, "gruppo": &"", "grande": false})
 
 
 func _ready() -> void:

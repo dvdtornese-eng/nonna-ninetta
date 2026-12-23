@@ -32,27 +32,43 @@ var pannelli: ShaderMaterial  ## porta e finestre
 var arredi: Array[Dictionary] = []  ## {nodo, stanza, gruppo}: il gruppo è ciò che si può togliere
 var _fatti: Dictionary = {}
 var _nascoste: Array = []  ## [nodo, superficie] da non disegnare
+var _leggera := false
 
 
-func _init(leggera: bool) -> void:
+## `subito` falso: solo il modello coi suoi segni; il resto a passi (`passi()`), uno per fotogramma
+func _init(leggera: bool, subito := true) -> void:
+	_leggera = leggera
 	var nome := "interni-leggera" if leggera else "interni"
 	radice = (load("res://modelli/%s.glb" % nome) as PackedScene).instantiate() as Node3D
 	radice.name = "Modello"
 	pannelli = ShaderMaterial.new()
+	if subito:
+		for passo in passi():
+			passo.call()
+
+
+## Ciò che resta da fare dopo aver letto il modello, nell'ordine
+func passi() -> Array[Callable]:
+	return [_aggiungi, _vesti_tutto, _rifatti, _dividi_guscio.bind(_leggera)]
+
+
+## Il forno, la ciotola e i ricordi, che hanno un modello loro
+func _aggiungi() -> void:
 	pannelli.shader = VISTA
 	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
 	_togli("piatto_pizza-margherita")
-	var ricordi := "interni-ricordi-leggera" if leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
+	var ricordi := "interni-ricordi-leggera" if _leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
 	for nome_glb: String in ["interni-forno", "interni-oggetti", ricordi]:
 		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
 	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
 	_togli("forno_ferro")
+
+
+func _vesti_tutto() -> void:
 	_togli_legnaia()
 	_gira_cassettone()
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		_vesti(nodo)
-	_rifatti()
-	_dividi_guscio(leggera)
 
 
 ## La botte e il rame rifatti a mano (un disegno ciascuno, come quelli che c'erano) e i pomodori nella ciotola
