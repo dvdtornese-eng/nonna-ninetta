@@ -381,13 +381,17 @@ func _mira() -> Vector3:
 		var largo := mezza * (_libero.size.x if _libero.has_area() else s.x) / maxf(1.0, s.y)
 		# su uno schermo largo lei resta quasi al centro della parte libera: il punto del gesto la sposta poco
 		var quanto := 0.45 if s.x < s.y else 0.16
-		if Veduta.striscia(_libero):
-			quanto = 0.25  # sulla striscia lei sta comunque tutta dentro
+		if Veduta.striscia(_libero) or _in_colonna():
+			quanto = 0.2  # poco posto: verso il punto del gesto lei finiva sul bordo, mezza sotto il pannello
 		var lato := Vector2(m.x - testa.x, m.z - testa.z).limit_length(largo * quanto)
 		mira += Vector3(lato.x, 0, lato.y)
+	if not _in_strada():
+		mira += Veduta.VERSO.get(Gioco.nonna.luogo, Vector3.ZERO)
 	var dove := lerpf(TESTA_IN_FOGLIO, TESTA_IN_SCENA, clampf((quota - 0.4) / 0.45, 0.0, 1.0))
 	if Veduta.striscia(_libero):
 		dove = Veduta.testa_in(get_viewport().get_visible_rect().size)
+	elif _in_colonna():
+		dove = Veduta.TESTA_IN_COLONNA
 	# mai oltre il bordo alto: la testa resta intera con un po' d'aria
 	mira.y = testa.y - maxf(0.0, minf((0.5 - dove) * quota * 2.0 * mezza, quota * mezza - TESTA_SOPRA))
 	return mira

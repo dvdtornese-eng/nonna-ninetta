@@ -21,9 +21,15 @@ const POSTO_AL := {&"pozzo": Vector3(3.3, 3.0, -0.5), &"dispensa": Vector3(-0.4,
 ## copriva la pentola e un terzo della vista. Di fianco: da dietro di lei si vedeva solo la schiena (né viso né mani).
 ## All'orto la camera stava dentro le porche guardando il muro: dell'orto non si vedeva niente. Da sud: lei di profilo,
 ## le porche a sinistra e la casa a destra
-const POSTO := {&"focolare": Vector3(1.9, 1.75, 0.55), &"orto": Vector3(0.45, 2.05, 2.9), &"tagliere": Vector3(0.45, 2.15, -1.6)}
+## Al forno da più indietro: da vicino lei riempiva la vista e la bocca del forno restava tagliata
+const POSTO := {&"focolare": Vector3(1.9, 1.75, 0.55), &"orto": Vector3(0.45, 2.05, 2.9), &"tagliere": Vector3(0.45, 2.15, -1.6),
+	&"forno": Vector3(2.3, 1.8, -0.55)}
+## di quanto lo sguardo va oltre la testa, verso il mobile del gesto (m, nel mondo): al forno verso la bocca
+const VERSO := {&"forno": Vector3(-0.1, 0, -0.35)}
 ## iPad in piedi: accanto alla colonna resta una fetta alta e stretta, e con il campo normale lei la riempie
 const LARGA_COLONNA := 1.5  ## m che devono starci in larghezza, alla distanza della testa
+## e la testa quasi a metà: con la camera più in giù mezza fetta era pavimento, sopra ci stanno archi, volte e cielo
+const TESTA_IN_COLONNA := 0.45
 ## la camera del luogo accanto alla colonna: in dispensa da vicino c'erano solo lei e il forno
 ## e in sala da quella di sempre c'era una sedia enorme in primo piano: di fianco al tavolo si vedono lei e il piatto
 const POSTO_IN_COLONNA := {&"dispensa": Vector3(-0.4, 1.7, -1.8), &"sala": Vector3(2.5, 2.2, 0.2)}
