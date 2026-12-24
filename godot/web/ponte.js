@@ -74,7 +74,48 @@
     v.addEventListener("keydown", e => { if (e.key === "Escape") via(); });
   }
 
+  /* ---- quanto regge il dispositivo: una risposta sola per chi scarica (scarichi.js) e per il gioco (nucleo/preferenze.gd) ----
+     Safari su iPhone e iPad dichiara sempre quattro core, anche al più potente: finiva in leggera chiunque, con la masseria
+     disegnata a un nono dei punti dello schermo. Da iOS 17 (A12 in su) si parte in piena; se il telefono fatica la
+     definizione scende da sola (nucleo/qualita_auto.gd), e se non regge proprio la volta dopo si torna in leggera. */
+  const ricorda = (chiave, valore) => {
+    try {
+      if (valore === undefined) return localStorage.getItem(chiave);
+      if (valore === null) localStorage.removeItem(chiave); else localStorage.setItem(chiave, valore);
+    } catch (_) { /* memoria negata */ }
+    return null;
+  };
+  const u = navigator.userAgent;
+  const mela = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
+  const ios = mela ? Number((/ OS (\d+)_/.exec(u) || /Version\/(\d+)/.exec(u) || [])[1]) || 0 : 0;
+  const GIORNO = 864e5, VICINE = 6e5;
+  /* Finita la memoria, iOS chiude la pagina senza dire niente: resta il segno «viva». Due volte in dieci minuti, mentre la
+     si guardava, e per un giorno si apre in leggera (una sola può essere stata un'altra cosa). */
+  if (mela) {
+    const viva = Number(ricorda("ninetta-viva")) || 0;
+    if (viva) {
+      if (viva - (Number(ricorda("ninetta-caduta")) || 0) < VICINE) ricorda("ninetta-fragile", String(Date.now()));
+      ricorda("ninetta-caduta", String(viva));
+    }
+    const segna = () => ricorda("ninetta-viva", document.hidden ? null : String(Date.now()));
+    segna();
+    document.addEventListener("visibilitychange", segna);
+    addEventListener("pageshow", segna);
+    for (const via of ["pagehide", "beforeunload"]) addEventListener(via, () => ricorda("ninetta-viva", null));
+  }
+  const fragile = Date.now() - (Number(ricorda("ninetta-fragile")) || 0) < GIORNO;
+  function debole() {
+    const n = navigator;
+    if (fragile || (n.connection && n.connection.saveData)) return true;
+    return ios >= 17 ? false : n.hardwareConcurrency <= 4 || n.deviceMemory <= 4;
+  }
+
   window.NinettaPonte = {
+    debole,
+    // la grafica è caduta: per un giorno si riapre in leggera
+    fragile() { ricorda("ninetta-fragile", String(Date.now())); },
+    // come sta disegnando il gioco, per il diario
+    stato(t) { globalThis.ninettaStato = t; dispatchEvent(new CustomEvent("ninetta-stato", { detail: t })); },
     scegliCanzone,
     sveglia(ms, testo) { this.togliSveglia(); sveglino = setTimeout(() => suonaSveglia(testo), Math.max(0, ms)); },
     togliSveglia() { clearTimeout(sveglino); sveglino = 0; smettiDiChiamare(); },

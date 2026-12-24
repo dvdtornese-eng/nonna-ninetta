@@ -14,6 +14,12 @@ static func _ponte() -> JavaScriptObject:
 	return _js
 
 
+## Come sta disegnando il gioco: va nel diario delle aperture
+static func stato(testo: String) -> void:
+	if _ponte():
+		_js.stato(testo)
+
+
 ## Fa leggere una frase al lettore di schermo (il disegno di Godot per lui è muto)
 static func annuncia(testo: String, subito: bool = false) -> void:
 	if _ponte():

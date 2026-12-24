@@ -6,7 +6,7 @@ const R := 0.12
 const Mescola := preload("res://cucina/gesti/mescola.gd")
 ## dove finisce: [raggio dello specchio a vuoto e da pieno, quanto sale il livello, quanto il dito lo sposta, quanto più su sta la brocca]
 const MISURE := {&"ciotola": [0.064, 0.112, 0.042, R * 0.6, 0.0], &"pentola": [0.084, 0.114, 0.042, R * 0.5, 0.025],
-	&"stampo": [0.1, 0.12, 0.034, R * 0.5, 0.0], &"vaso": [0.059, 0.059, 0.1, 0.025, 0.05], &"bottiglia": [0.034, 0.034, 0.11, 0.008, 0.09]}
+	&"stampo": [0.1, 0.12, 0.034, R * 0.5, 0.0], &"cassetta": [0.098, 0.11, 0.036, R * 0.4, 0.0], &"vaso": [0.059, 0.059, 0.1, 0.025, 0.05], &"bottiglia": [0.034, 0.034, 0.11, 0.008, 0.09]}
 
 ## che cosa può stare già nella pentola o nel vaso
 const DENTRO := [&"carne", &"uovo", &"arancia", &"pomodoro", &"cipolla", &"patata", &"carciofo", &"fave", &"ceci", &"grano", &"cicoria", &"peperone", &"aglio", &"sedano", &"alloro"]
@@ -51,6 +51,21 @@ func prepara() -> void:
 		colore = Color("741c22")
 	elif ha_parola(["salsa", "passata", "pomodor", "sugo"]):
 		colore = Color("b23a1c")
+	elif ha_parola(["salamoia"]):
+		_acqua = true
+		colore = Color(0.62, 0.74, 0.6)
+	elif not ha_parola(["olio"]):
+		# il passo non nomina il liquido: lo dice il titolo («versalo nel bicchiere», «imbottiglia la conserva»)
+		if Cibo.dice(ricetta_nome, "caffè"):
+			colore = Color("3b2012")
+		elif Cibo.dice(ricetta_nome, "pomodor"):
+			colore = Color("b23a1c")
+		elif Cibo.dice(ricetta_nome, "aranc") and Cibo.dice(ricetta_nome, "(conserva|marmellat)"):
+			colore = Color("e8821a")
+	verso_che = dove_finisce(testo_passo(), str(passo.get("luogo", "")))
+	var impasto := verso_che in [&"stampo", &"cassetta"] and not _acqua and not ha_parola(["olio", "vino", "latte", "sugo", "salsa", "liquore"])
+	if impasto:
+		colore = Color("e8bd6c")
 	var polvere := Color("fbf7ec")
 	if ha_parola(["zucchero", "sale"]):
 		polvere = Color.WHITE
@@ -63,7 +78,6 @@ func prepara() -> void:
 	elif ha_parola(["pangrattato", "mollica"]):
 		polvere = Color("c89650")
 	Forme.ombra(self, 0.36, 0.36, Vector3(0, -0.008, 0), 0.6)
-	verso_che = dove_finisce(testo_passo(), str(passo.get("luogo", "")))
 	_fai_recipiente()
 	add_child(_brocca)
 	if modo == &"sprinkle":
@@ -106,8 +120,8 @@ func prepara() -> void:
 		ansa.ring_segments = 8
 		var a := Forme.pezzo(_brocca, ansa, Forme.coccio(), Vector3(0.056, 0.01, 0))
 		a.rotation.x = deg_to_rad(90.0)
-		var liquido := Forme.materiale(colore, 0.08)
-		liquido.metallic_specular = 0.8
+		var liquido := Forme.materiale(colore, 0.6 if impasto else 0.08)
+		liquido.metallic_specular = 0.3 if impasto else 0.8
 		_tinta_filo = colore
 		_riempi()
 		if modo == &"water" or _dentro != &"":
@@ -122,7 +136,8 @@ func prepara() -> void:
 		c.cap_bottom = false
 		_filo = Forme.pezzo(self, c, liquido)
 		_filo.visible = false
-		_fondo = Forme.pezzo(self, Forme.tornio([Vector2(1.0, 0.0), Vector2(0.7, 0.001), Vector2(0.001, 0.002)], 40), liquido, Vector3(0, 0.012, 0))
+		var specchio: Mesh = _scatola(Vector3(2.0, 0.002, 1.0)) if verso_che == &"cassetta" else Forme.tornio([Vector2(1.0, 0.0), Vector2(0.7, 0.001), Vector2(0.001, 0.002)], 40)
+		_fondo = Forme.pezzo(self, specchio, liquido, Vector3(0, 0.012, 0))
 		if verso_che in [&"vaso", &"bottiglia"]:
 			var tondo := CylinderMesh.new()
 			tondo.top_radius = MISURE[verso_che][1]
@@ -170,6 +185,8 @@ static func dove_finisce(testo: String, luogo: String) -> StringName:
 		return &"vaso"
 	if Cibo.dice(testo, "(imbottigli|bottigli|fiasco)"):
 		return &"bottiglia"
+	if Cibo.dice(testo, "(plum[- ]?cake|a cassetta)") and Cibo.dice(testo, "stampo"):
+		return &"cassetta"
 	if Cibo.dice(testo, "(stampo|sorbettiera)"):
 		return &"stampo"
 	if luogo == "focolare" or Cibo.dice(testo, "(pentola|pignata|casseruola|coccio|tegame|padella)"):
@@ -178,9 +195,9 @@ static func dove_finisce(testo: String, luogo: String) -> StringName:
 
 
 func _fai_recipiente() -> void:
-	var vetro := Forme.materiale(Color(0.82, 0.92, 0.9, 0.2), 0.04)
-	vetro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	vetro.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var vetro := ShaderMaterial.new()
+	vetro.shader = preload("res://cucina/vetro.gdshader")
+	vetro.render_priority = 1  # davanti al liquido che contiene
 	var orlo := TorusMesh.new()
 	orlo.rings = 48
 	orlo.ring_segments = 6
@@ -191,6 +208,18 @@ func _fai_recipiente() -> void:
 				orlo.inner_radius = 0.02
 				orlo.outer_radius = 0.034
 				Forme.pezzo(self, orlo, Forme.coccio(), Vector3(lato * R * 1.2, 0.085, 0))
+		&"cassetta":
+			# stampo da plum cake: fondo, quattro sponde svasate e la carta forno che sporge
+			var latta := Forme.materiale(Color("8f8a82"), 0.32, 0.7)
+			var carta := Forme.materiale(Color("e9ddc2"), 0.85)
+			Forme.pezzo(self, _scatola(Vector3(0.24, 0.008, 0.116)), latta, Vector3(0, -0.004, 0))
+			for lato: float in [-1.0, 1.0]:
+				var lunga := Forme.pezzo(self, _scatola(Vector3(0.252, 0.072, 0.007)), latta, Vector3(0, 0.03, lato * 0.063))
+				lunga.rotation.x = lato * 0.16
+				var corta := Forme.pezzo(self, _scatola(Vector3(0.007, 0.072, 0.13)), latta, Vector3(lato * 0.127, 0.03, 0))
+				corta.rotation.z = -lato * 0.16
+				var lembo := Forme.pezzo(self, _scatola(Vector3(0.23, 0.014, 0.004)), carta, Vector3(0, 0.069, lato * 0.066))
+				lembo.rotation.x = lato * 0.3
 		&"stampo":
 			Forme.pezzo(self, Forme.tornio([Vector2(0.001, -0.008), Vector2(R * 0.92, -0.008), Vector2(R * 1.1, 0.058), Vector2(R * 1.04, 0.06), Vector2(R * 0.91, 0.008), Vector2(0.001, 0.008)], 24),
 				Forme.materiale(Color("9a958c"), 0.3, 0.7))
@@ -201,8 +230,8 @@ func _fai_recipiente() -> void:
 			Forme.pezzo(self, Forme.tornio(sagoma, 36), vetro)
 			var cima: Vector2 = sagoma[-1]
 			orlo.inner_radius = cima.x - 0.001
-			orlo.outer_radius = cima.x + 0.006
-			Forme.pezzo(self, orlo, Forme.materiale(Color("cfe0da"), 0.1), Vector3(0, cima.y, 0))
+			orlo.outer_radius = cima.x + 0.007
+			Forme.pezzo(self, orlo, Forme.materiale(Color("8fb5ab"), 0.08), Vector3(0, cima.y, 0))
 		_:
 			var sagoma := [Vector2(0.001, -0.006), Vector2(R * 0.55, -0.005), Vector2(R * 0.9, 0.025), Vector2(R * 1.08, 0.07), Vector2(R * 1.1, 0.078),
 				Vector2(R * 1.02, 0.076), Vector2(R * 0.84, 0.032), Vector2(R * 0.5, 0.01), Vector2(0.001, 0.009)]
@@ -231,7 +260,7 @@ func _riempi() -> void:
 	# il grosso lo dice la ricetta, come per l'ammollo
 	if verso_che in [&"pentola", &"vaso"]:
 		var grosso := Cibo.quali(testo_passo(), DENTRO).filter(func(n: StringName) -> bool: return not n in [&"aglio", &"alloro", &"sedano"])
-		if not grosso.is_empty() or not ha_parola(BAGNA):
+		if not grosso.is_empty() or _di_carne() or not ha_parola(BAGNA):
 			_gia_dentro()
 			return
 	if not ha_parola(BAGNA):
@@ -270,15 +299,31 @@ func _riempi() -> void:
 				m.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, a), Vector3(cos(a) * 0.055, 0.034, sin(a) * 0.05)))
 
 
+static func _scatola(misure: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = misure
+	return b
+
+
+func _di_carne() -> bool:
+	return verso_che == &"pentola" and Cibo.dice(ricetta_nome, Cibo.PAROLE[&"carne"])
+
+
 ## Nella pentola e nel vaso c'è già quello che il passo nomina («sulla carne», «nel coccio con le cipolle»)
 func _gia_dentro() -> void:
 	var k := 0
-	for nome: StringName in Cibo.quali(testo_passo(), DENTRO).slice(0, 3):
+	var nomi := Cibo.quali(testo_passo(), DENTRO)
+	if _di_carne() and not &"carne" in nomi:
+		nomi.push_front(&"carne")
+	for nome: StringName in nomi.slice(0, 3):
 		var quanti: int = {&"carne": 5, &"uovo": 3, &"arancia": 2, &"fave": 24, &"ceci": 40, &"grano": 60, &"aglio": 3, &"alloro": 2}.get(nome, 8)
 		if verso_che == &"vaso":
 			quanti = mini(quanti, 5)
 		var n := Cibo.mucchio(self, nome, quanti)
 		_ammollo.append(n)
+		if nome == &"carne" and Cibo.dice(ricetta_nome, "poll"):  # il pollo è più chiaro e dorato
+			for i in quanti:
+				n.multimesh.set_instance_color(i, Color(1.5, 1.3, 0.9))
 		for i in quanti:
 			k += 1
 			var r := (0.038 if verso_che == &"vaso" else 0.08) * sqrt(fmod(k * 0.618, 1.0))
@@ -335,7 +380,7 @@ func _process(delta: float) -> void:
 		# il raggio segue la parete della terrina
 		var k := clampf(fatto * 1.4, 0.0, 1.0)
 		var largo := lerpf(misure[0], misure[1], k) * clampf(fatto * 8.0, 0.2, 1.0)
-		_fondo.scale = Vector3(largo, 1.0, largo)
+		_fondo.scale = Vector3(largo, 1.0, 0.1 + 0.012 * k if verso_che == &"cassetta" else largo)
 		if _specchio:
 			var nel_disco := Vector2(bocca.x, bocca.z) / maxf(0.001, largo)
 			_specchio.set_shader_parameter(&"dove", nel_disco.limit_length(0.9))

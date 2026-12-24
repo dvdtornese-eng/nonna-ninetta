@@ -67,7 +67,7 @@ const FORME := [
 	[&"taralli", "(tarall|puddhich|buccellat)"],
 	[&"ciambella", "ciambell"],
 	[&"plum", "plum"],
-	[&"rettangolo", "(b[uû]che|cassett)"],
+	[&"rettangolo", "(b[uû]che\\b|cassett)"],  # «bucherella» non è una bûche
 	[&"biscotti", "(mustacciol|ricciarell|amarett|cavallucc|biscott|dolcett|pirottin|fich)"],
 	[&"torta", "(torta|pan(e)? di spagna|budino|latte br|pasticcio|bagnomaria)"],
 	[&"polpette", "polpett"],

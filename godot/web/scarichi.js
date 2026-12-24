@@ -35,12 +35,10 @@
   }
   if (!document.createElement("canvas").getContext("webgl2")) return; // avvio.js lo dice: inutile scaricare
 
-  /* la stessa scelta di nucleo/preferenze.gd: se un giorno non coincidono, il gioco scarica da sé ciò che gli serve */
+  /* la stessa scelta di nucleo/preferenze.gd (la fa ponte.js per tutti e due): se un giorno non coincidono, il gioco scarica da sé ciò che gli serve */
   function qualita() {
     for (const s of [q.get("qualita"), scelte.qualita]) if (s === "piena" || s === "leggera") return s;
-    const calmo = q.get("calmo") === "1" || scelte.movimento === "ridotto"
-      || ((scelte.movimento || "auto") === "auto" && matchMedia("(prefers-reduced-motion: reduce)").matches);
-    return navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4 || calmo || (rete && rete.saveData) ? "leggera" : "piena";
+    return window.NinettaPonte.debole() ? "leggera" : "piena";
   }
 
   /* ---- un file in viaggio: i byte si tengono da parte man mano, anche se nessuno li ha ancora chiesti ---- */

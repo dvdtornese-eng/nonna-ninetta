@@ -48,3 +48,20 @@ func test_scheda_debolissima() -> void:
 	var a: Node = autofree(Auto.new())
 	_fai(a, 0.5, 200.0)
 	assert_eq(a.gradino, Auto.ULTIMO)
+
+
+## Fra 26 e 45 fotogrammi: si prova con meno definizione, e la si tiene solo se il gioco va davvero più svelto
+func test_non_scorre_e_la_prova_serve() -> void:
+	var a: Node = autofree(Auto.new())
+	_fai(a, 1.0 / 35.0, Auto.ASSESTA + Auto.FINESTRA * 2.0 + 1.0)
+	assert_eq(a.gradino, 1, "ha provato")
+	_fai(a, 1.0 / 55.0, 60.0)
+	assert_eq(a.gradino, 1, "serviva: resta così")
+
+
+func test_fermo_a_trenta_torna_alla_definizione_di_prima() -> void:
+	var a: Node = autofree(Auto.new())
+	_fai(a, 1.0 / 30.0, Auto.ASSESTA + Auto.FINESTRA * 2.0 + 1.0)
+	assert_eq(a.gradino, 1, "ha provato")
+	_fai(a, 1.0 / 30.0, 120.0)
+	assert_eq(a.gradino, 0, "risparmio energetico: non serviva, torna su e non riprova")

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Lo scarico appeso, com'è successo su un iPhone vero (24/12): la prima volta ogni file si ferma a un terzo, senza errore
    e senza chiudersi. La pagina se ne deve accorgere, richiederlo e consegnare byte giusti. Non si aspetta la masseria.
-   Poi: chi ricarica dopo una rete lenta non resta in qualità leggera (?rete=lenta la scrive scarichi.js).
+   Poi: chi ricarica dopo una rete lenta non resta in qualità leggera (?rete=lenta la scrive scarichi.js), e quale
+   qualità tocca a iPhone, iPad e Mac.
    Uso: node strumenti/prova-appesa.mjs [--dir esporta] [--attesa 30]. Esce con 1 se resta fermo. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,6 +46,29 @@ for (const [dopo, attesa] of [['?rete=lenta&qualita=leggera', ''], ['?qualita=le
   const q = await p.evaluate(() => new URLSearchParams(location.search).get('qualita') || '');
   esito(q === attesa, `ricaricando con ${dopo}: qualità ${q || 'decisa di nuovo'}`);
   await p.close();
+}
+
+/* chi parte in piena e chi in leggera: la domanda la fanno sia scarichi.js sia il gioco (ponte.js, debole) */
+const SAFARI = (os, v) => `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${v} Mobile/15E148 Safari/604.1`;
+const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.3 Safari/605.1.15';
+for (const [chi, userAgent, hasTouch, cadute, debole] of [['iPhone di oggi', SAFARI('18_6', '27.0'), true, 0, false], ['iPhone vecchio', SAFARI('16_7', '16.6'), true, 0, true],
+  ['iPad', IPAD, true, 0, false], ['Mac con quattro core', IPAD, false, 0, true], ['iPhone caduto una volta', SAFARI('18_6', '27.0'), true, 1, false], ['iPhone caduto due volte', SAFARI('18_6', '27.0'), true, 2, true]]) {
+  const contesto = await browser.newContext({userAgent, hasTouch, viewport: {width: 390, height: 664}});
+  await contesto.addInitScript(() => Object.defineProperty(navigator, 'hardwareConcurrency', {get: () => 4}));
+  await contesto.addInitScript(() => Object.defineProperty(navigator, 'deviceMemory', {get: () => undefined}));
+  if (hasTouch) await contesto.addInitScript(() => Object.defineProperty(navigator, 'maxTouchPoints', {get: () => 5})); // come iOS; qui sarebbe 1
+  const p = await contesto.newPage();
+  await p.route(/\.(pck|gz)(\?|$)|spedisci\.php/, r => r.abort());
+  await p.goto(indirizzo);
+  // una caduta: la pagina muore senza dire niente, e al ritorno il segno «viva» c'è ancora
+  for (let i = 0; i < cadute; i++) {
+    const segno = await p.evaluate(() => localStorage.getItem('ninetta-viva'));
+    await p.addInitScript(s => { if (!sessionStorage.getItem('fatto' + s)) { sessionStorage.setItem('fatto' + s, '1'); localStorage.setItem('ninetta-viva', s); } }, segno);
+    await p.reload();
+  }
+  const visto = await p.evaluate(() => window.NinettaPonte.debole());
+  esito(visto === debole, `${chi}: qualità ${visto ? 'leggera' : 'piena'}`);
+  await contesto.close();
 }
 await browser.close();
 server.closeAllConnections?.();

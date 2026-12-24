@@ -105,6 +105,7 @@ func _dentro_fuori(dentro: bool) -> void:
 ## con uno schermo a densità 3 disegnare tutto a piena misura costerebbe nove volte tanto
 func _misura_schermo() -> void:
 	get_window().content_scale_factor = Preferenze.densita
-	var tetto := 1.0 if Preferenze.leggera() else (1.5 if Preferenze.telefono else 1.75)
+	# un telefono si guarda da vicino: sotto i due punti si vedono i gradini. Se non ce la fa scende qualita_auto.gd
+	var tetto := (1.35 if Preferenze.telefono else 1.0) if Preferenze.leggera() else (2.0 if Preferenze.telefono else 1.75)
 	get_viewport().scaling_3d_scale = minf(1.0, tetto / Preferenze.densita)
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if Preferenze.leggera() else Viewport.MSAA_2X  # 4X: stessi bordi a occhio, 20 MB in più a 1440×900
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if Preferenze.leggera() and not Preferenze.telefono else Viewport.MSAA_2X  # 4X: stessi bordi a occhio, 20 MB in più a 1440×900
