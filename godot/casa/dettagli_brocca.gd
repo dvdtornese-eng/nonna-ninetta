@@ -7,7 +7,7 @@ const F := preload("res://casa/forme.gd")
 const C := preload("res://casa/cose.gd")
 
 const DOVE := Vector3(6.78, 0.768, -0.48)
-const FRONTE := 1.09  ## l'angolo che guarda la camera della sala (x = cos, z = sin); a destra di chi guarda cala
+const FRONTE := 0.15  ## l'angolo che guarda la camera della sala (x = cos, z = sin); a destra di chi guarda cala
 const SMALTO := Color(0.96, 0.93, 0.84)
 const BLU := Color(0.1, 0.22, 0.56)
 const VERDE := Color(0.2, 0.46, 0.24)
