@@ -69,7 +69,7 @@ func test_ogni_brano_ha_il_file_e_in_auto_prima_o_poi_suona() -> void:
 	var scelti: Array[String] = []
 	for fase: StringName in [&"alba", &"giorno", &"tramonto", &"notte"]:
 		for stagione: StringName in [&"primavera", &"estate", &"autunno", &"inverno"]:
-			for k: String in Musica.adatti(fase, stagione):
+			for k: String in Musica.adatti(fase, stagione) + Musica.adatti(fase, stagione, &"natale"):
 				if not scelti.has(k):
 					scelti.append(k)
 	for k: String in Musica.BRANI:
@@ -91,9 +91,10 @@ func test_saluti_passi_ripresi_e_feste_hanno_la_voce() -> void:
 		passi = maxi(passi, (r.passi as Array).size())
 	for n in passi:
 		assert_false(VoceNonna.cerca("Rieccoci: eravamo al passo %d." % (n + 1)).is_empty(), "passo %d" % (n + 1))
-	# le due forme del saluto di festa, lette da nonna.gd così non restano indietro
-	var forme := _trovati("\"(Oggi è %s[^\"]*)\"", PackedStringArray(["res://nonna/nonna.gd"]))
-	assert_eq(forme.size(), 2)
+	# il saluto di festa: la frase del calendario («Oggi è Natale», «Sono le feste di Natale»…) da sola, o con le ricette
+	# nella forma letta da nonna.gd, così non resta indietro
+	var forme := _trovati("\"(%s\\. Nel ricettario[^\"]*)\"", PackedStringArray(["res://nonna/nonna.gd"]))
+	assert_eq(forme.size(), 1)
 	var giorno := Time.get_unix_time_from_datetime_string("2027-01-01")
 	var feste := 0
 	for i in 365:
@@ -102,8 +103,7 @@ func test_saluti_passi_ripresi_e_feste_hanno_la_voce() -> void:
 			continue
 		feste += 1
 		var titoli: Array = (festa.ricette as Array).map(func(r: Dictionary) -> String: return r.titolo)
-		for f: String in forme:
-			var frase: String = f % [festa.nome, " e ".join(titoli)] if f.count("%s") == 2 else f % festa.nome
+		for frase: String in [festa.oggi + ".", forme[0] % [festa.oggi, " e ".join(titoli)]]:
 			assert_false(VoceNonna.cerca(frase).is_empty(), frase)
 	assert_gt(feste, 10, "nessuna festa nell'anno di prova")
 

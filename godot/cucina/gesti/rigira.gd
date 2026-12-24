@@ -96,7 +96,23 @@ func accenno(t: float) -> Vector3:
 	return Vector3(sin(t * 4.0) * 0.12, piano, sin(t * 9.0) * 0.03)
 
 
+## Due mani nella teglia: quella dal lato del dito volta i pezzi, l'altra aspetta sul bordo
+func _mani_al_lavoro(delta: float) -> void:
+	var finito := fatto >= 1.0
+	for lato: int in [1, -1]:
+		var dove := Vector3(0.2 * lato, 0.075, 0.1)
+		var china := 14.0
+		var lavora := premuto and (dito.x >= 0.0) == (lato > 0)
+		if lavora:
+			dove = Vector3(dito.x, 0.05, dito.z + 0.012)
+			china = 22.0
+		elif finito:
+			dove = Vector3(0.24 * lato, 0.07, 0.17)
+		porta_mano(lato, &"artiglio", &"punta", dove, ManiNonna.base_mano(lato, 44.0, china, 6.0), delta, 18.0)
+
+
 func _process(delta: float) -> void:
+	_mani_al_lavoro(delta)
 	for i in PEZZI:
 		if _salto[i] > 0.0:
 			_salto[i] = maxf(0.0, _salto[i] - delta)

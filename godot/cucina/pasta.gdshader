@@ -1,5 +1,6 @@
 // La pasta: una sfera appoggiata che si schiaccia sotto il dito e si allunga nel verso della spinta.
-// La normale si ricalcola deformando due punti vicini; la grana sparisce man mano che si impasta.
+// La normale si ricalcola deformando due punti vicini; cruda è a brandelli e infarinata, lavorata è liscia ed
+// elastica, con la piega di chi l'ha chiusa.
 shader_type spatial;
 render_mode cull_back;
 
@@ -13,6 +14,7 @@ uniform vec3 colore_liscio : source_color = vec3(0.87, 0.74, 0.50);
 
 varying vec3 posto;
 varying float incavato;
+varying float solco_piega;
 
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float rumore(vec3 p) {
@@ -22,24 +24,33 @@ float rumore(vec3 p) {
 		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 
+// la piega: una linea curva che attraversa il dorso
+float piega_a(vec3 n) {
+	float d = n.z - 0.12 + 0.55 * n.x * n.x + 0.1 * n.x;
+	return exp(-d * d * 190.0) * smoothstep(0.25, 0.8, n.y) * smoothstep(0.85, 0.35, abs(n.x));
+}
+
 vec3 deforma(vec3 n) {
 	vec3 p = n * raggio;
-	// appoggiata: sotto è piatta e larga, sopra bombata
-	float su = n.y > 0.0 ? 0.78 : 0.3;
-	p.y = p.y * su + raggio * 0.3;
-	p.xz *= 1.06 + 0.12 * (1.0 - abs(n.y));
-	// bozzi dell'impasto crudo
-	p += n * raggio * (rumore(n * 3.3) - 0.5) * mix(0.26, 0.06, liscio);
-	p += n * raggio * (rumore(n * 9.0) - 0.5) * mix(0.09, 0.0, liscio);
+	// appoggiata: sotto è piatta e larga, sopra bassa e tonda
+	float su = n.y > 0.0 ? 0.56 : 0.24;
+	p.y = p.y * su + raggio * 0.23;
+	p.xz *= 1.06 + 0.14 * (1.0 - abs(n.y));
+	// cruda è fatta di pezzi che si stanno attaccando: bozzi, grumi e briciole; lavorata è tonda
+	float crudo = 1.0 - liscio;
+	p += n * raggio * (rumore(n * 2.3 + 1.0) - 0.5) * mix(0.2, 0.06, liscio);
+	p += n * raggio * (rumore(n * 6.0) - 0.5) * 0.2 * crudo;
+	p += n * raggio * (rumore(n * 15.0) - 0.5) * 0.085 * crudo;
+	p.y *= 1.0 - piega_a(n) * 0.11 * (0.35 + 0.65 * liscio);  // in proporzione, vedi sotto
 	// spinta: si allunga e una piega si solleva dietro
 	float solco = 0.0;
 	float lungo = length(spinta);
 	if (lungo > 0.001) {
 		vec2 v = spinta / lungo;
 		float a = dot(p.xz, v) / raggio;
-		p.xz += v * a * lungo * raggio * 0.72;
-		p.y += lungo * raggio * 0.72 * smoothstep(0.1, 1.0, -a) * step(0.0, n.y);
-		p.y *= 1.0 - lungo * 0.34;
+		p.xz += v * a * lungo * raggio * 0.34;
+		p.y += lungo * raggio * 0.4 * smoothstep(0.1, 1.0, -a) * step(0.0, n.y);
+		p.y *= 1.0 - lungo * 0.2;
 		// il solco dove la pasta si ripiega su se stessa
 		solco = lungo * 0.3 * exp(-pow((a + 0.15) * 6.0, 2.0));
 	}
@@ -48,7 +59,7 @@ vec3 deforma(vec3 n) {
 	float d = distance(p.xz, dito) / raggio;
 	p.y *= 1.0 - min(premi * 0.5 * exp(-d * d * 2.4) + solco, 0.62);
 	p.y *= 1.0 + premi * 0.2 * exp(-pow(d - 0.8, 2.0) * 10.0);
-	p.xz *= 1.0 + premi * 0.18;
+	p.xz *= 1.0 + premi * 0.08;
 	p.y = max(p.y, 0.001);
 	return p;
 }
@@ -65,21 +76,30 @@ void vertex() {
 	VERTEX = p;
 	posto = n;
 	// quanto la pasta è più bassa di com'era: là dentro va un filo d'ombra
-	incavato = clamp(1.0 - p.y / max(0.001, n.y * raggio * 0.78 + raggio * 0.3), 0.0, 1.0) * step(0.0, n.y);
+	incavato = clamp(1.0 - p.y / max(0.001, n.y * raggio * 0.56 + raggio * 0.23), 0.0, 1.0) * step(0.0, n.y);
+	solco_piega = piega_a(n);
 }
 
 void fragment() {
-	float grana = rumore(posto * 38.0);
-	float chiazze = rumore(posto * 7.0 + 4.0);
+	float grana = rumore(posto * 46.0);
+	float chiazze = rumore(posto * 6.0 + 4.0);
+	float brandelli = rumore(posto * 15.0);
+	float crudo = 1.0 - liscio;
 	vec3 c = mix(colore_ruvido, colore_liscio, liscio);
-	c *= 1.0 + (grana - 0.5) * mix(0.22, 0.04, liscio);
+	c *= 1.0 + (grana - 0.5) * mix(0.18, 0.045, liscio);
+	// fra un pezzo e l'altro l'impasto crudo ha ombre
+	c *= 1.0 - smoothstep(0.45, 0.2, brandelli) * 0.22 * crudo;
+	// le venature larghe che restano quando è liscia
+	c *= 1.0 + (rumore(posto * vec3(3.0, 9.0, 5.0)) - 0.5) * 0.07;
 	// farina ancora da assorbire
-	c = mix(c, vec3(0.86, 0.82, 0.73), smoothstep(0.55, 0.8, chiazze) * (1.0 - liscio) * 0.85);
-	c *= 1.0 - incavato * 0.35;
+	float bianco = smoothstep(0.5, 0.75, chiazze) * crudo * 0.9 + smoothstep(0.72, 0.85, rumore(posto * 24.0 + 9.0)) * 0.3 * (1.0 - liscio * 0.7);
+	c = mix(c, vec3(0.93, 0.89, 0.79), clamp(bianco, 0.0, 1.0));
+	c *= 1.0 - incavato * 0.3 - solco_piega * 0.12;
 	ALBEDO = c;
-	// liscia sì, ma è pasta: mai lucida come vetro
-	ROUGHNESS = mix(0.98, 0.78, liscio);
-	SPECULAR = 0.14;
-	RIM = 0.08;
-	RIM_TINT = 0.8;
+	// liscia sì, ma è pasta: un velo di lucido, mai vetro
+	ROUGHNESS = mix(0.98, 0.7, liscio) + (grana - 0.5) * 0.12;
+	SPECULAR = 0.2;
+	// la luce che entra un poco nella pasta: il bordo si scalda invece di spegnersi
+	float taglio = 1.0 - max(dot(NORMAL, VIEW), 0.0);
+	EMISSION = colore_liscio * vec3(0.55, 0.3, 0.14) * pow(taglio, 2.0) * 0.12;
 }

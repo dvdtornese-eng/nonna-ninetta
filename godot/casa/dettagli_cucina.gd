@@ -7,12 +7,13 @@ const F := preload("res://casa/forme.gd")
 const C := preload("res://casa/cose.gd")
 const Legna := preload("res://casa/dettagli_legna.gd")
 const Ponente := preload("res://casa/dettagli_ponente.gd")
+const Porta := preload("res://casa/dettagli_porta.gd")
 
 
 static func costruisci(o: F, l: F) -> void:
 	_erbe(o, Vector3(-0.9, 2.62, 0.25))
 	_mensola(o, l)
-	_porta(o)
+	Porta.battenti(o, l)
 	_soglia(o)
 	_scopa(o, Vector3(-1.3, 0.012, 2.5))
 	_catasta(o)
@@ -35,28 +36,6 @@ static func costruisci(o: F, l: F) -> void:
 	_collane(o, l)
 
 
-## I battenti della porta di casa, aperti verso il muro: tavole verniciate e consumate, traverse, bandelle di ferro e
-## il pomello. Quelli del modello erano due lastre lisce che da vicino alla tavola parevano vetro turchese.
-static func _porta(o: F) -> void:
-	var verde := Color(0.52, 0.7, 0.66)  # chiaro: in casa la luce è poca e i colori pieni diventano neri
-	var ferro := Color(0.27, 0.23, 0.2)
-	for lato: float in [-1.0, 1.0]:
-		var cardine := Vector3(0.8 * lato, 0.0, 2.8)
-		var lungo := Vector3(0.5 * lato, 0.0, -0.866)  # dal cardine al bordo libero: 30° oltre la squadra
-		var giro := Basis(Vector3.UP, atan2(-lungo.z, lungo.x))
-		var dorso := giro.z
-		for k in 5:
-			var tono := verde.darkened(0.1 * float((k * 3) % 4) / 3.0).lightened(0.05 * float(k % 2))
-			o.scatola(cardine + lungo * (0.07 + 0.14 * k) + Vector3(0, 1.085, 0), Vector3(0.134, 2.13, 0.04), F.LISCIO, tono, giro)
-		for s: float in [-1.0, 1.0]:
-			var faccia := dorso * (0.028 * s)
-			for y: float in [0.24, 1.08, 1.93]:
-				o.scatola(cardine + lungo * 0.35 + faccia + Vector3(0, y, 0), Vector3(0.66, 0.1, 0.022), F.LISCIO, verde.darkened(0.16), giro)
-			for y: float in [0.33, 1.84]:
-				o.scatola(cardine + lungo * 0.19 + faccia * 1.2 + Vector3(0, y, 0), Vector3(0.38, 0.032, 0.012), F.LISCIO, ferro, giro)
-			o.palla(cardine + lungo * 0.61 + faccia * 1.9 + Vector3(0, 1.2, 0), Vector3.ONE * 0.028, F.LISCIO, ferro, 8, 5)
-
-
 ## Il mazzo di origano, alloro e lavanda appeso alla volta: gambi legati in cima, foglioline e spighe
 static func _erbe(o: F, nodo: Vector3) -> void:
 	o.tubo(PackedVector3Array([Vector3(nodo.x, 4.13, nodo.z), nodo]), PackedFloat32Array([0.004]), F.PAGLIA, C.SPAGO, 4)
@@ -71,7 +50,7 @@ static func _erbe(o: F, nodo: Vector3) -> void:
 		var lungo := 0.34 + caso.randf() * 0.18
 		var mezzo := testa + dir * lungo * 0.5
 		var fine := testa + dir * lungo + Vector3(dir.x, 0.0, dir.z) * 0.06
-		o.tubo(PackedVector3Array([nodo, testa, mezzo, fine]), PackedFloat32Array([0.0035, 0.0035, 0.0028, 0.0015]), F.PAGLIA, Color(0.55, 0.45, 0.28), 4)
+		o.tubo(PackedVector3Array([nodo, testa, mezzo, fine]), PackedFloat32Array([0.0035, 0.0035, 0.0028, 0.0015]), F.PAGLIA, Color(0.55, 0.45, 0.28), 3)
 		var verde := verdi[k % 4]
 		var lavanda := k % 5 == 3
 		for m in 13:
@@ -85,7 +64,7 @@ static func _erbe(o: F, nodo: Vector3) -> void:
 			var fiore := Color(0.5, 0.38, 0.62) if lavanda else Color(0.82, 0.76, 0.55)
 			for m in 6:
 				o.palla(fine + Vector3(caso.randf_range(-0.012, 0.012), -0.008 * m, caso.randf_range(-0.012, 0.012)),
-					Vector3(0.008, 0.012, 0.008), F.LISCIO, fiore, 5, 3)
+					Vector3(0.008, 0.012, 0.008), F.LISCIO, fiore, 4, 2)
 	# la legatura di spago, a due giri, e il chiodo
 	for y: float in [-0.055, -0.085]:
 		o.tornio(C.profilo([[0.012, 0], [0.024, 0.008], [0.012, 0.018]]), C.a(nodo.x, nodo.y + y, nodo.z), F.PAGLIA, C.SPAGO, 10)
@@ -130,15 +109,15 @@ static func _scopa(o: F, piede: Vector3) -> void:
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 5
 	var paglia := Color(0.84, 0.68, 0.34)
-	for k in 56:
-		var q := (k % 14) / 13.0 - 0.5  # da un lato all'altro: la scopa è piatta
+	for k in 44:
+		var q := (k % 11) / 10.0 - 0.5  # da un lato all'altro: la scopa è piatta
 		@warning_ignore("integer_division")
-		var fila := k / 14
+		var fila := k / 11
 		var su: Vector3 = p.call(q * 0.04, 0.29 + caso.randf() * 0.03, (fila - 1.5) * 0.008)
 		var giu: Vector3 = p.call(q * 0.27 + caso.randf_range(-0.012, 0.012), 0.0, (fila - 1.5) * 0.022 + caso.randf_range(-0.008, 0.008))
 		giu.y = 0.004 + caso.randf() * 0.012
 		var mezzo := su.lerp(giu, 0.45) + giro.x * q * 0.015
-		o.tubo(PackedVector3Array([su, mezzo, giu]), PackedFloat32Array([0.0055, 0.0052, 0.002]), F.PAGLIA, paglia.darkened(caso.randf() * 0.25), 3)
+		o.tubo(PackedVector3Array([su, mezzo, giu]), PackedFloat32Array([0.0064, 0.006, 0.0022]), F.PAGLIA, paglia.darkened(caso.randf() * 0.25), 3)
 	# il nodo in cima alla saggina e le legature rosse
 	o.tornio(C.profilo([[0.024, 0], [0.034, 0.03], [0.022, 0.085], [0.014, 0.1]]), Transform3D(giro * Basis.from_scale(Vector3(1.25, 1, 0.75)), p.call(0.0, 0.25, 0.0)), F.PAGLIA, paglia.darkened(0.15), 12)
 	for y: float in [0.215, 0.255, 0.31]:
@@ -152,12 +131,12 @@ static func _catasta(o: F) -> void:
 	o.appoggia(0.0, 0.09)
 	var i := 0
 	for x: float in [2.35, 2.55, 2.75, 2.95]:
-		C.ciocco(o, Vector3(x + 0.008 * (i % 2), 0.066, -2.43), Vector3(0.04 * (i % 3 - 1), 0, 1), 0.5 - 0.03 * (i % 3), 0.066, 0.9 + 0.08 * (i % 3))
+		C.ciocco(o, Vector3(x + 0.008 * (i % 2), 0.066, -2.43), Vector3(0.04 * (i % 3 - 1), 0, 1), 0.5 - 0.03 * (i % 3), 0.066, 0.9 + 0.08 * (i % 3), false)
 		i += 1
 	for x: float in [2.45, 2.65, 2.85]:
-		C.ciocco(o, Vector3(x, 0.176, -2.45 + 0.02 * (i % 2)), Vector3(0.06 * (i % 3 - 1), 0, 1), 0.46, 0.056, 0.85 + 0.1 * (i % 3))
+		C.ciocco(o, Vector3(x, 0.176, -2.45 + 0.02 * (i % 2)), Vector3(0.06 * (i % 3 - 1), 0, 1), 0.46, 0.056, 0.85 + 0.1 * (i % 3), false)
 		i += 1
-	C.ciocco(o, Vector3(2.55, 0.268, -2.44), Vector3(0.1, 0, 1), 0.42, 0.045, 1.1)
+	C.ciocco(o, Vector3(2.55, 0.268, -2.44), Vector3(0.1, 0, 1), 0.42, 0.045, 1.1, false)
 	o.appoggia(-1000.0)
 
 
@@ -272,7 +251,7 @@ static func _collane(o: F, l: F) -> void:
 			var p2 := p1 + (d + Vector3(0, -0.8, 0)).normalized() * (0.04 + caso.randf() * 0.015)
 			var rosso := Color(0.66, 0.07, 0.04).lerp(Color(0.85, 0.22, 0.05), caso.randf() * 0.55)
 			l.tubo(PackedVector3Array([p0 + d * 0.008, p1, p2]), PackedFloat32Array([0.013, 0.016, 0.0022]), F.LISCIO, rosso, 5)
-			o.tubo(PackedVector3Array([p0, p0 + d * 0.012]), PackedFloat32Array([0.005, 0.01]), F.LISCIO, Color(0.35, 0.42, 0.16), 4)
+			o.tubo(PackedVector3Array([p0, p0 + d * 0.012]), PackedFloat32Array([0.005, 0.01]), F.LISCIO, Color(0.35, 0.42, 0.16), 3)
 	# aglio: le teste infilate nella treccia delle foglie secche
 	var za := 2.12
 	var treccia := PackedVector3Array()
@@ -293,6 +272,6 @@ static func _collane(o: F, l: F) -> void:
 		var an := k * 2.4
 		var fuori := 0.018 + 0.028 * sin(PI * (k + 2.0) / 33.0)
 		var p := Vector3(3.52 - absf(cos(an)) * fuori, y, zp + sin(an) * fuori * 1.3)
-		C.pomodoro(o, l, p, 0.02 + caso.randf() * 0.004, Color(0.75, 0.13, 0.05).lerp(Color(0.9, 0.4, 0.06), caso.randf() * 0.5), 7, 4)
+		C.pomodoro(o, l, p, 0.02 + caso.randf() * 0.004, Color(0.75, 0.13, 0.05).lerp(Color(0.9, 0.4, 0.06), caso.randf() * 0.5), 6, 3)
 	for k: Array in [[1.78, 2.36], [1.45, 2.36], [2.12, 2.36], [1.12, 2.36]]:
 		o.scatola(Vector3(3.57, k[1] + 0.005, k[0]), Vector3(0.06, 0.016, 0.014), F.LISCIO, C.FERRO)

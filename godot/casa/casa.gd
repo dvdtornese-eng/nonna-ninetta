@@ -79,10 +79,12 @@ func _ready() -> void:
 ## Il resto della casa, a passi
 func _monta() -> void:
 	_passi = _modello.passi()
-	_passi.append_array([_appoggia, _unisci])
+	_passi.append_array([_sistema_arredi, _disegna_contatto])
+	_passi.append_array(_modello.passi_unisci())
+	_passi.append(_nuovi_dettagli)
 	for stanza: StringName in DettagliCasa.STANZE:
 		_passi.append(func() -> void: _dettagli.costruisci_stanza(_modello.radice, stanza))
-	_passi.append(_accendi)
+	_passi.append_array([_accendi_luci, _accendi_lampade, _accendi])
 	while not _passi.is_empty():
 		if a_rate and not _dentro:
 			await get_tree().process_frame
@@ -98,32 +100,32 @@ func _passo() -> void:
 		montata.emit()
 
 
-func _appoggia() -> void:
-	_sistema_arredi()
+func _disegna_contatto() -> void:
 	_contatto = ContattoCasa.disegna(_modello.radice)
 
 
-func _unisci() -> void:
-	_modello.unisci_arredi()
+func _nuovi_dettagli() -> void:
 	_dettagli = DettagliCasa.new()
 
 
-## Ultimo passo: dettagli in scena, luci, fuoco, aria, lampade e i valori dei materiali
-func _accendi() -> void:
+## Gli ultimi passi: dettagli in scena, luci, fuoco e aria; poi le lampade; poi i valori dei materiali
+func _accendi_luci() -> void:
 	_modello.arredi.append_array(_dettagli.pezzi)
 	_modello.materiali.append_array([_dettagli.opaco, _dettagli.lucido])
 	add_child(_dettagli)
 	_luci = LuciCasa.new(ambiente)
 	add_child(_luci)
-	var brace := _punto_locale("brace_cima", Vector3(0.09, 0.5, -2.25))
 	var bocca := _punto_locale("TOCCO_forno_bocca", Vector3(-2.29, 0.95, -1.2))
 	var fuori := _punto_locale("ST_forno", Vector3(-2.0, 0.0, -0.7)) - bocca
 	fuori.y = 0.0
-	_fuoco = FuocoCasa.new(brace, bocca, fuori.normalized(), _leggera)
+	_fuoco = FuocoCasa.new(_brace(), bocca, fuori.normalized(), _leggera)
 	_fuoco.intensita.merge(_fuochi_voluti, true)
 	add_child(_fuoco)
 	_aria = AriaCasa.new(_leggera)
 	add_child(_aria)
+
+
+func _accendi_lampade() -> void:
 	var rame := _materiale(&"rame")
 	_lampade = LampadeCasa.new({StanzeCasa.CUCINA: [Vector3(0.0, 2.5, 0.35), 3.95], StanzeCasa.SALA: [Vector3(6.7, 2.3, -0.3), 3.75],
 		StanzeCasa.CANTINA: [Vector3(-6.3, 2.3, 0.0), 3.6]}, rame, _leggera)
@@ -132,6 +134,10 @@ func _accendi() -> void:
 	add_child(_lucine)
 	if Gioco.fuori != null:
 		Gioco.fuori.add_child.call_deferred(PortaAccesa.new())
+
+
+func _accendi() -> void:
+	var brace := _brace()
 	for m in _modello.materiali:
 		m.set_shader_parameter("fuoco_pos", global_position + brace)
 		m.set_shader_parameter("pavimento_y", global_position.y)
@@ -146,6 +152,10 @@ func _accendi() -> void:
 	_ombre.call_deferred()
 	ChiusinoCasa.vesti.call_deferred(_dettagli.lucido)
 	scalda.call_deferred()
+
+
+func _brace() -> Vector3:
+	return _punto_locale("brace_cima", Vector3(0.09, 0.5, -2.25))
 
 
 ## La pietra della soglia, nello spessore del muro della porta (lì il modello lascia un vuoto nero)

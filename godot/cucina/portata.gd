@@ -10,10 +10,10 @@ const PIATTI := [
 	["pasticciott", "", [[&"pasticciotto", 2, 1.55], [&"pasticciotto_aperto", 1, 1.55]], "", &"piatto"],
 	["pittul", "", [[&"pittula", 9, 0.9]], "", &"piatto"],
 	["fris", "", [[&"frisa", 1, 1.0], [&"pomodoro", 8, 0.9]], "olio", &"piatto"],
-	["(ciceri|tria\\b)", "b8842f", [[&"tria", 18, 0.85], [&"ceci", 22, 1.0], [&"tria_fritta", 7, 0.9]], "olio", &"coccio"],
+	["(ciceri|tria\\b)", "a66a1a", [[&"tria", 15, 1.15], [&"ceci", 30, 1.35], [&"tria_fritta", 9, 1.3]], "olio", &"coccio"],
 	["fav.*pane", "d8c46c", [[&"pane", 1, 1.0], [&"cicoria", 6, 0.62]], "olio", &"coccio"],
 	["fav", "d8c46c", [[&"cicoria", 8, 0.62]], "olio", &"coccio"],
-	["sagn", "a8341a", [[&"sagne", 14, 0.75]], "formaggio", &"piatto"],
+	["sagn", "a8341a", [[&"sagne", 13, 0.92]], "formaggio", &"piatto"],
 	["gnocch", "a8341a", [[&"gnocchi", 20, 0.95]], "formaggio", &"piatto"],
 	["orecchiett", "a8341a", [[&"orecchietta", 26, 0.95]], "formaggio", &"piatto"],
 	["grano", "", [[&"grano", 170, 1.0], [&"ceci", 16, 1.0], [&"peperone", 10, 0.8]], "prezzemolo", &"coccio"],
@@ -141,7 +141,7 @@ static func su(riga: Array, r: float) -> float:
 ## La grana del sugo di quel colore, come gli argomenti di `Forme.tessitura` (la prepara in anticipo anche scalda.gd)
 static func grana_fondo(esadecimale: String) -> Array:
 	var colore := Color(esadecimale)
-	return ["cibo" + esadecimale, colore.darkened(0.22), colore.lightened(0.22), Vector2.ONE, 0.13, 128]
+	return ["cibo" + esadecimale, colore.darkened(0.13), colore.lightened(0.14), Vector2.ONE, 0.08, 128]
 
 
 ## Il cibo nel piatto. Rende {"fondo": il mucchio o il sugo (o null), "materiale": il suo, "pezzi": i mucchi}
@@ -149,7 +149,7 @@ static func porzione(padre: Node3D, riga: Array) -> Dictionary:
 	var fondo: MeshInstance3D = null
 	var m: StandardMaterial3D = null
 	if str(riga[1]) != "":
-		m = Forme.materiale(Color.WHITE, 0.3)
+		m = Forme.materiale(Color.WHITE, 0.12 if riga[4] == &"coccio" else 0.3)  # in scodella è brodo
 		m.albedo_texture = Forme.tessitura.callv(grana_fondo(str(riga[1])))
 		m.uv1_triplanar = true
 		m.uv1_scale = Vector3.ONE * 6.0
@@ -175,6 +175,12 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 		var base := Basis(Vector3.UP, i * 4.1) * Basis(Vector3.RIGHT, sin(i * 5.3) * 0.28)
 		dove.y = su(riga, largo * k) + 0.004 + 0.0018 * (i % 3)
 		match nome:
+			&"ceci":
+				if riga[1] != "":  # a galla nel brodo, non annegati
+					dove.y += 0.004
+			&"tria_fritta":
+				# i riccioli croccanti stanno in cima, raccolti nel mezzo
+				dove = Vector3(cos(a) * 0.05 * k, su(riga, 0.05 * k) + 0.013 + 0.003 * (i % 2), sin(a) * 0.05 * k)
 			&"frisa":
 				dove = Vector3(0, 0.022, 0)
 				base = Basis.IDENTITY

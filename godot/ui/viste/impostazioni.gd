@@ -12,7 +12,7 @@ const BRANI := [["auto", "Segue l'ora"], ["alba", "Alba in masseria"], ["pizzica
 ## Che cosa usa il gioco e di chi è (dettagli in audio/CREDITI.md e nei CREDITS del gioco di prima)
 const CREDITI := [
 	["Motore", "Godot Engine (MIT). Ripiego di decompressione fflate (MIT). Prove con GUT (MIT)."],
-	["Voce della nonna", "Voce sintetica: Kokoro-82M (Apache 2.0), voce italiana «if_sara», con kokoro-onnx (MIT) ed eSpeak NG per generare i file. Non imita nessuna persona scelta da noi."],
+	["Voce della nonna", "Voce sintetica, generata da un'intelligenza artificiale (VoxCPM2, Apache 2.0). Nasce da una descrizione scritta e non imita nessuna persona."],
 	["Musica", "«Alba in masseria», «Pizzica della nonna», «Serenata sotto la pergola» e «Barchetta al tramonto» composte per questo gioco, con gli strumenti di FluidR3 (licenza MIT). «Seaside Village» e «Bossa Town» di Karate Studios, «Quiet Village» di Holizna, «A Place I Call Home» di Tsorthan Grove (CC0, OpenGameArt.org). «Tarantella calabrese» (Verrecchia e Di Meo, 1923) e «Tarantella con zampogna» (Lentine e Papariello, 1917), dischi Victor di pubblico dominio: Library of Congress, National Jukebox."],
 	["Suoni", "Ambiente ed effetti sintetizzati per questo gioco."],
 	["Modelli 3D", "Nonna, case, Ape, bici, galline e oggetti: creati con Meshy. Cane e gatto di Quaternius, gallo di CDmir (CC0). Mobili e superfici della casa: Poly Haven (CC0). Terreno, piante, muretti e asino fatti per il gioco."],

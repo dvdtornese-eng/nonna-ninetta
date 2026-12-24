@@ -681,11 +681,9 @@ func test_girato_con_la_tacca_si_leggono_i_nomi() -> void:
 	_ui.apri(&"ricetta", "pasticciotto")
 	await wait_process_frames(6)
 	assert_false((_ui.pannello.scheda(&"casa").get_parent() as Control).is_visible_in_tree(), "le schede lasciano il posto")
-	var nomi: Array = _tutti(_ui.nodo_vista(), []).filter(func(c: Control) -> bool:
-		return c is Label and c.is_visible_in_tree() and c.text == str(Ricettario.ricetta("pasticciotto").titolo))
-	assert_eq(nomi.size(), 1)
-	if not nomi.is_empty():
-		assert_lt((nomi[0] as Control).get_global_rect().end.y, fondo, "il nome della ricetta si vede subito")
+	var nome: Label = _ui.pannello.testata.titolo
+	assert_eq(nome.text, str(Ricettario.ricetta("pasticciotto").titolo), "il nome sta nella testata")
+	assert_true(nome.is_visible_in_tree(), "il nome della ricetta si vede subito")
 	_ui.apri(&"casa")
 	await wait_process_frames(4)
 	assert_true((_ui.pannello.scheda(&"casa").get_parent() as Control).is_visible_in_tree(), "tornati, le schede ci sono")

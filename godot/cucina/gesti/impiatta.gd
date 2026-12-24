@@ -4,6 +4,8 @@ extends GestoMani
 ## zucchero) disegnato in tondo.
 
 const Portata := preload("res://cucina/portata.gd")
+## il manico esce in basso a sinistra, verso la mano
+const GIRO_MESTOLO := -0.3
 
 var sopra_cosa := "olio"
 var _paletta := false  ## pezzi asciutti: si posano uno a uno con la paletta, non col mestolo
@@ -26,7 +28,7 @@ var _riga: Array = []  ## la riga del piatto (vedi portata.gd)
 func prepara() -> void:
 	istruzione = "Mestolo sul piatto: tieni premuto"
 	sola_andata = true
-	raggio = 0.22
+	raggio = 0.2
 	alto = 0.17
 	piano = 0.04
 	elevazione = 55.0
@@ -52,6 +54,7 @@ func prepara() -> void:
 	else:
 		_fai_mestolo(m)
 	_mestolo.position = Vector3(-0.12, 0.12, 0.08)
+	_mestolo.rotation.y = GIRO_MESTOLO
 	if sopra_cosa != "":
 		_prepara_sopra()
 
@@ -160,6 +163,25 @@ func _prepara_sopra() -> void:
 		ciotola.rotation.z = deg_to_rad(40.0)
 
 
+## La sinistra porta il mestolo (o la paletta) per il manico; la destra l'oliera, o il pizzico di quello che va sopra
+func _mani_al_lavoro(delta: float) -> void:
+	if _mestolo.visible:
+		var b := _mestolo.basis
+		var presa := Vector3(0, 0.03, 0.17) if _paletta else Vector3(0, 0.06, 0.165)
+		impugna(-1, _mestolo.position + b * presa, b * -Vector3(0, 0.3 if _paletta else 0.41, 0.93), Vector3(0.85, -0.35, -0.4), delta, 24.0)
+	elif _mani.has(-1):
+		(_mani[-1] as Node3D).visible = false
+	var serve := _goccia != null and _goccia.visible
+	if serve:
+		if sopra_cosa == "olio":
+			impugna(1, _goccia.position + Vector3(0.112, 0.094, 0), Vector3(-0.41, 0.91, 0), Vector3(-1, 0, -0.25), delta, 26.0)
+		else:
+			var dove := _goccia.position + (Vector3(0.03, 0.06, 0.0) if sopra_cosa == "formaggio" else Vector3(0.0, 0.035, 0.0))
+			porta_mano(1, &"pizzico", &"pizzico", dove, ManiNonna.base_mano(1, 46.0, 30.0, -12.0), delta, 26.0)
+	if _mani.has(1):
+		(_mani[1] as Node3D).visible = serve
+
+
 func muovi(p: Vector3) -> void:
 	super(p)
 	var lontano := Vector2(p.x, p.z).length()
@@ -227,7 +249,7 @@ func _process(delta: float) -> void:
 		_goccia.visible = _fase == 1 and premuto
 		continuo(&"versa", 0.35 if _goccia.visible and sopra_cosa == "olio" else 0.0)
 		_goccia.position = Vector3(dito.x, 0.11, dito.z)
-	var meta := Vector3(-0.152, 0.05, 0.115)  # di fianco al piatto: più avanti, col telefono sdraiato usciva dallo schermo
+	var meta := Vector3(-0.128, 0.05, 0.125)  # di fianco al piatto: più avanti, col telefono sdraiato usciva dallo schermo
 	if _fase == 0:
 		if premuto:
 			meta = Vector3(dito.x, 0.12, dito.z)
@@ -255,9 +277,10 @@ func _process(delta: float) -> void:
 		# finito di servire, il mestolo esce di scena: fermo in aria sembrava una palla sospesa
 		_via = 1.0 if calmo else minf(1.0, _via + delta * 2.2)
 		meta = Vector3(-0.34, 0.1, 0.34)
-		_mestolo.rotation = _mestolo.rotation.lerp(Vector3.ZERO, 1.0 - exp(-delta * 6.0))
+		_mestolo.rotation = _mestolo.rotation.lerp(Vector3(0, GIRO_MESTOLO, 0), 1.0 - exp(-delta * 6.0))
 		_mestolo.visible = _via < 1.0
 	_mestolo.position = _mestolo.position.lerp(meta, 1.0 - exp(-delta * 9.0))
+	_mani_al_lavoro(delta)
 
 
 func _exit_tree() -> void:

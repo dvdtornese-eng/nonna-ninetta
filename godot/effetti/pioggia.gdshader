@@ -14,8 +14,8 @@ uniform sampler2D quote : filter_linear, repeat_disable;  // altezze del terreno
 uniform vec4 plastico;  // x, z, larghezza, lunghezza
 uniform vec3 colore : source_color = vec3(0.82, 0.87, 0.95);
 
-const float LATO_ARIA = 18.0;   // m
-const float ALTO_ARIA = 11.0;   // m
+const float LATO_ARIA = 13.0;   // m: stretto, così le strisce vicine sono fitte e la pioggia si vede
+const float ALTO_ARIA = 9.0;    // m
 const float LATO_TERRA = 12.0;  // m
 const vec3 CONTRO_CIELO = vec3(0.86, 0.88, 0.94);  // in aria un filo più scura: sul cielo coperto si stacca
 const float ALFA_ARIA = 0.75;
@@ -47,7 +47,7 @@ void vertex() {
 		vec3 fianco = normalize(cross(asse, verso));
 		// mai più sottile di circa un punto dello schermo
 		float largo = max(0.015, dist * 0.0033);
-		p += asse * VERTEX.y * (0.5 + d.w * 0.3) + fianco * VERTEX.x * largo;
+		p += asse * VERTEX.y * (0.65 + d.w * 0.35) + fianco * VERTEX.x * largo;
 		a_ = smoothstep(0.6, 2.2, dist) * (1.0 - smoothstep(LATO_ARIA * 0.3, LATO_ARIA * 0.5, length(verso.xz)));
 		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 	} else if (che > 0.25) {

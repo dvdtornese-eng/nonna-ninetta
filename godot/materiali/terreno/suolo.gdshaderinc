@@ -222,6 +222,98 @@ void fragment() {
 	// lontano i campi d'inverno sono seminati: un velo di verde fresco sull'arato
 	c = mix(c, vec3(0.07, 0.13, 0.022) * (0.7 + 0.7 * n2), terra_umida * fuori * smoothstep(0.3, 0.75, n_medio.g) * b.x * 0.65);
 	c = mix(c, vec3(0.05, 0.085, 0.018) * (0.6 + 1.2 * n2), terra_umida * smoothstep(0.56, 0.8, n_vicino) * (b.x + 0.5 * b.w) * 0.42);
+	// le vigne della masseria (i filari di mondo/verde corrono lungo x): terra smossa sotto le viti, fra un filare
+	// e l'altro l'erba d'inverno. Senza, erano due rettangoli rossi tutti uguali.
+	float vigna_o = step(-29.4, xz.x) * step(xz.x, -4.1) * step(6.2, xz.y) * step(xz.y, 22.4);
+	float vigna_e = step(17.2, xz.x) * step(xz.x, 36.2) * step(5.2, xz.y) * step(xz.y, 22.8);
+	if (vigna_o + vigna_e > 0.5) {
+		float passo_v = mix(1.6, 1.611, vigna_o);
+		float dal_filare = abs(fract((xz.y - mix(6.0, 7.0, vigna_o)) / passo_v + 0.5) - 0.5) * passo_v;
+		float fv = fwidth(xz.y);
+		float erboso = smoothstep(0.32 - fv, 0.52 + fv, dal_filare + (n_fine.r - 0.5) * 0.65) * smoothstep(0.32, 0.66, n_medio.g + (n_vicino - 0.5) * 0.9);
+		vec3 cover = mix(vec3(0.075, 0.14, 0.022), vec3(0.19, 0.2, 0.05), n_vicino) * (0.75 + 0.5 * n2);
+		cover = mix(cover, vec3(lumin(cover)) * vec3(1.8, 1.45, 0.75), erba_secca);
+		float quanto = b.x + b.w * 0.6;
+		c = mix(c, c * vec3(1.32, 1.18, 1.02), quanto * 0.6);
+		c = mix(c, cover, erboso * quanto * 0.92);
+		// il rilievo della porca: un fianco al sole, l'altro in ombra, e la riga scura ai piedi delle viti
+		c *= 1.0 + quanto * (0.14 * sin((xz.y - mix(6.0, 7.0, vigna_o)) / passo_v * TAU) - 0.3 * (1.0 - smoothstep(0.04, 0.3 + fv, dal_filare)));
+	}
+
+	// la campagna d'inverno: ogni appezzamento ha due colture (grano appena nato a righe, terra rossa arata,
+	// stoppie, maggese, prati di acetosella gialla), sennò erano rettangoli rossi tutti uguali
+	if (fuori > 0.001) {
+		float h1 = fract(tipo * 57.31 + 0.13);
+		float h2 = fract(tipo * 131.7 + 0.57);
+		float di_qua = step(0.5, h2);
+		float lungo = mix(cf.y, cf.x, di_qua) + (n_fine.r - 0.5) * 0.06 + (n_medio.g - 0.5) * 0.12;
+		float taglio = 0.3 + 0.4 * h1;
+		float due = step(fract(tipo * 23.9), 0.85);
+		float parte = step(taglio, lungo) * due;
+		float sorte = fract(tipo * 93.17 + parte * 0.43);
+		float confine = mix(1.0, smoothstep(0.25, 1.3, abs(lungo - taglio) * mix(18.0, 26.0, di_qua) + (n_vicino - 0.5) * 1.4), due);
+		// righe: larghe quanto si vede; dove il passo scende sotto il pixel si fondono nella media
+		float verso = step(0.5, fract(sorte * 7.7));
+		float asse_r = mix(q.y, q.x, verso) + (n_vicino - 0.5) * 0.5;
+		float fr = fwidth(mix(q.y, q.x, verso));
+		float passo_r = 1.7 + 1.5 * fract(sorte * 13.3);
+		float righe = mix(smoothstep(-0.4, 0.4, sin(asse_r * TAU / passo_r)), 0.5, smoothstep(0.22, 0.55, fr / passo_r));
+		float secco = clamp(erba_secca * 1.2, 0.0, 1.0);
+		vec3 paglia = vec3(0.42, 0.29, 0.085);
+		vec3 grano = mix(vec3(0.115, 0.2, 0.038), paglia, secco);
+		vec3 erbetta = mix(vec3(0.17, 0.23, 0.05), paglia * 0.8, secco);
+		vec3 rossa = vec3(0.28, 0.115, 0.036);
+		vec3 bruna = vec3(0.155, 0.085, 0.042);
+		vec3 coltura;
+		float quanto = 0.9;
+		float giallo = 0.0;
+		if (tipo < 0.38) {
+			if (sorte < 0.26) {
+				coltura = mix(bruna, rossa * 1.15, righe);
+			} else if (sorte < 0.6) {
+				coltura = mix(rossa * 0.85, grano * 1.1, righe * 0.85 + 0.1);
+			} else if (sorte < 0.74) {
+				coltura = mix(grano, erbetta, smoothstep(0.3, 0.7, n_medio.r));
+			} else if (sorte < 0.87) {
+				coltura = mix(paglia * 0.55, paglia * 0.95, righe);
+			} else {
+				coltura = mix(bruna * 0.8, bruna * 1.3, righe);
+			}
+		} else if (tipo < 0.72) {
+			if (sorte < 0.22) {
+				coltura = erbetta;
+				quanto = 0.45;
+			} else if (sorte < 0.6) {
+				coltura = erbetta;
+				quanto = 0.55;
+				giallo = 1.0;
+			} else if (sorte < 0.8) {
+				coltura = mix(vec3(0.15, 0.14, 0.06), vec3(0.23, 0.17, 0.07), n_medio.a);
+				quanto = 0.75;
+			} else {
+				coltura = mix(rossa * 0.9, grano, righe * 0.8 + 0.1);
+			}
+		} else {
+			coltura = c;
+			quanto = 0.0;
+			giallo = step(0.5, sorte) * 0.7;
+		}
+		float campo = fuori * (1.0 - capezzagna) * (1.0 - riva) * (1.0 - muro) * smoothstep(0.3, 1.9, d_bordo + (n_vicino - 0.5) * 2.2);
+		float grana = clamp(0.55 + lumin(c) * 4.5, 0.7, 1.3);
+		c = mix(c, coltura * (0.9 + 0.4 * n2) * grana, quanto * campo * confine);
+		// fra le due colture un filo d'erbacce
+		c = mix(c, erbetta * 0.8, (1.0 - confine) * campo * 0.7);
+		// l'acetosella fiorita (gennaio-marzo) e la ruchetta: chiazze gialle
+		giallo *= campo * confine * max(smoothstep(0.7, 1.0, terra_umida), fiori);
+		if (giallo > 0.01) {
+			float chiazza = smoothstep(0.32, 0.56, texture(rumore, xz / 17.0 + 0.41).b);
+			float punti = mix(smoothstep(0.5, 0.72, texture(rumore, xz / 3.1).r), 0.7, smoothstep(30.0, 70.0, dist));
+			c = mix(c, vec3(0.66, 0.52, 0.015), chiazza * punti * giallo);
+		}
+		// il terreno non è un biliardo: dossi appena accennati, con la luce da una parte
+		float dosso = texture(rumore, (xz + vec2(6.0, 4.0)) / 75.0).g - texture(rumore, (xz - vec2(6.0, 4.0)) / 75.0).g;
+		c *= 1.0 + clamp(dosso * 1.5, -0.3, 0.3) * fuori;
+	}
 	if (fiori > 0.01) {
 		vec4 f = texture(rumore, xz / 2.3 + 0.19);
 		float prato = smoothstep(0.25, 0.7, b.y) * fiori * smoothstep(0.42, 0.66, n_medio.r);
@@ -254,7 +346,7 @@ void fragment() {
 	vec3 paese = mix(vec3(0.16, 0.135, 0.058), vec3(0.17, 0.082, 0.04), smoothstep(0.42, 0.66, n_medio.b * 0.4 + n_largo * 0.6));
 	paese = mix(paese, vec3(0.085, 0.1, 0.045), smoothstep(0.55, 0.75, n_paese.a));
 	paese *= mix(vec3(1.0), vec3(0.8, 0.68, 0.6), terra_umida * 0.6);
-	c = mix(c, paese * (0.75 + 0.5 * n2), lontananza * 0.68);
+	c = mix(c, paese * (0.75 + 0.5 * n2), lontananza * 0.42);
 
 	// piede scuro sotto edifici, muretti e pozzo (solo dentro la mappa)
 	vec2 um = uv_mappa(xz);

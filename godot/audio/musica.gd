@@ -16,6 +16,7 @@ const BRANI := {
 	"bossa": {"nome": "Bossa Town", "autore": "Karate Studios", "file": "bossa-town.mp3", "fasi": [&"giorno"], "stagioni": ["primavera", "estate"]},
 	"villaggio": {"nome": "Quiet Village", "autore": "Holizna", "file": "quiet-village.mp3", "fasi": [&"alba", &"giorno", &"tramonto", &"notte"], "stagioni": ["autunno", "inverno", "primavera"]},
 	"casa": {"nome": "A Place I Call Home", "autore": "Tsorthan Grove", "file": "a-place-i-call-home.mp3", "fasi": [&"tramonto", &"notte"], "stagioni": ["autunno", "inverno"]},
+	"natale": {"nome": "Pastorale di Natale", "autore": "Nonna Ninetta", "file": "pastorale-di-natale.mp3", "fasi": [&"alba", &"giorno", &"tramonto", &"notte"], "stagioni": ["inverno"], "festa": "natale"},
 	"calabrese": {"nome": "Tarantella calabrese (1923)", "autore": "Alessandro Verrecchia e Frank Di Meo", "file": "tarantella-calabrese-1923.mp3", "fasi": [&"giorno", &"tramonto"], "stagioni": ["estate", "autunno"], "a_mano": true},
 	"zampogna": {"nome": "Tarantella con zampogna (1917)", "autore": "Michele Lentine e Antonio Papariello", "file": "tarantella-zampogna-1917.mp3", "fasi": [&"giorno", &"tramonto"], "stagioni": ["inverno", "autunno"], "a_mano": true},
 }
@@ -52,17 +53,17 @@ func _ready() -> void:
 func fase_nuova() -> void:
 	if not Suoni.canali.musica.on or corrente == "" or _in_respiro or Suoni.canali.musica.modo != "auto":
 		return
-	if not adatti(Ambiente.fase, Ambiente.stagione).has(corrente):
+	if not adatti(Ambiente.fase, Ambiente.stagione, Ambiente.festa).has(corrente):
 		_suona(_scelta(), DISSOLVI_FASE_S)
 
 
 ## I brani adatti adesso: quelli dell'ora, e fra questi quelli della stagione se ce ne sono. I due dischi del 1917 e
 ## del 1923 frusciano molto più degli altri: restano da scegliere a mano. (Prima, per tutto il periodo di Natale,
 ## di giorno e al tramonto suonavano solo loro.)
-static func adatti(fase: StringName, stagione: StringName) -> Array[String]:
+static func adatti(fase: StringName, stagione: StringName, festa: StringName = &"") -> Array[String]:
 	var ora: Array[String] = []
 	for k: String in BRANI:
-		if BRANI[k].fasi.has(fase) and not BRANI[k].get("a_mano", false):
+		if BRANI[k].fasi.has(fase) and not BRANI[k].get("a_mano", false) and BRANI[k].get("festa", String(festa)) == String(festa):
 			ora.append(k)
 	if ora.is_empty():
 		ora.assign(BRANI.keys())
@@ -135,7 +136,10 @@ func _scelta() -> String:
 	var modo: String = Suoni.canali.musica.modo
 	if BRANI.has(modo) or (modo == "file" and not tua.is_empty()):
 		return modo
-	var lista := adatti(Ambiente.fase, Ambiente.stagione)
+	var lista := adatti(Ambiente.fase, Ambiente.stagione, Ambiente.festa)
+	for k: String in lista:
+		if BRANI[k].has("festa") and not _ultimi.has(k):
+			return k  # nelle feste il suo brano viene per primo e torna uno ogni tre
 	for i in range(_ultimi.size() - 1, -1, -1):  # prima il più recente
 		if lista.size() > 1:
 			lista.erase(_ultimi[i])

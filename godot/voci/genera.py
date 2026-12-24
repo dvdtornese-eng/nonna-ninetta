@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Registra la voce della nonna (Kokoro, voce if_sara) per le frasi fisse e per le ricette.
+"""Registra la voce della nonna (VoxCPM2, voce di riferimento.flac) per le frasi fisse e per le ricette.
 
     TORNIL_UTENTE=… TORNIL_PASSWORD=… nice -n 15 /home/claude/voci/v/bin/python genera.py
     … genera.py --ricette tutte.json        # ricettario già scaricato
@@ -17,14 +17,21 @@ import argparse
 import hashlib
 import json
 import os
+import random
 import re
 import subprocess
 import sys
+import time
+import unicodedata
+from difflib import SequenceMatcher
+from functools import lru_cache
+from math import gcd
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 import numpy as np
 import soundfile as sf
+from scipy.signal import resample_poly
 
 import testi
 import trattamento as T
@@ -32,41 +39,112 @@ import trattamento as T
 QUI = Path(__file__).resolve().parent
 AUDIO = QUI.parent / "audio"
 CACHE = QUI / "cache"
-MODELLI = Path(os.environ.get("KOKORO", "/home/claude/voci"))
-KBPS = "32k"
+MODELLO = os.environ.get("VOXCPM", "openbmb/VoxCPM2")     # Apache 2.0
+RIFERIMENTO = QUI / "riferimento.flac"                  # la voce, nata da una descrizione: nessuna persona copiata
+TESTO_RIFERIMENTO = ("Ciao, bèddu mèu! Oggi facciamo le orecchiette, come le faceva mia madre. "
+                     "Piano piano, con le mani: la pasta non vuole fretta. E assaggia, che il sale si sente solo così.")
+KBPS = "48k"
 
-_kokoro = None
+_modello = None
 
 
-def kokoro():
-    global _kokoro
-    if _kokoro is None:
-        import onnxruntime as ort
-        from kokoro_onnx import Kokoro
-        o = ort.SessionOptions()
-        o.intra_op_num_threads = 2      # la macchina è condivisa
-        o.inter_op_num_threads = 1
-        sessione = ort.InferenceSession(str(MODELLI / "kokoro-v1.0.onnx"), o, providers=["CPUExecutionProvider"])
-        _kokoro = Kokoro.from_session(sessione, str(MODELLI / "voices-v1.0.bin"))
-    return _kokoro
+def modello():
+    global _modello
+    if _modello is None:
+        import torch
+        from voxcpm import VoxCPM
+        from voxcpm.model import voxcpm2
+        torch.set_num_threads(int(os.environ.get("FILI", max(1, os.cpu_count() // 2))))   # i core veri
+        voxcpm2.pick_runtime_dtype = lambda *_: "float32"    # in bfloat16 le CPU senza istruzioni apposta sono lentissime
+        _modello = VoxCPM.from_pretrained(MODELLO, load_denoiser=False, optimize=False, device="cpu")
+        # la voce di riferimento si legge una volta sola, non a ogni frase
+        _modello.tts_model.build_prompt_cache = lru_cache(maxsize=1)(_modello.tts_model.build_prompt_cache)
+    return _modello
 
 
 def impronta(testo: str) -> str:
     """Cambia se cambia qualcosa che cambia il suono."""
-    nonna = dict(T.NONNA, passo=testi.passo(testo, T.NONNA["passo"]))
-    base = json.dumps([testi.pronuncia(testo), testi.FONEMI, nonna, T.LUFS, 2], ensure_ascii=False)
+    voce = hashlib.md5(RIFERIMENTO.read_bytes()).hexdigest()[:8]
+    base = json.dumps([testi.pronuncia(testo), "voxcpm2", voce, T.LUFS, 2], ensure_ascii=False)
     return testi.chiave(testo) + "-" + hashlib.md5(base.encode()).hexdigest()[:8]
+
+
+def spezzoni(testo: str, massimo: int = 220) -> list:
+    """I testi lunghi si dicono a gruppi di frasi: la voce resta stabile."""
+    pezzi, ora = [], ""
+    for frase in re.split(r"(?<=[.!?;:…])\s+", testo):
+        if ora and len(ora) + len(frase) + 1 > massimo:
+            pezzi.append(ora)
+            ora = frase
+        else:
+            ora = f"{ora} {frase}".strip()
+    return pezzi + [ora]
+
+
+def sintetizza(testo: str, seme: int) -> np.ndarray:
+    import torch
+    m = modello()
+    torch.manual_seed(seme)
+    np.random.seed(seme)
+    random.seed(seme)
+    y = m.generate(text=testo, prompt_wav_path=str(RIFERIMENTO), prompt_text=TESTO_RIFERIMENTO,
+                   reference_wav_path=str(RIFERIMENTO), cfg_value=2.0, inference_timesteps=10, max_len=600, retry_badcase=False)
+    fr = m.tts_model.sample_rate
+    d = gcd(fr, T.FREQ)
+    return resample_poly(np.asarray(y, dtype=np.float64), T.FREQ // d, fr // d)
+
+
+BASTA = 0.85        # quanta parte del testo deve ritrovare l'ascolto
+TENTATIVI = 3
+_orecchio = None
+
+
+def trascrivi(y: np.ndarray) -> str:
+    global _orecchio
+    if _orecchio is None:
+        from faster_whisper import WhisperModel
+        _orecchio = WhisperModel("small", device="cpu", compute_type="int8")
+    pezzi, _ = _orecchio.transcribe(resample_poly(y, 2, 3).astype(np.float32), language="it")
+    return " ".join(p.text for p in pezzi)
+
+
+def lettere(testo: str) -> str:
+    """Solo le lettere, senza accenti; i numeri scritti a parole, come li dice la voce."""
+    if re.search(r"\d", testo):
+        from num2words import num2words
+        testo = re.sub(r"\d+", lambda m: num2words(int(m[0]), lang="it"), testo)
+    return re.sub(r"[^a-z]", "", unicodedata.normalize("NFD", testo.lower()))
+
+
+def somiglianza(detto: str, atteso: str) -> float:
+    return SequenceMatcher(None, lettere(detto), lettere(atteso), autojunk=False).ratio()
+
+
+def di_pezzo(pezzo: str, seme: int) -> np.ndarray:
+    """Il pezzo detto e riascoltato: se non si capisce si rifà con un altro seme e si tiene il migliore."""
+    meglio = (-1.0, None)
+    for n in range(TENTATIVI):
+        y = T.rifila(sintetizza(pezzo, seme + 1000 * n))
+        voto = somiglianza(trascrivi(y), pezzo)
+        if voto > meglio[0]:
+            meglio = (voto, y)
+        if voto >= BASTA:
+            break
+    if meglio[0] < BASTA:
+        print(f"  da riascoltare ({meglio[0]:.2f}): {pezzo}", flush=True)
+    return meglio[1]
 
 
 def registra(testo: str) -> np.ndarray:
     f = CACHE / (impronta(testo) + ".flac")
     if f.exists():
         return sf.read(f)[0]
-    k = kokoro()
-    seme = int(testi.chiave(testo), 16)
-    x, freq = k.create(testi.fonemi(k.tokenizer, testo), voice="if_sara", speed=testi.passo(testo, T.NONNA["passo"]), is_phonemes=True)
-    assert freq == T.FREQ
-    y = T.pareggia(T.rifila(T.vecchia(x, seme)))
+    seme = int(testi.chiave(testo), 16) % 2**31
+    pausa = np.zeros(int(0.3 * T.FREQ))
+    parti = []
+    for i, pezzo in enumerate(spezzoni(testi.pronuncia(testo))):
+        parti += [pausa] * bool(i) + [di_pezzo(pezzo, seme + i)]
+    y = T.pareggia(np.concatenate(parti))
     tmp = f.with_suffix(".tmp.flac")
     sf.write(tmp, y, T.FREQ)
     tmp.replace(f)
@@ -151,10 +229,21 @@ def main():
     a.add_argument("--solo", default="", help="slug di una sola ricetta (l'indice delle altre si perde)")
     a.add_argument("--solo-mancanti", action="store_true",
                    help="tiene le registrazioni già nell'indice (anche senza cache/) e registra solo ciò che manca")
+    a.add_argument("--parte", type=int, default=-1, help="registra solo la parte N di --di, senza scrivere i file del gioco")
+    a.add_argument("--di", type=int, default=1)
     arg = a.parse_args()
     CACHE.mkdir(exist_ok=True)
     elenco = testi.ricette(arg.ricette)
     fisse = testi.frasi_fisse(elenco)
+    if arg.parte >= 0:
+        chiavi = {testi.chiave(t) for t in fisse}
+        tutte = fisse + [t for r in sorted(elenco, key=lambda r: r["slug"]) for t in testi.frasi_ricetta(r, chiavi)]
+        mie = list({impronta(t): t for t in tutte}.values())[arg.parte::arg.di]
+        for i, t in enumerate(mie):
+            da = time.time()
+            y = registra(t)
+            print(f"  {i + 1}/{len(mie)}: {len(y) / T.FREQ:.1f} s di voce in {time.time() - da:.0f} s", flush=True)
+        return
     prima = leggi_indice() if arg.solo_mancanti else {}
     voci = gia_registrate(prima, fisse, AUDIO / "voci_fisse.mp3", "")
     if voci is None:

@@ -241,8 +241,17 @@ func guida(t: float) -> Vector3:
 	return CIOTOLA
 
 
+## La destra va a prendere: segue il pezzo fra pollice e indice, e fra uno e l'altro aspetta di lato
+func _mani_al_lavoro(delta: float) -> void:
+	var dove := Vector3(0.19, 0.07, 0.13)
+	if premuto and _fatti < PEZZI:
+		dove = Vector3(dito.x + 0.004, 0.084 if _in_mano >= 0 else 0.05, dito.z + 0.004)
+	porta_mano(1, &"pizzico", &"pizzico", dove, ManiNonna.base_mano(1, 52.0, 16.0, -8.0), delta, 20.0)
+
+
 ## Il pezzo in mano dondola un poco
 func _process(_delta: float) -> void:
+	_mani_al_lavoro(_delta)
 	if _in_mano >= 0 and premuto and not calmo:
 		var t := _trasforma(_in_mano)
 		t.origin.y = 0.07 + sin(Time.get_ticks_msec() * 0.012) * 0.004

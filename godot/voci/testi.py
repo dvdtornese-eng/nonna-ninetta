@@ -13,6 +13,9 @@ GODOT = Path(__file__).resolve().parent.parent
 # Frasi che il gioco compone nel codice (gioco.js, nonna.js): se cambiano lì, vanno cambiate anche qui
 DAL_CODICE = [
     "Eccomi, ora mi senti?",
+    # la vigilia e le feste dopo Natale: nucleo/calendario.gd, campo «oggi»
+    "Oggi è la vigilia di Natale.",
+    "Sono le feste di Natale.",
     "Piano piano, mi gira la testa!",
     "Ciao! Siediti, scegli una ricetta e cuciniamo.",
     "Nel ricettario non trovo niente che corrisponda proprio. Intanto guarda queste.",
@@ -121,33 +124,17 @@ PAROLE = [
 ]
 
 
-# suoni che il dizionario non può scrivere: correzioni sui fonemi (IPA) usciti da espeak
-FONEMI = [("frˈiza", "frˈisa"), ("frˈize", "frˈise"), ("bonazˈira", "bonasˈira")]
-
-
-def fonemi(tokenizzatore, testo: str) -> str:
-    f = tokenizzatore.phonemize(pronuncia(testo), "it")
-    for da, a in FONEMI:
-        f = f.replace(da, a)
-    return f
-
-
-# frasi che la voce diceva male: (grafia che la fa capire meglio, passo di Kokoro). Scelte trascrivendo le varianti.
+# frasi intere da scrivere in altro modo perché si capiscano
 SPECIALI = {
-    "Ciao, beddhu meu!": ("Ciao, bèddu, mèu.", 0.86),
-    "Qui stendo la pasta da quando ero bambina.": ("Qui stendo la pasta da quando ero bambina.", 0.86),
-    "Oh, eccoti qua!": ("Oooh, èccoti qua!", 0.93),
+    "Ciao, beddhu meu!": "Ciao, bèddu, mèu.",
+    "Oh, eccoti qua!": "Oooh, èccoti qua!",
 }
-
-
-def passo(testo: str, di_solito: float) -> float:
-    return SPECIALI.get(normalizza(testo), ("", di_solito))[1]
 
 
 def pronuncia(testo: str) -> str:
     t = normalizza(testo)
     if t in SPECIALI:
-        return SPECIALI[t][0]
+        return SPECIALI[t]
     t = re.sub(r"(\d)\s*°\s*C\b", r"\1 gradi", t)
     t = re.sub(r"(\d)\s*°", r"\1 gradi", t)
     t = re.sub(r"(\d+)\s*[-–]\s*(\d+)", r"\1 o \2", t)          # «25-30 minuti»
