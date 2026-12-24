@@ -79,3 +79,13 @@ func test_la_mano_sta_dalla_parte_del_pezzo() -> void:
 	assert_eq(g.dalla_parte(-0.1, 1), -1)
 	assert_eq(g.dalla_parte(0.1, -1), 1)
 	assert_eq(g.dalla_parte(0.0, -1), -1, "nel mezzo non cambia mano")
+
+
+func test_lessando_bolle_acqua_e_non_olio() -> void:
+	var cucina: CucinaMani = (load("res://cucina/cucina.tscn") as PackedScene).instantiate()
+	add_child_autofree(cucina)
+	cucina.prova_gesto("stir", "Lessa la pasta in abbondante acqua")
+	var pelo: MeshInstance3D = cucina.gesto.get_node(^"Pelo")
+	assert_eq((pelo.material_override as ShaderMaterial).shader.resource_path, "res://cucina/bollore.gdshader")
+	assert_gt(pelo.mesh.surface_get_array_len(0), 800, "fitto quanto basta perché le bolle lo gonfino")
+	cucina.lascia()

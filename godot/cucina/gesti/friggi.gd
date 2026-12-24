@@ -43,7 +43,7 @@ func prepara() -> void:
 	_olio.set_shader_parameter(&"raggio", R)
 	_olio.set_shader_parameter(&"mosso", 0.0 if calmo else 1.0)
 	_schiuma.resize(12)
-	Forme.pezzo(self, Forme.tornio([Vector2(R * 1.0, 0.038), Vector2(R * 0.5, 0.039), Vector2(0.001, 0.039)], 40), _olio)
+	Forme.pezzo(self, Forme.tornio([Vector2(R * 1.0, 0.038), Vector2(R * 0.5, 0.039), Vector2(0.001, 0.039)], 40), _olio).name = "Pelo"
 	# che cosa si frigge lo dicono le parole del passo
 	quale = cibo([&"patata", &"tria", &"pittula", &"melanzana", &"zucchina", &"peperone", &"carne"], &"pittula")
 	if ha_parola(["panzerott", "calzon", "raviol"]):
@@ -76,10 +76,11 @@ func prepara() -> void:
 	Forme.pezzo(_schiumarola, cerchio, acciaio)
 	for i in [-1, 0, 1]:
 		Forme.pezzo(_schiumarola, Forme.lastra(0.07, 0.004, 0.003, 0.0015, 0.0006), acciaio, Vector3(0, 0, i * 0.018))
-	var manico := Forme.pezzo(_schiumarola, Forme.lastra(0.012, 0.15, 0.006, 0.005, 0.0015), acciaio, Vector3(0, 0.04, 0.108))
+	# il manico lungo di una schiumarola vera: la mano resta fuori dal tegame, sopra ciò che cuoce passa solo il ferro
+	var manico := Forme.pezzo(_schiumarola, Forme.lastra(0.012, 0.21, 0.006, 0.005, 0.0015), acciaio, Vector3(0, 0.054, 0.135))
 	manico.rotation.x = deg_to_rad(-27.0)
 	# l'impugnatura di legno in fondo al ferro: c'è qualcosa da stringere
-	var impugnatura := Forme.pezzo(_schiumarola, Forme.lastra(0.02, 0.078, 0.018, 0.009, 0.006), Forme.legno(false), Vector3(0, 0.063, 0.153))
+	var impugnatura := Forme.pezzo(_schiumarola, Forme.lastra(0.02, 0.078, 0.018, 0.009, 0.006), Forme.legno(false), Vector3(0, 0.083, 0.192))
 	impugnatura.rotation.x = deg_to_rad(-27.0)
 	_schiumarola.position = RIPOSO_SCHIUMA
 	_schiumarola.rotation.y = deg_to_rad(GIRO_SCHIUMA)
@@ -109,7 +110,7 @@ func _mani_al_lavoro(delta: float) -> void:
 		return
 	scosta(-1, delta)
 	var b := _schiumarola.basis
-	impugna(1, _schiumarola.position + b * Vector3(0, 0.064, 0.154), b * -Vector3(0, 0.454, 0.891), Vector3(-1.0, -0.35, -0.15), delta, 22.0)
+	impugna(1, _schiumarola.position + b * Vector3(0, 0.084, 0.193), b * -Vector3(0, 0.454, 0.891), Vector3(-1.0, -0.35, -0.15), delta, 22.0)
 
 
 ## Il cucchiaio (cucchiaio.gd) ne vuole un numero suo
