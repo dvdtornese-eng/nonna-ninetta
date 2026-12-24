@@ -5,6 +5,7 @@ extends Node
 
 const Cibo := preload("res://cucina/cibo.gd")
 const Portata := preload("res://cucina/portata.gd")
+const ManiNonna := preload("res://cucina/mani_nonna.gd")
 const BILANCIO_US := 4000  ## quanto lavoro per fotogramma (uno script o una maglia vanno interi)
 ## tutti i gesti, anche quelli scelti dalle parole del passo
 const GESTI := ["impasta", "rigira", "taglia", "mescola", "versa", "stendi", "forma", "cucchiaio", "stampini", "impiatta",
@@ -33,6 +34,11 @@ func di_sempre() -> void:
 		_accoda(func() -> bool:
 			_tenuti.append(load("res://cucina/gesti/%s.gd" % nome))
 			return true)
+	if ManiNonna.ci_sono():
+		_accoda(func() -> bool: return ManiNonna.ritaglio_a_fette(BILANCIO_US, Gioco.nonna))
+		for posa: StringName in ManiNonna.POSE:
+			for lato: int in [1, -1]:
+				_accoda(ManiNonna.scalda_posa.bind(lato, posa))
 	for chiave: String in Forme.GRANE:
 		var g: Array = Forme.GRANE[chiave]
 		_accoda(Forme.tessitura_a_fette.bind(chiave, g[0], g[1], g[2], g[3], g[4], BILANCIO_US))
