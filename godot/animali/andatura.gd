@@ -95,7 +95,9 @@ func avanza(dt: float, xf: Transform3D) -> void:
 			var suo_turno: bool = f >= appoggio and not p.preso and (muove or d > passo_lungo * 0.1) \
 				and (attesa == 0 or p.urgente or aria + attesa < maxi(1, piedi.size() - 1))
 			# rimasto troppo indietro (curva stretta, spinta) o zampa tirata: si alza subito
-			var urgente: bool = (d > passo_lungo * 0.4 and aria < insieme) or (p.urgente and aria < maxi(1, piedi.size() - 1))
+			# (partendo da fermo con due zampe già in aria, la terza aspettava fino a 29 cm dietro al cane: a mezzo passo va)
+			var urgente: bool = (d > passo_lungo * 0.4 and aria < insieme) \
+				or ((p.urgente or d > passo_lungo * 0.5) and aria < maxi(1, piedi.size() - 1))
 			if suo_turno or urgente:
 				p.in_volo = true
 				p.urgente = false
