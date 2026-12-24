@@ -98,15 +98,15 @@ static func _zolle(st: C, caso: RandomNumberGenerator, tratto: Vector2, z: float
 		var r := caso.randf_range(0.012, 0.032)
 		var luce := caso.randf_range(0.75, 1.35)
 		var y := Quote.altezza(x, z) + 0.09 * (1.0 - absf(d) / 0.42)
-		st.palla(Vector3(x, y, z + d), Vector3(r, r * 0.7, r * caso.randf_range(0.7, 1.3)), 2, 4, Color(0.5 * luce, 0.34 * luce, 0.22 * luce, 1.0))
+		st.palla(Vector3(x, y, z + d), Vector3(r, r * 0.7, r * caso.randf_range(0.7, 1.3)), 2, 4, Color(0.6 * luce, 0.48 * luce, 0.37 * luce, 1.0))
 
 
 ## Una porca: un cordone di terra smossa a schiena d'asino, che segue il terreno. In cima è scura e fresca, sui
 ## fianchi sfuma nel colore della terra asciutta con il bordo frastagliato, così non pare un tappeto appoggiato.
 static func _porca(st: C, caso: RandomNumberGenerator, tratto: Vector2, z: float) -> void:
 	const PROFILO := [Vector2(-0.42, -0.03), Vector2(-0.25, 0.055), Vector2(0.0, 0.1), Vector2(0.25, 0.05), Vector2(0.42, -0.03)]
-	const SECCA := Color(0.58, 0.45, 0.3)
-	const FRESCA := Color(0.43, 0.29, 0.19)
+	const SECCA := Color(0.66, 0.55, 0.42)
+	const FRESCA := Color(0.52, 0.42, 0.33)
 	var n := int(ceil((tratto.y - tratto.x) / 0.3))
 	var base := st.v.size()
 	for i in n + 1:

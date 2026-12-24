@@ -67,11 +67,12 @@ func test_i_fasci_sono_tre_disegni_e_solo_delle_stanze_viste() -> void:
 		aria.aggiorna(Color.WHITE, 1.0, [StanzeCasa.SALA] as Array[StringName])
 		assert_gt(aria._fasci.mesh.get_aabb().position.x, StanzeCasa.MISURE[StanzeCasa.CUCINA].x1,
 			"alle %d della cucina e della cantina non resta niente" % k)
-	Ambiente.imposta_ora(ora)
+	Ambiente.imposta_ora(0.5)
 	assert_eq(aria._polvere.multimesh.visible_instance_count, 40)
 	aria.aggiorna(Color.WHITE, 1.0, [StanzeCasa.CUCINA, StanzeCasa.CANTINA] as Array[StringName])
 	assert_lt(aria._fasci.mesh.get_aabb().position.x, -6.0)
 	assert_eq(aria._polvere.multimesh.visible_instance_count, 120)
+	Ambiente.imposta_ora(ora)
 
 
 func test_la_porta_accesa_fuori_e_quattro_disegni() -> void:

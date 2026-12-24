@@ -214,7 +214,13 @@ static func _basilico(p: Vector3, caso: RandomNumberGenerator, f: C) -> void:
 static func _verza(p: Vector3, caso: RandomNumberGenerator, f: C, s: C) -> void:
 	_rosetta(f, caso, p + Vector3(0, 0.02, 0), CAVOLO, 9, 0.28, 0.26, 0.45, 0.2)
 	_rosetta(f, caso, p + Vector3(0, 0.05, 0), CAVOLO, 4, 0.17, 0.17, 1.8, 0.35, Color(1.1, 1.14, 1.0), 1.3)
-	s.palla(p + Vector3(0, 0.11, 0), Vector3(0.095, 0.085, 0.095), 4, 10, Color(0.34, 0.48, 0.28, 0.75), Color(0.68, 0.76, 0.48, 0.75), 5, 0.16)
+	s.palla(p + Vector3(0, 0.095, 0), Vector3(0.085, 0.075, 0.085), 4, 10, Color(0.34, 0.48, 0.28, 0.75), Color(0.68, 0.76, 0.48, 0.75), 5, 0.16)
+	# le foglie che fasciano la testa: senza, da vicino era una palla liscia
+	for i in 5:
+		var a := i * TAU / 5.0 + caso.randf() * 0.5
+		var fuori := Vector3(cos(a), 0, sin(a))
+		f.foglia_curva(p + fuori * 0.11 + Vector3(0, 0.04, 0), Vector3.UP - fuori * caso.randf_range(0.1, 0.3), 0.17, 0.17,
+			cella(CAVOLO), _tono(caso, 0.14, Color(1.08, 1.12, 0.95)), 0.04, -0.32)
 
 
 static func _cavolfiore(p: Vector3, caso: RandomNumberGenerator, f: C, s: C) -> void:
