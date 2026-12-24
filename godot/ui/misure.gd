@@ -4,10 +4,21 @@ extends RefCounted
 
 const LARGO := 600.0  ## da qui il pannello sta a destra (stessa soglia di stile.css)
 const CORTO := 500.0  ## sotto questa altezza, se largo, il telefono è girato
+const IN_PIEDI := 0.85  ## larghezza su altezza: sotto, uno schermo largo è un tablet in piedi
 
 
 static func largo(schermo: Vector2) -> bool:
 	return schermo.x >= LARGO
+
+
+## Il pannello sta di lato? Sul tablet in piedi no: la colonna copriva mezza scena restando mezza vuota
+static func colonna(schermo: Vector2) -> bool:
+	return largo(schermo) and schermo.x >= schermo.y * IN_PIEDI
+
+
+## Il foglio in basso di un tablet in piedi
+static func foglio_largo(schermo: Vector2) -> bool:
+	return largo(schermo) and not colonna(schermo)
 
 
 static func corto(schermo: Vector2) -> bool:

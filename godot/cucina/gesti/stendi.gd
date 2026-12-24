@@ -70,6 +70,11 @@ static func _orlo(a: float) -> float:
 	return 1.0 + 0.045 * sin(a * 3.0 + 1.7) + 0.028 * sin(a * 7.0 + 0.4) + 0.012 * sin(a * 17.0)
 
 
+## Il chiaro della sfoglia tirata: crema, ma la pasta verde resta verde
+static func _chiaro(tinta: Color) -> Color:
+	return tinta.lightened(0.3) if tinta.g > tinta.r else Color("f3e4b4")
+
+
 ## La sfoglia: piatta sopra, orlo tondo e irregolare; spessore che va e viene e un poco di farina rimasta
 static func _foglio(tinta: Color) -> ArrayMesh:
 	var r := FastNoiseLite.new()
@@ -88,7 +93,7 @@ static func _foglio(tinta: Color) -> ArrayMesh:
 			var z := sin(a) * raggio_pasta * k
 			var alta := 0.011 * sqrt(maxf(0.0, 1.0 - pow(k, 9.0))) + r.get_noise_2d(x, z) * 0.0016 * (1.0 - k * k) + 0.0006
 			var farina := clampf((r.get_noise_2d(x * 2.6 + 3.0, z * 2.6) - 0.16) * 2.0, 0.0, 0.55)
-			var c := tinta.lerp(Color("f3e4b4"), 0.3 + 0.16 * (1.0 - k)).darkened(0.09 * smoothstep(0.86, 1.0, k))
+			var c := tinta.lerp(_chiaro(tinta), 0.3 + 0.16 * (1.0 - k)).darkened(0.09 * smoothstep(0.86, 1.0, k))
 			c = c.darkened(maxf(0.0, r.get_noise_2d(x * 0.9, z * 0.9 + 7.0)) * 0.16)
 			st.set_color(c.lerp(Color("fbf3de"), farina))
 			st.add_vertex(Vector3(x, alta, z))
@@ -119,7 +124,7 @@ func _affetta() -> void:
 			return Vector3(sin(t * 6.0 + i * 1.7) * 0.0022, 0.0032 + sin(t * 11.0 + i) * 0.0008, (t - 0.5) * lungo)
 		var mezzo := func(t: float) -> Vector3:
 			return Vector3(passo_x * 0.4 * (1.0 + 0.08 * sin(t * 23.0 + i * 2.9)), 0, 0)
-		var m := Forme.pezzo(_tagli, Cibo.nastro(20, asse, mezzo, _tinta.lerp(Color("f3e4b4"), 0.35), _tinta.darkened(0.08), 0.06), _pasta)
+		var m := Forme.pezzo(_tagli, Cibo.nastro(20, asse, mezzo, _tinta.lerp(_chiaro(_tinta), 0.35), _tinta.darkened(0.08), 0.06), _pasta)
 		# si allargano un poco, come quando si passa la mano infarinata
 		m.position.x = x * 1.04
 		if not calmo and is_inside_tree():

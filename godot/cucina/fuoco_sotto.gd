@@ -5,6 +5,13 @@ extends Node3D
 const LINGUE := 11
 
 var _spente: Array[MeshInstance3D] = []  ## le lingue di casa tolte dalla vista
+var _lingue: Array[MeshInstance3D] = []
+
+
+## Più o meno alto (1 = com'è di solito): riscalda.gd lo alza sventolando
+func ravviva(quanto: float) -> void:
+	for n in _lingue:
+		n.scale.y = quanto
 
 
 ## `raggio` della pentola; il fondo sta in y = 0 del gesto
@@ -27,6 +34,7 @@ func prepara(raggio: float, calmo: bool) -> void:
 		var n := Forme.pezzo(self, q, m, Vector3(cos(a), 0, sin(a)) * raggio * 1.08)
 		n.position.y = -0.085
 		n.custom_aabb = AABB(Vector3(-0.1, -0.02, -0.1), Vector3(0.2, 0.3, 0.2))
+		_lingue.append(n)
 	# il riverbero della brace sotto
 	var alone := Forme.ombra(self, raggio * 3.3, raggio * 3.3, Vector3(0, -0.082, 0), 1.0)
 	var mat := alone.material_override as StandardMaterial3D

@@ -169,7 +169,8 @@ func _luci() -> void:
 	if Ambiente.tempo != &"sereno":
 		c = c.lerp(Color(c.v, c.v, c.v * 1.05) * 0.82, 0.6)
 	particelle.luce_fuori = c
-	(_camini.material_override as ShaderMaterial).set_shader_parameter(&"luce", c)
+	# il fumo sta contro il cielo: di giorno e al tramonto va schiarito, sennò pare quello di un incendio
+	(_camini.material_override as ShaderMaterial).set_shader_parameter(&"luce", c.lerp(Color.WHITE, 0.6 * Ambiente.giorno_k))
 	(_pioggia.material_override as ShaderMaterial).set_shader_parameter(&"colore", Color(0.78, 0.85, 0.95) * c.lerp(Color.WHITE, 0.25))
 	(_polvere.material_override as ShaderMaterial).set_shader_parameter(&"forza", 0.55 * Ambiente.giorno_k * (1.0 if Ambiente.tempo == &"sereno" else 0.35))
 
