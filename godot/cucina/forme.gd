@@ -200,6 +200,33 @@ static func acciaio() -> StandardMaterial3D:
 	return materiale(Color(0.84, 0.85, 0.87), 0.26, 0.4)  # pieno metallo, senza riflessi, veniva nero
 
 
+## Granelli sparsi sul piano (semola, farina, zucchero), di ogni misura, in un disegno solo
+static func granelli(padre: Node3D, quanti: int, largo: float, fondo: float, colore: Color, misura: float = 0.0045, seme: int = 18, alto: float = 0.0006) -> MultiMeshInstance3D:
+	var caso := RandomNumberGenerator.new()
+	caso.seed = seme
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var grano := SphereMesh.new()
+	grano.radius = 0.5
+	grano.height = 1.0
+	grano.radial_segments = 5
+	grano.rings = 2
+	mm.mesh = grano
+	mm.instance_count = quanti
+	for i in quanti:
+		# più fitti al centro, radi verso i bordi
+		var dove := Vector3(caso.randfn(0.0, 0.5) * largo, alto, caso.randfn(0.0, 0.5) * fondo)
+		var k := misura * (0.35 + pow(caso.randf(), 3.0))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(k, k * 0.45, k)), dove))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = materiale(colore, 0.95)
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.custom_aabb = AABB(Vector3(-largo * 1.6, -0.01, -fondo * 1.6), Vector3(largo * 3.2, 0.05, fondo * 3.2))
+	padre.add_child(n)
+	return n
+
+
 ## Mette un pezzo in scena
 static func pezzo(padre: Node3D, maglia: Mesh, mat: Material, dove: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
