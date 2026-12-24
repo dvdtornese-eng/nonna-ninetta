@@ -76,6 +76,17 @@ func prepara() -> void:
 	_ferme = _fette.duplicate()
 	_unisci()
 	_fai_coltello()
+	if quale == &"verza":  # due foglie esterne aperte sul tagliere: senza, il cespo pareva un frutto
+		for k in 2:
+			var lato := 1.0 if k == 0 else -1.0
+			var f := Forme.pezzo(self, Cibo.foglia(0.11, 0.085, Color("3f6e30"), Color("d8e8b0"), 0.16, 3 + k), Cibo.materiale(0.6),
+				Vector3(-0.03, 0.004, 0.072 * lato))
+			f.rotation.y = (0.35 if k == 0 else PI + 0.45)
+	if quale == &"aglio":  # due spicchi già staccati dietro la testa: così si capisce che cos'è
+		for k in 2:
+			var spicchio := Forme.pezzo(self, Cibo.maglia(&"aglio"), Cibo.materiale(0.5), Vector3(-0.022 + k * 0.042, 0.01, 0.058 + k * 0.008))
+			spicchio.rotation.y = 0.6 + k * 1.9
+			spicchio.scale = Vector3.ONE * 1.7
 	if quale in [&"pomodoro", &"peperone", &"peperone_giallo", &"melanzana", &"zucchina"]:
 		_fai_picciolo()
 	# pochi schizzi piccoli della polpa: le briciole del mondo, così da vicino, sembravano coriandoli

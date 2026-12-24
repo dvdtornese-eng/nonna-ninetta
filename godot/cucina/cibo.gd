@@ -11,6 +11,7 @@ const PAROLE := {
 	&"zucchina": "zucchin", &"sedano": "sedano", &"alloro": "alloro", &"basilico": "basilico", &"frisa": "fris(a|e|ell)",
 	&"pasticciotto": "pasticciott", &"pittula": "pittul", &"sagne": "sagn[ae]\\b", &"gnocchi": "gnocch", &"tria": "tria\\b",
 	&"orecchietta": "orecchiett", &"lievito": "lievito", &"pane": "(pane\\b|puccia|pucce)", &"grano": "grano\\b",
+	&"uovo": "uov[ao]\\b", &"arancia": "aranci[ao]?\\b",
 }
 
 static var _regole: Dictionary = {}
@@ -388,8 +389,34 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 			var asse := func(t: float) -> Vector3: return Vector3(cos(t * 2.4 - 1.2) - 0.7, 0.0, sin(t * 2.4 - 1.2)) * 0.019
 			var traverso := func(t: float) -> Vector3: return Vector3(0.0042, 0.005, 0) * (sin(PI * t) + 0.15)
 			return nastro(10, asse, traverso, Color("f6efe0"), Color("cfaabc"))
-		&"aglio":
-			return _palla(Vector3(0.0085, 0.0075, 0.0125), Color("e6dcc2"), Color("fbf5e4"), 0.18, 7, 10)
+		&"aglio":  # lo spicchio: pancia tonda, punta, velo bianco venato di viola (la pallina pareva un sassolino)
+			var punto := func(i: int, a: float) -> Vector3:
+				var t := i / 12.0
+				var r := 0.0082 * pow(sin(PI * clampf(t * 0.9 + 0.06, 0.0, 1.0)), 0.8) * (1.0 - 0.6 * t * t)
+				return Vector3(cos(a) * r, sin(a) * r * (0.85 if sin(a) > 0.0 else 0.45), (t - 0.45) * 0.03)
+			var tinta := func(p: Vector3) -> Color:
+				var vena := pow(absf(sin(atan2(p.y, p.x) * 3.0 + p.z * 90.0)), 6.0)
+				return Color("f7f0e0").lerp(Color("b283a0"), vena * 0.6).lerp(Color("c9ae7e"), clampf(p.z * 80.0 - 0.3, 0.0, 1.0))
+			return _solido(13, 14, punto, tinta)
+		&"uovo":  # intero col guscio: un capo più stretto dell'altro
+			var r := _rumore(43, 260.0)
+			var punto := func(i: int, a: float) -> Vector3:
+				var t := -PI / 2.0 + PI * i / 14.0
+				var largo := 0.0185 * cos(t) * (1.0 - 0.13 * sin(t))
+				return Vector3(sin(t) * 0.0245, sin(a) * largo, cos(a) * largo)
+			var tinta := func(p: Vector3) -> Color:
+				return Color("e3bd92").darkened(clampf(r.get_noise_3dv(p) * 0.35, -0.0, 0.16))
+			return _solido(15, 18, punto, tinta)
+		&"arancia":  # la buccia a puntini col picciolo verde
+			var r := _rumore(45, 300.0)
+			var punto := func(i: int, a: float) -> Vector3:
+				var t := -PI / 2.0 + PI * i / 14.0
+				return Vector3(cos(t) * cos(a), sin(t) * 0.95, cos(t) * sin(a)) * 0.031
+			var tinta := func(p: Vector3) -> Color:
+				if p.y > 0.0285:
+					return Color("5a6a24")
+				return Color("e8780c").lerp(Color("f79a1c"), clampf(0.5 + r.get_noise_3dv(p) * 1.4, 0.0, 1.0))
+			return _solido(15, 22, punto, tinta)
 		&"peperone":
 			var asse := func(t: float) -> Vector3: return Vector3((t - 0.5) * 0.048, sin(PI * t) * 0.009, 0)
 			var traverso := func(t: float) -> Vector3: return Vector3(0, 0, 0.0075 * (0.6 + 0.4 * sin(PI * t)))

@@ -20,6 +20,9 @@ const PUNTI := {&"knead": &"SPIANATOIA", &"roll": &"SPIANATOIA", &"shape": &"SPI
 ## le parole che dicono «nell'acqua» che bolle: lì si tuffa, non si versa. L'ammollo e l'acqua fredda restano da versare
 const NELL_ACQUA := "(lessa(te|telo|tele|le|li)?\\b|lessal[aei]|tuffa|scott(a|ate|atele)\\b|arricciare|mezza cottura|fatel[ei] bollire in acqua|cuoci (gli spaghetti|i maccheroni)|cuocil[ae] in acqua|butta la pasta|a bollire acqua|al fuoco l'acqua|(in |nell')acqua (bollente|fredda|fresca|salata)|con molta acqua)"
 const AMMOLLO := "(ammollo|bagno\\b|sciacqu|giorn|notte|ore\\b)"
+## «impiatta» che non impiattano: la pasta da lessare, quello che si spalma o si fa a strati, quello che va in pentola
+const SI_SPALMA := "(ungi|ungile|distendi|spalm|farcisc|riemp|stampo|forma scannellata|strato|strati|savoiard|doratel|ricopri|srotola|rivestil)"
+const IN_PENTOLA := "((nella|in) (padella|pignata|pentola)|nel (sugo|tegame)|a (metà|fine) cottura|cottura del sugo|^spegni, aggiung|sul fuoco|^aggiungi qua|legateli)"
 ## passi che nessun gesto racconta: meglio nessun «Lo faccio io» che le orecchiette al posto di un tappo
 const SENZA_GESTO := {&"shape": "(tura\\b|tappi|legate la carne|stecca\\b|battete|spianali|avvolgetele|dallo staccio|buchi del ferro)",
 	&"pick": "(setaccio|filtra)"}
@@ -114,6 +117,16 @@ static func quale(passo: Dictionary, contesto: Array) -> Array:
 	# la carne si rigira solo se sta nella teglia: l'impasto delle polpette e del ripieno si impasta
 	if azione == &"knead" and Cibo.quali(testo, [&"carne"]).size() > 0 and Cibo.dice(testo, "(teglia|tiella|taj|rigira)"):
 		return ["rigira", azione]
+	if azione == &"plate":
+		if Cibo.dice(testo, "^(less|cuoci)"):
+			return ["lessa", &"fry"]
+		if Cibo.dice(testo, SI_SPALMA):
+			return ["spalma", azione]
+		if Cibo.dice(testo, IN_PENTOLA) and not Cibo.dice(testo, "(in tavola|vassoio)"):
+			return ["mescola", &"stir"]
+	# quello che si versa al focolare finisce in pentola, sul fuoco, non in una ciotola in tavola
+	if azione in [&"pour", &"water", &"sprinkle"] and str(passo.get("luogo", "")) == "focolare":
+		return ["versa", &"stir"]
 	if azione == &"shape":
 		if Cibo.dice(testo, "(uno strato|vagliettino)"):
 			return ["rigira", &"knead"]
@@ -336,8 +349,8 @@ func _sfuma_il_fondo(scuro: Color) -> void:
 
 
 ## Per le prove col regista (che non sa passare una Callable)
-func prova_gesto(azione: String, testo: String = "", ricetta: String = "") -> void:
-	var passo := {"azione": azione, "testo": testo}
+func prova_gesto(azione: String, testo: String = "", ricetta: String = "", luogo: String = "") -> void:
+	var passo := {"azione": azione, "testo": testo, "luogo": luogo}
 	if ricetta != "":
 		passo["ricetta"] = ricetta
 	comincia(passo, Callable())

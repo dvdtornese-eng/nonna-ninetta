@@ -130,3 +130,29 @@ func test_la_lunetta_al_posto_del_coltello_quando_il_passo_la_dice() -> void:
 	var g := _comincia("cut", "Spella le mandorle e tritale finissime con la lunetta.", "amaretti")
 	assert_true(g.get(&"_lunetta"))
 	assert_string_contains(g.istruzione, "lunetta")
+
+
+func test_quello_che_non_si_impiatta_ha_il_suo_gesto() -> void:
+	for c: Array in [["Distendi sopra la conserva, o la crema.", "spalma"], ["Ungi abbondantemente una teglia con il lardo.", "spalma"],
+			["Cuoci le orecchiette, scolale al dente nella padella e saltale.", "lessa"], ["Versa le olive nella pignata, mescola e servi.", "mescola"],
+			["Spegni e lasciala addensare un poco. Olio crudo e in tavola.", "impiatta"], ["Servile calde.", "impiatta"]]:
+		var g := CucinaMani.quale({"azione": "plate", "testo": c[0]}, ["", ""])
+		assert_eq(g[0], c[1], c[0])
+
+
+func test_si_versa_dove_dice_il_passo() -> void:
+	var versa: GDScript = load("res://cucina/gesti/versa.gd")
+	assert_eq(versa.call(&"dove_finisce", "aggiungi il rum e versala nei vasi.", "tavola"), &"vaso")
+	assert_eq(versa.call(&"dove_finisce", "filtra e imbottiglia.", "cantina"), &"bottiglia")
+	assert_eq(versa.call(&"dove_finisce", "versa nello stampo da plum cake.", "tavola"), &"stampo")
+	assert_eq(versa.call(&"dove_finisce", "sfuma col vino bianco.", "focolare"), &"pentola")
+	assert_eq(versa.call(&"dove_finisce", "copri con olio a filo.", "tavola"), &"ciotola")
+
+
+func test_in_forno_ogni_cosa_ha_la_sua_forma() -> void:
+	var forno: GDScript = load("res://cucina/gesti/forno.gd")
+	for c: Array in [["crostate", "crostata"], ["puddhiche cu l'oe", "taralli"], ["torta di mele", "torta"], ["ciambella al cacao", "ciambella"],
+			["plum cake", "plum"], ["mustaccioli", "biscotti"], ["triglie al cartoccio", "cartocci"], ["polpette di carne", "polpette"],
+			["pasticciotto leccese", "stampini"], ["agnello e patate al forno", "teglia"]]:
+		assert_eq(forno.call(&"che_cosa", "cuoci in forno.", c[0]), StringName(c[1]), c[0])
+
