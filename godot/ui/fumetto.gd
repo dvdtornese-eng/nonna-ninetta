@@ -360,6 +360,8 @@ func _misura_stretta() -> void:
 	var margini := _carta.get_theme_stylebox(&"panel").get_minimum_size().x
 	_pezzi = spezza(_intero, f, corpo, w - margini - AVANTI_STRETTO, righe)
 	_pezzo = mini(_pezzo, _pezzi.size() - 1)
+	if _pezzo >= _pezzi.size() - 1:
+		_sosta = 0.0  # con più spazio i bocconi diminuiscono: dopo questo non c'è più niente da aspettare
 	_testo.text = _pezzi[_pezzo]
 	_carta.custom_minimum_size.x = w
 	custom_minimum_size.x = w

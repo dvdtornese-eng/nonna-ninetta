@@ -1,7 +1,7 @@
 extends GutTest
-## Difetto aperto (cucina e interfaccia): nel fumetto stretto, se lo spazio cambia mentre si aspetta il boccone dopo e le
+## Nel fumetto stretto, se lo spazio cambia mentre si aspetta il boccone dopo e le
 ## pagine diventano meno, `_boccone` chiede una pagina che non c'è più (errore «Out of bounds» in ui/fumetto.gd).
-## Trovato dal giocatore finto a 390x844 toccando i filtri del ricettario. Chi lo corregge sposta il file in prove/unita/.
+## Trovato dal giocatore finto a 390x844 toccando i filtri del ricettario.
 
 const FRASE := "Ecco la cucina, figlio mio: qui si impasta piano, con la pazienza che ci vuole. Siediti e guarda. " \
 	+ "Poi il fuoco si accende con i tralci della vigna, e la pignata si mette accanto, mai sopra la fiamma."
