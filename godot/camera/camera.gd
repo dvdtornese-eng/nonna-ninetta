@@ -302,11 +302,13 @@ func _campo_voluto() -> float:
 	var lontano := (_pos + Vector3(0, _alza, 0)).distance_to(Gioco.nonna.testa())
 	var campo := _campo_schermo
 	var schermo := get_viewport().get_visible_rect().size
+	var dove: StringName = &"" if _in_strada() else Gioco.nonna.luogo
 	if Veduta.striscia(_libero):
-		var dove: StringName = &"" if _in_strada() else Gioco.nonna.luogo
 		campo = Veduta.campo(Veduta.alta(dove, schermo), lontano, _quota_libera())
 	elif _in_colonna():
 		campo = Veduta.campo(Veduta.LARGA_COLONNA, lontano, _libero.size.x / maxf(1.0, schermo.y))
+	elif Veduta.ALTA_LARGA_AL.has(dove):
+		campo = Veduta.campo(Veduta.ALTA_LARGA_AL[dove], lontano, _quota_libera())
 	return clampf(campo, _campo_schermo, Veduta.CAMPO_MASSIMO)
 
 

@@ -7,6 +7,9 @@ extends RefCounted
 const PICCOLA := 500.0  ## punti: una parte libera alta meno di così è una striscia
 const ALTA := 1.8  ## m che ci devono stare, alla distanza della testa
 const TESTA_IN := 0.45  ## dove cade la testa nella striscia (0 = bordo alto)
+## schermo largo: al focolare la camera le sta vicina e col campo di sempre restava senza piedi e con la testa sotto
+## la barra. Quanti metri di altezza ci devono stare, alla distanza della testa
+const ALTA_LARGA_AL := {&"focolare": 2.15}
 const CAMPO_MASSIMO := 84.0  ## gradi su tutto lo schermo (la striscia ne vede meno della metà: niente distorsioni)
 ## col telefono girato la parte libera è bassa ma larga: il fumetto si arrangia di lato e lei deve starci dalla testa ai
 ## piedi (con le misure della striscia in piedi restava tagliata alle ginocchia)
