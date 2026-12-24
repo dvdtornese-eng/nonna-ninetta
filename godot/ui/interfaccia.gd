@@ -330,7 +330,8 @@ func apri(nuova: StringName, nuovo_slug: String = "", da: StringName = &"tocco")
 		_scorrimenti[_vista + "/" + _slug] = pannello.scorri.scroll_vertical
 		if nuova in RADICI:
 			_storia.clear()
-		elif da == &"tocco":
+		elif da == &"tocco" and not (_vista == &"cucina" and nuova == &"fine"):
+			# dal piatto in tavola Indietro torna alla ricetta, non a ricominciare a cucinarla
 			_storia.append([_vista, _slug])
 			if _storia.size() > 20:
 				_storia.pop_front()

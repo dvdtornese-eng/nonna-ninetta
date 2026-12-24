@@ -4,6 +4,11 @@ extends Vista
 const PiattoFinale := preload("res://cucina/piatto_finale.gd")
 
 var _slug := ""
+var _piede: Control  ## «Il quaderno» e «Un'altra ricetta», fermi in fondo: col piatto grande sotto la piega non si vedevano
+
+
+func _exit_tree() -> void:
+	ViaRicette.togli(_piede)
 
 
 func mostra(argomento: String) -> void:
@@ -15,6 +20,8 @@ func mostra(argomento: String) -> void:
 
 
 func _disegna() -> void:
+	ViaRicette.togli(_piede)
+	_piede = null
 	svuota()
 	var r := Ricettario.ricetta(_slug)
 	if r.is_empty():
@@ -37,16 +44,16 @@ func _disegna() -> void:
 		var segnata := Pezzi.testo("L'ho segnata nel tuo quaderno%s." % ("" if Ricettario.account else " (su questo dispositivo)"), &"Muto")
 		segnata.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		add_child(segnata)
-	var altra := Pezzi.bottone("Un'altra ricetta", func() -> void: _lascia(&"archivio"), &"Pieno", &"libro")
-	Pezzi.largo(altra)
-	add_child(altra)
 	var riga := Pezzi.riga([
-		Pezzi.bottone("Il quaderno", func() -> void: _lascia(&"quaderno"), &"Velato", &"quaderno"),
 		Pezzi.bottone("Condividi", func() -> void: ViaRicette.condividi(r), &"Velato", &"condividi"),
 		Pezzi.bottone("Torna alla scheda", func() -> void: _lascia(&"ricetta", _slug), &"Link"),
 	])
 	riga.alignment = FlowContainer.ALIGNMENT_CENTER
 	add_child(riga)
+	var altra := Pezzi.bottone("Un'altra ricetta", func() -> void: _lascia(&"archivio"), &"Pieno", &"libro")
+	altra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_piede = Pezzi.riga([Pezzi.bottone("Il quaderno", func() -> void: _lascia(&"quaderno"), &"Velato", &"quaderno"), altra])
+	ViaRicette.fissa(self, _piede)
 	# la fotografia vera, se c'è, col suo credito: sotto, per confrontare
 	var foto := ParteRicetta.foto_grande(r)
 	if foto:

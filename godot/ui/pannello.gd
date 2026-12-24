@@ -41,7 +41,7 @@ var _segmenti: PanelContainer
 var _riga_schede: HBoxContainer
 var _schede: Dictionary = {}
 var _fila: Schede
-var _in_cucina := false
+var _in_cucina := false  ## in cucina o col piatto appena servito
 var _chiedi: Button
 var _chiede := false
 var _cima: Control
@@ -185,13 +185,13 @@ func segna_scheda(vista: StringName) -> void:
 		(_schede[v] as Button).set_pressed_no_signal(v == accesa)
 	if accesa in _schede:
 		_fila.accendi(_schede[accesa])
-	if _in_cucina != (vista == &"cucina"):
-		_in_cucina = vista == &"cucina"
+	if _in_cucina != (vista in [&"cucina", &"fine"]):
+		_in_cucina = vista in [&"cucina", &"fine"]
 		_mostra_schede()
 
 
-## Cucinando sul telefono il foglio è tutto del passo (si esce con la freccia): con le schede davanti, timer e
-## ingredienti finivano sotto la piega. Girato, lo stesso nelle pagine da cui si torna con Indietro (ricetta, mappa…);
+## Cucinando sul telefono il foglio è tutto del passo, e alla fine del piatto in tavola (si esce con la freccia o coi
+## tasti in fondo): con le schede davanti, timer, ingredienti e tasti finivano sotto la piega. Girato, lo stesso nelle pagine da cui si torna con Indietro (ricetta, mappa…);
 ## e mentre si scrive e la tastiera lascia poco, resta il posto per il campo. A foglio chiuso le schede sono il foglio
 func _mostra_schede() -> void:
 	if _segmenti:
