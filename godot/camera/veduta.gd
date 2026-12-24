@@ -16,10 +16,13 @@ const CAMPO_MASSIMO := 84.0  ## gradi su tutto lo schermo (la striscia ne vede m
 const ALTA_GIRATO := 2.4  ## m
 const TESTA_IN_GIRATO := 0.38  ## sopra resta il posto per un fumetto di due righe
 ## dove la striscia vuole altro: al pozzo la conca dell'acqua sta per terra davanti a lei, all'orto lavora chinata
-const ALTA_AL := {&"pozzo": 2.6, &"orto": 2.4}
-## la camera del luogo sulla striscia, rispetto alla nonna: al pozzo più alta e girata, perché la conca non stia sotto il
-## foglio; alla dispensa dall'altro lato, perché da vicino lei usciva di lato e davanti c'era solo il formaggio
-const POSTO_AL := {&"pozzo": Vector3(3.3, 3.0, -0.5), &"dispensa": Vector3(-0.4, 1.7, -1.8)}
+const ALTA_AL := {&"pozzo": 2.45, &"orto": 2.4}
+## e la testa più in su, perché sotto ci stiano le cose per terra
+const TESTA_IN_AL := {&"pozzo": 0.37}
+## la camera del luogo sulla striscia, rispetto alla nonna: al pozzo da poco più a sud, sennò il puteale le copriva
+## le gambe, e non troppo alta, sennò lei diventa una figurina; alla dispensa dall'altro lato, perché da vicino lei
+## usciva di lato e davanti c'era solo il formaggio
+const POSTO_AL := {&"pozzo": Vector3(3.0, 2.3, 0.45), &"dispensa": Vector3(-0.4, 1.7, -1.8)}
 ## la camera del luogo scelta qui al posto di quella di luoghi.gd, su ogni schermo: al focolare lo stipite del camino
 ## copriva la pentola e un terzo della vista. Di fianco: da dietro di lei si vedeva solo la schiena (né viso né mani).
 ## All'orto la camera stava dentro le porche guardando il muro: dell'orto non si vedeva niente. Da sud: lei di profilo,
@@ -44,8 +47,8 @@ static func alta(dove: StringName, schermo: Vector2) -> float:
 
 
 ## dove cade la testa nella striscia (0 = bordo alto)
-static func testa_in(schermo: Vector2) -> float:
-	return TESTA_IN_GIRATO if schermo.x > schermo.y else TESTA_IN
+static func testa_in(dove: StringName, schermo: Vector2) -> float:
+	return TESTA_IN_GIRATO if schermo.x > schermo.y else float(TESTA_IN_AL.get(dove, TESTA_IN))
 
 
 static func colonna(libero: Rect2, schermo: Vector2) -> bool:

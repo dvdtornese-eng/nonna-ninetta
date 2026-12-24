@@ -391,7 +391,7 @@ func _mira() -> Vector3:
 		mira += Veduta.VERSO.get(Gioco.nonna.luogo, Vector3.ZERO)
 	var dove := lerpf(TESTA_IN_FOGLIO, TESTA_IN_SCENA, clampf((quota - 0.4) / 0.45, 0.0, 1.0))
 	if Veduta.striscia(_libero):
-		dove = Veduta.testa_in(get_viewport().get_visible_rect().size)
+		dove = Veduta.testa_in(&"" if _in_strada() else Gioco.nonna.luogo, get_viewport().get_visible_rect().size)
 	elif _in_colonna():
 		dove = Veduta.TESTA_IN_COLONNA
 	# mai oltre il bordo alto: la testa resta intera con un po' d'aria
