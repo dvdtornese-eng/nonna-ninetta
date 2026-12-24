@@ -161,6 +161,8 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 		vec2 storto = vec2(macchia(p * 9.0), macchia(p * 9.0 + 31.0)) - 0.5;
 		float d = lastre(p + storto * 0.016 + (di_fianco ? vec2(0.19, 0.0) : vec2(0.0)), vec2(0.4, 0.25), 0.7, 0.5, tono, bordo, lati);
 		d = spigolo_tondo(lati, 0.012 + 0.04 * h21(vec2(tono, 9.0)) * macchia(p * 9.0));
+		// il piano è una pietra sola: senza giunti, i toni diversi dei conci facevano riquadri a macchie
+		if (piano) tono = 0.31;
 		float caso = h21(vec2(tono, 5.0));
 		vec3 base = mix(lin(vec3(0.85, 0.77, 0.62)), lin(vec3(0.75, 0.65, 0.49)), smoothstep(0.2, 0.45, caso));
 		base = mix(base, lin(vec3(0.89, 0.85, 0.74)), step(0.6, caso));
@@ -197,6 +199,11 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 		fumo = max(fumo, sopra_bocca * 0.75);
 		col *= mix(vec3(1.0), vec3(0.26, 0.19, 0.13), clamp(fumo, 0.0, 0.92));
 		col *= mix(vec3(0.62, 0.53, 0.42), vec3(1.0), smoothstep(0.0, 0.2, alto + (lingue - 0.5) * 0.14));
+		// cenere e nerofumo sul piano attorno alla brace
+		if (piano && n.y > 0.0 && alto < 0.8) {
+			float attorno = 1.0 - smoothstep(0.17, 0.5, length(l.xz - fuoco.xz) + (lingue - 0.5) * 0.3);
+			col = mix(col, lin(vec3(0.27, 0.23, 0.2)) * (0.6 + 0.9 * macchia(l.xz * 41.0)), attorno * 0.85);
+		}
 		col *= clamp(cotta / 0.34, 0.6, 1.12);
 		r = mix(0.74 + 0.2 * nuvole, 0.97, giunto);
 	} else if (tipo > 1.5) {
