@@ -5,6 +5,8 @@ extends Node
 ##   {"ora":0.42} {"ferma":true} {"salta":"pozzo"} {"vai":"orto"} {"clip":["Pozzo",4.2]} {"aspetta":1.5} {"fotogrammi":10}
 ##   {"camera":[[x,y,z],[mx,my,mz],fov]} {"camera":null} {"ambiente":["inverno","pioggia","natale"]}
 ##   {"vista":["ricetta","fave-e-cicorie"]} {"tocca":[x,y]} {"trascina":[[x,y],[x,y],durata]} {"scrivi":"testo"} {"tasto":"Escape"}
+##   {"passa":40} fa passare 40 secondi alla nonna senza disegnarli
+##   {"piedi":"belvedere"} ci manda la nonna e conta gli scatti dei piedi mentre cammina (con --headless --fixed-fps 60)
 ##   {"primo_piano":["cane",1.4]} la camera guarda da vicino la nonna o un animale (specie), a quei metri
 ##   {"chiama":["Gioco.nonna","saluta",[]]} {"foto":"/tmp/a.png"} {"misure":"nome"} {"attendi":"mondo_pronto"} {"attendi":"tutto"} {"esci":0}
 ##   {"apri":"casa"} aspetta un pacco, {"mostra":"res://modelli/pozzo.glb"} aggiunge un modello alla scena (controllo dei pacchi)
@@ -61,6 +63,11 @@ func _fai(p: Dictionary) -> void:
 		"ferma": Ambiente.fermo = v
 		"ambiente": Ambiente.imposta(StringName(v[0]), StringName(v[1]), StringName(v[2]))
 		"salta": Gioco.nonna.salta(StringName(v))
+		"piedi":  # manda la nonna in un posto e conta i fotogrammi in cui un piede salta di più di 15 cm
+			await _piedi(StringName(v))
+		"passa":  # tanti secondi della nonna in un fotogramma solo: per le attese lunghe, senza disegnarle
+			for i in int(float(v) / 0.05):
+				Gioco.nonna.passo_mondo(0.05)
 		"vai": Gioco.nonna.vai_a(StringName(v))
 		"clip": Gioco.nonna.forza_clip(StringName(v[0]), v[1])
 		"aspetta": await get_tree().create_timer(v).timeout
@@ -200,6 +207,37 @@ func _trascina(da: Vector2, a: Vector2, durata: float) -> void:
 
 
 ## La camera da vicino sulla nonna («nonna») o sul primo animale di quella specie, di tre quarti da davanti
+func _piedi(dove: StringName) -> void:
+	var n: Node3D = Gioco.nonna
+	var sk: Skeleton3D = n.scheletro()
+	var ossa := [sk.find_bone("mixamorig_LeftFoot"), sk.find_bone("mixamorig_RightFoot")]
+	var da: StringName = n.luogo
+	n.vai_a(dove)
+	var prima: Array[Vector3] = []
+	var dentro: bool = n.dentro
+	var scatti := 0
+	var peggio := 0.0
+	var quanti := 0
+	var fermi := 0
+	while quanti < 3600 and fermi < 120:
+		await get_tree().process_frame
+		quanti += 1
+		fermi = fermi + 1 if not n.in_cammino else 0
+		if n.dentro != dentro:  # la porta: cambia il mondo dietro il velo
+			dentro = n.dentro
+			prima = []
+		var ora: Array[Vector3] = []
+		for o: int in ossa:
+			ora.append((sk.global_transform * sk.get_bone_global_pose(o)).origin - n.global_position)
+		for i in prima.size():
+			var d := ora[i].distance_to(prima[i])
+			peggio = maxf(peggio, d)
+			if d > 0.15:
+				scatti += 1
+		prima = ora
+	print("PROVA piedi %s>%s: scatti %d su %d fotogrammi, peggio %.0f cm, arrivata %s" % [da, dove, scatti, quanti, peggio * 100.0, n.luogo == dove])
+
+
 func _primo_piano(chi: String, metri: float) -> void:
 	var n: Node3D = null
 	var alto := 1.45

@@ -62,6 +62,10 @@ const pacchiDi = segno => new Set(righe.filter(r => r.startsWith(segno + ' ')).f
 const aMeta = pacchiDi('@mezza');
 // «@dopo <pacchi…>»: nella piena le loro immagini arrivano prima a metà misura, e intere nel pacco «nitido»
 const aDopo = pacchiDi('@dopo');
+// «@assaggio <pacco> <percorso>»: serve già prima ma quasi non si vede: nel suo pacco va piccolissima, e quella vera nel
+// pacco detto, che all'arrivo la mette al suo posto (nucleo/pacchi.gd)
+const assaggi = righe.filter(r => r.startsWith('@assaggio ')).map(r => r.split(/\s+/)).map(([, pacco, percorso]) => ({pacco, re: comeEspressione(percorso)}));
+if (assaggi.some(a => !ORDINE.includes(a.pacco))) errori.push('pacchi.cfg, @assaggio: il primo nome deve essere un pacco');
 const regole = righe.filter(r => !r.startsWith('@')).map(r => {
     const [pacco, percorso, parte] = r.split(/\s+/);
     if (!ORDINE.includes(pacco) || !percorso || (parte && !PARTI.includes(parte))) errori.push('pacchi.cfg, riga non valida: ' + r);
@@ -207,10 +211,33 @@ for (const [nome, file] of gruppi) {
 }
 console.log(`  immagini che nella piena diventano intere dopo l'apertura: ${nitide.length}`);
 
+/* ---- assaggi: piccolissima dove serve prima, quella vera nel pacco dove si vede ---- */
+const minuscole = new Map(), daRinnovare = {}; // «pacco/file del pck» → contenuto; pacco → res:// delle immagini da rinnovare
+for (const [nome, file] of gruppi) {
+  const p = posto.get(nome), a = p && assaggi.find(x => x.re.test(nome));
+  if (!a) continue;
+  for (const f of file) {
+    let piccola = mezza(f, voci.get(f));
+    if (!piccola) continue;
+    for (let ancora; (ancora = mezza(f, piccola));) piccola = ancora;
+    for (const parte of ['comune', 'piena', 'leggera']) {
+      const da = pacchi.get(p.pacco + '/' + parte), i = da ? da.indexOf(f) : -1;
+      if (i < 0) continue;
+      da.splice(i, 1);
+      const verso = a.pacco + '/' + parte;
+      if (!pacchi.has(verso)) pacchi.set(verso, []);
+      pacchi.get(verso).push(f);
+    }
+    pacchi.get(p.pacco + '/comune').push(f);
+    minuscole.set(p.pacco + '/' + f, piccola);
+    (daRinnovare[a.pacco] ||= []).push('res://' + nome);
+  }
+}
+
 /* ---- scrittura ---- */
 const stanza = path.join(LAVORO, 'file');
-const sorgente = (f, ridotta) => {
-  const d = path.join(ridotta ? stanza + '-mezza' : stanza, f);
+const sorgente = (f, ridotta, minuscola) => {
+  const d = path.join(minuscola ? stanza + '-assaggio' : ridotta ? stanza + '-mezza' : stanza, f);
   fs.mkdirSync(path.dirname(d), {recursive: true});
   if (!fs.existsSync(d)) fs.writeFileSync(d, ridotta || voci.get(f));
   return d;
@@ -220,8 +247,9 @@ function scrivi(elenco) {
   fs.writeFileSync(file, JSON.stringify(elenco));
   execFileSync(GODOT, ['--headless', '--path', PROGETTO, '-s', 'res://strumenti/impacchetta.gd', '--', file, USCITA], {stdio: ['ignore', 'ignore', 'inherit']});
 }
-const contenuto = (chiave, f) => chiave.endsWith('/leggera') ? ridotte.get(f) : chiave.startsWith('nitido/') ? null : primaPiccole.get(f);
-const coppie = chiave => pacchi.get(chiave).sort().map(f => ['res://' + f, sorgente(f, contenuto(chiave, f))]);
+const minuscola = (chiave, f) => minuscole.get(chiave.split('/')[0] + '/' + f);
+const contenuto = (chiave, f) => minuscola(chiave, f) || (chiave.endsWith('/leggera') ? ridotte.get(f) : chiave.startsWith('nitido/') ? null : primaPiccole.get(f));
+const coppie = chiave => pacchi.get(chiave).sort().map(f => ['res://' + f, sorgente(f, contenuto(chiave, f), minuscola(chiave, f))]);
 /* i pacchi grossi si dividono in pezzi da circa 2,5 MB, che la pagina scarica insieme (web/scarichi.js). Si taglia in
    ordine di percorso: cambiato un file, di solito cambia un pezzo solo e gli altri restano nella memoria del browser */
 const PEZZO = 2.5e6;
@@ -250,6 +278,7 @@ for (const pacco of ORDINE.slice(1)) for (const parte of PARTI) for (const nome 
   ((lista[pacco] ||= {})[parte] ||= []).push({nome, versione: impronta(f), peso: fs.statSync(f).size});
 }
 if (nitide.length) lista.nitido.immagini = nitide.sort();
+for (const [pacco, immagini] of Object.entries(daRinnovare)) lista[pacco].immagini = immagini.sort();
 const elencoFile = path.join(LAVORO, 'pacchi.json');
 fs.writeFileSync(elencoFile, JSON.stringify(lista));
 fs.copyFileSync(elencoFile, path.join(USCITA, 'pacchi.json'));

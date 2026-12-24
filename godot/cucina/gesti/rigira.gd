@@ -12,6 +12,8 @@ var _salto := PackedFloat32Array()
 var _sotto := -1
 var modo := &"carne"  ## &"carne", &"strati" o &"carciofi"
 var _sopra: MultiMesh  ## negli strati, il secondo giro: le cozze sulle patate
+var _verdi: MultiMesh  ## negli strati con le zucchine, una fetta su due
+const FETTE := 4  ## fette per posto: si coprono l'una con l'altra, sennò gli strati parevano pezzi in fila
 
 
 func prepara() -> void:
@@ -36,11 +38,15 @@ func prepara() -> void:
 	_salto.resize(PEZZI)
 	if modo == &"carciofi":  # l'uovo sbattuto sul fondo della teglia
 		Forme.pezzo(self, Forme.lastra(LARGO.x * 1.9, LARGO.y * 1.86, 0.006, 0.05), Forme.materiale(Color("e9a91c"), 0.12), Vector3(0, 0.008, 0))
-	_carne = Cibo.mucchio(self, {&"carne": &"carne", &"strati": &"fetta_patata", &"carciofi": &"spicchio_cotto"}[modo], PEZZI).multimesh
+	_carne = Cibo.mucchio(self, {&"carne": &"carne", &"strati": &"fetta_patata", &"carciofi": &"spicchio_cotto"}[modo],
+		PEZZI * (FETTE if modo == &"strati" else 1)).multimesh
 	if modo == &"strati":
-		_sopra = Cibo.mucchio(self, &"cozza" if Cibo.dice(testo, "cozz") else &"pomodoro", PEZZI).multimesh
+		_sopra = Cibo.mucchio(self, &"cozza" if Cibo.dice(testo, "cozz") else &"pomodoro", PEZZI * 2).multimesh
+		if ha_parola(["zucchin"]):
+			_verdi = Cibo.mucchio(self, &"fetta_zucchina", PEZZI * FETTE).multimesh
 	for i in PEZZI:
 		_metti(i)
+	for i in _carne.instance_count:
 		_carne.set_instance_color(i, _tinta(0))
 	# gli aromi che il passo nomina, sparsi fra i pezzi
 	var aromi: Array[StringName] = []
@@ -62,11 +68,18 @@ func posto(i: int) -> Vector3:
 func _metti(i: int) -> void:
 	var u := clampf(_salto[i] / 0.35, 0.0, 1.0)
 	if modo == &"strati":  # i pezzi non ci sono finché non li posi: cadono al loro posto
-		for strato in 2:
-			var c_e := _giri[i] > strato
-			var cade := 0.05 * u if _giri[i] == strato + 1 else 0.0
-			var b := Basis(Vector3.UP, i * 2.4 + strato).scaled_local(Vector3.ONE * ((1.65 if strato == 0 else 1.3) if c_e else 0.001))
-			(_carne if strato == 0 else _sopra).set_instance_transform(i, Transform3D(b, posto(i) + Vector3(0, 0.012 + strato * 0.009 + cade, 0)))
+		var cade := 0.05 * u
+		for j in FETTE:  # le fette a ventaglio; con le zucchine le dispari sono verdi
+			var k := i * FETTE + j
+			var dove := posto(i) + Vector3((j % 2 - 0.5) * 0.034 + 0.006 * sin(k * 3.1), 0.012 + 0.0012 * j + (cade if _giri[i] == 1 else 0.0), (j / 2 - 0.5) * 0.044)
+			var verde := _verdi != null and (j == 1 or j == 2)
+			var piena := Basis(Vector3.UP, k * 2.4).scaled_local(Vector3.ONE * (1.2 if _giri[i] > 0 else 0.001))
+			_carne.set_instance_transform(k, Transform3D(piena.scaled_local(Vector3.ONE * (0.001 if verde else 1.0)), dove))
+			if _verdi:
+				_verdi.set_instance_transform(k, Transform3D(piena.scaled_local(Vector3.ONE * (1.0 if verde else 0.001)), dove))
+		for j in 2:
+			var b := Basis(Vector3.UP, i * 2.4 + j * 2.0).scaled_local(Vector3.ONE * (1.0 if _giri[i] > 1 else 0.001))
+			_sopra.set_instance_transform(i * 2 + j, Transform3D(b, posto(i) + Vector3((j - 0.5) * 0.03, 0.022 + (cade if _giri[i] == 2 else 0.0), (0.5 - j) * 0.03)))
 		return
 	var base := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, (_giri[i] - u) * PI)
 	if modo == &"carciofi":
