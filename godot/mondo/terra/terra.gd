@@ -48,8 +48,8 @@ func _ready() -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_campagna(suolo)
 	_scogliera(muri)
-	_raggruppa_coperture(muri)
 	var fianchi := muri.get_node("muri") as MeshInstance3D
+	_raggruppa_coperture(muri, Muretti.teste(fianchi.mesh))
 	fianchi.mesh = Muretti.storto(fianchi.mesh)
 	_spezza(fianchi, LATO_EDIFICI)
 
@@ -169,13 +169,15 @@ func _raccogli(nodo: GeometryInstance3D) -> void:
 
 ## Le 1.800 pietre di copertura (sei maglie ripetute su tutta la masseria) diventano un pezzo per ogni riquadro di
 ## terreno: si disegnano solo quelle vicine. Da lontano la cima dipinta del muro basta. Non fanno ombra: la fa il muro.
-func _raggruppa_coperture(muri: Node3D) -> void:
+func _raggruppa_coperture(muri: Node3D, teste: Array[Transform3D]) -> void:
 	var riquadri: Dictionary[Vector2i, Array] = {}  ## riquadro → [punti, normali, uv, uv2, colori, indici]
+	var sassi: Array = []  ## le maglie delle pietre, per le testate
 	var materiale: Material = null
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 7
 	for mm: MultiMeshInstance3D in muri.find_children("copertura*", "MultiMeshInstance3D", true, false):
 		var dati := mm.multimesh.mesh.surface_get_arrays(0)
+		sassi.append(dati)
 		materiale = mm.multimesh.mesh.surface_get_material(0)
 		var buf := mm.multimesh.buffer
 		var passo := 12
@@ -183,23 +185,11 @@ func _raggruppa_coperture(muri: Node3D) -> void:
 			var k := i * passo
 			var t := mm.transform * Transform3D(Basis(Vector3(buf[k], buf[k + 4], buf[k + 8]), Vector3(buf[k + 1], buf[k + 5], buf[k + 9]),
 				Vector3(buf[k + 2], buf[k + 6], buf[k + 10])), Vector3(buf[k + 3], buf[k + 7], buf[k + 11]))
-			var cella := Vector2i(floori(t.origin.x / RIQUADRO), floori(t.origin.z / RIQUADRO))
-			if not riquadri.has(cella):
-				riquadri[cella] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
-			var r: Array = riquadri[cella]
-			var base: int = r[0].size()
-			var v: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
-			var suo := Vector2(caso.randf(), 0.0)
-			r[0].append_array(t * v)
-			for n: Vector3 in dati[Mesh.ARRAY_NORMAL]:
-				r[1].append((t.basis * n).normalized())
-			r[2].append_array(dati[Mesh.ARRAY_TEX_UV])
-			for j in v.size():
-				r[3].append(suo)
-			r[4].append_array(dati[Mesh.ARRAY_COLOR])
-			for j: int in dati[Mesh.ARRAY_INDEX]:
-				r[5].append(base + j)
+			_posa_pietra(riquadri, dati, t, caso.randf())
 		mm.queue_free()
+	# le testate dei muri, con gli stessi sassi: stanno negli stessi pezzi, nessuna chiamata in più
+	for i in teste.size():
+		_posa_pietra(riquadri, sassi[(i * 5 + 2) % sassi.size()], teste[i], caso.randf())
 	for cella in riquadri:
 		var r: Array = riquadri[cella]
 		var a: Array = []
@@ -225,6 +215,26 @@ func _raggruppa_coperture(muri: Node3D) -> void:
 		add_child(pezzo)
 		if materiale is ShaderMaterial and not _materiali.has(materiale):
 			_materiali.append(materiale)
+
+
+## Una pietra aggiunta al pezzo del suo riquadro, al posto `t`; `suo` è il numero che la fa diversa dalle altre
+func _posa_pietra(riquadri: Dictionary[Vector2i, Array], dati: Array, t: Transform3D, suo: float) -> void:
+	var cella := Vector2i(floori(t.origin.x / RIQUADRO), floori(t.origin.z / RIQUADRO))
+	if not riquadri.has(cella):
+		riquadri[cella] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+	var r: Array = riquadri[cella]
+	var base: int = r[0].size()
+	var v: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
+	r[0].append_array(t * v)
+	var giro := t.basis.inverse().transposed()  # le pietre delle testate sono allungate: le normali vanno così
+	for n: Vector3 in dati[Mesh.ARRAY_NORMAL]:
+		r[1].append((giro * n).normalized())
+	r[2].append_array(dati[Mesh.ARRAY_TEX_UV])
+	for j in v.size():
+		r[3].append(Vector2(suo, 0.0))
+	r[4].append_array(dati[Mesh.ARRAY_COLOR])
+	for j: int in dati[Mesh.ARRAY_INDEX]:
+		r[5].append(base + j)
 
 
 ## Un modello grande un pezzo solo si disegna (e fa ombra) tutto anche quando se ne vede un angolo: lo si taglia

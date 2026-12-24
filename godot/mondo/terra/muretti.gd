@@ -43,6 +43,100 @@ static func storto(intera: Mesh) -> ArrayMesh:
 	return nuova
 
 
+## Le testate dei muri nel modello sono un taglio piatto (un salame affettato). Un muro a secco finisce invece con
+## pietre grosse impilate a mano: per ogni testata, a corsi di una o due pietre che sporgono quanto capita.
+## Torna le pietre da aggiungere a quelle di copertura, ognuna con il suo posto, giro e misura.
+static func teste(intera: Mesh) -> Array[Transform3D]:
+	var caso := RandomNumberGenerator.new()
+	caso.seed = 24
+	var pietre: Array[Transform3D] = []
+	for testata: Array in tagli(intera):
+		var fuori: Vector3 = testata[0]  # verso in cui il muro finisce
+		var piede: Vector3 = testata[1]  # mezzeria, a terra
+		var largo: float = testata[2]    # mezza larghezza al piede
+		var alto: float = testata[3]
+		var lato := Vector3(-fuori.z, 0.0, fuori.x)
+		var y := -0.03
+		var corso := 0
+		while y < alto - 0.08:
+			var h := minf(caso.randf_range(0.17, 0.27), alto - y)
+			var k := clampf(y / alto, 0.0, 1.0)
+			var mezza := largo * (1.0 - 0.3 * k * k)  # la scarpa: in cima il muro si stringe
+			var quante := 1 if corso % 3 == 2 else 2
+			var taglio := caso.randf_range(-0.22, 0.22) * mezza  # dove si toccano le due, mai sulla stessa riga
+			for i in quante:
+				var da := -mezza if i == 0 else taglio
+				var a := mezza if i == quante - 1 else taglio
+				# al piede sporgono di più, come un contrafforte: niente filo a piombo
+				var avanti := lerpf(0.07, -0.05, k) + caso.randf_range(-0.035, 0.06)
+				var posto := piede + lato * ((da + a) * 0.5) + fuori * avanti + Vector3.UP * (y + h * 0.48)
+				var giro := Basis(lato, Vector3.UP, fuori) if lato.cross(Vector3.UP).dot(fuori) > 0.0 else Basis(-lato, Vector3.UP, fuori)
+				giro = giro * Basis.from_euler(Vector3(caso.randf_range(-0.12, 0.12), caso.randf_range(-0.3, 0.3), caso.randf_range(-0.14, 0.14)))
+				# le misure dei sassi di copertura: circa 40 × 10 × 29 cm
+				var misura := Vector3((a - da) * 0.54 / 0.2, h / 0.098, caso.randf_range(0.85, 1.25))
+				pietre.append(Transform3D(giro * Basis.from_scale(misura), posto))
+			y += h * 0.92
+			corso += 1
+	return pietre
+
+
+## Le testate: le facce chiuse ai due capi di ogni muro (muri.py), quelle con tutta la tessitura sulla stessa riga.
+## Torna [verso di uscita, mezzeria a terra, mezza larghezza, altezza] per ognuna.
+static func tagli(intera: Mesh) -> Array:
+	var dati := intera.surface_get_arrays(0)
+	var punti: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
+	var normali: PackedVector3Array = dati[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = dati[Mesh.ARRAY_TEX_UV]
+	var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]
+	var gruppi: Array = []  # [u, verso, punti]
+	for t in range(0, indici.size(), 3):
+		var a := indici[t]
+		var b := indici[t + 1]
+		var c := indici[t + 2]
+		if absf(uv[a].x - uv[b].x) > 0.001 or absf(uv[a].x - uv[c].x) > 0.001:
+			continue
+		var n := (punti[b] - punti[a]).cross(punti[c] - punti[a])
+		if n.length() < 0.001 or absf(n.normalized().y) > 0.4:
+			continue
+		n = Vector3(n.x, 0.0, n.z).normalized()
+		if n.dot(normali[a] + normali[b] + normali[c]) < 0.0:
+			n = -n
+		var suo: Array = []
+		for g: Array in gruppi:
+			if absf(g[0] - uv[a].x) < 0.001 and (g[1] as Vector3).dot(n) > 0.9 and (g[2] as PackedVector3Array)[0].distance_to(punti[a]) < 2.0:
+				suo = g
+				break
+		if suo.is_empty():
+			suo = [uv[a].x, n, PackedVector3Array()]
+			gruppi.append(suo)
+		var loro: PackedVector3Array = suo[2]
+		loro.append_array([punti[a], punti[b], punti[c]])
+		suo[2] = loro
+	var fatte: Array = []
+	for g: Array in gruppi:
+		var verso: Vector3 = g[1]
+		var lato := Vector3(-verso.z, 0.0, verso.x)
+		var basso := INF
+		var su := -INF
+		var sx := INF
+		var dx := -INF
+		var avanti := 0.0
+		for p: Vector3 in g[2]:
+			basso = minf(basso, p.y)
+			su = maxf(su, p.y)
+			sx = minf(sx, p.dot(lato))
+			dx = maxf(dx, p.dot(lato))
+			avanti += p.dot(verso)
+		avanti /= (g[2] as PackedVector3Array).size()
+		var terra := basso + 0.25  # il muro è interrato di 25 cm
+		if su - terra < 0.4 or dx - sx < 0.4:
+			continue
+		var piede := lato * ((sx + dx) * 0.5) + verso * avanti
+		piede.y = terra
+		fatte.append([verso, piede, (dx - sx) * 0.5, su - terra])
+	return fatte
+
+
 ## Due onde di passo diverso: fra -1 e 1, senza un disegno che si riconosca lungo il muro
 static func _onda(a: float, b: float) -> float:
 	return sin(a) * 0.6 + sin(b * 2.0 + a * 0.37) * 0.4
