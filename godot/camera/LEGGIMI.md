@@ -9,7 +9,7 @@
 | `primo_piano.gd` | toccando un animale: 5 s di tre quarti sul muso, lo segue, il dito gli gira intorno, tocco altrove = indietro |
 | `stanze.gd` | in casa: si cambia stanza solo per gli archi; camminando si sceglie da dove vederla |
 | `ostacoli.gd` | raggi contro muri, volte e muretti; chiome come ellissoidi; mobili come scatole; l'arco del pozzo mentre lei cammina |
-| `arrivo.gd` | discesa iniziale (lei non esce mai dall'inquadratura) e ripresa da ponente; dove la parte libera ha un lato sotto i 500 punti (telefono, iPad in piedi) si punta lei e si stringe |
+| `arrivo.gd` | discesa iniziale (lei non esce mai dall'inquadratura) e ripresa da ponente; dove la parte libera ha un lato sotto i 500 punti (telefono, iPad in piedi) si punta lei e si stringe (e la discesa parte più vicina) |
 | `mani.gd` | inquadratura ravvicinata sulle mani (cucina); se di lei resterebbe in campo un pezzo senza testa, la toglie finché si cucina |
 | `veduta.gd` | la striscia del telefono (parte libera alta meno di 500 punti): quanti metri ci devono stare, testa al 45% per il fumetto sopra, camere diverse al pozzo (conca) e alla dispensa. La colonna stretta su uno schermo in piedi (l'iPad ora ha il foglio in basso): si allarga finché ci stanno 1,5 m in larghezza, con la testa quasi a metà. `POSTO`: le camere di un luogo scelte qui (focolare, orto, tagliere, forno); `VERSO`: lo sguardo spostato verso il mobile (forno); `ALTA_LARGA_AL`: sugli schermi larghi, dove la camera è vicina |
 
