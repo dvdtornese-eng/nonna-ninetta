@@ -58,16 +58,16 @@ static func camini(padre: Node3D, q: float, r: RandomNumberGenerator) -> MultiMe
 		for i in n:
 			bocche.append([c[0], Color((i + r.randf() * 0.5) / n, r.randf(), c[1])])
 	var m := nuvola(padre, "fumo", bocche.size(), {"vita": 9.0, "salita": 4.2, "deriva": 5.5, "misura": Vector2(0.55, 3.1),
-		"colore": Color(0.8, 0.78, 0.76), "colore_fine": Color(0.92, 0.91, 0.9), "alfa": 0.25, "agita": 0.75, "entra": 0.015, "slancio": 1.2},
+		"colore": Color(0.8, 0.78, 0.76), "colore_fine": Color(0.92, 0.91, 0.9), "alfa": 0.3, "agita": 0.75, "entra": 0.015, "slancio": 1.2},
 		func(i: int) -> Array: return [bocche[i][0], bocche[i][1]])
 	m.custom_aabb = AABB(Vector3(2, 8, -46), Vector3(28, 12, 18))
 	return m
 
 
 static func vapore(padre: Node3D, q: float, r: RandomNumberGenerator, pentola: Vector3) -> MultiMeshInstance3D:
-	var n := int(30 * q)  # tanti fili sottili, non pochi batuffoli
-	return nuvola(padre, "fumo", n, {"vita": 2.2, "salita": 0.65, "deriva": 0.05, "misura": Vector2(0.035, 0.24),
-		"colore": Color(0.92, 0.93, 0.95), "colore_fine": Color(0.85, 0.86, 0.9), "alfa": 0.2, "agita": 0.1, "forma": Vector2(0.38, 1.9), "luce": Color(1.0, 0.9, 0.78)},
+	var n := int(56 * q)  # tanti fili tenui che serpeggiano: pochi e più fitti parevano ovali
+	return nuvola(padre, "fumo", n, {"vita": 2.2, "salita": 0.65, "deriva": 0.05, "misura": Vector2(0.035, 0.22),
+		"colore": Color(0.92, 0.93, 0.95), "colore_fine": Color(0.85, 0.86, 0.9), "alfa": 0.19, "agita": 0.08, "forma": Vector2(0.55, 1.7), "ondeggia": 0.17, "luce": Color(1.0, 0.9, 0.78)},
 		func(i: int) -> Array: return [pentola + Vector3(r.randf_range(-0.05, 0.05), 0.0, r.randf_range(-0.05, 0.05)), Color(float(i) / n, r.randf(), 1.0)])
 
 
