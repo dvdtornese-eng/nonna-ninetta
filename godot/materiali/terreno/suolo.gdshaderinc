@@ -199,7 +199,7 @@ void fragment() {
 		float mezza = 0.005 + 0.011 * storto.a;
 		float fuga = (1.0 - smoothstep(mezza - fw_m, mezza + fw_m, d)) * min(1.0, 2.0 * mezza / fw_m);
 		// tre cave: crema, grigia, ocra
-		vec3 pietra = vec3(0.43, 0.37, 0.255) * (id < 0.45 ? vec3(1.04, 1.03, 1.0) : (id < 0.72 ? vec3(0.93, 0.95, 0.99) : vec3(1.03, 0.97, 0.86)));
+		vec3 pietra = vec3(0.47, 0.41, 0.29) * (id < 0.45 ? vec3(1.04, 1.03, 1.0) : (id < 0.72 ? vec3(0.93, 0.95, 0.99) : vec3(1.03, 0.97, 0.86)));
 		pietra *= 0.9 + 0.2 * fract(id * 13.7);
 		// macchie larghe e pori del calcare: ogni lastra legge il rumore in un punto suo
 		vec4 grana = texture(rumore, xz / 1.45 + vec2(id * 7.3, id * 3.1));
