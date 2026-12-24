@@ -234,7 +234,9 @@ func _posa() -> void:
 					locale = locale.scaled(Vector3(1.0 + fiato * 0.012, 1.0 + fiato * 0.008, 1.0))
 			R_COLLO:
 				var parti: float = 1.0 / _cfg.collo.size()
-				locale = Basis(Vector3.UP, _adesso.collo_gira * parti) * Basis(Vector3.RIGHT, _adesso.collo * parti
+				# chi ha il collo lungo lo abbassa quasi tutto dalle spalle: a parti uguali si arrotolava a ricciolo
+				var piega: float = _cfg.collo_pesi[_quanto[i]] if _cfg.has("collo_pesi") else parti
+				locale = Basis(Vector3.UP, _adesso.collo_gira * parti) * Basis(Vector3.RIGHT, _adesso.collo * piega
 					+ beccheggio * parti * 0.7 + (sin(andatura.fase * TAU * 2.0 + 0.8) * 0.035 if velocita > 0.01 else 0.0))
 			R_TESTA:
 				var mastica: float = _adesso.bruca * sin(_t * 9.0) * 0.05 + _adesso.bruca * sin(_t * 2.1) * 0.08

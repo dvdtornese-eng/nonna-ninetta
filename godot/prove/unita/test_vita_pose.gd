@@ -1,0 +1,109 @@
+extends GutTest
+## Le pose che si vedevano rozze nelle sequenze: l'asino che bruca col collo arrotolato e le ginocchia piegate, la coda
+## del gatto seduto che passava sotto terra e pareva staccata. Si misura sulla maglia vestita.
+
+const PASSO := 1.0 / 30.0
+
+var animali: Node3D
+var _ora_prima: float
+
+
+func before_all() -> void:
+	_ora_prima = Ambiente.ora
+	Ambiente.fermo = true
+	Ambiente.imposta_ora(0.45)
+	animali = (load("res://animali/animali.tscn") as PackedScene).instantiate()
+	add_child(animali)
+	animali.set_process(false)
+
+
+func after_all() -> void:
+	animali.free()
+	Ambiente.fermo = false
+	Ambiente.imposta_ora(_ora_prima)
+
+
+## I vertici della pelle come li mostra lo schermo, nello spazio della bestia, divisi per l'osso che li porta di più
+func _pelle(b: Bestia) -> Dictionary:
+	var c: Quadrupede = b.get("corpo")
+	var sk := c.scheletro
+	var a_nodo := b.global_transform.affine_inverse() * sk.global_transform
+	var per_osso := {}
+	for m: MeshInstance3D in c.find_children("*", "MeshInstance3D", true, false):
+		var pelle := m.skin
+		var nomi: PackedStringArray = []
+		var pose: Array[Transform3D] = []
+		for i in pelle.get_bind_count():
+			var nome := pelle.get_bind_name(i)
+			var k := sk.find_bone(nome) if nome != &"" else pelle.get_bind_bone(i)
+			nomi.append(sk.get_bone_name(k))
+			pose.append(sk.get_bone_global_pose(k) * pelle.get_bind_pose(i))
+		for s in m.mesh.get_surface_count():
+			var a := m.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var ib: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var per := ib.size() / v.size()
+			for i in v.size():
+				var q := Vector3.ZERO
+				var meglio := 0
+				for j in per:
+					var p := i * per + j
+					if w[p] > 0.0:
+						q += (pose[ib[p]] * v[i]) * w[p]
+					if w[p] > w[i * per + meglio]:
+						meglio = j
+				var osso := nomi[ib[i * per + meglio]]
+				if not per_osso.has(osso):
+					per_osso[osso] = PackedVector3Array()
+				per_osso[osso].append(a_nodo * q)
+	return per_osso
+
+
+func _prima(specie: StringName) -> Bestia:
+	return animali.bestie.filter(func(b: Bestia) -> bool: return b.specie == specie and b.nel_mondo)[0]
+
+
+## su un pavimento piatto: il terreno storto del belvedere sporcherebbe la misura
+func _spiana(b: Bestia) -> void:
+	b.nel_mondo = false
+	b.position.y = 0.0
+	var c: Quadrupede = b.get("corpo")
+	c.quota = func(_x: float, _z: float) -> float: return 0.0
+	b.riposa_piedi()
+
+
+func _assesta(b: Bestia, stato: StringName, secondi: float) -> void:
+	_spiana(b)
+	b.fermati()
+	b.velocita = 0.0
+	b.cambia(stato, 100.0)
+	for i in int(secondi / PASSO):
+		b.anima(PASSO)
+
+
+## di quanto il ginocchio davanti è piegato (rad fra coscia e stinco)
+func _ginocchio(c: Quadrupede, lato: String) -> float:
+	var su := c.posizione_osso(StringName("ant_su_" + lato))
+	var gin := c.posizione_osso(StringName("ant_giu_" + lato))
+	var pie := c.posizione_osso(StringName("ant_pie_" + lato))
+	return (gin - su).angle_to(pie - gin)
+
+
+func test_l_asino_bruca_col_collo_teso_davanti_alle_zampe() -> void:
+	var a := _prima(&"asino")
+	_assesta(a, &"bruca", 5.0)
+	var c: Quadrupede = a.get("corpo")
+	var muso := Vector3(0, INF, 0)
+	for v: Vector3 in _pelle(a).testa:
+		if v.y < muso.y:
+			muso = v
+	var zoccolo := a.to_local(c.posizione_osso(&"ant_pie_L"))
+	var collo := a.to_local(c.posizione_osso(&"collo2")) - a.to_local(c.posizione_osso(&"collo1"))
+	var poi := a.to_local(c.posizione_osso(&"testa")) - a.to_local(c.posizione_osso(&"collo2"))
+	gut.p("muso a %.2f m da terra, %.2f m davanti agli zoccoli; collo piegato %.0f°; ginocchia %.0f° e %.0f°" % [
+		muso.y, muso.z - zoccolo.z, rad_to_deg(collo.angle_to(poi)), rad_to_deg(_ginocchio(c, "L")), rad_to_deg(_ginocchio(c, "R"))])
+	assert_between(muso.y, -0.05, 0.1, "il muso è sull'erba")
+	assert_gt(muso.z - zoccolo.z, 0.15, "davanti agli zoccoli, non sotto la pancia")
+	assert_lt(rad_to_deg(collo.angle_to(poi)), 40.0, "il collo è una linea, non un ricciolo")
+	assert_lt(rad_to_deg(_ginocchio(c, "L")), 24.0, "le gambe davanti restano quasi dritte")
