@@ -57,7 +57,7 @@ const COSE := {
 	&"torta": [STRATI, 0.2, 0.1, "b9772c", "f2e2b6", "cb8b38", 1.0, 0.044],
 	&"fungo": [SAGOMA, 0.2, 0.049, "84522a", "efe4c6", "c4a272"],
 	&"carciofo": [SAGOMA, 0.2, 0.048, "55722f", "cdd08c", "efe8bd"],
-	&"mandorle": [MUCCHIO, 0.19, 0.05, "c9a469", "efdfb6", "e6d2a0"],
+	&"mandorle": [MUCCHIO, 0.19, 0.05, "a06a34", "dfbc80", "c2934f"],
 	&"noci": [MUCCHIO, 0.19, 0.05, "8d5c28", "c79a5c", "a8763a"],
 	&"capperi": [MUCCHIO, 0.16, 0.042, "56632a", "7d8c3e", "a3ae62"],
 	&"acciughe": [MUCCHIO, 0.19, 0.055, "6f6a64", "b0796a", "c9b9a6"],

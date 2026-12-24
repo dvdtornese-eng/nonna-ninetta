@@ -151,35 +151,41 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 		}
 		col *= ombra;
 	} else if (tipo > 2.5) {
-		// il camino di pietra leccese: conci uno diverso dall'altro, spigoli consumati, i colpi dello scalpello,
-		// i fori della pietra tenera, il fumo che ha tinto dentro e sopra la bocca
+		// il camino di pietra leccese: conci di misure e colori diversi, con la faccia a bozze, spigoli consumati,
+		// i colpi dello scalpello, i fori della pietra tenera, il fumo che ha tinto dentro e sopra la bocca
 		bool piano = abs(n.y) > 0.7;
 		bool di_fianco = abs(n.x) > abs(n.z);
 		vec2 p = piano ? l.xz : vec2(di_fianco ? l.z : l.x, alto);
 		vec3 lungo = di_fianco ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
 		vec2 lati;
-		vec2 storto = vec2(macchia(p * 11.0), macchia(p * 11.0 + 31.0)) - 0.5;
-		float d = lastre(p + storto * 0.007 + (di_fianco ? vec2(0.19, 0.0) : vec2(0.0)), vec2(0.56, 0.45), 0.3, 0.0, tono, bordo, lati);
-		d = spigolo_tondo(lati, 0.008 + 0.028 * h21(vec2(tono, 9.0)) * macchia(p * 9.0));
+		vec2 storto = vec2(macchia(p * 9.0), macchia(p * 9.0 + 31.0)) - 0.5;
+		float d = lastre(p + storto * 0.016 + (di_fianco ? vec2(0.19, 0.0) : vec2(0.0)), vec2(0.4, 0.25), 0.7, 0.5, tono, bordo, lati);
+		d = spigolo_tondo(lati, 0.012 + 0.04 * h21(vec2(tono, 9.0)) * macchia(p * 9.0));
 		float caso = h21(vec2(tono, 5.0));
-		vec3 base = mix(lin(vec3(0.89, 0.78, 0.57)), lin(vec3(0.84, 0.70, 0.48)), smoothstep(0.25, 0.7, caso));
-		base = mix(base, lin(vec3(0.91, 0.83, 0.66)), step(0.8, caso));
+		vec3 base = mix(lin(vec3(0.85, 0.77, 0.62)), lin(vec3(0.75, 0.65, 0.49)), smoothstep(0.2, 0.45, caso));
+		base = mix(base, lin(vec3(0.89, 0.85, 0.74)), step(0.6, caso));
+		base = mix(base, lin(vec3(0.69, 0.62, 0.51)), step(0.83, caso));
 		float nuvole = macchia(p * 4.3 + tono * 23.0);
-		base *= 0.85 + 0.14 * macchia(p * vec2(2.5, 15.0) + tono * 9.0) + 0.16 * nuvole;
+		base *= 0.7 + 0.2 * macchia(p * vec2(2.5, 15.0) + tono * 9.0) + 0.4 * nuvole;
+		// la patina del tempo: aloni scuri che passano da un concio all'altro
+		base *= 1.0 - 0.22 * smoothstep(0.5, 0.8, macchia(p * 1.9 + 7.0));
 		float su = step(0.6, h21(vec2(tono, 17.0)));
 		float scalpello = macchia(mat2(vec2(0.77, mix(0.64, -0.64, su)), vec2(mix(-0.64, 0.64, su), 0.77)) * p * vec2(5.0, 46.0));
-		base *= 1.0 + (scalpello - 0.5) * 0.1 * grana_muri * (1.0 - smoothstep(0.004, 0.012, aa));
+		base *= 1.0 + (scalpello - 0.5) * 0.24 * grana_muri * (1.0 - smoothstep(0.004, 0.012, aa));
 		if (fine > 0.0) {
-			base *= 1.0 - (0.3 * fori(p, 0.017, 0.5 - 0.35 * caso) + 0.2 * fori(p + 0.31, 0.047, 0.16)) * fine;
-			base *= 1.0 + (macchia(p * 26.0) - macchia((p + vec2(0.0, 0.009)) * 26.0)) * 0.28 * fine;
+			base *= 1.0 - (0.34 * fori(p, 0.017, 0.55 - 0.35 * caso) + 0.26 * fori(p + 0.31, 0.047, 0.2)) * fine;
+			base *= 1.0 + (macchia(p * 26.0) - macchia((p + vec2(0.0, 0.009)) * 26.0)) * 0.4 * fine;
 		}
-		float giunto = piano ? 0.0 : 1.0 - smoothstep(0.0025, 0.004 + aa, d);
-		vec2 smusso = piano ? vec2(0.0) : vec2(1.0) - smoothstep(vec2(0.0), vec2(0.026), lati);
-		base *= 1.0 + 0.15 * smusso.y * bordo.y - 0.07 * smusso.x;
-		col = mix(base, lin(vec3(0.60, 0.51, 0.37)) * (0.7 + 0.6 * macchia(p * 33.0)), giunto * 0.9);
+		float largo = 0.004 + 0.007 * macchia(p * 12.0);
+		float giunto = piano ? 0.0 : 1.0 - smoothstep(largo, largo + 0.002 + aa, d);
+		vec2 smusso = piano ? vec2(0.0) : vec2(1.0) - smoothstep(vec2(0.0), vec2(0.036), lati);
+		base *= 1.0 + 0.16 * smusso.y * bordo.y - 0.08 * smusso.x;
+		col = mix(base, lin(vec3(0.72, 0.68, 0.58)) * (0.7 + 0.6 * macchia(p * 33.0)), giunto * 0.9);
 		if (!piano) {
-			piega = (lungo * bordo.x * smusso.x + vec3(0.0, bordo.y * smusso.y, 0.0)) * (1.0 - giunto) * 0.4
-				+ lungo * (h21(vec2(tono, 19.0)) - 0.5) * 0.09 + vec3(0.0, (h21(vec2(tono, 23.0)) - 0.5) * 0.09 + (nuvole - 0.5) * 0.14, 0.0);
+			// ogni concio sporge a modo suo, con la faccia a bozze: piatti e uguali parevano di cartone
+			piega = (lungo * bordo.x * smusso.x + vec3(0.0, bordo.y * smusso.y, 0.0)) * (1.0 - giunto) * 0.45
+				+ lungo * (h21(vec2(tono, 19.0)) - 0.5) * 0.14 + vec3(0.0, (h21(vec2(tono, 23.0)) - 0.5) * 0.14, 0.0)
+				+ (lungo * (macchia(p * 7.0 + vec2(0.14, 0.0)) - macchia(p * 7.0)) + vec3(0.0, macchia(p * 7.0 + vec2(0.0, 0.14)) - macchia(p * 7.0), 0.0)) * -0.55 * grana_muri;
 		}
 		// il fumo: dentro la bocca (i fianchi che guardano il fuoco) sale e annerisce, al piede resta la cenere
 		vec3 fuoco = fuoco_pos - casa_origine;
