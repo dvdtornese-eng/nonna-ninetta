@@ -9,6 +9,7 @@ const Campagna := preload("res://mondo/verde/campagna.gd")
 const Suolo := preload("res://mondo/verde/suolo_verde.gd")
 const Arredi := preload("res://mondo/terra/arredi.gd")
 const Orto := preload("res://mondo/verde/orto.gd")
+const Macchia := preload("res://mondo/verde/macchia.gd")
 const SHADER := preload("res://materiali/vegetazione/erba.gdshader")
 const BASSE := "res://materiali/vegetazione/basse.webp"
 const FILI := preload("res://materiali/vegetazione/erba_fili.gdshader")
@@ -57,6 +58,11 @@ func monta(verdi: Array, secchi: Array, leggera: bool, respiro := Callable()) ->
 		if respiro.is_valid():
 			await respiro.call()
 		_plastico(suolo, posti.slice(i, i + 500), leggera, dove, dati)
+	for c: Array in Macchia.CIUFFI:
+		var p := Vector3(c[0], Quote.altezza(c[0], c[1]) - 0.015, c[1])
+		var forma := _forma(p, 0.6)
+		dove.append(Transform3D(Basis.from_scale(Vector3.ONE * float(c[2])), p))
+		dati.append(Color(forma, _caso.randf(), _caso.randf_range(1.0, 1.5), 0.55))
 	_ciuffi(cartello, dove, dati, "erba")
 	_riquadra(dove, dati)
 	if respiro.is_valid():
