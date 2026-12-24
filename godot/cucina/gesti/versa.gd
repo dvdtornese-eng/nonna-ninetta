@@ -7,6 +7,9 @@ const R := 0.12
 var modo: StringName = &"pour"  ## pour, water, sprinkle
 var _brocca := Node3D.new()
 var _filo: MeshInstance3D
+var _acqua := false
+var _specchio: ShaderMaterial
+var _tinta_filo := Color.WHITE
 var _fondo: MeshInstance3D
 var _onde: Array[MeshInstance3D] = []  ## i cerchi dove cade il filo
 var _t_onda := 0.0
@@ -29,8 +32,9 @@ func prepara() -> void:
 	centro = Vector3(0, 0.09, 0)
 	istruzione = "Tieni il dito giù e gira" if modo == &"sprinkle" else "Tieni premuto per versare"
 	var colore := Color("d6a520")
-	if modo == &"water" or ha_parola(["acqua"]):
-		colore = Color(0.62, 0.8, 0.86)
+	_acqua = modo == &"water" or ha_parola(["acqua"])
+	if _acqua:
+		colore = Color(0.5, 0.74, 0.86)
 	elif ha_parola(["latte"]):
 		colore = Color("f4efe2")
 	elif ha_parola(["vino", "mosto", "vincotto"]):
@@ -102,13 +106,14 @@ func prepara() -> void:
 		a.rotation.x = deg_to_rad(90.0)
 		var liquido := Forme.materiale(colore, 0.08)
 		liquido.metallic_specular = 0.8
+		_tinta_filo = colore
 		_riempi()
 		if modo == &"water" or _dentro != &"":
 			liquido.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			liquido.albedo_color.a = 0.42 if _dentro != &"" else 0.66
 		var c := CylinderMesh.new()
-		c.top_radius = 0.0075
-		c.bottom_radius = 0.0045
+		c.top_radius = 0.009
+		c.bottom_radius = 0.006
 		c.height = 1.0
 		c.radial_segments = 10
 		c.cap_top = false
@@ -116,6 +121,10 @@ func prepara() -> void:
 		_filo = Forme.pezzo(self, c, liquido)
 		_filo.visible = false
 		_fondo = Forme.pezzo(self, Forme.tornio([Vector2(1.0, 0.0), Vector2(0.7, 0.001), Vector2(0.001, 0.002)], 40), liquido, Vector3(0, 0.012, 0))
+		if _acqua:
+			_specchio = _fai_acqua(colore, 0.36 if _dentro != &"" else 0.62, true)
+			_fondo.material_override = _specchio
+			_filo.material_override = _fai_acqua(colore.lightened(0.15), 0.7, false)
 		_fondo.visible = false
 		_pioggia = Forme.nuvola(self, 24, 0.36, 0.0105, colore.lightened(0.2), Vector3(0, -1.6, 0), 0.32, 60.0)
 		var cerchio := TorusMesh.new()
@@ -132,6 +141,27 @@ func prepara() -> void:
 			_onde.append(o)
 	_pioggia.emitting = false
 	_brocca.position = Vector3(0.1, 0.2, -0.01)
+	_mani_al_lavoro(1.0)
+
+
+func _fai_acqua(colore: Color, velo: float, disco: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://cucina/acqua.gdshader")
+	m.set_shader_parameter(&"colore", Color(colore, velo))
+	m.set_shader_parameter(&"disco", 1.0 if disco else 0.0)
+	m.set_shader_parameter(&"mosso", 0.0 if calmo else 1.0)
+	return m
+
+
+## La destra regge la brocca per il manico (o la ciotolina per l'orlo) e la segue mentre si inclina
+func _mani_al_lavoro(delta: float) -> void:
+	var t := _brocca.transform
+	var china := _brocca.rotation.z
+	if modo == &"sprinkle":
+		porta_mano(1, &"pizzico", &"pizzico", t * Vector3(0.046, 0.016, 0.004), ManiNonna.base_mano(1, 62.0, 14.0, -24.0 + rad_to_deg(china) * 0.3), delta, 24.0)
+		return
+	# il polso piega la metà di quanto piega la brocca, e l'avambraccio resta di lato
+	impugna(1, t * Vector3(0.09, 0.012, 0.0), Basis(Vector3.BACK, china * 0.5) * Vector3.UP, Vector3(-1.0, -0.45, -0.25), delta, 26.0)
 
 
 ## Che cosa si sta bagnando: lo dice il passo («metti le fave in ammollo») o la ricetta («scolale»)
@@ -180,6 +210,7 @@ func _process(delta: float) -> void:
 	_brocca.rotation.z = _china * deg_to_rad(68.0 if spruzzo else 62.0)
 	if not spruzzo and premuto and not calmo:
 		_brocca.rotation.z += sin(Time.get_ticks_msec() * 0.03) * 0.1
+	_mani_al_lavoro(delta)
 	var cola := _china > 0.75
 	var bocca := _brocca.transform * (Vector3(-0.028, 0.062, 0) if spruzzo else Vector3(-0.045, 0.016, 0))
 	var livello := 0.012 + fatto * 0.042
@@ -202,6 +233,10 @@ func _process(delta: float) -> void:
 		var k := clampf(fatto * 1.4, 0.0, 1.0)
 		var largo := R * (lerpf(0.53, 0.93, k)) * clampf(fatto * 8.0, 0.2, 1.0)
 		_fondo.scale = Vector3(largo, 1.0, largo)
+		if _specchio:
+			var nel_disco := Vector2(bocca.x, bocca.z) / maxf(0.001, largo)
+			_specchio.set_shader_parameter(&"dove", nel_disco.limit_length(0.9))
+			_specchio.set_shader_parameter(&"forza", 1.0 if cola else maxf(0.0, _china - 0.2))
 	_increspa(delta, cola and not calmo, Vector3(bocca.x, livello + 0.003, bocca.z))
 	continuo(&"versa", 0.8 if cola and spruzzo else 0.0)
 	if not cola:
@@ -248,7 +283,7 @@ var _schizzo := 0
 func _spruzza(p: Vector3) -> void:
 	if Effetti.attivo and Time.get_ticks_msec() - _schizzo > 350:
 		_schizzo = Time.get_ticks_msec()
-		Effetti.attivo.schizzo(to_global(p), (_filo.material_override as StandardMaterial3D).albedo_color, 0.25, to_global(p).y - 0.004)
+		Effetti.attivo.schizzo(to_global(p), _tinta_filo, 0.25, to_global(p).y - 0.004)
 
 
 func _exit_tree() -> void:
