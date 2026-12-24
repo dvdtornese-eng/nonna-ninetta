@@ -6,7 +6,9 @@ extends RefCounted
 const F := preload("res://casa/forme.gd")
 const C := preload("res://casa/cose.gd")
 
-const DOVE := Vector3(6.78, 0.768, -0.48)
+## scostata verso il fondo della tavola e alta una trentina di centimetri: grande e in primo piano copriva la nonna
+const DOVE := Vector3(6.55, 0.768, -0.56)
+const SCALA := 0.7
 const FRONTE := 0.15  ## l'angolo che guarda la camera della sala (x = cos, z = sin); a destra di chi guarda cala
 const SMALTO := Color(0.96, 0.93, 0.84)
 const BLU := Color(0.1, 0.22, 0.56)
@@ -33,6 +35,7 @@ static func _p(a: float, y: float, fuori: float) -> Vector3:
 
 
 static func costruisci(l: F) -> void:
+	var primo := l.vertici.size()
 	l.appoggia(DOVE.y, 0.07)
 	var t := Transform3D(Basis.IDENTITY, DOVE)
 	var quote := PackedFloat32Array([0.004])
@@ -82,6 +85,9 @@ static func costruisci(l: F) -> void:
 		var dentro := (DOVE + Vector3(0, 0.31, 0))
 		riga.append(via[k] + (via[k] - dentro).normalized() * 0.0135)
 	l.tubo(riga, PackedFloat32Array([0.0035]), F.LISCIO, BLU, 5)
+	# disegnata a grandezza piena e poi ridotta attorno al piede
+	for i in range(primo, l.vertici.size()):
+		l.vertici[i] = DOVE + (l.vertici[i] - DOVE) * SCALA
 
 
 ## Una campitura: `contorno` in metri attorno al punto (`a`, `y`), x verso destra di chi guarda. Ogni spicchio si divide

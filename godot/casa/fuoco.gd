@@ -14,12 +14,13 @@ var _faville: CPUParticles3D
 
 func _init(brace: Vector3, bocca: Vector3, fuori_forno: Vector3, leggera: bool) -> void:
 	name = "Fuoco"
-	# focolare: un fuoco vero che abbraccia la pentola, alto dietro e basso davanti (in leggera tre lingue)
+	# focolare: un fuoco vero che abbraccia la pentola, alto dietro e basso davanti (in leggera tre lingue). Le punte
+	# restano sotto l'orlo: più alte arrivavano alla mano della nonna che mescola e pareva nel fuoco
 	var posti := [Vector3(0.0, 0.0, 0.08), Vector3(-0.13, -0.005, 0.02), Vector3(0.14, -0.01, 0.0), Vector3(0.02, 0.0, -0.11),
 		Vector3(-0.08, 0.0, -0.08), Vector3(0.1, 0.0, -0.07)]
-	var alti := [0.3, 0.36, 0.33, 0.56, 0.44, 0.4]
+	var alti := [0.22, 0.26, 0.24, 0.36, 0.3, 0.28]
 	for i in (3 if leggera else 6):
-		_lingua(brace + posti[i], Vector2(0.24, alti[i]), &"focolare", i * 0.37 + 0.1)
+		_lingua(brace + posti[i], Vector2(0.27, alti[i]), &"focolare", i * 0.37 + 0.1)
 	_alone(brace + Vector3(0, 0.08, 0.1), 0.95, Color(1.0, 0.42, 0.1), &"focolare", 0.34)
 	if not leggera:
 		_alone(brace + Vector3(0, 0.3, -0.3), 1.7, Color(1.0, 0.33, 0.07), &"focolare", 0.13)  # il riverbero sul fondo nero
