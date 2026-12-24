@@ -115,3 +115,11 @@ func test_sotto_la_pioggia_le_gocce_battono_su_di_lei() -> void:
 	fx.particelle._process(PASSO)
 	assert_gt(fx.particelle.vive, 0)
 
+
+
+func test_i_pezzetti_del_taglio_hanno_il_colore_del_cibo() -> void:
+	Eventi.passo_ricetta.emit("prova", 0, {"azione": "cut", "testo": "Taglia le carote a rondelle.", "ricetta": "prova"})
+	assert_eq(fx._tagliato.size(), 2)
+	assert_true(fx._tagliato[0].r > fx._tagliato[0].g and fx._tagliato[0].g > fx._tagliato[0].b, "arancio, non verde")
+	Eventi.passo_ricetta.emit("prova", 1, {"azione": "stir", "testo": "Mescola piano.", "ricetta": "prova"})
+	assert_eq(fx._tagliato.size(), 0, "fuori dal taglio tornano le verdure a caso")
