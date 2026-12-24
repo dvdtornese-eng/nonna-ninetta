@@ -17,7 +17,7 @@ const Macchia := preload("res://mondo/verde/macchia.gd")
 const Olive := preload("res://mondo/verde/olive.gd")
 const MATERIALI := "res://materiali/vegetazione/"
 const FIATO_US := 22000
-const CORTECCIA_CHIARA := {"tinta": Color(0.6, 0.63, 0.66), "cielo": 0.2, "forza_rilievo": 0.5} ## grigio cenere, come il fico d'inverno
+const CORTECCIA_CHIARA := {"tinta": Color(0.53, 0.47, 0.4), "cielo": 0.12, "forza_rilievo": 0.6} ## grigio-bruno: più chiaro e freddo pareva gelato
 const STAGIONI := { # quando si vede; chi non c'è si vede sempre
 	"vite0_foglie": ["primavera", "estate", "autunno"], "vite1_foglie": ["primavera", "estate", "autunno"], "vite2_foglie": ["primavera", "estate", "autunno"],
 	"vite0_uva": ["estate", "autunno"], "vite1_uva": ["estate", "autunno"], "vite2_uva": ["estate", "autunno"],

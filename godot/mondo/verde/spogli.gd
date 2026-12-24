@@ -7,7 +7,7 @@ extends RefCounted
 const G := preload("res://mondo/verde/geometrie.gd")
 const C := preload("res://mondo/verde/costruttore.gd")
 const RAMETTI := Rect2(0.25, 0.75, 0.25, 0.25) ## la casella dei rametti in foglie.webp (atlante.py), piede in basso
-const BRUNO := Color(0.66, 0.66, 0.65) ## rametti grigi (il colore vivo lo toglie foglie.gdshader)
+const BRUNO := Color(0.66, 0.66, 0.65) ## rametti grigio-bruni (il colore vivo lo toglie foglie.gdshader)
 
 
 ## Al posto dei ceppi del modello, sottili e storti, tre forme di alberello (una per fila di posti del modello)
@@ -80,20 +80,23 @@ static func nuda(tronco: Mesh, foglie: Mesh, seme: int, passo: int) -> Array:
 			if d < meglio:
 				meglio = d
 				piede = p
-		var gomito := piede.lerp(mezzo, 0.5) + Vector3(r.randf_range(-0.1, 0.1), r.randf_range(0.06, 0.18), r.randf_range(-0.1, 0.1))
+		var gomito := piede.lerp(mezzo, 0.5) + Vector3(r.randf_range(-0.2, 0.2), r.randf_range(0.12, 0.3), r.randf_range(-0.2, 0.2))
 		var branca := C.curva(PackedVector3Array([piede, gomito, piede.lerp(mezzo, 0.92)]), 5)
-		legno.tubo(branca, 0.08, 0.032, 5, Color.WHITE)
+		legno.tubo(branca, 0.065, 0.014, 5, Color.WHITE)  # in punta sottile: mozza pareva un palo
 		for k in range(0, mazzo.size(), passo):
 			var fine := mazzo[k]
-			var da := branca[1]
+			var vicino := 1
 			for i in range(2, branca.size()):
-				if branca[i].distance_squared_to(fine) < da.distance_squared_to(fine):
-					da = branca[i]
+				if branca[i].distance_squared_to(fine) < branca[vicino].distance_squared_to(fine):
+					vicino = i
+			# non tutti dallo stesso nodo e non dritti: partivano a raggiera, come spuntoni
+			var da := branca[maxi(1, vicino - r.randi_range(0, 2))]
 			var punta := da.lerp(fine, 0.8)
-			legno.tubo(PackedVector3Array([da, punta]), 0.03, 0.011, 3, Color.WHITE)
-			var su := ((punta - da).normalized() + Vector3.UP * 0.4).normalized()
+			var nodo := da.lerp(punta, 0.45) + Vector3(r.randf_range(-0.09, 0.09), r.randf_range(0.04, 0.13), r.randf_range(-0.09, 0.09))
+			legno.tubo(PackedVector3Array([da, nodo, punta]), 0.024, 0.009, 3, Color.WHITE)
+			var su := ((punta - nodo).normalized() + Vector3.UP * 0.4).normalized()
 			var lato := su.cross(Vector3(r.randf_range(-1, 1), 0.2, r.randf_range(-1, 1))).normalized()
-			var mezza := r.randf_range(0.18, 0.25)
+			var mezza := r.randf_range(0.13, 0.19)
 			# due carte in croce col piede sulla punta del ramo, così di taglio non resta un moncone
 			for verso: Vector3 in [lato, lato.cross(su)]:
 				carte.carta(punta + su * mezza * 0.9, verso * mezza * 0.85, su * mezza, verso.cross(su), RAMETTI, BRUNO)
