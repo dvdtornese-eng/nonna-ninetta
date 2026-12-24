@@ -236,6 +236,7 @@ func _riquadri() -> void:
 		&"Fumetto": _scatola(FOGLIO, 20, Vector2(16, 10), BORDO, 1, 12, 5),
 		&"Foglio": _scatola(CARTA, 24, Vector2.ZERO, Color("fdf6e4"), 1, 20, 2),
 		&"FumettoDentro": _scatola(FOGLIO, 16, Vector2(12, 6), BORDO, 1, 4, 2),
+		&"FumettoStretto": _scatola(FOGLIO, 14, Vector2(10, 0), BORDO, 1, 8, 3),
 		&"Segmenti": _scatola(PIETRA, 16, Vector2(3, 3)),
 		&"Etichetta": _scatola(PIETRA, 12, Vector2(9, 3)),
 	}

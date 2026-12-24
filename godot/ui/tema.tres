@@ -467,6 +467,22 @@ ombra = 4.0
 ombra_giu = 2.0
 colore_ombra = Color(0.16, 0.1, 0.03, 0.16)
 
+[sub_resource type="StyleBox" id="StyleBox_fstr1"]
+resource_local_to_scene = false
+resource_name = ""
+content_margin_left = 10.0
+content_margin_top = 0.0
+content_margin_right = 10.0
+content_margin_bottom = 0.0
+script = ExtResource("1_gj4op")
+fondo = Color(1, 0.98039216, 0.9254902, 1)
+raggio = 14.0
+orlo = Color(0.8784314, 0.8, 0.6039216, 1)
+spessore = 1.0
+ombra = 8.0
+ombra_giu = 3.0
+colore_ombra = Color(0.16, 0.1, 0.03, 0.16)
+
 [sub_resource type="StyleBox" id="StyleBox_tsuxp"]
 resource_local_to_scene = false
 resource_name = ""
@@ -1422,6 +1438,8 @@ Fumetto/base_type = &"PanelContainer"
 Fumetto/styles/panel = SubResource("StyleBox_yp2e0")
 FumettoDentro/base_type = &"PanelContainer"
 FumettoDentro/styles/panel = SubResource("StyleBox_3sr1e")
+FumettoStretto/base_type = &"PanelContainer"
+FumettoStretto/styles/panel = SubResource("StyleBox_fstr1")
 HScrollBar/styles/grabber = SubResource("StyleBox_tsuxp")
 HScrollBar/styles/grabber_highlight = SubResource("StyleBox_03ux5")
 HScrollBar/styles/grabber_pressed = SubResource("StyleBox_ddnem")
