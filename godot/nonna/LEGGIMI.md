@@ -125,7 +125,8 @@ grembiule bianco). Non si ritocca l'età né il vestito: un giro di «invecchiam
 richiesta. La prova è `test_e_il_modello_di_davide` in `prove/unita/test_nonna_aspetto.gd`.
 
 ## Da sapere
-- Dopo `strumenti/converti.mjs` va rilanciato `python3 nonna/sana_modello.py` (scale a zero che rompono l'importazione).
+- Dopo `strumenti/converti.mjs` va rilanciato `python3 nonna/sana_modello.py` (scale a zero che rompono l'importazione) e, con `BASISU=…`,
+  `python3 nonna/riempi_pelle.py`: il nero fra i pezzi dell'immagine faceva righe sul viso.
 - Il modello non ha forme del viso né ossa per le stoffe: il viso lo disegna lo shader, niente SpringBone.
   `viso_uv.png` dice dove sta sulla testa ogni punto dell'immagine, `viso_fronte.png` è il viso di fronte da cui si
   ripesca la pelle quando si sposta. Se cambia il modello: `godot --headless --path godot -s res://nonna/mappa_viso.gd`
@@ -136,7 +137,8 @@ richiesta. La prova è `test_e_il_modello_di_davide` in `prove/unita/test_nonna_
   Prove: `Gioco.nonna.viso.forza(palpebre, bocca, forma, sorriso, sopracciglia, stupore)`, `forza(-1)` per liberarlo.
 - La luce è la `light()` di `viso.gdshader`: la stessa della luce standard (Burley e GGX) con il confine dell'ombra
   sfumato. Nel rendering Compatibility la luce che porta le ombre si somma in sRGB e il confine netto ritagliava sul viso
-  macchie a poligoni (le «cuciture»): non erano la mappa delle normali né le ombre proiettate.
+  macchie a poligoni (le «cuciture»): non erano la mappa delle normali né le ombre proiettate. All'aperto aggiunge
+  anche la luce calda di rimando sul lato senza sole (`riempi`): controluce il viso veniva grigio-viola.
 - Sguardo curioso: ferma e con la camera entro 11 m (la vista di partenza sta a 9,5), ogni 11 s guarda chi gioca per 3,5 s
   e sorride. Al pozzo il gesto non le tiene la testa (`nonna.OCCHIATA`).
 - Il portello del forno (`og_chiusino`) sta a terra; va sulla bocca solo durante la clip `Forno` (`oggetti.riponi`).
