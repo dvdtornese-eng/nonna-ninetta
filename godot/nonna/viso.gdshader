@@ -20,6 +20,8 @@ uniform float sorriso : hint_range(0.0, 1.0) = 0.0;
 uniform float sopracciglia : hint_range(-1.0, 1.0) = 0.0;  // -1 aggrottate, 1 alzate
 uniform float stupore : hint_range(0.0, 1.0) = 0.0;  // occhi spalancati
 uniform vec2 occhi = vec2(0.0);  // m, di quanto l'iride è spostata
+uniform float riempi = 0.26;  // all'aperto, la luce calda che torna da terra e muri sul lato senza sole (vedi light())
+varying flat float all_aperto;
 
 const vec2 ORIGINE = vec2(-0.06, 1.465);  // come in mappa_viso.gd
 const vec2 AMPIEZZA = vec2(0.12, 0.14);
@@ -29,6 +31,10 @@ const vec2 OCCHIO = vec2(0.0134, 0.0047);  // mezza larghezza e mezza altezza
 const float MEZZO = -0.0014;  // m, la linea di mezzo del viso
 const float BOCCA_X = -0.0005;
 const float MEZZA_BOCCA = 0.0265;
+
+void vertex() {
+	all_aperto = step(-100.0, MODEL_MATRIX[3].y);  // le stanze stanno 200 m sotto
+}
 
 vec2 di_fronte(vec2 p) {
 	return vec2(p.x - ORIGINE.x, ORIGINE.y + AMPIEZZA.y - p.y) / AMPIEZZA;
@@ -239,6 +245,12 @@ void light() {
 	float cnl = clamp((nl + avvolgi) / (1.0 + avvolgi), 0.0, 1.0);
 	float cnl_netto = clamp(nl, 0.0, 1.0);  // il riflesso no: non ne nasce uno sul lato in ombra
 	float nv = max(dot(NORMAL, VIEW), 0.0001);
+	// controluce restava solo il cielo, e il viso veniva grigio-viola (collaudo iPhone): sul lato senza sole torna una
+	// luce calda, più dove guarda chi gioca. Segue colore e forza del sole, e dentro casa non c'è
+	if (LIGHT_IS_DIRECTIONAL) {
+		float ombra = 1.0 - clamp(cnl_netto * ATTENUATION * 2.0, 0.0, 1.0);
+		DIFFUSE_LIGHT += LIGHT_COLOR * vec3(1.0, 0.84, 0.68) * riempi / PI * ombra * all_aperto * (0.35 + 0.65 * nv);
+	}
 	vec3 h = normalize(VIEW + LIGHT);
 	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
 	float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
