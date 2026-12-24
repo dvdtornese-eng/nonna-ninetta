@@ -215,7 +215,8 @@ async function guasti(browser, indirizzo) {
     const pagina = await contesto.newPage();
     let chiesti = 0;
     const ingresso = r => r.fulfill({status: 200, contentType: 'text/html', body: '<!doctype html><title>Entra</title>'});
-    await pagina.route('**/nonna-comune-1.pck*', r => { chiesti++; return caso === 'guasto' ? r.fulfill({status: 500, body: ''}) : ingresso(r); });
+    // il pacco può stare intero o a pezzi, secondo il peso
+    await pagina.route(/\/nonna-comune(-\d+)?\.pck/, r => { chiesti++; return caso === 'guasto' ? r.fulfill({status: 500, body: ''}) : ingresso(r); });
     // la domanda «che cosa è successo?» (ponte.js) è una fetch della pagina: la navigazione resta quella vera
     await pagina.route(u => u.pathname.endsWith('/godot/'), async r => {
       if (r.request().resourceType() !== 'fetch' || caso === 'guasto') return r.continue();
