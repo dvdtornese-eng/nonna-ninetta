@@ -4,6 +4,11 @@ extends RefCounted
 ## cantina | cucina | sala, con un arco in ciascun muro divisorio; porta e finestre a sud (+z).
 ## Coordinate locali della casa: y = 0 al pavimento.
 
+const Pulizia := preload("res://casa/pulizia.gd")  ## per percorso: la legge anche l'importatore del modello
+## il forno vecchio nel guscio (mattoni piatti): questi triangoli non si tengono, al loro posto c'è interni-forno.glb
+const VECCHIO_FORNO := AABB(Vector3(-3.575, 0.015, -2.77), Vector3(1.735, 1.71, 1.75))
+const SCARTATO := 255  ## in `prepara_guscio`: il triangolo non si disegna
+
 const CANTINA := &"cantina"
 const CUCINA := &"cucina"
 const SALA := &"sala"
@@ -36,3 +41,28 @@ static func di(p: Vector3) -> StringName:
 static func volume(nome: StringName) -> AABB:
 	var m: Dictionary = MISURE.get(nome, MISURE[CUCINA])
 	return AABB(Vector3(m.x0, 0.0, -PROFONDITA), Vector3(m.x1 - m.x0, m.alto, PROFONDITA * 2.0))
+
+
+## Per il guscio (una maglia sola): di ogni triangolo il posto in ORDINE della sua stanza (o SCARTATO), di ogni punto il
+## tipo di muro. È lento ma non cambia mai: lo fa l'importatore (mondo/terra/banco_importa.gd) e resta nel modello.
+static func prepara_guscio(v: PackedVector3Array, ind: PackedInt32Array, t: Transform3D) -> Dictionary:
+	var rovinati := Pulizia.da_togliere(v, ind, t)  # gli oggetti minuti che rifà dettagli.gd
+	var stanze := PackedByteArray()
+	@warning_ignore("integer_division")
+	stanze.resize(ind.size() / 3)
+	for i in range(0, ind.size(), 3):
+		var c := t * ((v[ind[i]] + v[ind[i + 1]] + v[ind[i + 2]]) / 3.0)
+		@warning_ignore("integer_division")
+		var n := i / 3
+		stanze[n] = SCARTATO if VECCHIO_FORNO.has_point(c) or rovinati.has(n) else ORDINE.find(di(c))
+	var tipi := PackedByteArray()
+	tipi.resize(v.size())
+	var muri := Pulizia.tipi_muro(v, ind, t)
+	for i in v.size():
+		tipi[i] = int(muri[i].x)
+	return {"chiave": chiave_guscio(v.size(), ind.size()), "stanze": stanze, "tipi": tipi}
+
+
+## Se cambiano le scatole di ciò che si toglie (o il modello), ciò che sta nel modello non vale più
+static func chiave_guscio(punti: int, indici: int) -> int:
+	return hash([Pulizia.SCATOLE, VECCHIO_FORNO, punti, indici])

@@ -174,9 +174,9 @@ static func _salsiccia(o: F, sopra: Vector3, rocchi: int, seme: int) -> void:
 		var pancia: Vector3 = (in_punto.call(passo * (k + 0.5)) as Vector3) - (a + b) * 0.5
 		var t := Transform3D(Basis(x, y, x.cross(y)), a)
 		var profilo := PackedVector2Array([Vector2(0.0, 0.004), Vector2(l * 0.06, r * 0.72), Vector2(l * 0.18, r), Vector2(l * 0.82, r), Vector2(l * 0.94, r * 0.72), Vector2(l, 0.004)])
-		var quote := PackedFloat32Array([0.0, l * 0.07, l * 0.2, l * 0.5, l * 0.8, l * 0.93, l])
+		var quote := PackedFloat32Array([0.0, l * 0.08, l * 0.25, l * 0.75, l * 0.92, l])
 		var prima := o.vertici.size()
-		o.rivoluzione(t, quote, F.angoli(8),
+		o.rivoluzione(t, quote, F.angoli(7),
 			func(q: float, g: float) -> float: return F.curva(q, profilo) * (1.0 + 0.07 * sin(g * 3.0 + q * 130.0 + k)),
 			func(q: float, g: float) -> Color:
 				var carne := Color(0.72, 0.26, 0.15).lerp(Color(0.5, 0.15, 0.1), RifattiCasa.caso(k, seme, 3.0))
@@ -188,7 +188,7 @@ static func _salsiccia(o: F, sopra: Vector3, rocchi: int, seme: int) -> void:
 			var s := clampf((o.vertici[i] - a).dot(y) / l, 0.0, 1.0)
 			o.vertici[i] += pancia * sin(PI * s)
 		var legatura: Vector3 = in_punto.call(passo * k)
-		o.palla(legatura, Vector3(0.011, 0.006, 0.011), F.PAGLIA, C.SPAGO, 6, 3)
+		o.palla(legatura, Vector3(0.011, 0.006, 0.011), F.PAGLIA, C.SPAGO, 5, 2)
 	o.palla(in_punto.call(lungo), Vector3(0.01, 0.012, 0.01), F.PAGLIA, C.SPAGO, 6, 3)
 
 

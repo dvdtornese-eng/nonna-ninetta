@@ -7,7 +7,11 @@ extends "res://strumenti/importa_modello.gd"
 ## niente, e ridurle davvero le rompe da vicino. Da vicino restano intere; qui nascono una copia da lontano (maglia
 ## saldata, colori presi dall'immagine e messi sui vertici) e, per l'Ape, una ancora più leggera che fa l'ombra.
 ## Sta nei `banco*`, fuori dall'esportazione: nel gioco arriva solo la maglia già pronta.
+## Qui si fa anche il lavoro di montaggio che dà sempre lo stesso risultato, per non rifarlo a ogni apertura: i muretti
+## storti con le loro testate (muri, muri-leggera) e la mappa del guscio di casa (interni, interni-leggera).
 
+const Muretti := preload("res://mondo/terra/muretti.gd")
+const Stanze := preload("res://casa/stanze.gd")
 ## modello → di quanto, al più, può spostarsi la superficie (metri)
 const ERRORE := {"terreno": 0.04, "terreno-leggera": 0.06, "pozzo": 0.012}
 ## modello → [metri oltre i quali si vede la copia da lontano, suoi triangoli al più, triangoli dell'ombra (0: niente)]
@@ -22,7 +26,26 @@ func _post_import(scena: Node) -> Object:
 			m.mesh = _semplifica(m.mesh as ArrayMesh, ERRORE[nome])
 		elif LONTANO.has(nome):
 			_da_lontano(m, LONTANO[nome], scena)
+	if nome.begins_with("muri"):
+		_muretti(scena)
+	elif nome.begins_with("interni"):
+		_guscio(scena)
 	return scena
+
+
+## Le testate si cercano sul muro diritto, poi il muro si storce
+func _muretti(scena: Node) -> void:
+	var fianchi := scena.get_node("muri") as MeshInstance3D
+	scena.set_meta(&"testate", Muretti.tagli(fianchi.mesh).size())  # per le prove: sul muro storto non si ritrovano
+	scena.set_meta(&"teste", Muretti.teste(fianchi.mesh))
+	fianchi.mesh = Muretti.storto(fianchi.mesh)
+
+
+## Il guscio resta com'è: gli si scrive accanto, a un byte per triangolo e per punto, ciò che il gioco ne ricava
+func _guscio(scena: Node) -> void:
+	var casa := scena.find_child("casa", true, false) as MeshInstance3D
+	var a := casa.mesh.surface_get_arrays(0)
+	casa.set_meta(&"guscio", Stanze.prepara_guscio(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], casa.transform))
 
 
 func _da_lontano(vicino: MeshInstance3D, scelta: Array, radice: Node) -> void:

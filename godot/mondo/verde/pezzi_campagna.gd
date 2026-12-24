@@ -22,12 +22,12 @@ static func muretto(materiale: Material) -> ArrayMesh:
 		sezioni.append(s)
 	for i in 2:
 		for k in 4:
-			for v: Vector3 in [sezioni[i][k], sezioni[i + 1][k + 1], sezioni[i + 1][k], sezioni[i][k], sezioni[i][k + 1], sezioni[i + 1][k + 1]]:
+			for v: Vector3 in [sezioni[i][k], sezioni[i + 1][k], sezioni[i + 1][k + 1], sezioni[i][k], sezioni[i + 1][k + 1], sezioni[i][k + 1]]:
 				st.add_vertex(v)
 	for capo: int in [0, 2]:
 		var s := sezioni[capo]
 		for k in range(1, 4):
-			var tri := [s[0], s[k], s[k + 1]] if capo == 2 else [s[0], s[k + 1], s[k]]
+			var tri := [s[0], s[k + 1], s[k]] if capo == 2 else [s[0], s[k], s[k + 1]]  # in senso orario da fuori
 			for v: Vector3 in tri:
 				st.add_vertex(v)
 	st.generate_normals()

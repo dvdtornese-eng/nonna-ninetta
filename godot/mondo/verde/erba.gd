@@ -8,11 +8,12 @@ const G := preload("res://mondo/verde/geometrie.gd")
 const Campagna := preload("res://mondo/verde/campagna.gd")
 const Suolo := preload("res://mondo/verde/suolo_verde.gd")
 const Arredi := preload("res://mondo/terra/arredi.gd")
+const Orto := preload("res://mondo/verde/orto.gd")
 const SHADER := preload("res://materiali/vegetazione/erba.gdshader")
 const BASSE := "res://materiali/vegetazione/basse.webp"
 const FILI := preload("res://materiali/vegetazione/erba_fili.gdshader")
 const TERRENO := "res://materiali/terreno/terreno.tres"
-const ORTO := Rect2(-21.0, -2.5, 10.0, 7.0) ## m: l'orto accanto alla nonna
+const ORTO := Rect2(-21.0, -2.5, 11.2, 7.0) ## m: l'orto accanto alla nonna
 const CELLA := 3.0 ## m: i ciuffi vicini si scelgono a riquadri
 
 var materiali: Array[ShaderMaterial] = []
@@ -205,7 +206,7 @@ func _plastico(suolo: Suolo, posti: Array, leggera: bool, dove: Array[Transform3
 			var voglia := s.x * (0.35 + 0.75 * fitto) + s.y * 0.25 * fitto
 			if giro > 0:
 				voglia = s.x * fitto * 0.3
-			if _caso.randf() > voglia * (0.45 if leggera else 1.0) or nelle_cose(p.x, p.z):
+			if _caso.randf() > voglia * (0.45 if leggera else 1.0) or nelle_cose(p.x, p.z) or Orto.sulla_porca(p.x, p.z):
 				continue
 			var alto := (0.17 + 0.27 * fitto * s.x + 0.08 * _caso.randf()) * _caso.randf_range(0.75, 1.3)
 			if giro > 0:
