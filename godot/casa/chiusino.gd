@@ -5,6 +5,7 @@ extends RefCounted
 ## tavole di legno chiaro cerchiate di ferro, borchie e maniglia d'ottone, con la stessa luce della casa. Stesse misure e
 ## stessa origine (in basso al centro), così le clip lo muovono come prima. Se il modello ne porta uno rifatto (altro
 ## materiale), resta quello.
+## Lo stesso per la pala appoggiata al forno (og_pala): era un esagono piatto color carne su un bastoncino.
 
 const F := preload("res://casa/forme.gd")
 const MEZZO := 0.185  ## m, mezza larghezza
@@ -22,6 +23,72 @@ static func vesti(materiale: Material) -> void:
 			continue
 		m.mesh = maglia()
 		m.material_override = materiale
+	# la pala è di legno asciutto: una copia del materiale senza il lucido
+	var legno := materiale.duplicate() as ShaderMaterial
+	if legno != null:
+		legno.set_shader_parameter("ruvido", 0.85)
+		legno.set_shader_parameter("speculare", 0.2)
+		legno.set_shader_parameter("riflesso", 0.0)
+	for n: Node in Gioco.nonna.find_children("og_pala", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		var suo := m.mesh.surface_get_material(0)
+		if suo == null or suo.resource_name != "pala":
+			continue
+		m.mesh = pala()
+		m.material_override = legno if legno != null else materiale
+
+
+## La pala del forno, nelle misure di quella del modello (pala in basso, manico in su, alta 1,04 m): tre tavolette
+## di faggio con gli angoli tondi, l'orlo sottile e abbrustolito, un velo di farina e il manico tornito col pomo
+static func pala() -> ArrayMesh:
+	var o: F = F.new()
+	# mezza sagoma: (distanza dal mezzo, quota del bordo di sotto, quota del bordo di sopra)
+	var sagoma: Array[Vector3] = [Vector3(0.0, 0.0, 0.305), Vector3(0.018, 0.0, 0.3), Vector3(0.037, 0.0, 0.268), Vector3(0.062, 0.0, 0.254),
+		Vector3(0.09, 0.002, 0.236), Vector3(0.106, 0.014, 0.214), Vector3(0.112, 0.042, 0.184)]
+	var bordi: Array[Vector3] = []
+	for i in range(sagoma.size() - 1, 0, -1):
+		bordi.append(Vector3(-sagoma[i].x, sagoma[i].y, sagoma[i].z))
+	bordi.append_array(sagoma)
+	var righe := 5
+	var punto := func(c: int, j: int, faccia: float) -> Vector3:
+		var b := bordi[c]
+		var y := lerpf(b.y, b.z, float(j) / righe)
+		return Vector3(b.x, y, faccia * lerpf(0.0018, 0.0085, smoothstep(0.0, 0.17, y)))
+	# chiare: al forno c'è poca luce, e calda. La punta è abbrustolita, in mezzo resta un velo di farina
+	var tinta := func(c: int, j: int) -> Color:
+		var y := lerpf(bordi[c].y, bordi[c].z, (j + 0.5) / righe)
+		var x := (bordi[c].x + bordi[c + 1].x) * 0.5
+		var tavola := 0 if x < -0.037 else (1 if x < 0.037 else 2)
+		var col: Color = [Color(0.86, 0.71, 0.48), Color(0.93, 0.8, 0.57), Color(0.82, 0.67, 0.45)][tavola]
+		col = col.darkened(0.04 * RifattiCasa.caso(c, 3.0)).lerp(Color(0.38, 0.24, 0.12), 0.7 * (1.0 - smoothstep(0.015, 0.075, y)))
+		return col.lerp(Color(0.97, 0.94, 0.85), 0.35 * (1.0 - smoothstep(0.0, 0.07, absf(y - 0.13))) * (1.0 - absf(x) * 7.0))
+	for c in bordi.size() - 1:
+		for j in righe:
+			var col: Color = tinta.call(c, j)
+			o.quadro(punto.call(c, j, 1.0), punto.call(c + 1, j, 1.0), punto.call(c + 1, j + 1, 1.0), punto.call(c, j + 1, 1.0), F.LEGNO, col)
+			o.quadro(punto.call(c + 1, j, -1.0), punto.call(c, j, -1.0), punto.call(c, j + 1, -1.0), punto.call(c + 1, j + 1, -1.0), F.LEGNO, col)
+		# lo spessore, sotto e sopra
+		o.quadro(punto.call(c, 0, -1.0), punto.call(c + 1, 0, -1.0), punto.call(c + 1, 0, 1.0), punto.call(c, 0, 1.0), F.LISCIO, Color(0.34, 0.22, 0.11))
+		o.quadro(punto.call(c, righe, 1.0), punto.call(c + 1, righe, 1.0), punto.call(c + 1, righe, -1.0), punto.call(c, righe, -1.0), F.LISCIO, Color(0.72, 0.55, 0.34))
+	for c: int in [0, bordi.size() - 1]:
+		for j in righe:
+			var a: Vector3 = punto.call(c, j, -1.0 if c == 0 else 1.0)
+			var b: Vector3 = punto.call(c, j, 1.0 if c == 0 else -1.0)
+			var d: Vector3 = punto.call(c, j + 1, -1.0 if c == 0 else 1.0)
+			var e: Vector3 = punto.call(c, j + 1, 1.0 if c == 0 else -1.0)
+			o.quadro(a, b, e, d, F.LISCIO, Color(0.72, 0.55, 0.34))
+	# le due fughe fra le tavolette
+	for x: float in [-0.037, 0.037]:
+		for faccia: float in [1.0, -1.0]:
+			o.quadro(Vector3(x - 0.0016 * faccia, 0.012, faccia * 0.0034), Vector3(x + 0.0016 * faccia, 0.012, faccia * 0.0034),
+				Vector3(x + 0.0016 * faccia, 0.24, faccia * 0.0093), Vector3(x - 0.0016 * faccia, 0.24, faccia * 0.0093), F.LISCIO, Color(0.55, 0.4, 0.22))
+	# il manico: il collo che si ingrossa sulla pala, l'asta liscia, l'impugnatura scurita dalle mani e il pomo
+	var faggio := Color(0.82, 0.66, 0.43)
+	o.tubo(PackedVector3Array([Vector3(0, 0.2, 0), Vector3(0, 0.3, 0), Vector3(0, 0.38, 0), Vector3(0, 0.82, 0)]),
+		PackedFloat32Array([0.012, 0.018, 0.0135, 0.0135]), F.LEGNO, faggio, 8)
+	o.tubo(PackedVector3Array([Vector3(0, 0.82, 0), Vector3(0, 1.005, 0)]), PackedFloat32Array([0.0145, 0.0145]), F.LEGNO, faggio.darkened(0.2), 8)
+	o.palla(Vector3(0, 1.016, 0), Vector3(0.021, 0.024, 0.021), F.LEGNO, faggio.darkened(0.12), 8, 5)
+	return o.maglia()
 
 
 static func maglia() -> ArrayMesh:

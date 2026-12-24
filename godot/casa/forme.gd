@@ -199,8 +199,10 @@ func scatola(centro: Vector3, misura: Vector3, casella: int, colore: Color, giro
 
 ## Un'asse o un concio con tutti gli spigoli smussati, lungo y di `giro`: `misura` = (larghezza, lunghezza, spessore).
 ## `tinta(q: Vector3, faccia: int) -> Color` riceve il punto in -1..1 (x, y, z) e la faccia dell'ottagono (0 = davanti +z,
-## 1, 3, 5, 7 gli smussi). `tagli`: quanti tratti in lunghezza, per le sfumature dell'usura.
-func smussata(centro: Vector3, misura: Vector3, casella: int, tinta: Callable, giro := Basis.IDENTITY, smusso := 0.008, tagli := 1) -> void:
+## 1, 3, 5, 7 gli smussi). `tagli`: quanti tratti in lunghezza, per le sfumature dell'usura. `dietro` falso: senza la
+## faccia di dietro e i suoi smussi, per i pezzi appoggiati a qualcosa.
+func smussata(centro: Vector3, misura: Vector3, casella: int, tinta: Callable, giro := Basis.IDENTITY, smusso := 0.008, tagli := 1,
+		dietro := true) -> void:
 	var h := misura / 2.0
 	var c := minf(smusso, minf(h.x, minf(h.y, h.z)) * 0.8)
 	var specchio := giro.determinant() < 0.0  # terna rovesciata: si gira il verso dei triangoli
@@ -214,6 +216,8 @@ func smussata(centro: Vector3, misura: Vector3, casella: int, tinta: Callable, g
 		var p: Vector2 = sez[k]
 		return Vector3(p.x - signf(p.x) * riga.y, riga.x, p.y - signf(p.y) * riga.y)
 	for k in 8:
+		if not dietro and k >= 3 and k <= 5:
+			continue
 		var k1 := (k + 1) % 8
 		var lato: Vector2 = sez[k1] - sez[k]
 		var fuori := Vector3(-lato.y, 0.0, lato.x).normalized()

@@ -49,17 +49,35 @@ func viso_su(nonna: Node3D) -> void:
 	viso.visible = nonna != null
 	if nonna == null:
 		return
-	viso.global_position = nonna.global_position + nonna.global_basis.z.normalized() * 0.7 + Vector3(0.0, 1.75, 0.0)
-	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.65
+	var dove := nonna.global_position + nonna.global_basis.z.normalized() * 0.7 + Vector3(0.0, 1.75, 0.0)
+	# al focolare di notte lei volta le spalle a chi guarda: il chiarore passa dalla parte della camera e si fa più
+	# chiaro, così il vestito e la pelle tengono i loro colori invece di diventare bruni
+	var accanto := Ambiente.lampade_k * (1.0 - _lontana(nonna))
+	var cam := nonna.get_viewport().get_camera_3d() if nonna.is_inside_tree() else null
+	if cam != null and accanto > 0.0:
+		var verso := cam.global_position - nonna.global_position
+		verso.y = 0.0
+		dove = dove.lerp(nonna.global_position + verso.normalized() * 0.85 + Vector3(0.0, 1.6, 0.0), accanto)
+	viso.global_position = dove
+	viso.light_color = Color(1.0, 0.82, 0.62).lerp(Color(0.96, 0.87, 0.8), accanto)
+	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.65 + accanto * 0.15
+	viso.omni_range = 1.7 + accanto * 0.5
+
+
+## Quanto è lontana dal fuoco: 0 ai fornelli, 1 dal passo e mezzo in su
+func _lontana(nonna: Node3D) -> float:
+	if nonna == null:
+		return 1.0
+	return smoothstep(0.7, 1.7, fuoco.global_position.distance_to(nonna.global_position + Vector3.UP * 0.9))
 
 
 ## Al focolare il grembiule sta a mezzo metro dal fuoco e usciva bianco pieno. Più lei è vicina, più la luce si
-## ritira nel camino e cala meno con la distanza: addosso arriva un quarto, a due metri la stanza resta com'era.
+## ritira nel camino e cala meno con la distanza: addosso arriva un quarto. Calando meno andrebbe anche più lontano
+## (di notte tutta la cucina diventava arancione): perciò insieme si accorcia il raggio.
 func _fuoco_addosso(nonna: Node3D) -> void:
-	var k := 1.0
-	if nonna != null:
-		k = smoothstep(0.7, 1.7, fuoco.global_position.distance_to(nonna.global_position + Vector3.UP * 0.9))
+	var k := _lontana(nonna)
 	fuoco.omni_attenuation = lerpf(0.4, 1.4, k)
+	fuoco.omni_range = lerpf(minf(3.0, fuoco.omni_range), fuoco.omni_range, k)
 	fuoco.light_energy *= lerpf(0.5, 1.0, k)
 	fuoco.position.z = lerpf(-2.15, fuoco.position.z, k)
 
@@ -88,10 +106,11 @@ static func forza_diffusa(g: float, lk: float) -> float:
 	return lerpf(0.78, 0.6, g) * lerpf(1.0, 0.33, lk)
 
 
-## La luce diffusa: chiara di giorno, bruna e calda la sera; la notte resta leggibile (mai pareti nere).
+## La luce diffusa: chiara di giorno, la sera appena calda (l'arancio è del fuoco e delle lampade); la notte resta
+## leggibile (mai pareti nere).
 ## Il grigio delle nuvole vale solo quanto c'è giorno `g`: sennò la notte di pioggia la casa diventava buia pesta.
 static func diffusa(g: float, cr: float, coperto: float) -> Color:
-	var c := Color(0.44, 0.29, 0.22).lerp(Color(0.66, 0.58, 0.48), g).lerp(Color(0.58, 0.35, 0.23), cr * 0.6)
+	var c := Color(0.37, 0.31, 0.3).lerp(Color(0.66, 0.58, 0.48), g).lerp(Color(0.58, 0.35, 0.23), cr * 0.6)
 	return c.lerp(Color(0.5, 0.52, 0.56), (1.0 - coperto) * g)
 
 
@@ -107,9 +126,11 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 	giorno_forza = lerpf(0.16, 1.0, g) * coperto + cr * 0.25 * coperto
 	var cucina := visibili.has(StanzeCasa.CUCINA)
 	fuoco.visible = cucina and intensita > 0.01
-	# la sera il focolare comanda la stanza
+	# la sera il focolare comanda attorno a sé, non tutta la stanza: raggio più corto e fiamma meno rossa,
+	# così il fondo della cucina resta in penombra e non si tinge d'arancio
 	fuoco.light_energy = 1.5 * (1.0 - 0.35 * g + lk * 0.45) * tremolio * intensita
-	fuoco.omni_range = lerpf(5.5, 6.2, lk)
+	fuoco.omni_range = lerpf(5.5, 4.4, lk)
+	fuoco.light_color = Color(1.0, 0.5, 0.18).lerp(Color(1.0, 0.6, 0.32), lk)
 	fuoco.position = Vector3(0.05 + sin(Ambiente.secondi * 9.0) * 0.015, 0.85 + (tremolio - 1.0) * 0.08, -1.95 + 0.25 * lk)
 	porta.visible = cucina
 	porta.light_color = giorno_col
@@ -123,6 +144,8 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 		# accese, fanno una chiazza: raggio più corto e calo più ripido, gli angoli restano in penombra
 		l.omni_range = lerpf(6.5, 5.4, lk)
 		l.omni_attenuation = lerpf(1.1, 1.6, lk)
+	# in cucina di sera l'arancio lo fa già il fuoco: la lampada è più chiara
+	lampade[StanzeCasa.CUCINA].light_color = Color(1.0, 0.76, 0.5).lerp(Color(1.0, 0.83, 0.66), lk)
 	for stanza: StringName in finestre:
 		var l: OmniLight3D = finestre[stanza]
 		l.visible = visibili.has(stanza)
