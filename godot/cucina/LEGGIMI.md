@@ -72,7 +72,7 @@
 - «Fammi vedere» (`ui/viste/cucina.gd`): rifà il gesto, chiama `Gioco.nonna.sprona()` se c'è e fa lo sbuffo di farina.
 
 ## Suoni usati (`Suoni.effetto` / `continuo`)
-`impasto coltello mattarello orecchietta spolvera piatto bravo soffia posa tonfo bicchiere pala forno_apre forno_chiude`,
+`impasto coltello mattarello orecchietta spolvera piatto bravo soffia posa tonfo bicchiere versa_fine pala forno_apre forno_chiude`,
 continui `mestolo versa friggere`; via `Eventi.gesto`: `farina mescola posa`. Il baccello che si apre è qui:
 `suoni/baccello_*.ogg` (sintesi nostra, CC0, `python3 cucina/suoni/genera.py`).
 

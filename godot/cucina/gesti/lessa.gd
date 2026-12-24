@@ -198,7 +198,7 @@ func _cala(p: Vector3) -> void:
 	super(p)
 	if _posti.size() > prima:
 		_eta[prima] = 0.0
-		suono(&"acqua", 250)
+		suono(&"versa_fine", 250)
 		if _posti.size() == PEZZI and fatto < 1.0:
 			istruzione = "Leva la schiuma con la schiumarola" if schiuma else "Quando vengono a galla, tirali su"
 
@@ -225,7 +225,7 @@ func tira(i: int) -> void:
 	_salto[i] = 0.35
 	_fuori += 1
 	momento(&"posa", _posti[i], 200)
-	suono(&"acqua", 250)
+	suono(&"versa_fine", 250)
 	vibra(14)
 	sbuffo(&"gocce", _posti[i], Color("cfe6ee"))
 	pezzo_fatto(_posti[i])

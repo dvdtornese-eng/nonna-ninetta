@@ -15,7 +15,6 @@ func prepara() -> void:
 	super()
 	tieni_fermo = true
 	istruzione = "Tieni premuto: sventola il fuoco"
-	frase_fine = "Ecco, senti come canta l'olio."
 	raggio = 0.245
 	centro.x = 0.025
 	_schiumarola.queue_free()
