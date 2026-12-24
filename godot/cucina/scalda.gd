@@ -5,7 +5,10 @@ extends Node
 
 const Cibo := preload("res://cucina/cibo.gd")
 const Portata := preload("res://cucina/portata.gd")
+const ManiNonna := preload("res://cucina/mani_nonna.gd")
 const BILANCIO_US := 4000  ## quanto lavoro per fotogramma (uno script o una maglia vanno interi)
+## gli shader dei gesti
+const SHADER := ["acqua", "olio", "liquido", "pasta", "fiamma_bassa"]
 ## tutti i gesti, anche quelli scelti dalle parole del passo
 const GESTI := ["impasta", "rigira", "taglia", "mescola", "versa", "stendi", "forma", "cucchiaio", "stampini", "impiatta",
 	"forno", "friggi", "monda", "assaggia"]
@@ -33,9 +36,37 @@ func di_sempre() -> void:
 		_accoda(func() -> bool:
 			_tenuti.append(load("res://cucina/gesti/%s.gd" % nome))
 			return true)
+	if ManiNonna.ci_sono():
+		_accoda(func() -> bool: return ManiNonna.ritaglio_a_fette(BILANCIO_US, Gioco.nonna))
+		for posa: StringName in ManiNonna.POSE:
+			for lato: int in [1, -1]:
+				_accoda(ManiNonna.scalda_posa.bind(lato, posa))
+	_accoda(_fai_vedere_shader)
 	for chiave: String in Forme.GRANE:
 		var g: Array = Forme.GRANE[chiave]
 		_accoda(Forme.tessitura_a_fette.bind(chiave, g[0], g[1], g[2], g[3], g[4], BILANCIO_US))
+
+
+## Uno shader si compila la prima volta che si disegna, e il gesto si inchioderebbe: si fanno disegnare una volta
+## tutti, su un francobollo di un millimetro davanti alla camera, per mezzo secondo
+func _fai_vedere_shader() -> bool:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return true
+	var piano := PlaneMesh.new()
+	piano.size = Vector2.ONE * 0.0004
+	piano.orientation = PlaneMesh.FACE_Z
+	for nome: String in SHADER:
+		var m := ShaderMaterial.new()
+		m.shader = load("res://cucina/%s.gdshader" % nome)
+		var n := MeshInstance3D.new()
+		n.mesh = piano
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		camera.add_child(n)
+		n.position = Vector3(0, 0, -camera.near - 0.05)
+		get_tree().create_timer(0.5).timeout.connect(n.queue_free)
+	return true
 
 
 ## Il cibo di quella ricetta: il suo piatto, quello che nomina e le fette di ciò che si taglia

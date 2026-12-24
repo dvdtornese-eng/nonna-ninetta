@@ -107,6 +107,8 @@ func prepara() -> void:
 	_ferme = _fette.duplicate()
 	_unisci()
 	_fai_coltello()
+	if quale in [&"pomodoro", &"peperone", &"melanzana", &"zucchina"]:
+		_fai_picciolo()
 	# pochi schizzi piccoli della polpa: le briciole del mondo, così da vicino, sembravano coriandoli
 	_succo = Forme.nuvola(self, 14, 0.42, 0.0065, Color(str(d[4])), Vector3(0, -1.5, 0), 0.36, 70.0)
 	_succo.one_shot = true
@@ -152,11 +154,15 @@ static func _fetta(x0: float, x1: float, d: Array, nome: StringName) -> ArrayMes
 		var a0 := TAU * j / spicchi
 		var a1 := TAU * (j + 1) / spicchi
 		var tinta := buccia.lightened(0.07 * float((j * 7) % 3 == 0)).darkened(0.06 * float((j * 5) % 4 == 0))
+		if nome == &"pomodoro":  # la buccia liscia, che verso il picciolo vira all'arancio
+			tinta = buccia.lerp(Color("d9661c"), clampf(-meta / lungo * 1.5 - 0.25, 0.0, 0.55)).lightened(0.03 * sin(j * 1.7 + meta * 90.0))
+		st.set_smooth_group(0)  # la buccia è tonda, non a facce
 		for s in 3:
 			var u := lerpf(x0, x1, s / 3.0)
 			var w := lerpf(x0, x1, (s + 1) / 3.0)
 			tri.call(tinta, punto.call(u, a0, 1.0), punto.call(u, a1, 1.0), punto.call(w, a0, 1.0))
 			tri.call(tinta, punto.call(w, a0, 1.0), punto.call(u, a1, 1.0), punto.call(w, a1, 1.0))
+		st.set_smooth_group(-1)  # il taglio è piatto
 		for x: float in [x0, x1]:
 			var anelli := [[0.0, cuore], [0.28, polpa], [0.47, cuore if nome in [&"cipolla", &"cicoria"] else polpa], [0.56, polpa], [0.73, cuore], [0.82, polpa], [0.91, buccia], [1.0, buccia]]
 			for n in anelli.size() - 1:
@@ -193,6 +199,35 @@ func _fai_coltello() -> void:
 	_coltello.position = Vector3(_lungo / 2.0, _r * 2.2, 0.03)
 	# un filo inclinato, così si vede il piatto della lama
 	_coltello.rotation.z = -0.5
+
+
+## Il picciolo con le sue foglioline, in punta: è quello che fa di una palla rossa un pomodoro
+func _fai_picciolo() -> void:
+	var ciuffo := Node3D.new()
+	ciuffo.position = Vector3(-_lungo / 2.0 + _lungo * 0.09, _r * 1.62, 0)
+	ciuffo.rotation.z = deg_to_rad(48.0)
+	add_child(ciuffo)
+	var verde := Forme.materiale(Color("3f6a20"), 0.7)
+	verde.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var foglia := Cibo.foglia(0.034, 0.011, Color("2f5416"), Color("5b8a2e"), 0.2, 0)
+	for k in 5:
+		var f := Forme.pezzo(ciuffo, foglia, Cibo.materiale(0.7))
+		f.rotation.y = TAU * k / 5.0 + 0.4
+		f.position = Vector3(cos(f.rotation.y), 0.0, -sin(f.rotation.y)) * 0.013
+	var gambo := CylinderMesh.new()
+	gambo.top_radius = 0.0028
+	gambo.bottom_radius = 0.0042
+	gambo.height = 0.017
+	gambo.radial_segments = 8
+	Forme.pezzo(ciuffo, gambo, verde, Vector3(0, 0.008, 0)).rotation.z = 0.25
+
+
+## La sinistra tiene fermo l'ortaggio con le dita a uncino, la destra impugna il coltello
+func _mani_al_lavoro(delta: float) -> void:
+	var dove := Vector3(maxf(_taglio_x() - 0.03, -_lungo / 2.0), _r * 1.6, -0.004)
+	porta_mano(-1, &"artiglio", &"punta", dove, ManiNonna.base_mano(-1, 46.0, 16.0, 8.0), delta, 12.0)
+	var b := _coltello.basis
+	impugna(1, _coltello.position + b * Vector3(0, 0.035, 0.14), Vector3(0.55, 0.0, -0.83), Vector3(-0.8, -0.35, -0.5), delta, 30.0)
 
 
 ## La x del prossimo taglio (si comincia dalla coda, a destra)
@@ -243,9 +278,9 @@ func taglia() -> void:
 	_colpo = 1.0
 	var passo_x := _lungo / FETTE
 	# la fetta si corica in fila, ognuna appoggiata alla precedente, come sul tagliere di chi sa tagliare
-	var meta := Vector3(_lungo / 2.0 + 0.022 + (_tagliate - 1) * minf(passo_x, 0.09 / FETTE), passo_x / 2.0 + 0.0008, 0.0)
+	var meta := Vector3(_lungo / 2.0 + 0.022 + (_tagliate - 1) * minf(passo_x, 0.12 / FETTE), passo_x / 2.0 + 0.0008, 0.0)
 	meta.x = minf(meta.x, 0.19)
-	var giro := Vector3(0, 0, deg_to_rad(-66.0))
+	var giro := Vector3(0, 0, deg_to_rad(-72.0))
 	_ferme.erase(f)
 	f.visible = true
 	_unisci()
@@ -287,3 +322,4 @@ func _process(delta: float) -> void:
 	if _colpo > 0.4:
 		meta.y = 0.002
 	_coltello.position = _coltello.position.lerp(meta, 1.0 - exp(-delta * 22.0))
+	_mani_al_lavoro(delta)

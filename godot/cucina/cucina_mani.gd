@@ -200,6 +200,8 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	gesto.prepara()
 	if _posto == &"POZZO":
 		_pila()
+	if quale_gesto[0] in ["mescola", "assaggia", "friggi", "cucchiaio"] and gesto.in_casa:
+		_accendi()
 	if not gesto.calmo:
 		# gli oggetti arrivano con un piccolo rimbalzo, dal piano in su
 		gesto.scale = Vector3.ONE * 0.84
@@ -368,6 +370,14 @@ func _nascondi_casa(si: bool) -> void:
 	for g: StringName in DA_TOGLIERE[_posto]:
 		# la spianatoia di casa resta: è il piano del gesto. Si toglie solo ciò che la ingombra
 		Casa.attiva.nascondi(g, si)
+
+
+## Sotto la pentola un fuoco basso; il focolare di casa, coi suoi fiammoni, durante il gesto si abbassa
+func _accendi() -> void:
+	var fuoco: Node3D = (load("res://cucina/fuoco_sotto.gd") as GDScript).new()
+	gesto.add_child(fuoco)
+	fuoco.call(&"prepara", 0.15, gesto.calmo)
+	fuoco.call(&"spegni_casa", Casa.attiva, gesto.global_position)
 
 
 ## Al pozzo: un banchetto d'ulivo su due fianchi, sotto la terrina (la pietra chiara al sole veniva bianca)
@@ -764,9 +774,14 @@ func _luccichio() -> void:
 	if gesto.calmo:
 		return
 	# quante, per quanto, grandi quanto, di che colore, veloci quanto
-	for d: Array in [[36, 1.2, 0.032, Color(1.0, 0.76, 0.28), 0.34], [10, 1.0, 0.075, Color(1.0, 0.93, 0.72), 0.2]]:
+	# larghe attorno al lavoro e piccole: il risultato si deve vedere subito
+	for d: Array in [[22, 1.1, 0.024, Color(1.0, 0.76, 0.28), 0.36], [5, 0.8, 0.05, Color(1.0, 0.93, 0.72), 0.24]]:
 		var n := Forme.scoppio(Forme.nuvola(gesto, d[0], d[1], d[2], d[3], Vector3(0, -0.28, 0), d[4], 80.0))
 		Forme.stellata(n)
 		n.position = gesto.centro + Vector3(0, 0.04, 0)
-		n.emission_sphere_radius = gesto.raggio * 0.4
+		n.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+		n.emission_ring_axis = Vector3.UP
+		n.emission_ring_radius = gesto.raggio * 0.68
+		n.emission_ring_inner_radius = gesto.raggio * 0.5
+		n.emission_ring_height = 0.02
 		n.emitting = true

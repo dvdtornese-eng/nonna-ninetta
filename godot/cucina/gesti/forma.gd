@@ -233,6 +233,33 @@ func accenno(t: float) -> Vector3:
 	return posto(maxi(0, _primo())) + Vector3(0, piano, fmod(t, 0.75) * 0.08 - 0.03)
 
 
+## La destra lavora dove sta il dito; la sinistra tiene l'altro capo del nastro, o il manico della forchetta
+func _mani_al_lavoro(delta: float) -> void:
+	var i := _sotto if _sotto >= 0 else _primo()
+	var destra := Vector3(0.14, 0.07, 0.14)
+	var rollio := -10.0
+	if i >= 0 and tipo == &"sagne":
+		# i due capi fra le dita: la destra rigira il polso mentre il nastro si attorciglia
+		var p := posto(i)
+		destra = p + Vector3(0.062, 0.022, 0.0)
+		rollio += 34.0 * sin(_fatti[i] * PI * 5.0)
+		if premuto:
+			destra.z += clampf(dito.z - p.z, -0.03, 0.03) * 0.5
+		porta_mano(-1, &"pizzico", &"pizzico", p + Vector3(-0.062, 0.022, 0.0), ManiNonna.base_mano(-1, 64.0, 9.0, -10.0), delta, 16.0)
+	elif premuto:
+		destra = Vector3(dito.x, 0.042, dito.z)
+	if i < 0:
+		destra = Vector3(0.2, 0.06, 0.18)
+		if tipo == &"sagne":
+			porta_mano(-1, &"pizzico", &"pizzico", Vector3(-0.2, 0.06, 0.18), ManiNonna.base_mano(-1, 64.0, 9.0, -10.0), delta, 8.0)
+	porta_mano(1, &"pizzico", &"pizzico", destra, ManiNonna.base_mano(1, 58.0, 12.0, rollio), delta, 18.0)
+	if _forchetta:
+		if _forchetta.visible:
+			impugna(-1, _forchetta.position + Vector3(0, 0.008, 0.112), Vector3(0, 0, -1), Vector3(0.85, -0.3, -0.4), delta, 20.0)
+		elif _mani.has(-1):
+			porta_mano(-1, &"presa", &"presa", Vector3(-0.24, 0.07, 0.24), ManiNonna.base_mano(-1, 40.0, 20.0, 10.0), delta, 8.0)
+
+
 func _process(_delta: float) -> void:
 	_pollice.visible = premuto
 	_pollice.position = Vector3(dito.x, 0.035, dito.z)
@@ -241,3 +268,4 @@ func _process(_delta: float) -> void:
 		_forchetta.visible = i >= 0
 		if i >= 0:
 			_forchetta.position = _forchetta.position.lerp(posto(i), 1.0 - exp(-_delta * 14.0))
+	_mani_al_lavoro(_delta)

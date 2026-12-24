@@ -13,6 +13,14 @@
 - Il cibo (`cibo.gd`): riconosce le parole (da inizio parola) nel passo, poi nel titolo, poi negli ingredienti della
   ricetta (`GestoMani.cibo`), e ne fa le forme: legumi, ortaggi, carne, paste, pittule, pasticciotti, frisa… Nel tegame,
   nella terrina, in teglia, nell'olio e nel piatto ci va quello della ricetta; i colori del sugo in `mescola.COLORI`, i piatti in `portata.PIATTI`. Se una parola manca, forma generica.
+- Le mani sono le sue (`mani_nonna.gd`): ritagliate dal modello della nonna (mani, avambracci, risvolto della manica),
+  cinque pose, una maglia ferma per posa e per lato, preparate in ozio da `scalda`. Nei gesti: `porta_mano` (un punto della
+  mano va in un posto) e `impugna` (un manico). L'avambraccio deve uscire **di lato o in basso**: puntato verso la camera
+  riempie lo schermo (con la vista dall'alto `china` piccola e `giro` grande). Gesto nuovo = foto in piedi e sdraiato.
+- Cose che hanno un loro disegno: la fontana coi liquidi dell'impasto (`gesti/fontana.gd`), l'olio che frigge
+  (`olio.gdshader`), l'acqua versata (`acqua.gdshader`), il fuoco basso sotto le pentole nella cucina vera
+  (`fuoco_sotto.gd`, `fiamma_bassa.gdshader`: le lingue alte del focolare si spengono per la durata del gesto).
+  Uno shader nuovo va in `scalda.SHADER`.
 - Niente pezzi clonati: `Cibo.misura/tinta/caso` danno a ognuno misura e colore suoi (sempre uguali fra una prova e
   l'altra), `Cibo.maglia(nome, variante)` un'altra foglia.
 - La scritta sta su una targhetta (stile `Fumetto` del tema) insieme al filo di quanto manca; la riga dello Spazio
@@ -31,8 +39,9 @@
 - Senza trascinare: dito o mouse fermo (entro 18 punti, anche se trema) per 0,6 s = come tenere spazio; un tocco = 0,7 s
   di movimento. Se il dito poi si muove, torna a chi gioca.
 - Riuscita: la nonna dice una riga fissa, suono `bravo`, faville dorate, spunta nel cerchio. Niente punti.
-- Durante il gesto la nonna non si vede (da vicino restavano un corpo tagliato e il braccio dentro il tavolo): torna
-  appena finito. Si tolgono anche i suoi oggetti (`nascondi_oggetti`) e quelli della casa: niente doppioni.
+- Durante il gesto la nonna non si vede (da vicino restavano un corpo tagliato e il braccio dentro il tavolo), ma si
+  vedono le sue mani al lavoro: torna appena finito. Si tolgono anche i suoi oggetti (`nascondi_oggetti`) e quelli della
+  casa: niente doppioni.
 - Quantità: ogni gesto chiede circa 2–3 m di dito (i versamenti 9 s di tasto): 10–15 secondi di movimento normale.
 - Il forno si fa sulla soglia della bocca vera (`TOCCO_forno_bocca`); per il chiusino la vista si allarga a destra.
 - L'acqua dei passi «al pozzo» (ammollo, frisa, lievito) si fa lì, su un banchetto (`AL_POZZO`), non in cucina.
@@ -68,9 +77,8 @@ continui `mestolo versa friggere`; via `Eventi.gesto`: `farina mescola posa`. Il
   gioca il passo vero (contando da zero) di quella ricetta. Sono circa 5 s a gesto, versamenti compresi.
 
 ## Numeri
-Gli oggetti di un gesto, contati sui passi veri: al massimo circa 35 000 triangoli (il grano nel piatto, gocce comprese)
-e 24 disegni (gli gnocchi). Nel gioco vero, qualità leggera, telefono in piedi, col suggerimento a schermo: 52 – 65
-chiamate in tutto (interfaccia compresa) e 45 000 – 64 000 triangoli; il tetto è 110 e 200 000.
+Nel gioco vero, telefono in piedi, col suggerimento a schermo, su otto passi veri (mani comprese): 27 – 50 chiamate in
+tutto (interfaccia compresa) e 46 000 – 70 000 triangoli; il tetto della qualità leggera è 110 e 200 000.
 
 ## Trappole già viste
 - Nelle prove lente la camera impiega parecchi fotogrammi ad arrivare: prima di fotografare o toccare un punto preciso
@@ -78,5 +86,5 @@ chiamate in tutto (interfaccia compresa) e 45 000 – 64 000 triangoli; il tetto
 - Molte maglie uguali o ferme vanno unite (vedi `taglia._unisci`).
 
 ## Manca
-Telefono vero e browser (WebGL2), vibrazione e suono ascoltati. Le mani non si vedono, di proposito.
+Telefono vero e browser (WebGL2), vibrazione e suono ascoltati.
 Di altri reparti: accanto alla spianatoia l'avambraccio della nonna finisce dentro il tavolo (la mano non si vede).
