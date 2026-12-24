@@ -20,7 +20,7 @@ const AL_RIPARO := {
 const MANDATA := ["Con quest'acqua mi copro bene la testa e faccio in fretta.", "Va bene, ma col fazzoletto in testa."]
 const FRASI := {
 	&"tocco": ["Che acqua! Meno male che ho il fazzoletto in testa.", "Vieni al riparo, che ti prende un malanno."],
-	&"riposo": ["Con questa pioggia mi siedo un momento in sala. Chiamami quando vuoi."],
+	&"riposo": ["Riposo gli occhi un minuto. Se mi tocchi, torno."],  # in sala resta in piedi: niente «mi siedo»
 	&"sveglia": ["Eccomi, eccomi! Mi ero incantata a sentire la pioggia."],
 }
 
