@@ -1,0 +1,103 @@
+extends GutTest
+## Il gesto è quello che dice il passo: scaldare l'olio non è girare il mestolo, tuffare non è versare da una
+## brocca, tagliare non è mescolare, e ogni formato di pasta si fa con la sua forma. I testi sono del ricettario.
+
+const Lessa := preload("res://cucina/gesti/lessa.gd")
+const Forma := preload("res://cucina/gesti/forma.gd")
+
+## [titolo, azione, testo, gesto, azione che sceglie il posto]
+const CASI := [
+	["pittule", "stir", "Scalda almeno due litri d'olio in una pentola alta.", "riscalda", &"fry"],
+	["taralli al finocchio", "water", "Tuffali nell'acqua bollente e tirali su appena vengono a galla; falli asciugare.", "lessa", &"fry"],
+	["frisa", "water", "Passa le frise nell'acqua fresca, da trenta secondi a un minuto.", "versa", &"water"],
+	["fave e cicorie", "pick", "Lessa le cicorie o le bietole in acqua salata e tienile al caldo.", "lessa", &"fry"],
+	["brodo", "pour", "Metti la carne in acqua fredda. Se invece vuoi un buon lesso, mettila in acqua bollente.", "lessa", &"fry"],
+	["ciceri e tria", "water", "La sera prima metti i ceci in ammollo per otto-dieci ore.", "versa", &"water"],
+	["minestra di fave", "water", "Lascia le fave a bagno tutta la notte; al mattino sciacquale e rimettile in acqua fresca.", "versa", &"water"],
+	["pesce al forno", "stir", "Tagliate la cipolla a fette e mettetela in padella.", "taglia", &"cut"],
+	["crostate", "shape", "Con la pasta rimasta e il matterello rigato fai strisce larghe un dito scarso. Mettile sopra.", "stendi", &"roll"],
+	["tiella", "shape", "Nella tajèddha fai uno strato di verdure, uno di cozze e una spolverata di pecorino.", "rigira", &"knead"],
+	["sagne", "shape", "Taglia nastri larghi due centimetri e attorciglia ciascuno a mano, come un ricciolo.", "forma", &"shape"],
+]
+
+## [testo, forma]
+const FORME := [
+	["Forma palline piccole e sode.", &"pallina"],
+	["Forma i taralli.", &"tarallo"],
+	["Prendi le due estremità della mezzaluna e uniscile insieme: il cappelletto è fatto.", &"cappelletto"],
+	["Forma un salame sulla stagnola e chiudilo ben stretto.", &"salame"],
+	["Fai bastoncini, taglia pezzi di due centimetri e rigali sulla forchetta.", &"gnocchi"],
+	["Taglia gnocchetti di un centimetro e mezzo e incavali sulla grattugia.", &"gnocchi"],
+	["Fai le orecchiette e i maccheroncini e lasciali asciugare.", &"orecchietta"],
+	["Taglia nastri larghi due centimetri e attorciglia ciascuno a mano, come un ricciolo.", &"sagne"],
+]
+
+## nessun gesto li racconta: niente «Lo faccio io»
+const SENZA := [
+	["shape", "Tura le bottiglie con tappi di sughero messi a mano e legali con lo spago."],
+	["shape", "Battete bene le bracioline per renderle tenere."],
+	["shape", "Legate la carne non troppo stretta."],
+	["pick", "Passa il sugo al setaccio."],
+]
+
+var _mani: CucinaMani
+
+
+func _comincia(azione: String, testo: String, titolo: String = "") -> GestoMani:
+	_mani = (load("res://cucina/cucina.tscn") as PackedScene).instantiate()
+	add_child_autofree(_mani)
+	_mani.prova_gesto(azione, testo, titolo)
+	return _mani.gesto
+
+
+## il dito della tastiera porta il gesto fino in fondo
+func _gioca(g: GestoMani) -> void:
+	g.premi(g.guida(0.0))
+	for i in 900:
+		g.muovi(g.guida(i * 0.05))
+		g.call(&"_process", 0.05)
+		if g.fatto >= 1.0:
+			return
+
+
+func test_ogni_passo_ha_il_suo_gesto() -> void:
+	for c: Array in CASI:
+		var quale := CucinaMani.quale({"azione": c[1], "testo": c[2]}, [c[0], ""])
+		assert_eq(quale, [c[3], c[4]], "%s: %s" % [c[0], c[2]])
+
+
+func test_ogni_formato_ha_la_sua_forma() -> void:
+	for c: Array in FORME:
+		assert_eq(Forma.quale_forma(str(c[0]).to_lower()), c[1], c[0])
+
+
+func test_dove_nessun_gesto_racconta_non_c_e_il_tasto() -> void:
+	for c: Array in SENZA:
+		assert_false(CucinaMani.si_puo({"azione": c[0], "testo": c[1]}), c[1])
+	assert_true(CucinaMani.si_puo({"azione": "shape", "testo": "Forma i taralli."}))
+
+
+func test_si_cala_la_cosa_del_passo() -> void:
+	assert_eq(Lessa.che_cosa("tuffali nell'acqua bollente", "taralli al finocchio", ""), &"tarallo")
+	assert_eq(Lessa.che_cosa("cuoci gli spaghetti in acqua poco salata", "spaghetti colle acciughe", ""), &"spaghetti")
+	assert_eq(Lessa.che_cosa("dategli metà cottura in acqua salata", "cardoni in teglia", ""), &"cardo")
+	assert_true(Lessa.acqua_fredda("passa le frise nell'acqua fresca"))
+	assert_false(Lessa.acqua_fredda("mettila in acqua fredda e porta a bollore"))
+
+
+## Tuffare, schiumare e scaldare l'olio si finiscono davvero
+func test_i_gesti_nuovi_arrivano_in_fondo() -> void:
+	for c: Array in [["water", "Tuffali nell'acqua bollente e tirali su.", "Taralli"], ["water", "Lessate gli spinaci e tritateli fini.", "Spinaci"],
+			["pour", "Metti la carne in acqua fredda con cipolla. Porta a bollore.", "Brodo"], ["stir", "Scalda l'olio in una pentola alta.", "Pittule"]]:
+		var g := _comincia(c[0], c[1], c[2])
+		_gioca(g)
+		assert_eq(g.fatto, 1.0, c[1])
+		_mani.lascia()
+
+
+func test_ogni_forma_si_finisce() -> void:
+	for c: Array in FORME:
+		var g := _comincia("shape", c[0])
+		_gioca(g)
+		assert_eq(g.fatto, 1.0, c[0])
+		_mani.lascia()

@@ -11,7 +11,7 @@ const BILANCIO_US := 4000  ## quanto lavoro per fotogramma (uno script o una mag
 const SHADER := ["acqua", "olio", "liquido", "pasta", "fiamma_bassa"]
 ## tutti i gesti, anche quelli scelti dalle parole del passo
 const GESTI := ["impasta", "rigira", "taglia", "mescola", "versa", "stendi", "forma", "cucchiaio", "stampini", "impiatta",
-	"forno", "friggi", "monda", "assaggia"]
+	"forno", "friggi", "monda", "assaggia", "lessa", "riscalda"]
 
 static var _tenuti: Array[Resource] = []  ## gli script caricati: se nessuno li tiene si ricompilano
 

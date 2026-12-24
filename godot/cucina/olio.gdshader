@@ -7,6 +7,12 @@ uniform float raggio = 0.15;
 uniform vec4 pezzi[12]; // x, z, forza della schiuma, 0
 uniform int quanti = 0;
 uniform float mosso = 1.0;
+// i colori: di partenza l'olio; per l'acqua che bolle li cambia lessa.gd
+uniform vec3 fondo = vec3(0.26, 0.14, 0.01);
+uniform vec3 orlo = vec3(0.6, 0.39, 0.03);
+uniform vec3 schiuma_colore = vec3(0.98, 0.85, 0.52);
+uniform vec3 schiuma_luce = vec3(0.25, 0.17, 0.04);
+uniform float bollore = 0.0; // bolle grosse dappertutto
 
 varying vec2 q;
 
@@ -43,7 +49,7 @@ void vertex() {
 void fragment() {
 	float t = TIME * mosso;
 	float r = length(q) / raggio;
-	vec3 c = mix(vec3(0.26, 0.14, 0.01), vec3(0.6, 0.39, 0.03), smoothstep(0.15, 1.0, r));
+	vec3 c = mix(fondo, orlo, smoothstep(0.15, 1.0, r));
 	c *= 0.93 + 0.14 * rumore(q * 38.0 + vec2(t * 0.35, -t * 0.22));
 	float schiuma = 0.0;
 	float alone = 0.0;
@@ -59,10 +65,13 @@ void fragment() {
 		// qualche bollicina sola anche dove non c'è niente
 		schiuma = bollicine(q, 0.028, t * 0.6) * 0.18 * step(0.72, hash(floor(q / 0.028)));
 	}
-	ALBEDO = mix(c, vec3(0.98, 0.85, 0.52), schiuma);
+	if (bollore > 0.0) {
+		schiuma = max(schiuma, max(bollicine(q, 0.03, t * 1.7), bollicine(q + vec2(0.21), 0.019, t * 2.6)) * bollore * (1.0 - r * 0.4));
+	}
+	ALBEDO = mix(c, schiuma_colore, schiuma);
 	ROUGHNESS = mix(0.07, 0.45, schiuma);
 	SPECULAR = 0.6;
-	EMISSION = c * 0.05 + vec3(0.25, 0.17, 0.04) * schiuma * 0.35;
+	EMISSION = c * 0.05 + schiuma_luce * schiuma * 0.35;
 	// l'olio trema piano
 	vec2 onda = vec2(rumore(q * 46.0 + vec2(t * 0.9, 0.0)), rumore(q * 46.0 + vec2(5.0, t * 0.8))) - 0.5;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(onda.x, 0.0, onda.y, 0.0)).xyz * 0.11);

@@ -44,6 +44,7 @@ const COSE := {
 	&"pesce": [PEZZO, 0.22, 0.038, "6f8592", "f1e2d5", "e3c8b6", 1.25, 0.72],
 	&"carne": [PEZZO, 0.2, 0.048, "8c322b", "ab403a", "94302e", 1.25, 0.72],
 	&"carne_cotta": [PEZZO, 0.2, 0.048, "7a4c30", "c79f86", "b98c74", 1.15, 0.8],
+	&"seppia": [PEZZO, 0.18, 0.05, "d9d2cc", "f4efe8", "e7ddd2", 1.15, 0.36],
 	&"salume": [PEZZO, 0.2, 0.038, "8e3428", "b24a3c", "f1e3d2", 1.25, 0.62],
 	&"pollo": [PEZZO, 0.18, 0.047, "e0b072", "ecc2ae", "dfa590", 1.15, 0.78],
 	&"rigaglie": [PEZZO, 0.15, 0.033, "5e241f", "8c3830", "70261f", 1.3, 0.62],
@@ -288,6 +289,8 @@ static func _colore_fuori(nome: StringName, j: int, x: float, a: float, buccia: 
 			return buccia.lerp(macchia, clampf(0.35 + 0.5 * sin(a * 2.0 + x * 55.0), 0.0, 0.7))
 		&"zucca":  # scura nei solchi fra una costa e l'altra
 			return buccia.darkened(0.22 * (1.0 - absf(cos(a * 5.0))))
+		&"seppia":  # bianca, col dorso appena brunito
+			return polpa if sopra < 0.2 else buccia.darkened(0.1 * float(posmod(floori(x * 110.0) + j, 4) == 0))
 		&"baccala", &"pesce":  # la pelle col dorso scuro e le squame appena segnate, sotto la polpa
 			if sopra < -0.15:
 				return polpa.darkened(0.05)

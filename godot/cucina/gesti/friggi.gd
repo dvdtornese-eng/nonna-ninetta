@@ -21,6 +21,7 @@ var _salto := PackedFloat32Array()  ## secondi che restano alla capriola
 var _sopra := -1  ## il pezzo sotto la schiumarola
 var _tinte: Array = COLORI
 var _olio := ShaderMaterial.new()
+var _gocce := Color("ffcf52")  ## di che colore sono gli schizzi (lessa.gd li vuole d'acqua)
 var _schiuma := PackedVector4Array()
 var _in_mano: MeshInstance3D  ## il prossimo pezzo, fra le dita
 
@@ -121,7 +122,7 @@ func _cala(p: Vector3) -> void:
 	_mm.set_instance_color(i, _tinte[0])
 	_metti(i)
 	_punti_bolle()
-	sbuffo(&"gocce", q, Color("ffcf52"))
+	sbuffo(&"gocce", q, _gocce)
 	_fumo.emitting = not calmo
 	vibra(15)
 	fatto = 0.3 * _posti.size() / PEZZI
@@ -168,7 +169,7 @@ func muovi(p: Vector3) -> void:
 		_mm.set_instance_color(sotto, _tinte[_giri[sotto]])
 		momento(&"posa", p, 200)
 		vibra(12)
-		sbuffo(&"gocce", _posti[sotto], Color("ffcf52"))
+		sbuffo(&"gocce", _posti[sotto], _gocce)
 		if _giri[sotto] >= 2:
 			pezzo_fatto(_posti[sotto])
 		var tutti := 0

@@ -6,10 +6,15 @@
   `finito` si chiama senza argomenti, una volta, sia a gesto compiuto sia lasciato.
 - Niente punti, tempo o errori. «Fai tu, nonna» o Esc per lasciare. Da tastiera: spazio o una freccia tenuti giù.
 - Gesti (`gesti/`, base `gesto.gd`): `knead` impasta (`rigira` se nella teglia c'è la carne), `cut` taglia, `stir` mescola,
-  `pour` `water` `sprinkle` versa, `roll` stendi (coi tagli se dice «a strisce»), `shape` forma (orecchiette, sagne
-  'ncannulate, gnocchi), `stampini` (pasticciotti) o `cucchiaio` (pittule nell'olio), `plate` impiatta, `oven` forno,
-  `fry` friggi, `pick` monda, `taste` assaggia. `wait` non ha gesto. La scelta è in `CucinaMani.quale`.
-  Il dito arriva come punti sul piano: la tastiera usa `guida(t)`.
+  `pour` `water` `sprinkle` versa, `roll` stendi (coi tagli se dice «a strisce»), `shape` forma, `stampini` (pasticciotti)
+  o `cucchiaio` (pittule nell'olio), `plate` impiatta, `oven` forno, `fry` friggi, `pick` monda, `taste` assaggia.
+  `wait` non ha gesto. La scelta è in `CucinaMani.quale`. Il dito arriva come punti sul piano: la tastiera usa `guida(t)`.
+- Il gesto segue le parole del passo, non solo l'azione: «tuffali», «lessa», «butta la pasta» → `lessa` (si calano
+  nell'acqua che bolle e si tirano su; nel brodo si schiuma; l'ammollo e l'acqua fredda restano da versare); «scalda
+  l'olio» e basta → `riscalda` (si sventola il fuoco); un passo che comincia con «taglia» → `taglia`. Formati di
+  `forma` (`quale_forma`): sagne, gnocchi (forchetta o grattugia), orecchiette, cappelletti, taralli, salame, palline;
+  le maglie sono in `forma_forme.gd`. Dove nessun gesto racconta il passo (`SENZA_GESTO`: tappi, spago, setaccio) non
+  c'è il tasto. Un passo nuovo che sbaglia gesto: un caso in `prove/unita/test_cucina_gesti_passo.gd`.
 - Il cibo (`cibo.gd`): riconosce le parole (da inizio parola) nel passo, poi nel titolo, poi negli ingredienti della
   ricetta (`GestoMani.cibo`), e ne fa le forme: legumi, ortaggi, carne, paste, pittule, pasticciotti, frisa… Nel tegame,
   nella terrina, in teglia, nell'olio e nel piatto ci va quello della ricetta; i colori del sugo in `mescola.COLORI`, i piatti in `portata.PIATTI`. Se una parola manca, forma generica.

@@ -6,6 +6,7 @@ extends Node3D
 ## Niente punti, tempo o errori.
 
 const Cibo := preload("res://cucina/cibo.gd")
+const Lessa := preload("res://cucina/gesti/lessa.gd")
 const GESTI := {
 	&"knead": "impasta", &"cut": "taglia", &"stir": "mescola", &"pour": "versa", &"water": "versa", &"sprinkle": "versa",
 	&"roll": "stendi", &"shape": "forma", &"plate": "impiatta",
@@ -16,6 +17,12 @@ const PUNTI := {&"knead": &"SPIANATOIA", &"roll": &"SPIANATOIA", &"shape": &"SPI
 	&"pour": &"SPIANATOIA", &"water": &"SPIANATOIA", &"sprinkle": &"SPIANATOIA", &"plate": &"SPIANATOIA",
 	&"oven": &"FORNO", &"fry": &"PENTOLA", &"pick": &"SPIANATOIA", &"taste": &"PENTOLA"}
 ## che cosa togliere dalla cucina vera perché il gesto abbia posto
+## le parole che dicono «nell'acqua» che bolle: lì si tuffa, non si versa. L'ammollo e l'acqua fredda restano da versare
+const NELL_ACQUA := "(lessa(te|telo|tele|le|li)?\\b|lessal[aei]|tuffa|scott(a|ate|atele)\\b|arricciare|mezza cottura|fatel[ei] bollire in acqua|cuoci (gli spaghetti|i maccheroni)|cuocil[ae] in acqua|butta la pasta|a bollire acqua|al fuoco l'acqua|(in |nell')acqua (bollente|fredda|fresca|salata)|con molta acqua)"
+const AMMOLLO := "(ammollo|bagno\\b|sciacqu|giorn|notte|ore\\b)"
+## passi che nessun gesto racconta: meglio nessun «Lo faccio io» che le orecchiette al posto di un tappo
+const SENZA_GESTO := {&"shape": "(tura\\b|tappi|legate la carne|stecca\\b|battete|spianali|avvolgetele|dallo staccio|buchi del ferro)",
+	&"pick": "(setaccio|filtra)"}
 const DA_TOGLIERE := {&"SPIANATOIA": [&"SPIANATOIA"], &"TAGLIERE": [&"TAGLIERE", &"tagliere"], &"PENTOLA": [&"pentola"], &"FORNO": []}
 ## la traccia del dito: un giro dura CICLO_TRACCIA_S, di cui MOSSA_S in movimento; torna dopo FERMO_S senza toccare
 const CICLO_TRACCIA_S := 2.2
@@ -39,7 +46,8 @@ const ALTA_PILA := 0.72
 ## col mouse le istruzioni non parlano di dita
 const COL_MOUSE := [["col pollice", "col mouse"], ["col dito", "col mouse"], ["Passa le dita", "Passa il mouse"],
 	["passa il dito", "passa il mouse"], ["Passa il dito", "Passa il mouse"], ["Tieni il dito giù", "Tieni premuto il mouse"],
-	["Tocca l'olio", "Fai clic sull'olio"], ["ogni tocco", "ogni clic"]]
+	["Tocca l'olio", "Fai clic sull'olio"], ["Tocca l'acqua", "Fai clic sull'acqua"],
+	["ogni tocco", "ogni clic"]]
 const DA_TASTIERA := "Va bene anche Spazio tenuto giù."
 const CAMPO := 38.0
 const CAMPO_FOCOLARE := 60.0
@@ -93,9 +101,23 @@ static func quale(passo: Dictionary, contesto: Array) -> Array:
 	var azione := StringName(str(passo.get("azione", "")))
 	var testo := str(passo.get("testo", "")).to_lower()
 	var tutto := testo + " " + str(contesto[0])
+	# mondando si tuffa solo se il passo comincia da lì: «pulisci e lava le cicorie, lessale» resta mondare
+	var si_tuffa := azione in [&"stir", &"pour", &"water"] or (azione == &"pick" and testo.begins_with("lessa"))
+	if si_tuffa and Cibo.dice(testo, NELL_ACQUA) and not Cibo.dice(testo, AMMOLLO) and not Lessa.acqua_fredda(testo):
+		return ["lessa", &"fry"]
+	# scaldare l'olio e basta: non si gira niente
+	if azione in [&"stir", &"pour", &"fry"] and Cibo.dice(testo, "scald\\w+ [^.]*olio") and not Cibo.dice(testo, "(aggiung|unisc|con |coi |poi |pomodor|aglio|cipoll)"):
+		return ["riscalda", &"fry"]
+	# il passo comincia tagliando: si taglia, anche se poi va in pentola
+	if azione in [&"stir", &"pour", &"water"] and Cibo.dice(testo, "^(tagli(a|ate) |pulisci le seppie e tagli)"):
+		return ["taglia", &"cut"]
 	if azione == &"knead" and Cibo.quali(testo, [&"carne"]).size() > 0:
 		return ["rigira", azione]
 	if azione == &"shape":
+		if Cibo.dice(testo, "(uno strato|vagliettino)"):
+			return ["rigira", &"knead"]
+		if Cibo.dice(testo, "strisce") and not Cibo.dice(testo, "nastri"):
+			return ["stendi", &"roll"]
 		if Cibo.dice(testo, "cucchiaio") and (Cibo.dice(testo, "olio") or Cibo.dice(tutto, "pittul")):
 			return ["cucchiaio", &"fry"]
 		if Cibo.dice(testo, "(disco di|stampin)") or Cibo.dice(tutto, "pasticciott"):
@@ -119,7 +141,10 @@ static func margine_sotto(sicuri: Vector4, sul_foglio: bool) -> float:
 
 ## Il passo si può fare con le mani?
 static func si_puo(passo: Dictionary) -> bool:
-	return GESTI.has(StringName(str(passo.get("azione", ""))))
+	var azione := StringName(str(passo.get("azione", "")))
+	if SENZA_GESTO.has(azione) and Cibo.dice(str(passo.get("testo", "")), SENZA_GESTO[azione]):
+		return false
+	return GESTI.has(azione)
 
 
 func _enter_tree() -> void:
@@ -200,7 +225,7 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	gesto.prepara()
 	if _posto == &"POZZO":
 		_pila()
-	if quale_gesto[0] in ["mescola", "assaggia", "friggi", "cucchiaio"] and gesto.in_casa:
+	if quale_gesto[0] in ["mescola", "assaggia", "friggi", "cucchiaio", "riscalda", "lessa"] and gesto.in_casa:
 		_accendi()
 	if not gesto.calmo:
 		# gli oggetti arrivano con un piccolo rimbalzo, dal piano in su
@@ -375,6 +400,7 @@ func _nascondi_casa(si: bool) -> void:
 ## Sotto la pentola un fuoco basso; il focolare di casa, coi suoi fiammoni, durante il gesto si abbassa
 func _accendi() -> void:
 	var fuoco: Node3D = (load("res://cucina/fuoco_sotto.gd") as GDScript).new()
+	fuoco.name = "FuocoSotto"
 	gesto.add_child(fuoco)
 	fuoco.call(&"prepara", 0.15, gesto.calmo)
 	fuoco.call(&"spegni_casa", Casa.attiva, gesto.global_position)

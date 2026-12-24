@@ -12,6 +12,7 @@ const PAROLE := {
 	&"baccala": ["baccal", "stoccafisso", "merluzzo"],
 	&"pesce": ["pesc[ei]\\b", "cernia", "trigli[ae]", "tonno\\b", "orata", "spigola"],
 	&"polpo": ["polp[oi]\\b"],
+	&"seppia": ["seppi"],
 	&"ricci": ["ricci[o]?\\b"],
 	&"acciughe": ["acciug", "alici\\b"],
 	&"pollo": ["pollo\\b", "pollastr", "gallina", "cappone"],
