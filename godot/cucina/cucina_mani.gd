@@ -200,7 +200,7 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	gesto.prepara()
 	if _posto == &"POZZO":
 		_pila()
-	if quale_gesto[0] in ["mescola", "assaggia", "friggi", "cucchiaio"] and _posto != &"POZZO":
+	if quale_gesto[0] in ["mescola", "assaggia", "friggi", "cucchiaio"] and gesto.in_casa:
 		_accendi()
 	if not gesto.calmo:
 		# gli oggetti arrivano con un piccolo rimbalzo, dal piano in su
@@ -377,8 +377,7 @@ func _accendi() -> void:
 	var fuoco: Node3D = (load("res://cucina/fuoco_sotto.gd") as GDScript).new()
 	gesto.add_child(fuoco)
 	fuoco.call(&"prepara", 0.15, gesto.calmo)
-	if gesto.in_casa:
-		fuoco.call(&"spegni_casa", Casa.attiva, gesto.global_position)
+	fuoco.call(&"spegni_casa", Casa.attiva, gesto.global_position)
 
 
 ## Al pozzo: un banchetto d'ulivo su due fianchi, sotto la terrina (la pietra chiara al sole veniva bianca)
