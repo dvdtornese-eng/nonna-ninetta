@@ -6,7 +6,7 @@ const R := 0.15
 const COLORI := [Color(1.12, 1.14, 1.22), Color(1.02, 0.98, 0.9), Color(0.82, 0.68, 0.5)]
 ## la tria parte color pasta e finisce color oro (la sua maglia è già dorata)
 const COLORI_TRIA := [Color(1.1, 1.36, 2.3), Color(1.13, 1.26, 1.85), Color(0.93, 0.76, 0.6)]
-const RIPOSO_SCHIUMA := Vector3(0.06, 0.014, 0.215)  ## posata davanti al tegame: quello che cuoce resta in vista
+const RIPOSO_SCHIUMA := Vector3(0.115, 0.074, 0.145)  ## appoggiata all'orlo, davanti a destra: ciò che cuoce resta in vista
 const GIRO_SCHIUMA := 68.0  ## il manico esce di lato, verso la mano destra (gradi)
 
 var PEZZI := 7
