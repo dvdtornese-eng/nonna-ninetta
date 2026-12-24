@@ -7,7 +7,7 @@ Tutto parte da `interfaccia.tscn` (la carica `nucleo/principale.gd`). Il tema è
 |---|---|
 | `interfaccia.gd` | mette insieme le parti; `apri(vista, slug)`, indirizzo, Indietro, Esc, F, scena libera |
 | `barra.gd`, `menu_luoghi.gd`, `luoghi.gd` | barra in alto (vento da 600; il tasto audio scrive il brano se ci sta, sennò scritta breve al cambio) e «Dove va la nonna» (l’invito alla voce aspetta che il menu si chiuda) |
-| `fumetto.gd` | fumetto a pagine (36 lettere al secondo, sparisce dopo 7 s di silenzio) |
+| `fumetto.gd` | fumetto a pagine (36 lettere al secondo, sparisce dopo 7 s di silenzio, quando la nonna cambia luogo o se la pagina resta ferma troppo) |
 | `pannello.gd`, `maniglia.gd`, `bordo.gd`, `testata.gd`, `scorri.gd` | foglio a tre altezze / colonna; lista con inerzia |
 | `comandi.gd` | «Come si gioca»: dito, oppure mouse e tastiera, e i tasti in alto. «?» in barra (sul telefono sotto, a sinistra), tasti «?» e F1 |
 | `ingresso.gd`, `sfumatura.gd` | titolo d'ingresso sopra la masseria; il foglio che svanisce in fondo alla lista |

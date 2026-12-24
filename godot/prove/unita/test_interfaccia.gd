@@ -1011,3 +1011,41 @@ func test_nei_giorni_di_festa_cosa_preparo_resta_in_vista() -> void:
 	assert_true(lista.encloses((tasti[0] as Control).get_global_rect()), "%s dentro %s" % [(tasti[0] as Control).get_global_rect(), lista])
 	Ambiente.data = prima.data
 	Ambiente.fermo = prima.fermo
+
+
+## Collaudo M3: il saluto non segue la nonna in un altro luogo, né resta lì se lei non va avanti
+func test_il_saluto_se_ne_va_cambiando_luogo_e_da_solo() -> void:
+	var di_prima := Gioco.nonna
+	var nonna := Nonna.new()
+	Gioco.nonna = nonna
+	var cammino: RefCounted = nonna.get(&"_cammino")
+	cammino.luogo = &"pozzo"
+	await _apri_a(Vector2i(390, 844))
+	var f: Fumetto = _ui.fumetto
+	Eventi.battuta.emit("Buongiorno!", 1, 3)
+	await wait_process_frames(3)
+	assert_true(f.attivo())
+	cammino.luogo = &"orto"
+	await wait_process_frames(3)
+	assert_false(f.attivo(), "andata all'orto il saluto del pozzo non resta")
+	Eventi.battuta.emit("Il caffè è sul fuoco.", 2, 3)
+	assert_false(f.attivo(), "né torna con la pagina dopo")
+	Eventi.battuta.emit("Ecco l'orto.", 1, 1)
+	await wait_process_frames(3)
+	assert_true(f.attivo(), "ciò che dice sul posto si legge")
+	# con le mani occupate la meta aspetta: la frase detta intanto vale già per là
+	cammino.voluto = {"luogo": &"forno", "atto": &"oven"}
+	Eventi.battuta.emit("Al forno!", 1, 1)
+	cammino.voluto = {}
+	cammino.luogo = &"forno"
+	await wait_process_frames(3)
+	assert_true(f.attivo(), "partendo la frase resta")
+	# pagina mai chiusa (il gioco rallentato): scade sull'orologio vero
+	Eventi.battuta.emit("Buongiorno!", 1, 3)
+	var manca := f._scade - Time.get_ticks_msec()
+	assert_between(manca, 8000, 12000, "il tempo di leggerla e il silenzio")
+	f._scade = Time.get_ticks_msec() - 1
+	await wait_process_frames(3)
+	assert_false(f.attivo(), "scaduta se ne va")
+	Gioco.nonna = di_prima
+	nonna.free()
