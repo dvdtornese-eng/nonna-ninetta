@@ -56,7 +56,10 @@ void fragment() {
 	// le mipmap di un ritaglio perdono copertura e la chioma lontana si sfoltisce: la alzo col livello
 	vec2 px = UV * vec2(textureSize(atlante, 0));
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
-	ALPHA = t.a * (1.0 + lod * 0.28);
+	// i rametti nudi d'inverno (spogli.gd, casella di foglie.webp): legno grigio, niente luce che passa, e da lontano
+	// restano radi (con la copertura alzata diventavano mazzi di foglie secche color ruggine)
+	bool nudo = !orto && !vigna && UV.y >= 0.75 && UV.x >= 0.25 && UV.x < 0.5;
+	ALPHA = t.a * (1.0 + lod * (nudo ? 0.08 : 0.28));
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	if (di_taglio > 0.0 && PROJECTION_MATRIX[3][3] < 0.5) { // non nelle ombre del sole (che sono in assonometria)
 		vec3 faccia = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
@@ -82,12 +85,15 @@ void fragment() {
 	c *= (0.92 + 0.16 * v_tinta) * (1.0 + 0.2 * v_ciuffo);
 	// carte ora più gialle e chiare, ora più fredde e scure (l'ulivo resta d'argento, senza giallo)
 	c *= riga_ulivo ? mix(vec3(0.84, 0.88, 0.9), vec3(1.16, 1.13, 1.0), v_carta) : mix(vec3(0.84, 0.88, 0.92), vec3(1.18, 1.12, 0.9), v_carta);
+	if (nudo) {
+		c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.98, 1.0, 1.04), 0.8);
+	}
 	ALBEDO = bagna_colore(c);
 	ROUGHNESS = mix(0.8, 0.55, bagnato);
 	SPECULAR = mix(0.16, 0.26, bagnato);
 	// chi guarda da sotto la chioma vede il rovescio con la luce che passa: chiaro, non nero
 	float sotto = clamp(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y * 1.8, 0.0, 1.0);
-	BACKLIGHT = ALBEDO * (riga_ulivo ? vec3(0.28, 0.34, 0.3) : vec3(0.55, 0.58, 0.2)) * (1.0 + sotto);
+	BACKLIGHT = nudo ? vec3(0.0) : ALBEDO * (riga_ulivo ? vec3(0.28, 0.34, 0.3) : vec3(0.55, 0.58, 0.2)) * (1.0 + sotto);
 	// niente nero sotto la chioma: un poco di cielo senza direzione (si spegne di notte)
 	EMISSION = ALBEDO * (cielo + 0.3 * sotto) * ora_giorno;
 	if (!FRONT_FACING) {

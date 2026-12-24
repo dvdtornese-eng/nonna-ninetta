@@ -1,5 +1,5 @@
 extends RefCounted
-## Il fazzoletto in testa, annodato sotto il mento: lo mette quando piove e sta all'aperto. È una maglia fatta qui,
+## Il fazzoletto in testa, annodato dietro sulla nuca (sul viso non passa niente): lo mette quando piove e sta all'aperto. È una maglia fatta qui,
 ## tagliata sulla forma della sua testa (capelli e crocchia compresi) e legata all'osso della testa come la pelle,
 ## così la segue in ogni gesto senza conti a ogni fotogramma.
 
@@ -8,8 +8,8 @@ const GRIGLIA_FONDO := 12  ## anelli dal bordo alla nuca
 const ARIA := 0.011  ## m fra i capelli e la stoffa (meno, e le ciocche bucano fra un vertice e l'altro)
 const CENTRO := Vector3(0.0, 1.565, -0.005)  ## il mezzo della testa nella posa di riposo (m del modello)
 const VISO := Vector3(0.0, -0.196, 0.981)  ## l'asse del viso: avanti e un poco in giù
-const FONDO := Color(0.42, 0.10, 0.08)  ## rosso mattone: si vede sui capelli neri e sul vestito grigio
-const POIS := Color(0.93, 0.86, 0.70)
+const FONDO := Color(0.30, 0.07, 0.09)  ## rosso vinaccia: si vede sui capelli neri e sul vestito grigio
+const POIS := Color(0.80, 0.72, 0.58)
 
 var maglia: MeshInstance3D
 
@@ -40,9 +40,9 @@ func prepara(scheletro: Skeleton3D) -> MeshInstance3D:
 		return null
 	_su = (Vector3.UP - VISO * VISO.y).normalized()
 	_lato = _su.cross(VISO)
-	var mento := _misura(corpo.mesh.surface_get_arrays(0), legame)
+	_misura(corpo.mesh.surface_get_arrays(0), legame)
 	_cuffia()
-	_nodo(mento)
+	_nodo()
 	maglia = MeshInstance3D.new()
 	maglia.name = "Fazzoletto"
 	maglia.mesh = _monta(legame)
@@ -56,8 +56,8 @@ func prepara(scheletro: Skeleton3D) -> MeshInstance3D:
 	return maglia
 
 
-## quanto sporge la testa in ogni direzione (a caselle); rende il punto del mento
-func _misura(dati: Array, legame: int) -> Vector3:
+## quanto sporge la testa in ogni direzione (a caselle)
+func _misura(dati: Array, legame: int) -> void:
 	_bin = PackedFloat32Array()
 	_bin.resize(GRIGLIA_GIRO * (GRIGLIA_FONDO + 8))
 	var v: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
@@ -65,7 +65,6 @@ func _misura(dati: Array, legame: int) -> Vector3:
 	var pesi: PackedFloat32Array = dati[Mesh.ARRAY_WEIGHTS]
 	@warning_ignore("integer_division")
 	var per := ossa.size() / v.size()
-	var mento := Vector3(0.0, 1.49, 0.09)
 	var righe := GRIGLIA_FONDO + 8
 	for i in v.size():
 		var peso := 0.0
@@ -74,10 +73,7 @@ func _misura(dati: Array, legame: int) -> Vector3:
 				peso += pesi[i * per + k]
 		if peso < 0.5:
 			continue
-		var p := v[i]
-		if p.z > 0.08 and absf(p.x) < 0.012 and p.y < mento.y:
-			mento = p
-		var d := p - CENTRO
+		var d := v[i] - CENTRO
 		var r := d.length()
 		d /= maxf(r, 0.001)
 		var fondo := acos(clampf(d.dot(VISO), -1.0, 1.0))
@@ -85,7 +81,6 @@ func _misura(dati: Array, legame: int) -> Vector3:
 		var c := posmod(roundi(giro / TAU * GRIGLIA_GIRO), GRIGLIA_GIRO)
 		var f := clampi(int(fondo / PI * righe), 0, righe - 1)
 		_bin[f * GRIGLIA_GIRO + c] = maxf(_bin[f * GRIGLIA_GIRO + c], r)
-	return mento
 
 
 func _raggio(giro: float, fondo: float) -> float:
@@ -131,27 +126,27 @@ func _cuffia() -> void:
 			_idx.append_array([a, a + colonne, a + colonne + 1, a, a + colonne + 1, a + 1])
 
 
-## i pallini si stendono sulla posizione: a coordinate tonde si stringevano a raggiera sulla nuca
-static func _disegno(p: Vector3) -> Vector2:
-	return Vector2(p.x + p.z * 0.75, p.y - p.z * 0.75) * 55.0
+## i pallini si aprono a ventaglio dal mezzo della stoffa (in alto verso la nuca): così restano tondi quasi ovunque
+func _disegno(p: Vector3) -> Vector2:
+	var mezzo := _direzione(0.0, deg_to_rad(125.0))
+	var d := (p - CENTRO).normalized()
+	var fianco := _lato
+	var lungo := mezzo.cross(fianco)
+	var piatto := Vector2(d.dot(fianco), d.dot(lungo)).normalized()
+	return piatto * mezzo.angle_to(d) * 0.1 * 38.0
 
 
-## le due cocche che scendono dalle orecchie, il nodo sotto il mento e i due capi
-func _nodo(mento: Vector3) -> void:
-	var sotto := Vector3(0.0, mento.y - 0.001, mento.z - 0.012)
+## sulla nuca, sotto la crocchia: la punta del triangolo che pende, il nodo e i due capi
+func _nodo() -> void:
+	var dietro := _direzione(PI, _bordo(PI))
+	var nuca := CENTRO + dietro * (_raggio(PI, _bordo(PI)) + 0.004)
+	_striscia(PackedVector3Array([nuca + Vector3(0.0, 0.012, 0.0), nuca + Vector3(0.0, -0.024, -0.016),
+		nuca + Vector3(0.0, -0.066, -0.02)]), 0.085, 0.006)
+	_striscia(PackedVector3Array([nuca + Vector3(-0.018, 0.0, -0.012), nuca + Vector3(0.0, -0.002, -0.022),
+		nuca + Vector3(0.018, 0.0, -0.012)]), 0.02, 0.02)
 	for segno: float in [-1.0, 1.0]:
-		var giro := segno * deg_to_rad(112.0)
-		var orecchio := CENTRO + _direzione(giro, _bordo(giro)) * (_raggio(giro, _bordo(giro)) + 0.002)
-		var guancia := Vector3(segno * 0.082, mento.y + 0.005, mento.z - 0.02)
-		var strada := PackedVector3Array()
-		for i in 7:
-			var u := i / 6.0
-			strada.append(orecchio * (1.0 - u) * (1.0 - u) + guancia * 2.0 * u * (1.0 - u) + sotto * u * u)
-		_striscia(strada, 0.022, 0.009)
-		_striscia(PackedVector3Array([sotto, sotto + Vector3(segno * 0.018, -0.022, 0.012),
-			sotto + Vector3(segno * 0.028, -0.048, 0.016)]), 0.02, 0.004)
-	_striscia(PackedVector3Array([sotto + Vector3(-0.014, 0.0, 0.006), sotto + Vector3(0.0, 0.002, 0.014),
-		sotto + Vector3(0.014, 0.0, 0.006)]), 0.018, 0.018)
+		_striscia(PackedVector3Array([nuca + Vector3(segno * 0.008, -0.004, -0.02),
+			nuca + Vector3(segno * 0.034, -0.026, -0.028), nuca + Vector3(segno * 0.052, -0.06, -0.026)]), 0.022, 0.008)
 
 
 func _striscia(strada: PackedVector3Array, largo: float, in_fondo: float) -> void:
@@ -191,7 +186,7 @@ func _monta(legame: int) -> ArrayMesh:
 	return am
 
 
-## cotone rosso a pallini chiari, con la trama
+## cotone rosso scuro a puntini chiari, con la trama
 static func _stoffa() -> StandardMaterial3D:
 	var img := Image.create_empty(32, 32, false, Image.FORMAT_RGB8)
 	for x in 32:
@@ -199,7 +194,7 @@ static func _stoffa() -> StandardMaterial3D:
 			var trama := 0.93 + 0.07 * float((x + y) % 2)
 			var d := Vector2(x - 8, y - 8).length()
 			d = minf(d, Vector2(x - 24, y - 24).length())
-			img.set_pixel(x, y, POIS if d < 3.2 else FONDO * trama)
+			img.set_pixel(x, y, POIS if d < 2.2 else FONDO * trama)
 	img.generate_mipmaps()
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = ImageTexture.create_from_image(img)

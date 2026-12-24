@@ -103,10 +103,13 @@ void fragment() {
 	float piede = mix(0.6, 1.0, smoothstep(-0.05, 0.3, h));
 	c *= piede;
 	c *= 1.0 - 0.35 * bagnato * (1.0 - 0.4 * licheni);
-	// lontano le fughe si fondono nel colore medio della pietra: il muretto non diventa una carta da parati
+	// lontano le fughe si fondono nel colore medio della pietra: il muretto non diventa una carta da parati,
+	// ma restano le pietre chiare e scure e gli incavi (sennò da in alto sembrava un tubo liscio)
 	float lontano = smoothstep(11.0, 36.0, dist);
 	if (lontano > 0.0) {
-		c = mix(c, textureLod(pietre, uv, 6.5).rgb * vec3(0.98, 0.93, 0.84) * (0.82 + 0.36 * r.r) * piede * (1.0 - 0.3 * bagnato), lontano * 0.45);
+		c = mix(c, textureLod(pietre, uv, 6.5).rgb * vec3(0.98, 0.93, 0.84) * (0.82 + 0.36 * r.r) * piede * (1.0 - 0.3 * bagnato), lontano * 0.34);
+		float sasso = textureLod(rumore, uv * 0.3 + 0.29, 1.0).b;
+		c *= mix(1.0, mix(0.82, 1.14, smoothstep(0.32, 0.68, sasso)) * mix(0.84, 1.05, smoothstep(0.25, 0.6, alt)), lontano);
 	}
 
 	// di notte la pietra chiara si smorza come la terra

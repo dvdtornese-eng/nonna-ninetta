@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""I quattro brani della masseria, composti per questo gioco e suonati con strumenti campionati.
+"""I brani della masseria, composti per questo gioco e suonati con strumenti campionati.
 
 Melodie e accordi sono scritti qui sotto, nota per nota (nessun brano altrui). Il suono viene da FluidR3 GM
 (licenza MIT) eseguito da fluidsynth; ffmpeg porta il volume a −18 LUFS come gli altri brani.
@@ -27,6 +27,7 @@ STRUMENTI = {
     "flauto": (0, 73, 92, 58), "clarinetto": (0, 71, 90, 60), "fisarmonica": (8, 21, 84, 56),
     "mandolino": (16, 25, 100, 74), "chitarra": (0, 24, 82, 44), "arpa": (0, 46, 80, 48),
     "basso": (0, 32, 88, 64), "archi": (0, 49, 52, 64),
+    "oboe": (0, 68, 84, 66), "zampogna": (0, 109, 46, 50),
 }
 
 
@@ -165,6 +166,29 @@ F  | F4:6
 """)
 
 
+# La pastorale delle feste (8 dicembre – 6 gennaio): melodia nuova, col bordone della zampogna e i sonagli
+PASTORALE_A = righe("""
+G  | D5:3 B4:2 C5:1
+C  | E5:3 C5:2 D5:1
+G  | B4:3 D5:3
+D  | A4:5 r:1
+G  | D5:3 G5:2 F#5:1
+C  | E5:3 G5:2 E5:1
+D7 | D5:2 C5:1 A4:2 F#4:1
+G  | G4:6
+""")
+PASTORALE_B = righe("""
+C  | G5:3 E5:3
+G  | D5:3 B4:3
+Am | C5:2 B4:1 A4:3
+D  | D5:3 F#5:3
+C  | G5:2 A5:1 G5:2 E5:1
+G  | D5:3 G5:3
+D7 | F#5:2 E5:1 D5:2 C5:1
+G  | B4:6
+""")
+
+
 def giro(battute, voce, **altro):
     return dict(battute=battute, voce=voce, **altro)
 
@@ -193,6 +217,10 @@ BRANI = {
         giro(BARCHETTA_A, "flauto", archi=True), giro(BARCHETTA_B, "mandolino", archi=True),
         giro(BARCHETTA_A, "clarinetto", archi=True),
         giro(BARCHETTA_B, "flauto"), giro(BARCHETTA_A, "mandolino", archi=True)], coda=("F", "F4")),
+    "pastorale-di-natale": dict(battuta=6, unita=TPQ // 2, bpm=112, stile="pastorale", giri=[
+        giro(vuote(PASTORALE_A), None), giro(PASTORALE_A, "oboe"), giro(PASTORALE_B, "oboe", archi=True),
+        giro(PASTORALE_A, "flauto", archi=True), giro(PASTORALE_B, "mandolino", archi=True),
+        giro(PASTORALE_A, "oboe", doppio="flauto", archi=True)], coda=("G", "G4")),
 }
 
 
@@ -273,6 +301,14 @@ def accompagna(p, stile, t, u, sigla, pari):
         terza = sopra(colore, r + 12)
         for i, n in enumerate([r, sopra((fond + 7) % 12, r + 1), r + 12, terza, r + 12, sopra((fond + 7) % 12, r + 1)]):
             p.nota("arpa", t + i * u, u * 2, n, 62 if i % 3 == 0 else 46)
+    elif stile == "pastorale":
+        r = sopra(fond, 43)
+        for n in (r, r + 7):  # il bordone della zampogna, tenuto tutta la battuta
+            p.nota("zampogna", t, 6 * u + 20, n, 52)
+        for i, n in ((0, voci[0]), (2, voci[1]), (3, voci[-1]), (5, voci[1])):
+            p.nota("arpa", t + i * u, u * 2, n + 12, 50 if i % 3 == 0 else 38)
+        for i in (0, 3):
+            p.nota("tamburello", t + i * u, u, 83, 34 if i == 0 else 22)  # sonagli di Natale, lontani
     else:  # pizzica: basso sui quattro battiti, chitarra battente, tamburello
         for i, n in enumerate([giu, quinta, giu, quinta]):
             p.nota("basso", t + 3 * i * u, 2 * u, n, 78 if i % 2 == 0 else 66)
@@ -322,7 +358,7 @@ def controlla():
     """Ogni battuta ha la durata giusta e le note lunghe sui battiti forti stanno nell'accordo."""
     guai = []
     for nome, b in BRANI.items():
-        forte = {"arpeggio": 3, "valzer": 3, "pizzica": 6, "barcarola": 3}[b["stile"]]
+        forte = {"arpeggio": 3, "valzer": 3, "pizzica": 6, "barcarola": 3, "pastorale": 3}[b["stile"]]
         for k, g in enumerate(b["giri"]):
             for i, (sigla, note) in enumerate(g["battute"]):
                 dove = f"{nome} giro {k} battuta {i + 1} ({sigla})"

@@ -12,14 +12,20 @@ const DENTRO_MAX := 0.08  ## m: quanto al massimo lei può entrargli addosso, pe
 var animali: Node3D
 var nonna: Nonna
 var _ora_prima: float
+var _voce: Object
 
 
+## Senza voce: quanto dura una frase lo dice l'orologio vero, e spostava tutti i tiri a sorte venuti dopo (queste prove
+## passavano o no secondo quanto era carica la macchina)
 func before_all() -> void:
+	_voce = Suoni.voce
+	Suoni.voce = null
 	_ora_prima = Ambiente.ora
 	Ambiente.fermo = true
 
 
 func after_all() -> void:
+	Suoni.voce = _voce
 	Ambiente.fermo = false
 	Ambiente.imposta_ora(_ora_prima)
 

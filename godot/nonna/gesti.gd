@@ -50,6 +50,10 @@ var _oggetti: Oggetti
 var osserva := false
 ## clip che tiene una volta arrivata, al posto del gesto del luogo (servire il piatto); «» = il gesto del luogo
 var al_posto: StringName = &""
+## una piccola cosa nelle attese (la sceglie pause.gd); «» = niente
+var pausa: StringName = &""
+## negli ultimi centimetri comincia già ciò che farà da ferma (non col piatto: lì decide «servire»)
+var anticipa := true
 ## il passo di adesso fa asciugare la pasta: in cantina ci sono le sagne stese (altrimenti in cantina aspetta e basta)
 var sagne := false
 
@@ -259,10 +263,14 @@ func clip_ora(parla: bool, tempo: float) -> StringName:
 	var p := _cammino.pezzo()
 	if _cammino.in_moto and not p.is_empty() and p.tipo == &"gira":
 		return p.clip if p.clip != &"" else &"Idle"
-	if _cammino.occupata():
+	if _cammino.occupata() and not (anticipa and _cammino.in_arrivo()):
 		return &"Walking"
 	if al_posto != &"":
-		return al_posto if al_posto != &"Idle" or not parla else &"Parla"
+		if al_posto != &"Idle":
+			return al_posto
+		return &"Parla" if parla else (pausa if pausa != &"" else &"Idle")
+	if pausa != &"" and not parla:
+		return pausa
 	var g := qui()
 	if g != &"":
 		return g
@@ -271,6 +279,10 @@ func clip_ora(parla: bool, tempo: float) -> StringName:
 	if parla and (_cammino.atto == &"wait" or fmod(tempo, 6.0) / 6.0 < 0.62):
 		return &"Parla"
 	return Luoghi.CLIP_ATTO.get(_cammino.atto, &"Tocca")
+
+
+func _in_piedi(c: StringName) -> bool:
+	return c == &"Idle" or c == &"Parla" or String(c).begins_with("Pausa")
 
 
 ## quanto dura il passaggio da una clip all'altra: corto fra camminata e giri a passi (i piedi devono combaciare),
@@ -295,7 +307,10 @@ func scegli(parla: bool, tempo: float, passo: float) -> void:
 	var st := clip_ora(parla, tempo)
 	var prima := _anim.corrente()
 	if st != prima:
-		_saluto.interrompi()
+		# fra il respiro, le parole e le piccole cose resta dov'è: il saluto va avanti. Prima la festa per la ricetta
+		# finita si fermava dopo mezzo secondo, appena cominciava a parlare
+		if not (_in_piedi(st) and _in_piedi(prima)):
+			_saluto.interrompi()
 		# mandata via: la clip che sfuma resta ferma dov'è. Lasciata correre alla velocità con cui posava andava oltre
 		# la fine e ricominciava da capo: le olive tornavano sull'albero mentre lei si voltava
 		if (_posa_vel != 0.0 or _congedo_fino >= 0.0) and not _anim.voce().is_empty():

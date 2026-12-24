@@ -52,7 +52,8 @@ void fragment() {
 	}
 	// il piede sporco di terra e in ombra
 	float h = v_mondo.y - quota_suolo(v_mondo.xz);
-	float piede = mix(0.55, 1.0, smoothstep(0.0, 0.3, h));
+	bool pietra = materia == 4;  // la pietra chiara riflette l'aia: piede meno nero e più riverbero sui fianchi in ombra
+	float piede = mix(pietra ? 0.8 : 0.55, 1.0, smoothstep(0.0, 0.3, h));
 	c *= piede;
 	float sopra = smoothstep(0.3, 0.9, n.y);
 	c *= 1.0 - 0.3 * bagnato;
@@ -64,5 +65,5 @@ void fragment() {
 	AO = piede;
 	AO_LIGHT_AFFECT = 0.3;
 	// il riverbero caldo dell'aia sulle facce in ombra, e un filo di luna di notte
-	EMISSION = c * (vec3(0.11, 0.08, 0.052) * ora_giorno * (1.0 - sopra) + vec3(0.004, 0.008, 0.018) * ora_notte);
+	EMISSION = c * (vec3(0.11, 0.08, 0.052) * ora_giorno * (pietra ? 2.4 - 1.6 * sopra : 1.0 - sopra) + vec3(0.004, 0.008, 0.018) * ora_notte);
 }

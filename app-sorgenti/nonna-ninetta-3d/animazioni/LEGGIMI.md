@@ -35,6 +35,7 @@ non va nel gioco). Dopo, si passa `quantizza.py` (fai.py esporta tutto in virgol
 | `pesi_collo.py` | I pesi della pelle del collo: il collo porta il collo, la testa comincia a metà collo. Prima la nuca seguiva la testa fin quasi alle spalle e, a capo chino, il collo pareva staccato. |
 | `pesi_gonna.py` | I pesi della gonna e del grembiule, solo per Godot (la chiama `aggiungi_godot.py`): il rig li divideva a metà fra le gambe e da china il grembiule si apriva a lembi. Prova: `test_nonna_gonna.gd`. |
 | `impacchetta.py` | Scrive clip e oggetti nel GLB (nodi `og_<luogo>`, con i loro dati negli `extras`). |
+| `scene_pause.py` | Solo Godot: le sei piccole cose delle attese (`Pausa…`, 3-5 s), dalla posa di `Idle` alla posa di `Idle`, piedi fermi. Un braccio che va alla testa deve tornare per la stessa strada, sennò la torsione non si srotola e il polso resta girato di 150°. |
 | `scene_base.py` | Ferma (`Idle`), mentre parla (`Parla`), i saluti (`SalutoD`, `SalutoS`, `SalutoT`), il cenno del capo (`Cenno`) e i giri a piccoli passi (`GiraS45`, `GiraS90`, `GiraS135`, `GiraD45`, `GiraD90`, `GiraD135`, `Gira180`). |
 | `scene_pozzo.py` | Slega la corda, cala il secchio, lo riempie, quattro bracciate, versa nella conca, rilega. 20 s. |
 | `scene_orto.py` | Si piega, torce e strappa un cespo di cicoria, lo scuote, lo lascia nel cesto, si asciuga la fronte. 13 s. |

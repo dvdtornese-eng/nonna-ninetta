@@ -48,6 +48,7 @@ const VICINO_S := 1.5  ## un tuono che arriva prima di così ha lo schiocco; pi�
 var _caricati: Dictionary = {}  ## percorso → suono singolo già caricato
 var _cicli: Dictionary = {}  ## nome → Array di lettori
 var _adesso: Dictionary = {}  ## nome → livello lineare attuale
+var _mete: Dictionary = {}  ## i livelli a cui si sta andando
 var _attese: Dictionary = {}
 var _conto := 0.0
 var _nel_mondo: Array[AudioStreamPlayer3D] = []  ## suoni singoli con un posto: voci sparse, onde, campane
@@ -148,20 +149,25 @@ func _process(delta: float) -> void:
 	_tuoni_in_arrivo(delta, si)
 	_batti(delta, si)
 	_conto += delta
-	if _conto < OGNI_S:
-		return
-	var dt := _conto
-	_conto = 0.0
-	_guarda_l_ora(si)
-	var mete := livelli(Ambiente.fase, Ambiente.stagione, Ambiente.tempo, Ambiente.vento_forza, Suoni.dentro) if si else {}
+	var giro := _conto >= OGNI_S
+	if giro:
+		var dt := _conto
+		_conto = 0.0
+		_guarda_l_ora(si)
+		_mete = livelli(Ambiente.fase, Ambiente.stagione, Ambiente.tempo, Ambiente.vento_forza, Suoni.dentro) if si else {}
+		if si and not Suoni.dentro:
+			_voci_sparse(dt)
+			_onde(dt)
+	# le sfumature (fuori/dentro, pioggia) avanzano a ogni fotogramma: a scatti di 0,2 s si sentivano i gradini
 	for nome: StringName in CICLI:
-		var meta: float = mete.get(nome, 0.0)
-		var v := move_toward(float(_adesso.get(nome, 0.0)), meta, dt / SFUMA_S)
-		_adesso[nome] = v
+		var meta: float = _mete.get(nome, 0.0)
+		var v: float = _adesso.get(nome, 0.0)
+		if v != meta:
+			v = move_toward(v, meta, delta / SFUMA_S)
+			_adesso[nome] = v
+		elif not giro:
+			continue
 		_regola(nome, v)
-	if si and not Suoni.dentro:
-		_voci_sparse(dt)
-		_onde(dt)
 
 
 func _regola(nome: StringName, v: float) -> void:

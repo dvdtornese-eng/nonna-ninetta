@@ -116,8 +116,9 @@ func scegli() -> void:
 		return
 	if Ambiente.notte_k > 0.5:
 		if piano().distance_to(riparo) > 0.5 and not calmo:
+			# di sera si affrettano: col passo di giorno a buio fatto erano ancora in giro per l'aia
 			cambia(&"cammina", 0.5)
-			vai(riparo, 0.4)
+			vai(riparo, 0.8)
 		else:
 			cambia(&"dorme", randf_range(15.0, 30.0))
 		return

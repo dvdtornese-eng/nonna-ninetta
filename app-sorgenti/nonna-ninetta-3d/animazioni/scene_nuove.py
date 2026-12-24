@@ -8,6 +8,7 @@ from scene_lavori import SCENE as LAVORI, R_LEGNO, L_LEGNO, IN_CIMA, NEL_FUOCO, 
 from scene_impasto import SCENE as IMPASTO
 from scene_pentola import SCENE as PENTOLA
 from scene_attesa import SCENE as ATTESA
+from scene_pause import SCENE as PAUSE
 
 # ------------------------------------------------------------------ dispensa
 VICINO_DISPENSA = 0.2                                      # la postazione si accosta alla credenza (luoghi.gd VICINO)
@@ -219,4 +220,4 @@ class Serve(Scena):
         self.guarda_peso = Traccia(1.0)
         self.testa.k(0, (0, 0, 0)).k(3.7, (0, 0, 0)).k(4.05, (0, 9 * G, 0)).k(4.4, (0, -1 * G, 0)).k(4.8, (0, 5 * G, 0)).k(5.2, (0, 0, 0)).k(6, (0, 0, 0))
 
-SCENE = [Dispensa, Uliveto, Porta, Serve] + PARLANDO + REAZIONI + LAVORI + IMPASTO + PENTOLA + ATTESA
+SCENE = [Dispensa, Uliveto, Porta, Serve] + PARLANDO + REAZIONI + LAVORI + IMPASTO + PENTOLA + ATTESA + PAUSE

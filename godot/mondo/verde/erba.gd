@@ -8,11 +8,13 @@ const G := preload("res://mondo/verde/geometrie.gd")
 const Campagna := preload("res://mondo/verde/campagna.gd")
 const Suolo := preload("res://mondo/verde/suolo_verde.gd")
 const Arredi := preload("res://mondo/terra/arredi.gd")
+const Orto := preload("res://mondo/verde/orto.gd")
+const Macchia := preload("res://mondo/verde/macchia.gd")
 const SHADER := preload("res://materiali/vegetazione/erba.gdshader")
 const BASSE := "res://materiali/vegetazione/basse.webp"
 const FILI := preload("res://materiali/vegetazione/erba_fili.gdshader")
 const TERRENO := "res://materiali/terreno/terreno.tres"
-const ORTO := Rect2(-21.0, -2.5, 10.0, 7.0) ## m: l'orto accanto alla nonna
+const ORTO := Rect2(-21.0, -2.5, 11.2, 7.0) ## m: l'orto accanto alla nonna
 const CELLA := 3.0 ## m: i ciuffi vicini si scelgono a riquadri
 
 var materiali: Array[ShaderMaterial] = []
@@ -56,6 +58,11 @@ func monta(verdi: Array, secchi: Array, leggera: bool, respiro := Callable()) ->
 		if respiro.is_valid():
 			await respiro.call()
 		_plastico(suolo, posti.slice(i, i + 500), leggera, dove, dati)
+	for c: Array in Macchia.CIUFFI:
+		var p := Vector3(c[0], Quote.altezza(c[0], c[1]) - 0.015, c[1])
+		var forma := _forma(p, 0.6)
+		dove.append(Transform3D(Basis.from_scale(Vector3.ONE * float(c[2])), p))
+		dati.append(Color(forma, _caso.randf(), _caso.randf_range(1.0, 1.5), 0.55))
 	_ciuffi(cartello, dove, dati, "erba")
 	_riquadra(dove, dati)
 	if respiro.is_valid():
@@ -205,7 +212,7 @@ func _plastico(suolo: Suolo, posti: Array, leggera: bool, dove: Array[Transform3
 			var voglia := s.x * (0.35 + 0.75 * fitto) + s.y * 0.25 * fitto
 			if giro > 0:
 				voglia = s.x * fitto * 0.3
-			if _caso.randf() > voglia * (0.45 if leggera else 1.0) or nelle_cose(p.x, p.z):
+			if _caso.randf() > voglia * (0.45 if leggera else 1.0) or nelle_cose(p.x, p.z) or Orto.sulla_porca(p.x, p.z):
 				continue
 			var alto := (0.17 + 0.27 * fitto * s.x + 0.08 * _caso.randf()) * _caso.randf_range(0.75, 1.3)
 			if giro > 0:
@@ -226,7 +233,7 @@ static func nelle_cose(x: float, z: float) -> bool:
 		if d.length_squared() > 4.0:
 			continue
 		var cosa: StringName = c[1]
-		if cosa == &"appeso" or cosa == &"graticcio":
+		if cosa == &"appeso" or cosa == &"graticcio" or cosa == &"sassi":  # fra i sassi l'erba cresce
 			continue
 		if cosa == &"rete":
 			if d.length() < float(c[5].r) * 0.8:

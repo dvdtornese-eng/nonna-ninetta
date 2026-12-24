@@ -76,10 +76,16 @@ const POSTI := [
 	["ovest", &"cassetta", -10.15, -23.3, -OV, {"olive": false, "piena": true}],
 	# --- l'orto: gli attrezzi contro il muretto
 	["orto", &"zappa", -12.75, 3.95, 0.0, {}],
-	["orto", &"annaffiatoio", -11.35, 3.7, -0.8, {}],
-	["orto", &"cesto", -13.15, 3.55, 0.0, {"r": 0.24}],
+	["orto", &"annaffiatoio", -9.6, 3.7, -0.8, {}],
+	["orto", &"cesto", -12.7, 3.45, 0.0, {"r": 0.24, "dentro": &"verdure"}],
 	# --- il sedile di pietra del belvedere, che guarda il mare
-	["costa", &"panca", 3.0, 32.9, PI, {"lunga": 1.7}],
+	["costa", &"panca", 3.0, 32.9, PI, {"lunga": 1.7, "spalliera": true}],
+	["costa", &"vaso", 3.62, 32.9, PI, {"r": 0.085, "h": 0.47}],
+	# i sassi attorno al sedile e lungo il ciglio (bassi: non sono un ostacolo)
+	["costa", &"sassi", 2.2, 32.7, 0.0, {"r": 1.1, "quanti": 34}],
+	["costa", &"sassi", 4.5, 33.2, 0.0, {"r": 1.3, "quanti": 30}],
+	["costa", &"sassi", 6.4, 30.4, 0.0, {"r": 1.2, "quanti": 22}],
+	["costa", &"sassi", 2.6, 30.8, 0.0, {"r": 1.3, "quanti": 22}],
 	# --- la raccolta delle olive (autunno e inverno)
 	["raccolto", &"scala_ulivo", -0.35, 29.35, -OV, {}],
 	["raccolto", &"cassetta", 0.75, 30.35, 0.5, {}],
@@ -208,7 +214,8 @@ func _posa(f: RefCounted, cosa: StringName, p: Vector2, giro: float, e: Dictiona
 	match cosa:
 		&"giara": V.giara(f, t, e.get("alta", 0.85), e.get("smaltata", false))
 		&"vaso": O.vaso(f, t, e.get("r", 0.19))
-		&"panca": O.panca_pietra(f, t, e.get("lunga", 1.5))
+		&"panca": O.panca_pietra(f, t, e.get("lunga", 1.5), e.get("spalliera", false))
+		&"sassi": O.sassi(f, p, e.r, e.quanti, int(p.x * 10.0), Quote.altezza)
 		&"sedia": O.sedia(f, t)
 		&"tavolo": O.tavolo(f, t)
 		&"cesto": O.cesto(f, t, e.get("r", 0.24), e.get("dentro", &""))

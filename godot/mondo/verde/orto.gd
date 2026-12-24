@@ -2,6 +2,8 @@ extends RefCounted
 ## L'orto della nonna, a porche di terra smossa, con le verdure di stagione che si riconoscono: d'estate pomodori,
 ## melanzane, peperoni, zucchine, angurie, meloni e basilico; d'autunno zucche, verze e finocchi; d'inverno cime di
 ## rapa, cavolfiori, cicorie e carciofi; in primavera fave in fiore, piselli, carciofi, lattughe e cipolle.
+## Le porche lunghe stanno a ovest di dove raccoglie la nonna, ma da lì la vista guarda a sud: intorno a lei, dove
+## si vede (anche sul telefono), ci sono le aiuole corte di VICINE, fuori dalla strada per cui arriva.
 
 const Verdure := preload("res://mondo/verde/verdure.gd")
 const C := preload("res://mondo/verde/costruttore.gd")
@@ -15,6 +17,24 @@ const PIANO := {
 	"autunno": [["verza", "zucca"], ["peperone", "cima"], ["finocchio", "verza"], ["melanzana", "finocchio"], ["zucca", "cima"]],
 	"inverno": [["finocchio", "carciofo_giovane"], ["cima", "cima"], ["cavolfiore", "verza"], ["cicoria", "fava_giovane"], ["verza", "cavolfiore"]],
 	"primavera": [["lattuga", "carciofo"], ["fava", "fava"], ["carciofo", "pisello"], ["cipolla", "lattuga"], ["cicoria", "fava"]],
+}
+
+## Le aiuole intorno alla nonna: x (da, a) e z. Il muretto è a z 4,43; la sua strada passa a z 2,3-2,8.
+const VICINE: Array[Vector3] = [
+	Vector3(-12.45, -11.35, 3.36), Vector3(-11.25, -10.15, 3.36), Vector3(-12.45, -11.45, 3.95), Vector3(-11.35, -9.95, 3.95), # alle sue spalle
+	Vector3(-13.45, -12.9, 2.85), Vector3(-14.7, -12.95, 3.65), # al suo fianco
+	Vector3(-11.7, -10.0, 1.1), Vector3(-11.7, -10.0, 1.68), # davanti, di qua dalla strada (si vede dagli schermi larghi)
+]
+## La terra smossa sotto le aiuole, a righe intere (x da, a e z): le colture si danno il cambio sulla stessa porca
+const PORCHE_VICINE: Array[Vector3] = [
+	Vector3(-12.55, -10.05, 3.36), Vector3(-12.55, -9.85, 3.95), Vector3(-13.5, -12.85, 2.85), Vector3(-14.75, -12.9, 3.65),
+	Vector3(-11.8, -9.9, 1.1), Vector3(-11.8, -9.9, 1.68),
+]
+const PIANO_VICINE := {
+	"estate": ["lattuga", "lattuga", "peperone", "pomodoro", "cipolla", "cipolla", "cipolla", "lattuga"],
+	"autunno": ["finocchio", "lattuga", "verza", "cima", "finocchio", "verza", "cicoria", "cavolfiore"],
+	"inverno": ["finocchio", "lattuga", "verza", "cima", "verza", "cima", "lattuga", "cavolfiore"],
+	"primavera": ["lattuga", "cipolla", "carciofo_giovane", "fava", "lattuga", "fava", "cipolla", "lattuga"],
 }
 
 ## m fra una pianta e l'altra lungo la riga
@@ -43,7 +63,42 @@ static func stagione(quale: String, leggera: bool) -> Dictionary:
 				var p := Vector3(x, Quote.altezza(x, z) + 0.05, z)
 				Verdure.pianta(cosa, p, caso, foglie, solidi, leggera or t == 1)
 				x -= passo * caso.randf_range(0.9, 1.1)
+	var vicine: Array = PIANO_VICINE.get(quale, PIANO_VICINE.estate)
+	for i in VICINE.size():
+		var a := VICINE[i]
+		var cosa: String = vicine[i]
+		# fitte e un poco a zig zag, come si piantano davvero: una riga piena dice «orto» anche da lontano
+		var passo: float = PASSO[cosa] * (1.15 if leggera else 0.78)
+		var x := a.y - 0.12
+		var lato := 1.0
+		while x > a.x + 0.06:
+			var z := a.z + lato * 0.07 + caso.randf_range(-0.03, 0.03)
+			Verdure.pianta(cosa, Vector3(x, Quote.altezza(x, z) + 0.06, z), caso, foglie, solidi, leggera)
+			x -= passo * caso.randf_range(0.92, 1.08)
+			lato = -lato
+	for a in PORCHE_VICINE:
+		_porca(terra, caso, Vector2(a.x, a.y), a.z)
+		_zolle(terra, caso, Vector2(a.x, a.y), a.z, 8 if leggera else 13)
 	return {"foglie": foglie.maglia(), "solidi": solidi.maglia(), "terra": terra.maglia()}
+
+
+## Vero sulla terra smossa di un'aiuola vicina (erba.gd lì non fa nascere ciuffi)
+static func sulla_porca(x: float, z: float) -> bool:
+	for a in PORCHE_VICINE:
+		if x > a.x - 0.05 and x < a.y + 0.05 and absf(z - a.z) < 0.33:
+			return true
+	return false
+
+
+## Le zolle sulla porca e intorno: senza, la terra da vicino era una pennellata piatta
+static func _zolle(st: C, caso: RandomNumberGenerator, tratto: Vector2, z: float, al_metro: int) -> void:
+	for i in int((tratto.y - tratto.x) * al_metro):
+		var x := caso.randf_range(tratto.x + 0.05, tratto.y - 0.05)
+		var d := caso.randf_range(-0.4, 0.4)
+		var r := caso.randf_range(0.012, 0.032)
+		var luce := caso.randf_range(0.75, 1.35)
+		var y := Quote.altezza(x, z) + 0.09 * (1.0 - absf(d) / 0.42)
+		st.palla(Vector3(x, y, z + d), Vector3(r, r * 0.7, r * caso.randf_range(0.7, 1.3)), 2, 4, Color(0.5 * luce, 0.34 * luce, 0.22 * luce, 1.0))
 
 
 ## Una porca: un cordone di terra smossa a schiena d'asino, che segue il terreno. In cima è scura e fresca, sui
