@@ -9,19 +9,29 @@ const C := preload("res://casa/cose.gd")
 
 
 static func costruisci(o: F, l: F) -> void:
-	_fiaschi(o, l)
-	_cassetta(o, l, Vector3(-4.55, 0.0, -0.8), 0)
-	_cassetta(o, l, Vector3(-4.55, 0.0, -1.55), 1)
-	_tino(o, l, Vector3(-7.9, 0.0, -0.85))
-	_aglio(o, Vector3(-4.4, 0.0, 1.15))
-	o.appoggia(0.0, 0.2)
-	C.capasa(o, l, Vector3(-6.05, 0.0, -2.3), 1.65, C.RAMINA)
-	C.capasa(o, l, Vector3(-4.55, 0.0, 2.33), 0.8, C.SMALTO)
-	C.damigiana(o, l, Vector3(-4.32, 0.0, -2.38))
-	o.appoggia(-1000.0)
-	_conserve(o, l)
-	_pertica(o, l)
-	_scaffale(o, l)
+	for passo in passi(o, l):
+		passo.call()
+
+
+## La stessa cosa a gruppi, uno per fotogramma: ciascuno sta sotto i 15 ms e l'ordine non cambia
+static func passi(o: F, l: F) -> Array[Callable]:
+	return [
+		func() -> void:
+			_fiaschi(o, l)
+			_cassetta(o, l, Vector3(-4.55, 0.0, -0.8), 0)
+			_cassetta(o, l, Vector3(-4.55, 0.0, -1.55), 1)
+			_tino(o, l, Vector3(-7.9, 0.0, -0.85))
+			_aglio(o, Vector3(-4.4, 0.0, 1.15))
+			o.appoggia(0.0, 0.2)
+			C.capasa(o, l, Vector3(-6.05, 0.0, -2.3), 1.65, C.RAMINA)
+			C.capasa(o, l, Vector3(-4.55, 0.0, 2.33), 0.8, C.SMALTO)
+			C.damigiana(o, l, Vector3(-4.32, 0.0, -2.38))
+			o.appoggia(-1000.0),
+		func() -> void:
+			_conserve(o, l)
+			_pertica(o, l)
+			_scaffale(o, l),
+	]
 
 
 static func _fiaschi(o: F, l: F) -> void:

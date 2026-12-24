@@ -91,42 +91,64 @@ static func pala() -> ArrayMesh:
 	return o.maglia()
 
 
+## Lo sportello: cinque tavole smussate con le fessure fra l'una e l'altra (si vede lo spessore), due bandelle di ferro
+## coi chiodi, la cerchiatura, il legno annerito in basso dal calore e il battente ad anello
 static func maglia() -> ArrayMesh:
 	var o: F = F.new()
-	var legno := Color(0.98, 0.74, 0.48)
-	var dietro := Vector3(0, 0, -0.012)
-	var orlo := PackedVector3Array()  # il contorno, da sinistra in basso: per la cerchiatura
-	var alto: Array[Vector3] = []  # il bordo di sopra, una tavoletta per volta
-	for i in STECCHE + 1:
-		var x := -MEZZO + 2.0 * MEZZO * i / STECCHE
-		alto.append(Vector3(x, DRITTO + sqrt(maxf(0.0, MEZZO * MEZZO - x * x)), 0.0))
-	for i in STECCHE:
-		var a := alto[i]
-		var b := alto[i + 1]
-		var piede_a := Vector3(a.x, 0.0, 0.0)
-		var piede_b := Vector3(b.x, 0.0, 0.0)
-		var zona := Rect2(float(i) / STECCHE, 0.0, 1.0 / STECCHE, 1.0)
-		var tono := legno.darkened(0.14 * float((i / 3) % 2))  # tre assi accostate, di due toni
-		o.quadro(piede_a, piede_b, b, a, F.LEGNO, tono, zona)
-		o.quadro(piede_b + dietro, piede_a + dietro, a + dietro, b + dietro, F.LEGNO, tono.darkened(0.15), zona)
-		o.quadro(a, b, b + dietro, a + dietro, F.LEGNO, legno.darkened(0.3))
-	orlo.append(Vector3(-MEZZO, 0.0, 0.0))
-	orlo.append(Vector3(MEZZO, 0.0, 0.0))
+	var legno := Color(0.95, 0.72, 0.47)
+	var ferro := Color(0.34, 0.29, 0.26)
+	var arco := func(x: float) -> float: return DRITTO + sqrt(maxf(0.0, MEZZO * MEZZO - x * x))
+	const ASSI := 5
+	const SMUSSO := 0.007
+	const FESSURA := 0.0035
+	for k in ASSI:
+		var x0 := -MEZZO + 2.0 * MEZZO * k / ASSI + FESSURA * 0.5
+		var x1 := -MEZZO + 2.0 * MEZZO * (k + 1) / ASSI - FESSURA * 0.5
+		var tono := legno.darkened([0.16, 0.02, 0.2, 0.08, 0.13][k])
+		var nero := tono.darkened(0.45)
+		var z := 0.008 + 0.0015 * (k % 2)  # non tutte a filo
+		for f: float in [1.0, -1.0]:
+			var p := func(x: float, y: float, dz: float) -> Vector3: return Vector3(x, y, dz * f)
+			var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, zona := Rect2(0, 0, 1, 1)) -> void:
+				if f > 0.0:
+					o.quadro(a, b, c, d, F.LEGNO, col, zona)
+				else:
+					o.quadro(b, a, d, c, F.LEGNO, col, zona)
+			# la faccia in tre strisce (l'arco), poi i due smussi lunghi che prendono la luce ciascuno a modo suo
+			for i in 3:
+				var a := lerpf(x0 + SMUSSO, x1 - SMUSSO, i / 3.0)
+				var b := lerpf(x0 + SMUSSO, x1 - SMUSSO, (i + 1) / 3.0)
+				var zona := Rect2((k + i / 3.0) / ASSI, 0.0, 1.0 / (3 * ASSI), 1.0)
+				quad.call(p.call(a, 0.075, z), p.call(b, 0.075, z), p.call(b, arco.call(b) - SMUSSO, z), p.call(a, arco.call(a) - SMUSSO, z), tono, zona)
+				quad.call(p.call(a, SMUSSO, z), p.call(b, SMUSSO, z), p.call(b, 0.075, z), p.call(a, 0.075, z), tono.darkened(0.3), zona)
+				quad.call(p.call(a, arco.call(a) - SMUSSO, z), p.call(b, arco.call(b) - SMUSSO, z), p.call(b, arco.call(b), 0.0),
+					p.call(a, arco.call(a), 0.0), tono.lightened(0.1))
+				quad.call(p.call(a, 0.0, 0.0), p.call(b, 0.0, 0.0), p.call(b, SMUSSO, z), p.call(a, SMUSSO, z), nero)
+			quad.call(p.call(x0, SMUSSO, 0.0), p.call(x0 + SMUSSO, SMUSSO, z), p.call(x0 + SMUSSO, arco.call(x0 + SMUSSO) - SMUSSO, z),
+				p.call(x0, arco.call(x0), 0.0), tono.lightened(0.14))
+			quad.call(p.call(x1 - SMUSSO, SMUSSO, z), p.call(x1, SMUSSO, 0.0), p.call(x1, arco.call(x1), 0.0),
+				p.call(x1 - SMUSSO, arco.call(x1 - SMUSSO) - SMUSSO, z), nero)
+	var orlo := PackedVector3Array([Vector3(-MEZZO, 0.0, 0.0), Vector3(MEZZO, 0.0, 0.0)])
 	for i in range(STECCHE, -1, -1):
-		orlo.append(alto[i])
-	for z: float in [0.003, -0.015]:
-		var cerchio := PackedVector3Array()
-		for p in orlo:
-			cerchio.append(Vector3(p.x * 0.93, 0.012 + p.y * 0.93, z))
-		cerchio.append(cerchio[0])
-		o.tubo(cerchio, PackedFloat32Array([0.011]), F.LISCIO, Color(0.36, 0.3, 0.26), 5)
-		var fuori := signf(z + 0.006)
-		var ottone := Color(0.76, 0.56, 0.22)
-		for x: float in [-0.065, 0.065]:
-			o.tubo(PackedVector3Array([Vector3(x, 0.185, z), Vector3(x, 0.185, z + 0.028 * fuori)]), PackedFloat32Array([0.008]), F.LISCIO, ottone, 6)
-		o.tubo(PackedVector3Array([Vector3(-0.085, 0.185, z + 0.03 * fuori), Vector3(0.085, 0.185, z + 0.03 * fuori)]),
-			PackedFloat32Array([0.011]), F.LISCIO, ottone, 7)
-		for p: Vector2 in [Vector2(-0.12, 0.05), Vector2(0.12, 0.05), Vector2(-0.12, 0.22), Vector2(0.12, 0.22), Vector2(0.0, 0.29)]:
-			o.palla(Vector3(p.x, p.y, z), Vector3(0.012, 0.012, 0.007), F.LISCIO, Color(0.42, 0.34, 0.28), 6, 4)
+		var x := -MEZZO + 2.0 * MEZZO * i / STECCHE
+		orlo.append(Vector3(x, arco.call(x), 0.0))
+	orlo.append(orlo[0])
+	o.tubo(orlo, PackedFloat32Array([0.012]), F.LISCIO, ferro, 6)
+	for f: float in [1.0, -1.0]:
+		for y: float in [0.068, 0.232]:
+			var largo := 0.352 if y < DRITTO else 0.31
+			o.smussata(Vector3(0.0, y, 0.011 * f), Vector3(0.034, largo, 0.008), F.LISCIO,
+				func(q: Vector3, faccia: int) -> Color: return ferro.lightened(0.22) if faccia == 7 or faccia == 1 else ferro.darkened(0.2 * absf(q.y)),
+				Basis(Vector3.BACK, PI / 2.0), 0.004, 1)
+			for x: float in [-0.145, -0.074, 0.0, 0.074, 0.145]:
+				if absf(x) < 0.15:
+					o.palla(Vector3(x, y, 0.016 * f), Vector3(0.0085, 0.0085, 0.006), F.LISCIO, Color(0.6, 0.5, 0.38), 6, 3)
+		# il battente: la rosetta d'ottone e l'anello che pende
+		var ottone := Color(0.8, 0.6, 0.24)
+		o.palla(Vector3(0.0, 0.178, 0.012 * f), Vector3(0.022, 0.022, 0.008), F.LISCIO, ottone.darkened(0.15), 10, 4)
+		var anello := PackedVector3Array()
+		for i in 15:
+			var a := TAU * i / 14.0
+			anello.append(Vector3(sin(a) * 0.033, 0.147 + cos(a) * 0.033, (0.02 + 0.004 * (1.0 - cos(a))) * f))
+		o.tubo(anello, PackedFloat32Array([0.0065]), F.LISCIO, ottone, 6)
 	return o.maglia()
-
