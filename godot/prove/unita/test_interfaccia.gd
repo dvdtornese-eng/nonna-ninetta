@@ -992,3 +992,22 @@ func test_la_rotella_non_chiude_il_menu_dei_luoghi() -> void:
 	await wait_process_frames(2)
 	Gioco.nonna = prima
 	finta.free()
+
+
+## Collaudo G3: nei giorni di festa, sul telefono basso, «Nonna, cosa preparo?» si vede senza scorrere
+func test_nei_giorni_di_festa_cosa_preparo_resta_in_vista() -> void:
+	var prima := {"data": Ambiente.data, "fermo": Ambiente.fermo}
+	Ambiente.fermo = true
+	Ambiente.data = {"year": 2026, "month": 12, "day": 24, "weekday": 4}
+	for r: Dictionary in _ricette:
+		CucinaSalvata.togli(str(r.slug))
+	await _apri_a(Vector2i(390, 664))
+	_ui.nodo_vista().mostra("")
+	await wait_process_frames(4)
+	assert_false(Calendario.festa(Ambiente.data, _ricette).is_empty(), "è festa")
+	var tasti: Array = _ui.nodo_vista().find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Nonna, cosa preparo?")
+	assert_eq(tasti.size(), 1)
+	var lista: Rect2 = _ui.pannello.scorri.get_global_rect()
+	assert_true(lista.encloses((tasti[0] as Control).get_global_rect()), "%s dentro %s" % [(tasti[0] as Control).get_global_rect(), lista])
+	Ambiente.data = prima.data
+	Ambiente.fermo = prima.fermo
