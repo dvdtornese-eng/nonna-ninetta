@@ -68,7 +68,7 @@ func _fai_mestolo(m: StandardMaterial3D) -> void:
 	if m:
 		_nel_mestolo = Forme.pezzo(_mestolo, Forme.tornio(Forme.sagoma_palla(0.032, 0.014, 8), 20), m, Vector3(0, -0.005, 0))
 	else:
-		var primo: StringName = _riga[2][0][0]
+		var primo: StringName = Portata.COTTI.get(_riga[2][0][0], _riga[2][0][0])
 		var uno := Forme.pezzo(_mestolo, Cibo.maglia(primo), Cibo.veste(primo))
 		uno.scale = Vector3.ONE * 0.85
 		_nel_mestolo = uno
@@ -82,7 +82,7 @@ func _fai_paletta() -> void:
 	Forme.pezzo(_mestolo, Forme.lastra(0.092, 0.105, 0.006, 0.024, 0.0015), legno, Vector3(0, -0.006, 0.0))
 	var manico := Forme.pezzo(_mestolo, Forme.lastra(0.022, 0.15, 0.016, 0.01, 0.005), legno, Vector3(0, 0.012, 0.118))
 	manico.rotation.x = deg_to_rad(-13.0)
-	var primo: StringName = _riga[2][0][0]
+	var primo: StringName = Portata.COTTI.get(_riga[2][0][0], _riga[2][0][0])
 	var uno := Forme.pezzo(_mestolo, Cibo.maglia(primo), Cibo.veste(primo), Vector3(0, -0.003, -0.004))
 	uno.scale = Vector3.ONE * (0.55 if primo == &"frisa" else 1.15)
 	uno.rotation.y = 0.5

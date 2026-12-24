@@ -32,6 +32,19 @@ func test_ogni_ricetta_vera_ha_il_suo_piatto() -> void:
 			assert_gt(n.multimesh.instance_count, 0, r.slug)
 
 
+## In tavola e dal forno con le patate la carne è quella cotta (cruda, lucida e rossa, pareva prosciutto)
+func test_la_carne_servita_e_cotta() -> void:
+	for slug: String in ["coniglio-alla-genovese", "agnello-patate-forno"]:
+		var r: Dictionary = _ricette().filter(func(v: Dictionary) -> bool: return v.slug == slug)[0]
+		var t: Control = Tavola.new(r, false)
+		add_child_autofree(t)
+		assert_eq(t.piatto.find_children("carne_cotta", "MultiMeshInstance3D", true, false).size(), 1, slug)
+		assert_eq(t.piatto.find_children("carne", "MultiMeshInstance3D", true, false).size(), 0, slug)
+	var forno := _comincia("oven", "Unisci le patate a spicchi e torna in forno.", "agnello-patate-forno")
+	assert_eq(forno.find_children("carne_cotta", "MultiMeshInstance3D", true, false).size(), 1)
+	assert_eq(forno.find_children("patata", "MultiMeshInstance3D", true, false).size(), 1, "le patate entrano ora: ancora crude")
+
+
 func test_il_piatto_di_una_ricetta_sconosciuta_ha_quello_che_nomina() -> void:
 	var riga := Portata.riga_di("teglia della domenica", "", "patate, pomodori, olio")
 	assert_eq(riga[0], "")
@@ -126,6 +139,19 @@ func test_lo_spargere_fa_vedere_il_giro() -> void:
 	assert_eq(g.fatto, 0.0)
 	assert_string_contains(g.istruzione, "gira")
 	_mani.lascia()
+
+
+## Friggendo la scritta dice «tocca»: la mano fa vedere un tocco (non un giro), ogni volta in un posto libero
+func test_friggendo_la_mano_fa_vedere_il_tocco() -> void:
+	for testo: String in ["Friggi le patate a tocchetti", "Con un cucchiaio prendi l'impasto delle pittule e lascialo cadere nell'olio caldo."]:
+		var g := _comincia("fry" if "patate" in testo else "shape", testo)
+		var primo := g.accenno(0.0)
+		assert_eq(g.accenno(1.0), primo, testo)
+		g.premi(primo)
+		g.rilascia()
+		assert_gt(g.accenno(0.0).distance_to(primo), 0.04, testo + ": il secondo accanto")
+		assert_gt(g.fatto, 0.0, testo)
+		_mani.lascia()
 
 
 func test_il_filo_non_e_un_cerchio() -> void:

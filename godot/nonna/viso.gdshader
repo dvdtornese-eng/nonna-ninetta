@@ -12,6 +12,7 @@ uniform sampler2D orm : hint_default_white, filter_linear_mipmap;
 uniform sampler2D mappa : filter_linear, repeat_disable;
 uniform sampler2D fronte : source_color, filter_linear_mipmap, repeat_disable;
 uniform float forza_normali = 1.0;
+uniform float avvolgi = 0.45;
 uniform float palpebre : hint_range(0.0, 1.0) = 0.0;  // 0 aperte, 1 chiuse
 uniform float bocca : hint_range(0.0, 1.0) = 0.0;
 uniform float forma : hint_range(-1.0, 1.0) = 0.0;  // -1 tonda (o, u), 0 aperta (a), 1 stirata (e, i)
@@ -39,6 +40,22 @@ float linea_labbra(float x) {
 	return 1.4967 + 0.0022 * min(a * a, 1.0);
 }
 
+// quanto è aperta e di che forma, anche se non sta parlando: di stupore si schiude tonda, ridendo di gusto scopre i denti
+float ride_aperta() {
+	return max(sorriso - 0.5, 0.0) * 1.4;
+}
+
+float aperta() {
+	return max(bocca, max(stupore * 0.5, ride_aperta()));
+}
+
+float sagoma() {
+	if (stupore * 0.5 > max(bocca, ride_aperta())) {
+		return -0.6;
+	}
+	return ride_aperta() > bocca ? 0.85 : forma;
+}
+
 // di quanto si è spostata la pelle in «p» (m): sorriso, sopracciglia, forma della bocca
 vec2 spostamento(vec2 p) {
 	vec2 s = vec2(0.0);
@@ -46,7 +63,10 @@ vec2 spostamento(vec2 p) {
 		for (int i = 0; i < 2; i++) {
 			float lato = i == 0 ? -1.0 : 1.0;
 			vec2 d = (p - vec2(BOCCA_X + lato * MEZZA_BOCCA, 1.499)) / vec2(0.016, 0.013);
-			s += sorriso * vec2(lato * 0.0028, 0.0052) * exp(-dot(d, d));
+			s += sorriso * vec2(lato * 0.0042, 0.0078) * exp(-dot(d, d));
+			// le guance salgono con gli angoli della bocca
+			vec2 g = (p - vec2(BOCCA_X + lato * 0.038, 1.518)) / vec2(0.02, 0.017);
+			s.y += sorriso * 0.0038 * exp(-dot(g, g));
 		}
 	}
 	if (abs(sopracciglia) > 0.001) {
@@ -56,17 +76,18 @@ vec2 spostamento(vec2 p) {
 		// sotto il sopracciglio il peso si spegne prima dell'occhio, se no ne tira su il contorno come un alone
 		float w = exp(-wy * wy) * smoothstep(1.575, 1.592, p.y) * smoothstep(0.0, 0.008, r) * (1.0 - smoothstep(0.05, 0.059, r));
 		if (sopracciglia > 0.0) {
-			s.y += sopracciglia * 0.0062 * w;
+			s.y += sopracciglia * 0.0092 * w;
 		} else {
 			float dentro = 1.0 - smoothstep(0.012, 0.042, r);
-			s += sopracciglia * w * vec2(lato * 0.0022 * dentro, 0.004 * (0.2 + dentro));
+			s += sopracciglia * w * vec2(lato * 0.0032 * dentro, 0.0058 * (0.2 + dentro));
 		}
 	}
-	if (bocca > 0.001 && abs(forma) > 0.001) {
+	float forma_ora = sagoma();
+	if (aperta() > 0.001 && abs(forma_ora) > 0.001) {
 		float dx = (p.x - BOCCA_X) / 0.031;
 		float dy = (p.y - 1.497) / 0.014;
-		float w = exp(-dx * dx * dx * dx - dy * dy) * smoothstep(0.0, 0.35, bocca);
-		s.x += (p.x - BOCCA_X) * w * (forma < 0.0 ? 0.27 * forma : 0.1 * forma);
+		float w = exp(-dx * dx * dx * dx - dy * dy) * smoothstep(0.0, 0.35, aperta());
+		s.x += (p.x - BOCCA_X) * w * (forma_ora < 0.0 ? 0.27 * forma_ora : 0.1 * forma_ora);
 	}
 	return s;
 }
@@ -92,11 +113,13 @@ void fragment() {
 		float apre = 0.0;  // m, di quanto scende il labbro di sotto in mezzo
 		float su = 0.0;
 		float giu = 0.0;
-		float largo = forma < 0.0 ? mix(1.0, 0.6, -forma) : mix(1.0, 1.06, forma);
+		float bocca_ora = aperta();
+		float forma_ora = sagoma();
+		float largo = forma_ora < 0.0 ? mix(1.0, 0.6, -forma_ora) : mix(1.0, 1.06, forma_ora);
 		float ax = (p.x - BOCCA_X) / (MEZZA_BOCCA * 0.9 * largo);
 		float dy = p.y - linea_labbra(p.x - s.x);
-		if (bocca > 0.001 && abs(ax) < 1.4) {
-			apre = bocca * (forma < 0.0 ? mix(0.0074, 0.0092, -forma) : mix(0.0074, 0.0056, forma));
+		if (bocca_ora > 0.001 && abs(ax) < 1.4) {
+			apre = bocca_ora * (forma_ora < 0.0 ? mix(0.009, 0.0105, -forma_ora) : mix(0.009, 0.0064, forma_ora));
 			apre *= pow(max(1.0 - ax * ax, 0.0), 0.75);
 			su = apre * 0.16;
 			giu = -apre * 0.9;
@@ -115,7 +138,7 @@ void fragment() {
 			float buco = smoothstep(giu - sfuma, giu + sfuma, dy) * (1.0 - smoothstep(su - sfuma, su + sfuma, dy)) * smoothstep(0.0004, 0.0016, apre);
 			vec3 cavo = mix(vec3(0.13, 0.05, 0.045), vec3(0.42, 0.19, 0.17), 1.0 - smoothstep(giu, giu + 0.0028, dy));  // la lingua in basso
 			float denti = smoothstep(su - 0.0027, su - 0.0021, dy) * smoothstep(0.002, 0.005, apre) * smoothstep(0.85, 0.5, abs(ax));
-			cavo = mix(cavo, vec3(0.66, 0.60, 0.52), denti * (forma < 0.0 ? 1.0 + forma : 1.0));
+			cavo = mix(cavo, vec3(0.66, 0.60, 0.52), denti * (forma_ora < 0.0 ? 1.0 + forma_ora : 1.0));
 			albedo = mix(albedo, cavo, buco);
 			// l'orlo delle labbra intorno all'apertura
 			float orlo = max(1.0 - smoothstep(0.0, 0.0022, abs(dy - giu + 0.0011)), (1.0 - smoothstep(0.0, 0.0014, abs(dy - su - 0.0007))) * 0.7);
@@ -126,7 +149,7 @@ void fragment() {
 		if (sopracciglia < -0.01) {
 			float x = abs(p.x - MEZZO) - 0.0042;
 			float piega = exp(-x * x / 0.0000022) * smoothstep(1.575, 1.582, p.y) * (1.0 - smoothstep(1.59, 1.598, p.y));
-			albedo *= 1.0 + 0.11 * sopracciglia * piega;
+			albedo *= 1.0 + 0.2 * sopracciglia * piega;
 		}
 
 		// --- gli occhi
@@ -140,8 +163,8 @@ void fragment() {
 		float contorno = length(vec2(dx / 1.2, y / (OCCHIO.y * 1.95)));
 		if (contorno < 1.0) {
 			float arco = max(1.0 - dx * dx, 0.0);
-			float alto_aperto = hh * pow(arco, 0.62) * (0.76 + 0.3 * stupore);
-			float basso_aperto = -OCCHIO.y * pow(arco, 0.75) * (0.86 + 0.12 * stupore) + sorriso * 0.0021 * arco;
+			float alto_aperto = hh * pow(arco, 0.62) * (0.76 + 0.55 * stupore + 0.16 * min(sopracciglia, 0.0));  // concentrata li stringe un poco
+			float basso_aperto = -OCCHIO.y * pow(arco, 0.75) * (0.86 + 0.2 * stupore) + sorriso * 0.0031 * arco;  // ridendo sale la palpebra di sotto
 			float chiusa = -OCCHIO.y * 0.45 * arco;  // dove si incontrano le palpebre
 			float alto = mix(alto_aperto, chiusa, palpebre);
 			float basso = mix(basso_aperto, chiusa, smoothstep(0.55, 1.0, palpebre));
@@ -208,7 +231,9 @@ void fragment() {
 // però si spegne piano quando il sole arriva di striscio.
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	float cnl = clamp(nl, 0.0, 1.0);
+	// la luce gira un poco oltre il bordo: con pochi triangoli intorno a naso e bocca l'ombra di striscio faceva schegge
+	float cnl = clamp((nl + avvolgi) / (1.0 + avvolgi), 0.0, 1.0);
+	float cnl_netto = clamp(nl, 0.0, 1.0);  // il riflesso no: non ne nasce uno sul lato in ombra
 	float nv = max(dot(NORMAL, VIEW), 0.0001);
 	vec3 h = normalize(VIEW + LIGHT);
 	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
@@ -220,9 +245,9 @@ void light() {
 	float a = ROUGHNESS * ROUGHNESS;
 	float k = a / max(1.0 - nh * nh + nh * nh * a * a, 0.000001);
 	float d = k * k / PI;
-	float g = 0.5 / max(mix(2.0 * cnl * nv, cnl + nv, a), 0.0001);
+	float g = 0.5 / max(mix(2.0 * cnl_netto * nv, cnl_netto + nv, a), 0.0001);
 	vec3 f0 = mix(vec3(0.16 * 0.25), ALBEDO, METALLIC);
 	float f90 = clamp(dot(f0, vec3(50.0 * 0.33)), METALLIC, 1.0);
 	vec3 f = f0 + (f90 - f0) * pow(1.0 - lh, 5.0);
-	SPECULAR_LIGHT += LIGHT_COLOR * cnl * d * g * f * piano * ATTENUATION * SPECULAR_AMOUNT;
+	SPECULAR_LIGHT += LIGHT_COLOR * cnl_netto * d * g * f * smoothstep(0.0, 0.6, cnl_netto) * ATTENUATION * SPECULAR_AMOUNT;
 }

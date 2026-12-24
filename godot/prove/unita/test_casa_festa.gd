@@ -1,6 +1,6 @@
 extends "res://prove/unita/aperti/aperto_schermi.gd"
-## Difetto aperto (interfaccia): nei giorni di festa, su un telefono basso, il riquadro della festa spinge
-## «Nonna, cosa preparo?» sotto il bordo. Verde quando il tasto si vede tutto senza scorrere.
+## Nei giorni di festa, su un telefono basso, «Nonna, cosa preparo?» si vede tutto senza scorrere:
+## il riquadro della festa non lo deve spingere sotto il bordo (corretto il 24/12).
 
 
 func before_all() -> void:
