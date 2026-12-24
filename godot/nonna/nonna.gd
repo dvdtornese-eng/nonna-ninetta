@@ -23,6 +23,7 @@ const Giro := preload("res://nonna/giro.gd")
 const Piatto := preload("res://nonna/piatto.gd")
 const Viso := preload("res://nonna/viso.gd")
 const Mani := preload("res://nonna/mani.gd")
+const Pause := preload("res://nonna/pause.gd")
 const MODELLO := "res://modelli/nonna-ninetta.glb"
 const MODELLO_HD := "res://modelli/nonna-ninetta-hd.glb"  ## solo le immagini grandi, per la qualità piena
 
@@ -34,6 +35,7 @@ const CURIOSA_ANGOLO := 1.6  ## rad: anche di fianco, la vista di partenza al po
 ## lavori in cui la testa è del gesto da capo a fondo ma guardare chi gioca ci sta: al pozzo non lo faceva mai
 const OCCHIATA: Array[StringName] = [&"Pozzo"]
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
+const RIPOSO_DURA := 75.0  ## s al belvedere: «un minuto», poi riprende il giro (prima ci restava per sempre)
 const SECONDO_TOCCO := 40.0  ## s entro cui un altro tocco vale «vai da un'altra parte»
 const LASCIA_S := 0.8  ## s di dissolvenza, almeno, dal lavoro alla strada (dal binocolo la mano scendeva di scatto)
 
@@ -68,6 +70,7 @@ var viso := Viso.new()
 var _giro := Giro.new()
 var _piatto := Piatto.new()
 var mani := Mani.new()
+var pause := Pause.new()
 var _feste := Feste.new()
 var _richiamo := Richiamo.new()  ## il braccio che si alza quando ha le mani sul lavoro
 var _velo: CanvasLayer
@@ -80,6 +83,7 @@ var _forzata: Dictionary = {}
 var _passo := 1.0  ## lunghezza del passo (1 = quella della clip Walking)
 var _pronta := false  ## la masseria si vede
 var _fermo := 0.0  ## s dall'ultimo tocco
+var _riposo_t := 0.0  ## s che sta riposando, arrivata
 var _sveglia_t := -10.0
 var _salto_t := -1.0  ## quando è comparsa l'ultima volta
 var _tocco_t := -999.0
@@ -115,6 +119,7 @@ func _ready() -> void:
 	gesti.polsi = func() -> Array[Vector3]: return [_nel_mondo(_scheletro.find_bone("mixamorig_LeftHand")), mano_destra()]
 	_giro.prepara(self)
 	_feste.prepara(self)
+	pause.prepara(self)
 	for g: StringName in Gesti.GIRI:
 		_cammino.piano.durate[g] = _anim.durata(g)
 	_parlato.stato_cambiato.connect(_su_stato)
@@ -185,6 +190,7 @@ func vai_a(dove: StringName, che_cosa: StringName = &"") -> void:
 func _comparsa() -> void:
 	_oggetti.scorda()
 	mani.scorda()
+	pause.scorda()
 	_saluto.in_corso = {}
 	_anim.strati.clear()
 	_anim.pila.clear()
@@ -246,6 +252,7 @@ func salta(dove: StringName, che_cosa: StringName = &"") -> void:
 	_posa_piatto(true)
 	_oggetti.scorda()
 	mani.scorda()
+	pause.scorda()
 	_saluto.in_corso = {}
 	_anim.strati.clear()
 	_forzata = {}
@@ -450,6 +457,7 @@ func forza_clip(nome: StringName, istante: float = 0.0) -> void:
 	_saluto.in_corso = {}
 	_oggetti.scorda()
 	mani.scorda()
+	pause.scorda()
 	if nome == &"":
 		_anim.pila.clear()
 	else:
@@ -558,11 +566,12 @@ func passo_mondo(dt: float) -> void:
 	_fermo += dt
 	_parlato.avanza(dt, Suoni.sta_parlando())
 	viso.umore(_umore_viso())
-	viso.avanza(dt, Suoni.bocca() if Suoni.sta_parlando() else 0.0, Preferenze.calmo())
+	viso.avanza(dt, Suoni.bocca() if Suoni.sta_parlando() else _parlato.apertura(tempo), Preferenze.calmo())
 	_segui_cucina()
 	if _fermo > RIPOSO_DOPO and _parlato.stato == &"AttivitaQuotidiana" and not sta_parlando():
 		_fermo = 0.0
 		di(_caso(_giro.pioggia.frasi(&"riposo", dialoghi.riposo)), {"stato": &"Riposo"})
+	_riposa(dt)
 	if gesti.osserva:
 		_approva(dt)
 	_saluto.avanza(dt, _anim)
@@ -576,6 +585,8 @@ func passo_mondo(dt: float) -> void:
 	var sinistra := lavora and gesti.sinistra_libera()
 	mani.strato(dt, _anim, sta_parlando() and (not lavora or sinistra) and not _saluto.attivo() and _piatto.fase in [&"", &"servito", &"resta"], sinistra)
 	_giro.avanza(dt)
+	gesti.anticipa = _piatto.fase != &"porta"
+	pause.avanza(dt)
 	# passi più corti quando va piano (curve, casa, partenza): un piede a terra gira meno intorno a lei
 	var meta_passo := lerpf(0.62, 1.0, clampf((_cammino.v - 0.45) / 0.85, 0.0, 1.0)) if _cammino.in_moto and _cammino.v > 0.0 else 1.0
 	_passo = move_toward(_passo, meta_passo, dt * 0.7)
@@ -669,6 +680,9 @@ func _guarda(dt: float) -> void:
 				occupata = true
 			elif not g in OCCHIATA:
 				vuole = 0
+	# nelle piccole cose la testa è loro: la mano sta al mento e ai capelli dove la testa la aspetta
+	if _guarda_t <= 0.0 and gesti.pausa != &"Idle" and _anim.corrente() == gesti.pausa:
+		vuole = 0
 	# il «sì» mentre parla segue la voce quando c'è, se no le lettere
 	var annuisce := 0.0
 	if parla:
@@ -684,6 +698,17 @@ func _guarda(dt: float) -> void:
 
 func _su_battuta(_testo: String, _indice: int, _totale: int) -> void:
 	mani.pagina()
+
+
+## riposato il suo minuto, si rimette in moto (e fra tre minuti si riposa di nuovo)
+func _riposa(dt: float) -> void:
+	if _parlato.stato != &"Riposo":
+		_riposo_t = 0.0
+	elif not _cammino.occupata() and not sta_parlando():
+		_riposo_t += dt
+		if _riposo_t >= RIPOSO_DURA:
+			_fermo = 0.0
+			vai_stato(&"AttivitaQuotidiana", "riposata")
 
 
 func _su_stato(da: StringName, a: StringName) -> void:
