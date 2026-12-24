@@ -257,17 +257,18 @@ static func foglia(lungo: float, largo: float, verde: Color, costa: Color, denti
 ## sua sfumatura di semola
 static func sagna(giri: float, seme: int = 0) -> ArrayMesh:
 	var pasta := Color("e6c77f").darkened(0.09 * absf(caso(seme, 27)))
-	var ricciolo := 0.0018 * minf(1.0, giri)  # l'asse quasi dritto: ondeggiando pareva uno zig-zag
-	var spire := giri * 0.55  # spire larghe: fitte e sfaccettate sembravano una molla
+	var ricciolo := 0.0026 * minf(1.0, giri)
+	var spire := giri * 1.05  # il torciglione fitto della 'ncannulata: tre giri abbondanti in un nastro
+	var fino := minf(1.0, giri / 1.5)  # attorcigliandosi il nastro si stringe
 	var grana := _rumore(23 + seme, 190.0)
 	var asse := func(t: float) -> Vector3:
 		var a := (t + 0.025 * sin(t * 8.0 + seme)) * spire * TAU
-		return Vector3((t - 0.5) * 0.11 * (1.0 - giri * 0.035), 0.0024 + 0.0095 * minf(1.0, giri) + cos(a) * ricciolo, -sin(a) * ricciolo)
+		return Vector3((t - 0.5) * 0.11 * (1.0 - giri * 0.04), 0.0024 + 0.0085 * minf(1.0, giri) + cos(a) * ricciolo, -sin(a) * ricciolo)
 	var traverso := func(t: float) -> Vector3:
 		var a := (t + 0.025 * sin(t * 8.0 + seme)) * spire * TAU
-		var largo := 0.0128 * (1.0 + 0.07 * sin(t * 11.0 + seme * 2.1) + 0.04 * sin(t * 23.0 + seme))
+		var largo := lerpf(0.0128, 0.0102, fino) * (1.0 + 0.07 * sin(t * 11.0 + seme * 2.1) + 0.04 * sin(t * 23.0 + seme))
 		return Vector3(0, sin(a), cos(a)) * largo
-	var passi := 44
+	var passi := 40 + int(giri * 18.0)  # più si attorciglia più anelli servono, sennò si vedono le facce
 	var lati := [-1.0, -0.62, 0.0, 0.62, 1.0]
 	var n := lati.size()
 	var st := SurfaceTool.new()
