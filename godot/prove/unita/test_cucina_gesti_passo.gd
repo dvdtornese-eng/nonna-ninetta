@@ -17,6 +17,8 @@ const CASI := [
 	["pesce al forno", "stir", "Tagliate la cipolla a fette e mettetela in padella.", "taglia", &"cut"],
 	["crostate", "shape", "Con la pasta rimasta e il matterello rigato fai strisce larghe un dito scarso. Mettile sopra.", "stendi", &"roll"],
 	["tiella", "shape", "Nella tajèddha fai uno strato di verdure, uno di cozze e una spolverata di pecorino.", "rigira", &"knead"],
+	["polpette", "knead", "Impasta energicamente carne, uova, pecorino e pangrattato.", "impasta", &"knead"],
+	["agnello", "knead", "Metti nella teglia l'agnello con aglio e cipolla. Rigira con le mani.", "rigira", &"knead"],
 	["sagne", "shape", "Taglia nastri larghi due centimetri e attorciglia ciascuno a mano, come un ricciolo.", "forma", &"shape"],
 ]
 

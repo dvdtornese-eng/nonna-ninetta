@@ -51,6 +51,12 @@ func test_il_piatto_di_una_ricetta_sconosciuta_ha_quello_che_nomina() -> void:
 	assert_eq((riga[2] as Array).map(func(c: Array) -> StringName: return c[0]), [&"patata", &"pomodoro"])
 
 
+func test_la_carne_macinata_arriva_in_polpette_non_in_cosce() -> void:
+	for nome: String in ["polpette di carne al sugo", "brodo ripieno"]:
+		var riga := Portata.riga_di(nome, "", "carne trita, uova, pomodoro")
+		assert_eq(riga[2][0][0], &"polpetta", nome)
+
+
 func test_la_festa_solo_a_ricetta_appena_finita_e_poi_si_ferma() -> void:
 	var ferma: Control = Tavola.new(_ricette()[0], false)
 	add_child_autofree(ferma)

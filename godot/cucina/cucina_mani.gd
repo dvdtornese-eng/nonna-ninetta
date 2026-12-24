@@ -111,7 +111,8 @@ static func quale(passo: Dictionary, contesto: Array) -> Array:
 	# il passo comincia tagliando: si taglia, anche se poi va in pentola
 	if azione in [&"stir", &"pour", &"water"] and Cibo.dice(testo, "^(tagli(a|ate) |pulisci le seppie e tagli)"):
 		return ["taglia", &"cut"]
-	if azione == &"knead" and Cibo.quali(testo, [&"carne"]).size() > 0:
+	# la carne si rigira solo se sta nella teglia: l'impasto delle polpette e del ripieno si impasta
+	if azione == &"knead" and Cibo.quali(testo, [&"carne"]).size() > 0 and Cibo.dice(testo, "(teglia|tiella|taj|rigira)"):
 		return ["rigira", azione]
 	if azione == &"shape":
 		if Cibo.dice(testo, "(uno strato|vagliettino)"):

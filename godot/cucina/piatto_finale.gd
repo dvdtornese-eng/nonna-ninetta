@@ -138,7 +138,8 @@ func _scritte(dentro: Control) -> void:
 ## Il titolo in cima al riquadro; rende quanto è alto
 func _impagina(largo: float, alto: float) -> float:
 	var basso := alto < BASSO_PT
-	_titolo.text = "%s%sè in tavola!" % [str(ricetta.get("titolo", "")), " " if basso else "\n"]
+	# così va bene anche con i nomi al plurale («Carciofi fritti è in tavola» no)
+	_titolo.text = "In tavola:%s%s!" % [" " if basso else "\n", str(ricetta.get("titolo", ""))]
 	var corpo := 19 if basso else (24 if largo < 420.0 else 30)
 	_titolo.add_theme_font_size_override(&"font_size", corpo)
 	var dentro := largo - 24.0

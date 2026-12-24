@@ -11,6 +11,8 @@ uniform vec2 spinta = vec2(0.0);
 uniform float liscio = 0.0;
 uniform vec3 colore_ruvido : source_color = vec3(0.85, 0.78, 0.63);
 uniform vec3 colore_liscio : source_color = vec3(0.87, 0.74, 0.50);
+uniform vec3 colore_farina : source_color = vec3(0.93, 0.89, 0.79); // nella carne è il pangrattato
+uniform float macinato = 0.0; // 1 = carne trita: grana grossa, poche briciole chiare
 
 varying vec3 posto;
 varying float incavato;
@@ -41,6 +43,7 @@ vec3 deforma(vec3 n) {
 	p += n * raggio * (rumore(n * 2.3 + 1.0) - 0.5) * mix(0.2, 0.06, liscio);
 	p += n * raggio * (rumore(n * 6.0) - 0.5) * 0.12 * crudo;
 	p += n * raggio * (rumore(n * 15.0) - 0.5) * 0.05 * crudo;
+	p += n * raggio * (rumore(n * 14.0 + 2.0) - 0.5) * 0.09 * macinato;
 	p.y *= 1.0 - piega_a(n) * 0.11 * (0.35 + 0.65 * liscio);  // in proporzione, vedi sotto
 	// spinta: si allunga e una piega si solleva dietro
 	float solco = 0.0;
@@ -86,14 +89,16 @@ void fragment() {
 	float brandelli = rumore(posto * 15.0);
 	float crudo = 1.0 - liscio;
 	vec3 c = mix(colore_ruvido, colore_liscio, liscio);
-	c *= 1.0 + (grana - 0.5) * mix(0.18, 0.045, liscio);
+	c *= 1.0 + (grana - 0.5) * mix(mix(0.18, 0.045, liscio), 0.5, macinato);
+	c *= 1.0 + (rumore(posto * 19.0 + 3.0) - 0.5) * 0.55 * macinato;
 	// fra un pezzo e l'altro l'impasto crudo ha ombre
 	c *= 1.0 - smoothstep(0.45, 0.2, brandelli) * 0.14 * crudo;
 	// le venature larghe che restano quando è liscia
 	c *= 1.0 + (rumore(posto * vec3(3.0, 9.0, 5.0)) - 0.5) * 0.07;
 	// farina ancora da assorbire
 	float bianco = smoothstep(0.5, 0.75, chiazze) * crudo * 0.9 + smoothstep(0.72, 0.85, rumore(posto * 24.0 + 9.0)) * 0.3 * (1.0 - liscio * 0.7);
-	c = mix(c, vec3(0.93, 0.89, 0.79), clamp(bianco, 0.0, 1.0));
+	c = mix(c, colore_farina, clamp(bianco * (1.0 - 0.75 * macinato), 0.0, 1.0));
+	c = mix(c, vec3(0.19, 0.33, 0.07), smoothstep(0.76, 0.82, rumore(posto * 27.0 + 17.0)) * macinato); // prezzemolo
 	c *= 1.0 - incavato * 0.3 - solco_piega * 0.12;
 	ALBEDO = c;
 	// liscia sì, ma è pasta: un velo di lucido, mai vetro
