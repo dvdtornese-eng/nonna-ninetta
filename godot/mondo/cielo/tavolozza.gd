@@ -160,19 +160,23 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	# l'ambiente è per la maggior parte il cielo, con un riempimento chiaro e azzurrino perché le ombre non si chiudano;
 	# al crepuscolo il riempimento si scalda di più: la calce in ombra prende il color pesca, non il grigio
 	var dorata := crepuscolo * (1.0 - velo)
+	# lo schiarimento della notte vale per il cielo pulito: col coperto è già alzata dal velo, e sotto la pioggia
+	# non si tocca, perché il mezzogiorno è già smorto
+	var limpido := clampf(1.0 - 1.2 * velo, 0.0, 1.0)
 	var chiaro := Color("fff1dc").lerp(OMBRA_AZZURRA, netto).lerp(Color("ffb47a"), dorata)
 	var colore := (d.zenit as Color).lerp(d.orizzonte, 0.5).lerp(chiaro, 0.35 + 0.3 * dorata)
 	# di notte il riempimento è freddo ma poco saturo (la calce resta calce, non blu elettrico); al crepuscolo
 	# tiene il viola del cielo, poi si spegne piano fino alla notte fonda
-	var notturno := Color("746892").lerp(Color("737390"), smoothstep(0.25, 0.65, -h))
+	var notturno := Color("6a5e86").lerp(Color("5f5f78"), smoothstep(0.25, 0.65, -h))
+	notturno = notturno.lerp(Color("737390"), limpido * smoothstep(0.25, 0.65, -h))
 	d.amb_colore = colore.lerp(notturno, buio)
 	d.amb_cielo = lerpf(0.55 - 0.25 * dorata, 0.3, buio)
 	# di giorno meno riempimento, così la calce tiene la grana; di notte di più, o fuori non si vede la nonna
 	d.amb_energia = float(d.ambiente) * lerpf(lerpf(lerpf(0.6, RIEMPIMENTO_NETTO, netto), 0.8, crepuscolo), 1.0 + 0.95 * velo, buio)
 	# nell'ora dorata il cielo è carico e rimanda meno: un poco in più, sennò la terra si spegne col sole basso
 	d.amb_energia *= 1.0 + 0.3 * crepuscolo * (1.0 - buio)
-	d.amb_energia *= lerpf(1.0, NOTTE_RIEMPIMENTO, buio)
-	d.luce_energia *= lerpf(1.0, NOTTE_LUNA, buio)
+	d.amb_energia *= lerpf(1.0, NOTTE_RIEMPIMENTO, buio * limpido)
+	d.luce_energia *= lerpf(1.0, NOTTE_LUNA, buio * limpido)
 
 	var foschia := foschia_mattina() * (1.0 - velo)
 	d.foschia = foschia
