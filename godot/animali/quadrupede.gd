@@ -337,7 +337,7 @@ func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
 		var t_i := _nomi[StringName(_cfg.testa)]
 		# poco sotto il muso, dove arriva la lingua
 		var muso: Vector3 = _p[t_i] + _delta[t_i] * (_cfg.get("muso", Vector3.ZERO) as Vector3)
-		piede = piede.lerp(muso + Vector3(fine.x * 0.4, -float(_cfg.get("corpo_h", 0.3)) * 0.12, 0.0), lecca)
+		piede = piede.lerp(muso + Vector3(fine.x * 0.45, -float(_cfg.get("corpo_h", 0.3)) * 0.27, -0.01), lecca)
 	# a ciambella le zampe davanti girano col petto, sennò restano dritte e il corpo gli passa sopra
 	if davanti and absf(_adesso.curva) > 0.001 and _cfg.has("curva"):
 		var perno: Vector3 = _rp[_nomi[StringName(_cfg.schiena[0])]]

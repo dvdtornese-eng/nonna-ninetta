@@ -101,6 +101,8 @@ func posto(i: int) -> Vector3:
 
 ## La semola sparsa sulla spianatoia: granelli di ogni misura, in un disegno solo
 func _infarina() -> void:
+	if Cibo.dice(testo_passo() + " " + ricetta_nome, "amarett"):  # sugli amaretti la farina li faceva bianchi
+		return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var grano := SphereMesh.new()
@@ -132,9 +134,16 @@ func _prepara_pezzi() -> void:
 	if tipo == &"gnocchi":
 		_fai_forchetta()
 	_scegli_pasta()
+	# gli amaretti vanno sulle ostie: sul legno il loro colore si perdeva
+	var ostia: Mesh = null
+	if Cibo.dice(testo_passo() + " " + ricetta_nome, "amarett"):
+		ostia = Forme.tornio([Vector2(0.04, 0.0003), Vector2(0.0392, 0.0009), Vector2(0.001, 0.001)], 32)
+	var carta := Forme.materiale(Color("ded0ab"), 0.9)
 	var largo: float = {&"sagne": 0.14, &"salame": 0.15, &"tarallo": 0.072}.get(tipo, 0.065)
 	for i in PEZZI:
 		Forme.ombra(self, largo, {&"sagne": 0.045, &"tarallo": 0.072}.get(tipo, 0.055), posto(i) + Vector3(0, 0.001, 0), 0.5)
+		if ostia:
+			Forme.pezzo(self, ostia, carta, posto(i))
 		var alzato: float = {&"sagne": 0.0, &"gnocchi": 0.012, &"cappelletto": 0.001, &"salame": 0.018, &"tarallo": 0.008}.get(tipo, 0.015)
 		var m := Forme.pezzo(self, _maglia_pezzo(0.0, i), Cibo.materiale(0.75), posto(i) + Vector3(0, alzato, 0))
 		if tipo == &"sagne":
@@ -156,7 +165,7 @@ func _scegli_pasta() -> void:
 	var detto := testo_passo() + " " + ricetta_nome
 	_schiacciata = ha_parola(["schiacciale"])
 	for c: Array in [["(polpett|brodo ripieno|carne)", "b5705c"], ["(salame|cioccolat|cacao)", "5a3320"], ["impanat", "d9a44e"],
-			["(crocchett|patat)", "e8d08a"], ["(amarett|mandorl)", "e6c990"]]:
+			["(crocchett|patat)", "e8d08a"], ["(amarett|mandorl)", "bd8746"]]:
 		if Cibo.dice(detto, c[0]):
 			_colore = Color(str(c[1]))
 			return

@@ -65,10 +65,10 @@ static func camini(padre: Node3D, q: float, r: RandomNumberGenerator) -> MultiMe
 
 
 static func vapore(padre: Node3D, q: float, r: RandomNumberGenerator, pentola: Vector3) -> MultiMeshInstance3D:
-	var n := int(56 * q)  # tanti fili tenui che serpeggiano: pochi e più fitti parevano ovali
-	return nuvola(padre, "fumo", n, {"vita": 2.2, "salita": 0.65, "deriva": 0.05, "misura": Vector2(0.035, 0.22),
-		"colore": Color(1.35, 1.36, 1.4), "colore_fine": Color(1.2, 1.22, 1.3), "alfa": 0.17, "agita": 0.08, "forma": Vector2(0.55, 1.7), "ondeggia": 0.17, "luce": Color(1.0, 0.9, 0.78)},
-		func(i: int) -> Array: return [pentola + Vector3(r.randf_range(-0.05, 0.05), 0.0, r.randf_range(-0.05, 0.05)), Color(float(i) / n, r.randf(), 1.0)])
+	var n := int(56 * q)  # tanti veli tenui e larghi: pochi parevano ovali, stretti parevano fumo
+	return nuvola(padre, "fumo", n, {"vita": 2.2, "salita": 0.52, "deriva": 0.05, "misura": Vector2(0.05, 0.32),
+		"colore": Color(1.35, 1.36, 1.4), "colore_fine": Color(1.2, 1.22, 1.3), "alfa": 0.11, "agita": 0.13, "forma": Vector2(0.8, 1.3), "ondeggia": 0.09, "luce": Color(1.0, 0.97, 0.95)},
+		func(i: int) -> Array: return [pentola + Vector3(r.randf_range(-0.09, 0.09), 0.0, r.randf_range(-0.07, 0.07)), Color(float(i) / n, r.randf(), 1.0)])
 
 
 ## Anelli a terra, gocce dai cornicioni e strisce in aria: un disegno solo

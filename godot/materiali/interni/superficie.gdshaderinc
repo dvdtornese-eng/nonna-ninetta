@@ -97,7 +97,15 @@ vec3 cupola(vec3 col, vec3 l, float grana, inout float r, inout vec3 piega) {
 		cotto *= 1.0 - 0.3 * (1.0 - smoothstep(0.165, 0.19, arco));
 		return cotto * (0.78 + 0.3 * minuto + 0.2 * grana) * (1.0 - 0.45 * smoothstep(1.26, 1.36, l.y) * smoothstep(0.55, 0.8, rumore3(l * 17.0)));
 	}
-	if (!muretto && abs(guscio - 1.0) > 0.09) return col;
+	if (!muretto && abs(guscio - 1.0) > 0.09) {
+		// il basamento e le mensole di pietra: patina, grana e bozze, sennò erano blocchi lisci tutti uguali
+		float nuvole = rumore3(l * 5.0 + 3.0);
+		float grigio = dot(col, vec3(0.3, 0.55, 0.15));
+		col = mix(col, vec3(grigio), 0.25 * rumore3(l * 2.6 + 11.0));
+		col *= (0.62 + 0.76 * nuvole) * (0.82 + 0.36 * minuto) * (0.84 + 0.32 * grana);
+		piega += vec3(rumore3(l * 9.0 + 5.0) - 0.5, rumore3(l * 9.0 + 17.0) - 0.5, rumore3(l * 9.0 + 29.0) - 0.5) * 0.55;
+		return col;
+	}
 	float grosso = rumore3(l * 4.3);
 	vec3 c = vec3(0.66, 0.6, 0.48) * (0.78 + 0.26 * grosso + 0.12 * minuto) * (0.72 + 0.56 * grana);
 	c *= 0.66 + 0.34 * smoothstep(0.93, 1.12, l.y);   // l'ombra al piede

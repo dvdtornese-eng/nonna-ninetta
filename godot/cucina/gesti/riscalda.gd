@@ -23,14 +23,17 @@ func prepara() -> void:
 	var paglia := Forme.materiale(Color("c9a35a"), 0.85)
 	paglia.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var scura := Forme.materiale(Color("8d6a30"), 0.85)
-	Forme.pezzo(_ventaglio, Forme.tornio([Vector2(0.001, 0.0), Vector2(0.066, 0.0), Vector2(0.068, 0.004), Vector2(0.001, 0.005)], 28), paglia)
-	for r: float in [0.022, 0.044, 0.064]:  # i giri dell'intreccio
-		var giro := TorusMesh.new()
-		giro.inner_radius = r - 0.0018
-		giro.outer_radius = r + 0.0018
-		giro.rings = 32
-		giro.ring_segments = 4
-		Forme.pezzo(_ventaglio, giro, scura, Vector3(0, 0.0048, 0))
+	# il ventaglio di paglia intrecciata: quadrato, a scacchi (coi cerchi concentrici pareva un bersaglio)
+	Forme.pezzo(_ventaglio, Forme.lastra(0.128, 0.112, 0.004, 0.014, 0.0015), paglia, Vector3(0, 0.002, 0.004))
+	var filo := Forme.lastra(0.019, 0.0028, 0.0014, 0.001, 0.0003)  # un filo di paglia
+	var st := SurfaceTool.new()
+	for i in 6:
+		for j in 5:  # a canestro: un quadretto coi fili per il lungo, quello accanto per il largo
+			var giro := Basis(Vector3.UP, PI / 2.0 if (i + j) % 2 == 0 else 0.0)
+			var meta := Vector3((i - 2.5) * 0.02, 0.0046, (j - 2.0) * 0.02 + 0.004)
+			for k in 3:
+				st.append_from(filo, 0, Transform3D(giro, meta + giro * Vector3(0, 0, (k - 1) * 0.006)))
+	Forme.pezzo(_ventaglio, st.commit(), scura)
 	Forme.pezzo(_ventaglio, Forme.lastra(0.02, 0.11, 0.017, 0.009, 0.006), Forme.legno(false), Vector3(0, 0.004, 0.115))
 	_ventaglio.position = RIPOSO
 	_ventaglio.rotation = Vector3(0.22, 0.6, 0.0)
