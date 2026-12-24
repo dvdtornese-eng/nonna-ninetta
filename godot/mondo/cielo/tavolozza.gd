@@ -44,6 +44,9 @@ const ALTEZZA_MINIMA_LUNA := 0.45  ## la luna bassa dà solo ombre a scalini: la
 const SOLE_NETTO := 0.2  ## quanto in più dà il sole alto e sereno
 const RIEMPIMENTO_NETTO := 0.4  ## e quanto resta del riempimento del cielo (0,6 senza sole netto)
 const OMBRA_AZZURRA := Color("c4d6ff")  ## il riempimento delle ombre di giorno (ARCHITETTURA §4: ombre azzurre)
+## La notte fuori va letta anche da uno schermo piccolo, o il cortile e la nonna si perdono nel blu
+const NOTTE_RIEMPIMENTO := 1.45  ## quanto si alza il riempimento a notte fonda
+const NOTTE_LUNA := 1.25  ## e la luce della luna
 
 ## La tavolozza di adesso: le voci di NOMI più sole_dir, luna_dir, sole_vis, notte, copertura, coltre, velatura,
 ## squarcio e i conti per luce, ambiente e nebbia
@@ -161,13 +164,15 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	var colore := (d.zenit as Color).lerp(d.orizzonte, 0.5).lerp(chiaro, 0.35 + 0.3 * dorata)
 	# di notte il riempimento è freddo ma poco saturo (la calce resta calce, non blu elettrico); al crepuscolo
 	# tiene il viola del cielo, poi si spegne piano fino alla notte fonda
-	var notturno := Color("6a5e86").lerp(Color("5f5f78"), smoothstep(0.25, 0.65, -h))
+	var notturno := Color("746892").lerp(Color("737390"), smoothstep(0.25, 0.65, -h))
 	d.amb_colore = colore.lerp(notturno, buio)
 	d.amb_cielo = lerpf(0.55 - 0.25 * dorata, 0.3, buio)
 	# di giorno meno riempimento, così la calce tiene la grana; di notte di più, o fuori non si vede la nonna
 	d.amb_energia = float(d.ambiente) * lerpf(lerpf(lerpf(0.6, RIEMPIMENTO_NETTO, netto), 0.8, crepuscolo), 1.0 + 0.95 * velo, buio)
 	# nell'ora dorata il cielo è carico e rimanda meno: un poco in più, sennò la terra si spegne col sole basso
 	d.amb_energia *= 1.0 + 0.3 * crepuscolo * (1.0 - buio)
+	d.amb_energia *= lerpf(1.0, NOTTE_RIEMPIMENTO, buio)
+	d.luce_energia *= lerpf(1.0, NOTTE_LUNA, buio)
 
 	var foschia := foschia_mattina() * (1.0 - velo)
 	d.foschia = foschia
@@ -193,7 +198,7 @@ static func _luce_e_aria(d: Dictionary) -> void:
 static func _gradazione(netto: float, dorata: float, buio: float, velo: float) -> PackedColorArray:
 	var scuri := Color(0.25, 0.25, 0.25).lerp(Color(0.228, 0.238, 0.264), netto).lerp(Color(0.238, 0.224, 0.272), dorata)
 	var chiari := Color(0.75, 0.75, 0.75).lerp(Color(0.774, 0.762, 0.736), netto).lerp(Color(0.79, 0.755, 0.71), dorata)
-	scuri = scuri.lerp(Color(0.246, 0.254, 0.292), buio)  # di notte il fondo non si chiude
+	scuri = scuri.lerp(Color(0.33, 0.336, 0.37), buio)  # di notte si alzano le ombre (il lastricato), non i muri chiari
 	chiari = chiari.lerp(Color(0.772, 0.752, 0.735), buio)
 	scuri = scuri.lerp(Color(0.246, 0.25, 0.262), velo * (1.0 - buio))
 	chiari = chiari.lerp(Color(0.748, 0.754, 0.762), velo * (1.0 - buio))
