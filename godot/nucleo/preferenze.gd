@@ -53,12 +53,7 @@ func scegli(chiave: String, valore: Variant) -> void:
 	cambiate.emit()
 
 
+## Lo decide web/ponte.js, che lo dice anche a chi scarica i pacchi. Il movimento ridotto non c'entra: chi non vuole la
+## camera che si muove vuole lo stesso una masseria ben disegnata
 func _debole() -> bool:
-	if not OS.has_feature("web"):
-		return false
-	var n := JavaScriptBridge.get_interface("navigator")
-	if n.hardwareConcurrency != null and int(n.hardwareConcurrency) <= 4:
-		return true
-	if n.deviceMemory != null and float(n.deviceMemory) <= 4.0:
-		return true
-	return calmo() or (n.connection != null and n.connection.saveData == true)
+	return OS.has_feature("web") and bool(JavaScriptBridge.get_interface("NinettaPonte").debole())

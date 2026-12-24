@@ -67,6 +67,7 @@
   /* ---- contesto grafico perso (il telefono ha ripreso la memoria): si ricarica con garbo, ma senza girare a vuoto ---- */
   tela.addEventListener("webglcontextlost", e => {
     e.preventDefault();
+    if (!document.hidden) window.NinettaPonte.fragile(); // a scheda nascosta la memoria se la riprende il telefono: non conta
     let ultima = 0;
     try { ultima = Number(sessionStorage.getItem("ninetta-ricarica")) || 0; } catch (_) { /* memoria negata */ }
     if (Date.now() - ultima < 60000) {

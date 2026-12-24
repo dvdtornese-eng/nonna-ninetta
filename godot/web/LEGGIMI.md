@@ -18,6 +18,9 @@ in linea va in `apps/nonna-ninetta/godot/`, dietro lo stesso accesso.
   Dati da `../ricettario.php?azione=tutte` (copia `ninetta-cache` senza rete), anche dal link pubblico; «Segna come preparata»
   solo con l'accesso. Pagina, stile, script e i due caratteri: 58 KB (senza foto né dati). Senza JavaScript non mostra le ricette.
   Ci portano: il collegamento prima del canvas, la schermata d'attesa, gli avvisi (niente WebGL2, motore che non parte), `<noscript>`.
+- Piena o leggera lo decide `NinettaPonte.debole()` in `ponte.js`, per chi scarica e per il gioco. Safari su iPhone e iPad dichiara sempre
+  quattro core: da iOS 17 si parte in piena, `nucleo/qualita_auto.gd` abbassa la definizione se va piano, e due chiusure per memoria
+  in dieci minuti (segno `ninetta-viva` rimasto) riaprono in leggera per un giorno. Prova: `strumenti/prova-appesa.mjs`.
 - Rete 2g/3g o risparmio dati: `scarichi.js` aggiunge `?qualita=leggera&rete=lenta` (una qualità scelta a mano vince);
   alla ricarica li toglie e decide di nuovo.
 - Scarico appeso (né byte né errore, visto su un iPhone vero): dopo 6 s di silenzio da tutti i file `scarichi.js` stacca e

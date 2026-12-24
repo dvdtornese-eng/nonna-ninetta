@@ -98,6 +98,10 @@
     if (p && p !== ultimoPasso && cambi < 10) { ultimoPasso = p; cambi++; annota("passo", punto()); }
   }, 1000);
 
+  const stato = () => globalThis.ninettaStato ? " · " + globalThis.ninettaStato : "";
+  let cambiato = 0, toccato = 0;
+  addEventListener("pointerdown", () => { toccato = Date.now(); }, true);
+  addEventListener("ninetta-stato", e => { if (aperto && cambiato++ < 5) annota("definizione", e.detail); });
   let guasto = false;
   const orologio = setInterval(() => {
     const g = document.getElementById("guasto");
@@ -110,7 +114,9 @@
     clearInterval(orologio);
     annota("aperto", "blocco più lungo " + (bloccoMax / 1000).toFixed(1) + " s");
     const f0 = fotogrammi;
-    setTimeout(() => annota("dopo 20 s", Math.round((fotogrammi - f0) / 20) + " fotogrammi al secondo, blocco più lungo " + (bloccoMax / 1000).toFixed(1) + " s"), 20000);
+    setTimeout(() => annota("dopo 20 s", Math.round((fotogrammi - f0) / 20) + " fotogrammi al secondo, blocco più lungo " + (bloccoMax / 1000).toFixed(1) + " s" + stato()), 20000);
+    // con tutto arrivato (case, animali, immagini intere): è la velocità con cui si gioca davvero
+    setTimeout(() => { const f1 = fotogrammi; setTimeout(() => { if (!document.hidden) annota("dopo 90 s", Math.round((fotogrammi - f1) / 20) + " fotogrammi al secondo" + (Date.now() - toccato > 6e4 ? " · nessun tocco: a riposo va a 30" : "") + stato()); }, 20000); }, 70000);
   }, 500);
   let visti = 0, quando = performance.now();
   for (const s of [15, 30, 60, 90, 150, 240]) setTimeout(() => {
