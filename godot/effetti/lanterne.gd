@@ -12,7 +12,9 @@ const PORTA := Vector3(14.95, 2.45, -7.08)
 const BRACCI := [Vector3(0.2, 0.2, 0.0), Vector3(0.0, 0.2, -0.22)]
 const COLORE := Color(1.0, 0.52, 0.18)
 const RAGGIO := 6.0  ## m
-const ENERGIA := 4.0
+const ENERGIA := 2.2
+## caduta morbida: da vicino non brucia (la nonna sta a un passo dal pozzo), il chiarore per terra resta
+const CADUTA := 0.6
 
 var luce := OmniLight3D.new()
 var _mat := ShaderMaterial.new()  ## vetro e fiamma
@@ -37,7 +39,7 @@ func _ready() -> void:
 	add_child(_gruppo(_vetro_e_fiamma(), _mat, posti))
 	luce.light_color = COLORE
 	luce.omni_range = RAGGIO
-	luce.omni_attenuation = 1.3
+	luce.omni_attenuation = CADUTA
 	luce.shadow_enabled = false
 	# un palmo davanti al vetro, verso chi guarda: dentro la lanterna il ferro non prenderebbe luce
 	luce.position = POZZO + Vector3(0.0, 0.0, 0.16)
