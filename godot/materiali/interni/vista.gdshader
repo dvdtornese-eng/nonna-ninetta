@@ -73,40 +73,158 @@ vec3 cielo(vec3 d) {
 	return c;
 }
 
-// Una fila di ulivi sul piano: `p` = (x, altezza) in metri. Torna il colore e quanto copre
+// Uno strato di foglioline d'ulivo: celle in griglia storta, in ognuna una lancetta girata a caso.
+// Torna (copertura, caso della foglia)
+vec2 foglioline(vec2 q, float fitte, float caso, float m) {
+	vec2 g = q * fitte + vec2(caso * 7.3, caso * 3.1) + (vec2(n2(q * 3.0), n2(q * 3.0 + 4.0)) - 0.5) * 1.2;
+	vec2 c = floor(g);
+	float a = h(c + caso) * 3.14159;
+	vec2 v = fract(g) - 0.5 - (vec2(h(c + 2.0), h(c + 9.0)) - 0.5) * 0.3;
+	v = vec2(v.x * cos(a) + v.y * sin(a), v.y * cos(a) - v.x * sin(a));
+	float d = length(v * vec2(1.0, 2.7)) - 0.62;
+	return vec2(dentro(d, 0.08 + m * fitte), h(c + 17.0));
+}
+
+// Una fila di ulivi sul piano: `p` = (x, altezza) in metri. Torna il colore e quanto copre.
+// Il tronco è di tre fusti attorcigliati con la scorza solcata e i buchi; la chioma è a ciuffi, ariosa, di foglie
+// verdi sopra e d'argento sotto, chiara dove batte il sole
 vec4 ulivi(vec2 p, float passo, float caso, float grande, vec3 luce, float m) {
 	float cella = floor(p.x / passo + caso);
 	float xc = (cella - caso + 0.3 + 0.4 * h(vec2(cella, 7.0 + caso))) * passo;
-	vec2 q = vec2(p.x - xc, p.y) / (grande * (0.8 + 0.4 * h(vec2(cella, 3.0 + caso))));
-	if (abs(q.x) > 2.6 || q.y > 4.6 || q.y < 0.0) return vec4(0.0);
-	float ruvido = n2(q * 4.3 + cella) * 0.5 + n2(q * 11.0) * 0.28;
+	float misura = grande * (0.8 + 0.4 * h(vec2(cella, 3.0 + caso)));
+	vec2 q = vec2(p.x - xc, p.y) / misura;
+	if (abs(q.x) > 2.7 || q.y > 4.6 || q.y < 0.0) return vec4(0.0);
+	float mq = m / misura;
+
+	// --- i fusti e i rami grossi
+	float legno_k = 0.0;
+	vec3 legno = vec3(0.0);
+	float contorto = (n2(q * vec2(2.0, 2.6) + cella) - 0.5) * 0.22;
+	for (int i = 0; i < 5; i++) {
+		float k = float(i);
+		float fase = h(vec2(cella, 30.0 + k)) * 6.28;
+		float x0, mezzo, da = 0.0, fino = 2.5;
+		if (i < 3) {          // i tre fusti che si avvitano e si aprono in alto
+			x0 = (k - 1.0) * (0.13 + 0.2 * smoothstep(1.1, 2.5, q.y) * 1.6) + sin(q.y * 2.6 + fase) * 0.11;
+			mezzo = 0.2 - 0.045 * q.y + 0.2 * (1.0 - smoothstep(0.0, 0.5, q.y));
+		} else {              // due rami alti, di traverso
+			float lato = i == 3 ? -1.0 : 1.0;
+			da = 1.45 + 0.25 * k - 0.75; fino = 3.3;
+			x0 = lato * (0.2 + (q.y - da) * (0.75 + 0.3 * h(vec2(cella, k)))) + sin(q.y * 5.0 + fase) * 0.08;
+			mezzo = 0.11 - (q.y - da) * 0.035;
+		}
+		if (q.y < da || q.y > fino || mezzo <= 0.0) continue;
+		float u = (q.x - x0 - contorto) / mezzo;
+		float a = dentro((abs(u) - 1.0 - (n2(vec2(u * 2.0 + k, q.y * 9.0)) - 0.5) * 0.35) * mezzo, mq + 0.008);
+		if (a > 0.01) {
+			float solchi = n2(vec2(u * 4.5 + k * 3.0 + sin(q.y * 4.0 + fase) * 1.3, q.y * 3.2));
+			vec3 c = mix(vec3(0.075, 0.058, 0.045), vec3(0.36, 0.31, 0.24), smoothstep(0.32, 0.72, solchi));
+			c = mix(c, vec3(0.45, 0.44, 0.36), smoothstep(0.66, 0.85, n2(q * 9.0 + k)) * 0.5);   // il lichene
+			c *= 0.45 + 0.85 * clamp(0.55 + u * 0.55 - u * u * 0.25, 0.0, 1.0);                  // tondo, luce da destra
+			float buco = length((q - vec2(x0 + contorto, 0.55 + 0.5 * h(vec2(cella, k + 50.0)))) / vec2(0.07, 0.16)) - 1.0;
+			c = mix(c, vec3(0.025, 0.018, 0.012), dentro(buco * 0.1, mq + 0.01) * step(float(i), 1.5));
+			legno = mix(legno, c, a);
+			legno_k = max(legno_k, a);
+		}
+	}
+
+	// --- la chioma: ciuffi dal fondo al davanti, i primi più scuri e azzurrini
+	float ruvido = n2(q * 4.3 + cella) * 0.55 + n2(q * 10.0) * 0.45;
 	float copre = 0.0;
 	float chiaro = 0.0;
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < 11; i++) {
 		float k = float(i);
-		vec2 centro = vec2(-1.35 + 0.54 * k + (h(vec2(cella + k, 1.0)) - 0.5) * 0.5, 2.55 + (h(vec2(cella + k, 2.0 + caso)) - 0.35) * 1.15);
-		float r = 0.55 + 0.35 * h(vec2(cella + k, 4.0));
+		float t = fract(k * 0.618 + h(vec2(cella, 5.0)));
+		vec2 centro = vec2((t - 0.5) * 3.3 + (h(vec2(cella + k, 1.0)) - 0.5) * 0.5,
+			2.5 + h(vec2(cella + k, 2.0 + caso)) * 1.25 - abs(t - 0.5) * 0.9);
+		float r = 0.4 + 0.32 * h(vec2(cella + k, 4.0));
 		vec2 v = (q - centro) / r;
-		float a = dentro(length(v * vec2(0.92, 1.18)) - 0.62 - ruvido * 0.75, 0.04 + m);
-		if (a > copre) chiaro = clamp(0.5 + v.y * 0.55 - v.x * 0.22, 0.0, 1.0);
+		float a = dentro((length(v * vec2(0.9, 1.25)) - 0.55 - ruvido * 0.85) * r, 0.02 + mq);
+		if (a <= 0.0) continue;
+		float sole = clamp(0.42 + v.y * 0.62 + v.x * 0.3 + (ruvido - 0.5) * 0.7, 0.0, 1.0) * (0.6 + 0.4 * k / 10.0);
+		chiaro = mix(chiaro, sole, a);
 		copre = max(copre, a);
 	}
-	// foglie d'argento: fitte, chiare in cima, scure sotto
-	float foglie = n2(q * vec2(15.0, 21.0) + caso * 9.0);
-	vec3 col = mix(vec3(0.055, 0.085, 0.05), vec3(0.3, 0.37, 0.24), chiaro);
-	col = mix(col, vec3(0.55, 0.62, 0.5), smoothstep(0.62, 0.9, foglie) * (0.35 + 0.65 * chiaro));
-	col *= 0.75 + 0.5 * n2(q * 6.0);
-	if (stagione == 3) col = mix(col, vec3(0.05, 0.03, 0.06), step(0.87, n2(q * 23.0)));
-	if (stagione == 1) col = mix(col, vec3(0.46, 0.56, 0.24), smoothstep(0.66, 0.86, n2(q * 17.0)) * 0.6);
-	// il tronco storto, che si divide in due
-	float storto = sin(q.y * 3.1 + cella) * 0.13;
-	float spess = 0.27 - q.y * 0.06 + 0.11 * n2(q * vec2(9.0, 3.0));
-	float ramo = max(q.y - 1.0, 0.0) * 0.38;
-	float tronco = max(dentro(abs(q.x + storto + ramo) - spess * 0.8, m * 2.0 + 0.02), dentro(abs(q.x + storto - ramo) - spess * 0.6, m * 2.0 + 0.02));
-	tronco *= step(q.y, 2.4);
-	vec3 legno = mix(vec3(0.09, 0.07, 0.05), vec3(0.3, 0.24, 0.17), smoothstep(0.3, 0.8, n2(vec2((q.x + storto) * 22.0, q.y * 4.0))));
-	col = mix(legno, col, copre);
-	return vec4(col * luce, max(copre, tronco));
+	vec3 col = vec3(0.0);
+	float foglia_k = 0.0;
+	if (copre > 0.0) {
+		vec2 f1 = foglioline(q, 13.0, caso, mq);
+		vec2 f2 = foglioline(q, 19.0, caso + 2.0, mq);
+		vec3 ombra = vec3(0.035, 0.055, 0.04);
+		vec3 verde = mix(ombra, vec3(0.24, 0.31, 0.17), chiaro);
+		col = verde * (0.75 + 0.5 * n2(q * 7.0));
+		col = mix(col, mix(verde * 1.25, vec3(0.52, 0.6, 0.47), step(0.62, f2.y)) * (0.7 + 0.5 * chiaro), f2.x);
+		col = mix(col, mix(verde * 1.5, vec3(0.7, 0.76, 0.6), step(0.55, f1.y) * chiaro) * (0.75 + 0.45 * f1.y), f1.x);
+		if (stagione == 3) col = mix(col, vec3(0.05, 0.03, 0.06), step(0.86, n2(q * 23.0)));
+		if (stagione == 1) col = mix(col, vec3(0.5, 0.6, 0.26), smoothstep(0.66, 0.86, n2(q * 17.0)) * 0.55);
+		// ariosa: dentro la chioma restano spiragli di cielo, di più verso l'orlo
+		float spiraglio = smoothstep(0.56, 0.72, n2(q * 6.5 + cella * 3.0) * 0.7 + n2(q * 15.0) * 0.3);
+		foglia_k = copre * (1.0 - spiraglio * (1.0 - max(f1.x, f2.x * 0.6)) * 0.95);
+		foglia_k = max(foglia_k, f1.x * smoothstep(0.0, 0.3, copre));
+	}
+	float tutto = max(legno_k, foglia_k);
+	if (tutto <= 0.0) return vec4(0.0);
+	vec3 c = mix(legno * (1.0 - 0.45 * smoothstep(1.7, 2.6, q.y)), col, foglia_k);
+	return vec4(c * luce, tutto);
+}
+
+// Il muretto a secco: pietre di forme storte (celle di Voronoi), bombate, con la fuga buia, il lichene e il muschio,
+// e in cima le pietre per ritto. `p` = (x, altezza) in metri
+vec4 muretto(vec2 p, vec3 luce, float m) {
+	float passo_c = 0.21;
+	float xs = p.x / passo_c + (n2(vec2(p.x * 2.0, 1.0)) - 0.5) * 0.5;
+	float idc = floor(xs);
+	float u = fract(xs) - 0.5;
+	float alto_c = 0.93 + 0.13 * h(vec2(idc, 61.0));
+	float tondo = sqrt(max(1.0 - pow(abs(u) * 1.85, 3.0), 0.0));
+	float orlo = alto_c - 0.09 * (1.0 - tondo) + (n2(vec2(p.x * 17.0, 3.0)) - 0.5) * 0.04;
+	float copre = dentro(p.y - orlo, m + 0.004);
+	if (copre <= 0.0) return vec4(0.0);
+	vec3 sasso;
+	float pietra;
+	vec2 rel;
+	float tono;
+	if (p.y > 0.76 + (n2(vec2(p.x * 3.0, 8.0)) - 0.5) * 0.06) {
+		// le pietre di copertina, per ritto
+		rel = vec2(u * 2.0, (p.y - 0.86) / 0.13);
+		tono = h(vec2(idc, 62.0));
+		pietra = dentro((abs(u) - 0.43 + (n2(p * 14.0) - 0.5) * 0.14) * passo_c, m + 0.004);
+	} else {
+		vec2 g = vec2(p.x / 0.25, p.y / 0.165) + (vec2(n2(p * 7.0), n2(p * 7.0 + 9.0)) - 0.5) * 0.35;
+		vec2 gi = floor(g);
+		float d1 = 9.0, d2 = 9.0;
+		vec2 id = gi;
+		rel = vec2(0.0);
+		for (int j = -1; j <= 1; j++) {
+			for (int i = -1; i <= 1; i++) {
+				vec2 c = gi + vec2(float(i), float(j));
+				vec2 centro = c + 0.5 + (vec2(h(c + 11.0), h(c + 23.0)) - 0.5) * 0.75;
+				vec2 v = g - centro;
+				float d = length(v * vec2(0.85, 1.05));
+				if (d < d1) { d2 = d1; d1 = d; id = c; rel = v * 1.6; }
+				else if (d < d2) { d2 = d; }
+			}
+		}
+		tono = h(id + 5.0);
+		pietra = smoothstep(0.035, 0.1 + m * 8.0, d2 - d1);
+		rel *= mix(1.25, 0.75, smoothstep(0.0, 0.45, d2 - d1));
+	}
+	sasso = mix(vec3(0.46, 0.42, 0.33), vec3(0.76, 0.67, 0.5), smoothstep(0.15, 0.6, tono));
+	sasso = mix(sasso, vec3(0.83, 0.8, 0.7), smoothstep(0.7, 0.9, tono));
+	float grana = fbm(p * 19.0);
+	sasso *= 0.72 + 0.56 * grana;
+	// bombata: chiara in alto a destra, in ombra sotto
+	vec3 n = normalize(vec3(rel * 0.8 + (vec2(n2(p * 23.0), n2(p * 23.0 + 5.0)) - 0.5) * 0.9, 0.75));
+	sasso *= 0.42 + 0.78 * max(dot(n, normalize(vec3(0.35, 0.75, 0.55))), 0.0);
+	sasso = mix(sasso, vec3(0.3, 0.26, 0.19), step(0.79, n2(p * 57.0)) * 0.6);                              // i pori
+	sasso = mix(sasso, vec3(0.72, 0.56, 0.16), smoothstep(0.66, 0.74, fbm(p * 8.0 + 31.0)) * 0.6);          // il lichene giallo
+	sasso = mix(sasso, vec3(0.74, 0.76, 0.68), smoothstep(0.68, 0.76, fbm(p * 11.0 + 7.0)) * 0.6);          // e quello grigio
+	vec3 fuga = vec3(0.1, 0.075, 0.05) * (0.6 + 0.9 * n2(p * 31.0));
+	vec3 c = mix(fuga, sasso, pietra);
+	float muschio = (stagione == 2 ? 0.0 : 1.0) * smoothstep(0.55, 0.72, fbm(p * 6.0 + 3.0)) * (1.0 - smoothstep(0.05, 0.45, p.y) * 0.75);
+	c = mix(c, vec3(0.16, 0.25, 0.07) * (0.6 + 1.1 * n2(p * 67.0)), muschio * 0.75);
+	c *= 0.55 + 0.45 * smoothstep(0.0, 0.32, p.y);
+	return vec4(c * luce, copre);
 }
 
 // La terra del cortile e, oltre il muretto, la campagna e il mare. `p` = punto a terra, `lontano` = metri dalla porta
@@ -227,21 +345,9 @@ void fragment() {
 			}
 		}
 	}
-	float colmo = 0.92 + 0.2 * n2(vec2(pm.x * 2.7, 1.0));
-	if (tm < tg && ym < colmo + 0.05) {
-		float riga = floor(ym / 0.21 + (n2(vec2(pm.x * 1.9, 4.0)) - 0.5) * 0.55);
-		float yr = fract(ym / 0.21 + (n2(vec2(pm.x * 1.9, 4.0)) - 0.5) * 0.55);
-		float xs = pm.x / (0.34 + 0.14 * h(vec2(riga, 9.0))) + h(vec2(riga, 2.0)) * 7.0 + (n2(vec2(pm.x * 3.0, ym * 7.0)) - 0.5) * 0.35;
-		vec2 v = vec2(fract(xs) - 0.5, yr - 0.5) * 2.0;
-		float tono = h(vec2(floor(xs), riga));
-		float forma = pow(pow(abs(v.x), 3.2) + pow(abs(v.y), 3.2), 0.3125) - 0.9 + (n2(vec2(xs * 4.0, yr * 3.0 + riga)) - 0.5) * 0.28;
-		float pietra = dentro(forma, 0.05 + mm * 5.0);
-		vec3 sasso = mix(vec3(0.5, 0.43, 0.31), vec3(0.79, 0.72, 0.58), tono);
-		sasso *= (0.74 + 0.45 * fbm(vec2(pm.x, ym) * 13.0)) * (0.78 + 0.34 * clamp(0.5 + v.y * 0.7 - v.x * 0.25, 0.0, 1.0));
-		vec3 fuga = vec3(0.17, 0.13, 0.08) * (0.7 + 0.6 * n2(vec2(pm.x, ym) * 25.0));
-		vec3 muro = mix(fuga, sasso, pietra) * (0.62 + 0.38 * smoothstep(0.0, 0.4, ym));
-		float cima = dentro(ym - colmo - (n2(vec2(pm.x * 11.0, 3.0)) - 0.5) * 0.07, mm);
-		c = mix(c, muro * luce, cima);
+	if (tm < tg && ym < 1.14 && ym > -0.05) {
+		vec4 mr = muretto(vec2(pm.x, ym), luce, mm);
+		c = mix(c, mr.rgb, mr.a);
 	}
 
 	// --- la terra del cortile, davanti al muretto
@@ -302,14 +408,36 @@ void fragment() {
 		coccio *= 1.0 - 0.3 * dentro(abs(v.y - 0.29) - 0.022, 0.01);
 		c = mix(c, coccio * luce, corpo);
 		c = mix(c, coccio * 1.2 * luce, labbro);
-		float foglie = length((v - vec2(0.0, 0.56)) / vec2(0.3, 0.2)) - 1.0 + (n2(v * 19.0) - 0.5) * 0.9;
-		vec3 foglia = mix(vec3(0.07, 0.17, 0.05), vec3(0.3, 0.5, 0.17), smoothstep(0.3, 0.75, n2(v * 27.0 + 5.0))) * (0.6 + 0.9 * (v.y - 0.34));
-		c = mix(c, foglia * luce, dentro(foglie * 0.2, m) * step(0.36, v.y));
-		for (int k = 0; k < 6; k++) {
+		// le foglie tonde del geranio, una sull'altra, con l'alone bruno
+		for (int k = 0; k < 22; k++) {
+			float j = float(k) + float(i) * 22.0;
+			vec2 centro = vec2((h(vec2(j, 51.0)) - 0.5) * 0.46, 0.43 + 0.24 * h(vec2(j, 52.0)));
+			vec2 f = v - centro;
+			float r = 0.042 + 0.026 * h(vec2(j, 53.0));
+			float d = length(f * vec2(1.0, 1.35)) - r - (n2(f * 48.0 + j) - 0.5) * 0.034 - (n2(f * 110.0) - 0.5) * 0.014;
+			float a = dentro(d, m);
+			if (a <= 0.0) continue;
+			float giro = length(f * vec2(1.0, 1.25)) / r;
+			vec3 verde = mix(vec3(0.1, 0.24, 0.07), vec3(0.34, 0.52, 0.19), h(vec2(j, 54.0)));
+			verde *= (0.62 + 0.55 * clamp(0.5 + (f.y - f.x * 0.4) / r * 0.6, 0.0, 1.0)) * (0.65 + 1.0 * (centro.y - 0.4));
+			verde = mix(verde, verde * vec3(0.75, 0.5, 0.4), smoothstep(0.16, 0.0, abs(giro - 0.55)) * 0.45);
+			verde *= 0.8 + 0.4 * n2(f * 90.0 + j);
+			c = mix(c, verde * luce, a);
+		}
+		// le ombrelle rosse: tanti fiorellini
+		int ombrelle = stagione == 0 ? 2 : 5;
+		for (int k = 0; k < ombrelle; k++) {
 			float j = float(k) + float(i) * 6.0;
-			vec2 centro = vec2((h(vec2(j, 41.0)) - 0.5) * 0.46, 0.6 + 0.24 * h(vec2(j, 42.0)));
-			float petali = length(v - centro) - 0.055 - (n2(v * 60.0) - 0.5) * 0.045;
-			c = mix(c, vec3(0.83, 0.07, 0.05) * (0.7 + 0.6 * n2(v * 47.0)) * luce, dentro(petali, m) * (stagione == 0 ? step(float(k), 1.5) : 1.0));
+			vec2 centro = vec2((h(vec2(j, 41.0)) - 0.5) * 0.42, 0.64 + 0.2 * h(vec2(j, 42.0)));
+			c = mix(c, vec3(0.2, 0.3, 0.1) * luce, dentro(abs(v.x - centro.x * 0.9) - 0.006, m) * step(0.45, v.y) * step(v.y, centro.y));
+			vec2 f = v - centro;
+			if (dot(f, f) > 0.012) continue;
+			vec2 g = f * 34.0 + j;
+			vec2 gi = floor(g);
+			float petalo = dentro(length(fract(g) - 0.5 - (vec2(h(gi), h(gi + 3.0)) - 0.5) * 0.35) - 0.52, 0.1 + m * 34.0);
+			float palla = dentro(length(f * vec2(1.0, 1.2)) - 0.07 - (n2(f * 60.0) - 0.5) * 0.03, m);
+			vec3 rosso = mix(vec3(0.52, 0.02, 0.02), vec3(0.98, 0.18, 0.1), h(gi + 7.0)) * (0.75 + 0.45 * clamp(0.5 + f.y * 9.0, 0.0, 1.0));
+			c = mix(c, rosso * luce, palla * (0.35 + 0.65 * petalo));
 		}
 	}
 
