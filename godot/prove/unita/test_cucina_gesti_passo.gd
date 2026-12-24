@@ -144,7 +144,8 @@ func test_si_versa_dove_dice_il_passo() -> void:
 	var versa: GDScript = load("res://cucina/gesti/versa.gd")
 	assert_eq(versa.call(&"dove_finisce", "aggiungi il rum e versala nei vasi.", "tavola"), &"vaso")
 	assert_eq(versa.call(&"dove_finisce", "filtra e imbottiglia.", "cantina"), &"bottiglia")
-	assert_eq(versa.call(&"dove_finisce", "versa nello stampo da plum cake.", "tavola"), &"stampo")
+	assert_eq(versa.call(&"dove_finisce", "versa nello stampo da plum cake.", "tavola"), &"cassetta")
+	assert_eq(versa.call(&"dove_finisce", "versa nello stampo.", "tavola"), &"stampo")
 	assert_eq(versa.call(&"dove_finisce", "sfuma col vino bianco.", "focolare"), &"pentola")
 	assert_eq(versa.call(&"dove_finisce", "copri con olio a filo.", "tavola"), &"ciotola")
 
@@ -156,3 +157,14 @@ func test_in_forno_ogni_cosa_ha_la_sua_forma() -> void:
 			["pasticciotto leccese", "stampini"], ["agnello e patate al forno", "teglia"]]:
 		assert_eq(forno.call(&"che_cosa", "cuoci in forno.", c[0]), StringName(c[1]), c[0])
 
+
+
+func test_i_difetti_del_giro_10() -> void:
+	assert_eq(load("res://cucina/taglio_scelta.gd").call(&"scegli", "taglia a strisce sottili cavolo verzotto, spinaci."), &"verza")
+	assert_eq(load("res://cucina/gesti/forno.gd").call(&"che_cosa", "bucherella le melanzane e cuocile in forno.", "caviale dei poveri"), &"melanzane")
+	var versa: Node3D = load("res://cucina/gesti/versa.gd").new()
+	versa.set("ricetta_nome", "pollo alla cacciatora")
+	versa.set("passo", {"testo": "Bagnate con vino rosso e sugo di pomodoro.", "azione": "pour", "luogo": "focolare"})
+	add_child_autofree(versa)
+	versa.call(&"prepara")
+	assert_true(versa.has_node("carne"), "nella pentola del pollo c'è il pollo")

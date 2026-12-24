@@ -38,7 +38,7 @@ const PAROLE := {
 	&"cetriolo": ["cetriol"],
 	&"insalata": ["insalat", "lattug", "acetosa"],
 	&"spinaci": ["spinac"],
-	&"verza": ["verza", "cavolo (verza|cappuccio)"],
+	&"verza": ["cavol[oi] (verz|cappuccio)", "verz(a\\b|e\\b|ott)"],  # «cavolo verzotto»: il posto è quello di «cavolo»
 	&"cavolo": ["cavol"],
 	&"prezzemolo": ["prezzemol", "basilico", "menta\\b"],
 	&"cipolla": ["cipoll", "sponzal"],

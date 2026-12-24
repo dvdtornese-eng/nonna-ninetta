@@ -58,7 +58,7 @@ func prepara() -> void:
 			colore = Color(str(c[1]))
 			ruvido = c[2]
 			break
-	istruzione = "Passa il dito e ungi" if Cibo.dice(testo, "^ungi") else ("Passa il dito e fai lo strato" if Cibo.dice(testo, "(strato|riempi)") else "Passa il dito e spalma")
+	istruzione = "Passa il dito e fai lo strato" if Cibo.dice(testo, "(strato|riempi)") else ("Passa il dito e ungi" if Cibo.dice(testo, "^ungi") else "Passa il dito e spalma")
 	raggio = 0.21
 	alto = 0.17
 	piano = 0.03
