@@ -609,14 +609,18 @@ func test_tasto_punto_interrogativo_e_indietro_chiudono_e_aprono() -> void:
 	assert_eq(_ui.vista(), &"impostazioni")
 
 
-## Sul telefono il «?» sta sotto la barra: il fumetto e la scritta breve non lo coprono
+## Il «?» sta nella riga; solo se non c'è posto (320 punti con tutti i tasti) va sotto. Fumetto e scritta non lo coprono
 func test_il_punto_interrogativo_non_copre_e_non_e_coperto() -> void:
 	for m: Vector2i in [Vector2i(320, 640), Vector2i(390, 844)]:
 		await _apri_a(m)
+		_ui.barra.casa.visible = true  # dentro il sito c'è anche «Torna a tornil»
+		_ui.barra.aggiorna()
+		await wait_process_frames(2)
 		var aiuto: Button = _ui.barra.aiuto
-		assert_eq(aiuto.get_parent(), _ui.barra, "%s: sotto la riga" % m)
+		if m.x >= 390:
+			assert_eq(aiuto.get_parent(), _ui.barra._riga, "%s: tutto su una riga" % m)
 		assert_false(aiuto.get_global_rect().intersects(_ui.barra.ora.get_global_rect()))
-		assert_lt(aiuto.get_global_rect().end.x, m.x / 3.0, "lascia libero il terzo centrale")
+		assert_lte(_ui.barra.schermo.get_global_rect().end.x, m.x - 7.0, "%s: l'ultimo tasto non esce" % m)
 		Eventi.battuta.emit("Buonasera! Si cena tardi qui, abbiamo tutto il tempo di fare le cose per bene.", 1, 2)
 		Eventi.avviso.emit("Il tempo della masseria è inventato dal gioco: non è il meteo vero.")
 		await wait_process_frames(8)
@@ -639,6 +643,18 @@ func test_la_barra_con_torna_al_sito_sta_nello_schermo() -> void:
 		_controlla("barra con casa")
 		_finestra.queue_free()
 		await wait_process_frames(2)
+
+
+## In Casa, sul telefono in piedi, il foglio sta basso: la masseria si vede
+func test_in_casa_il_foglio_sta_basso() -> void:
+	await _apri_a(Vector2i(390, 844))
+	_ui.pannello.metti_stato(&"ridotto", true, false)
+	_ui.apri(&"casa")
+	await wait_process_frames(4)
+	assert_lt(_ui.pannello.size.y, 844.0 * 0.42, "basso: %s" % _ui.pannello.size.y)
+	_ui.apri(&"archivio")
+	await wait_process_frames(4)
+	assert_gt(_ui.pannello.size.y, 844.0 * 0.65, "nel ricettario si alza: %s" % _ui.pannello.size.y)
 
 
 func test_la_scritta_breve_non_copre_il_pannello() -> void:
@@ -1095,7 +1111,7 @@ func test_le_pagine_da_leggere_hanno_piu_foglio() -> void:
 		assert_almost_eq(p.size.y, roundf(844 * Pannello.QUOTA_LETTURA), 1.0, str(vista))
 	_ui.apri(&"casa")
 	await wait_process_frames(6)
-	assert_almost_eq(p.size.y, roundf(844 * 0.55), 1.0, "a casa la scena torna grande")
+	assert_almost_eq(p.size.y, roundf(844 * Pannello.QUOTA_CASA), 1.0, "a casa la scena torna grande")
 
 
 ## «Nonna, cosa preparo?» si usa anche senza scrivere: un tocco su un'idea la chiede

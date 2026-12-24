@@ -2,7 +2,7 @@ class_name Barra
 extends Control
 ## La barra in alto, su una riga anche a 320 punti: torna a tornil, ora e fase (tocco: passa il tempo),
 ## stagione e tempo (se c'è posto), Solo nonna / Ricette, Dove va la nonna, audio, schermo intero (dove si può).
-## «?» (come si gioca) sta nella riga; sul telefono, che non ha posto, appena sotto a sinistra.
+## Tutto su una riga, «?» (come si gioca) compreso: se manca il posto si stringe, e solo a 320 punti il «?» va sotto.
 
 signal solo_nonna_chiesto()
 signal audio_chiesto()
@@ -125,7 +125,6 @@ func aggiorna() -> void:
 	var largo := Misure.largo(_schermo)
 	var stretto := _schermo.x < 370.0
 	var variante := &"BarraStretta" if stretto else &"Barra"
-	_posto_aiuto(largo)
 	for b: Button in [casa, ora, meteo, aiuto, nonna, luoghi, audio, schermo]:
 		b.theme_type_variation = variante
 	_riga.add_theme_constant_override(&"separation", 4 if _schermo.x < 420.0 else 8)
@@ -166,10 +165,13 @@ func aggiorna() -> void:
 	# con la tacca di lato o una riga piena il vento lascia il posto: l'ultimo tasto non deve uscire
 	if _schermo.x >= LARGO_VENTO and _occupato() > posto:
 		ora.text = fase_e_ora
-	_scrivi_brano(posto)
-	if _occupato() > posto:  # a 320 punti con tutti i tasti: resta l'ora, senza il disegnino
+	_scrivi_brano(posto - _fuori_riga())
+	if _occupato() + _fuori_riga() > posto:  # sul telefono con tutti i tasti: resta l'ora, senza il disegnino
 		ora.icon = null
 		ora.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _occupato() + _fuori_riga() > posto:
+		_riga.add_theme_constant_override(&"separation", 2)
+	_posto_aiuto(largo or _occupato() + _fuori_riga() <= posto)
 	_riga.position = Vector2(8.0 + _sicuri.x, 8.0 + _sicuri.y)
 	_riga.size = Vector2(posto, 44.0)
 	if aiuto.get_parent() == self:
@@ -186,6 +188,11 @@ func _occupato() -> float:
 			somma += c.get_combined_minimum_size().x
 			quanti += 1
 	return somma + maxi(0, quanti - 1) * _riga.get_theme_constant(&"separation")
+
+
+## Quanto chiederebbe in più il «?» se adesso sta sotto la riga
+func _fuori_riga() -> float:
+	return 0.0 if aiuto.get_parent() == _riga else 44.0 + _riga.get_theme_constant(&"separation")
 
 
 ## Il tasto dei suoni dice il brano che suona (tagliato se serve); dove non ci sta lo dice una scritta breve
