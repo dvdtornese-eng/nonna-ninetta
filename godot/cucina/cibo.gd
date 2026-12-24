@@ -115,7 +115,7 @@ static func veste(nome: StringName) -> StandardMaterial3D:
 
 
 static func ruvido(nome: StringName) -> float:
-	if nome in [&"pomodoro", &"peperone", &"melanzana", &"alloro", &"pittula", &"carne"]:
+	if nome in [&"pomodoro", &"peperone", &"melanzana", &"alloro", &"carne"]:
 		return 0.32
 	return 0.72 if nome in [&"tria", &"sagne", &"gnocchi", &"orecchietta", &"frisa", &"pane", &"lievito"] else 0.5
 
@@ -178,14 +178,15 @@ static func _rumore(seme: int, frequenza: float) -> FastNoiseLite:
 
 
 ## Un pallino (schiacciato, bitorzoluto, chiazzato): ceci, fave, carne, pittule…
-static func _palla(mezzi: Vector3, scuro: Color, chiaro: Color, bozzi: float, seme: int, spicchi: int = 14) -> ArrayMesh:
+## `grana` mette sopra ai bozzi grandi una crosta fitta (le fritture)
+static func _palla(mezzi: Vector3, scuro: Color, chiaro: Color, bozzi: float, seme: int, spicchi: int = 14, grana: float = 0.0) -> ArrayMesh:
 	var r := _rumore(seme, 0.6 / maxf(mezzi.x, mezzi.z))
 	var righe := maxi(6, spicchi * 2 / 3)
 	var punto := func(i: int, a: float) -> Vector3:
 		var t := -PI / 2.0 + PI * i / (righe - 1)
 		var q := Vector3(cos(t) * cos(a), sin(t), cos(t) * sin(a))
 		var p := q * mezzi
-		return p * (1.0 + r.get_noise_3dv(p) * bozzi)
+		return p * (1.0 + r.get_noise_3dv(p) * bozzi + r.get_noise_3dv(p * 3.3 + Vector3(4, 7, 2)) * grana)
 	var tinta := func(p: Vector3) -> Color:
 		return scuro.lerp(chiaro, clampf(0.5 + r.get_noise_3dv(p * 1.7 + Vector3(9, 3, 1)) * 1.3, 0.0, 1.0))
 	return _solido(righe, spicchi, punto, tinta)
@@ -322,6 +323,24 @@ static func gnocco(k: float, seme: int = 0) -> ArrayMesh:
 	return _solido(17, 16, punto, tinta)
 
 
+## La tria fritta: due fettucce arricciate una sull'altra, che si torcono mentre gonfiano
+static func _ricciolo(variante: int) -> ArrayMesh:
+	var oro := Color("d29a36")
+	var tutta := SurfaceTool.new()
+	for n in 2:
+		var fase := n * 2.6 + variante * 1.3
+		var asse := func(t: float) -> Vector3:
+			var a := t * TAU * 1.1 + fase
+			var r := 0.0125 + 0.004 * sin(t * 7.0 + n)
+			return Vector3(cos(a) * r + (t - 0.5) * (0.016 - n * 0.03), 0.0035 + n * 0.0045 + sin(t * 13.0 + fase) * 0.0022, sin(a) * r * 0.75)
+		var traverso := func(t: float) -> Vector3:
+			var a := t * TAU * 1.1 + fase
+			var su := 0.5 + 0.5 * sin(t * 9.0 + fase)
+			return (Vector3(cos(a), 0, sin(a)) * (1.0 - su * 0.6) + Vector3.UP * su * 0.75).normalized() * 0.0042 * (1.0 + 0.22 * sin(t * 23.0))
+		tutta.append_from(nastro(20, asse, traverso, oro.lightened(0.16), oro.darkened(0.2), 0.2), 0, Transform3D.IDENTITY)
+	return tutta.commit()
+
+
 static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 	match nome:
 		&"fave":
@@ -396,8 +415,10 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 			return foglia(0.062, 0.042, Color("3f7a1e"), Color("8dbb4a"), 0.05, variante)
 		&"cicoria":
 			return foglia(0.12, 0.05, Color("5c8c2c"), Color("dce8b0"), 0.26, variante)
-		&"tria", &"tria_fritta":
-			var c := Color("c4852a") if nome == &"tria_fritta" else Color("ecd595")
+		&"tria_fritta":
+			return _ricciolo(variante)
+		&"tria":
+			var c := Color("ecd595")
 			var asse := func(t: float) -> Vector3: return Vector3((t - 0.5) * 0.058, 0.002 + sin(t * 9.0) * 0.0025, sin(t * 4.0) * 0.007)
 			var traverso := func(t: float) -> Vector3: return Vector3(0, 0, 0.0065)
 			return nastro(12, asse, traverso, c.lightened(0.1), c.darkened(0.12), 0.25)
@@ -415,7 +436,7 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 			var tinta := func(p: Vector3) -> Color: return Color("e6d19a").darkened(clampf(r.get_noise_3dv(p) * 0.3, 0.0, 0.2))
 			return _solido(9, 16, punto, tinta)
 		&"pittula":
-			return _palla(Vector3(0.029, 0.022, 0.026), Color("b4701f"), Color("edbb5c"), 0.34, 23, 20)
+			return _palla(Vector3(0.029, 0.022, 0.026), Color("a35f18"), Color("efc063"), 0.46, 23, 26, 0.2)
 		&"pasticciotto":
 			return _pasticciotto(variante == 1)
 		&"pasticciotto_aperto":
