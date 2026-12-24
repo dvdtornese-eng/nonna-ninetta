@@ -8,7 +8,10 @@ in linea va in `apps/nonna-ninetta/godot/`, dietro lo stesso accesso.
 - `index.html` — il guscio (lo riempie `pubblica.sh`: pesi e versioni in `<meta name="ninetta">`). Niente script o stili dentro.
 - `scarichi.js` — i file grossi (motore, base, `fuori`, `nonna`, poi `vita` e `casa`) partono insieme, cinque alla volta: il server dà a ogni
   scarico circa 0,7 MB/s. Riprende da sé dopo un'interruzione. L'elenco sta in `<meta name="ninetta-file">` (`strumenti/elenco-file.mjs`).
-- `avvio.js` — WebGL2, motore compresso (`index-1…3.wasm.gz` + `DecompressionStream`, ripiego `terzi/fflate.js`, MIT), avvisi, contesto perso.
+- `spedisci.php` — spedisce quei file: motore e base in Brotli (`.br` accanto al `.gz`, un quarto in meno) e tutto in memoria per un anno
+  (l'indirizzo contiene l'impronta, ricontrollata a ogni invio). Se non risponde con `X-Ninetta: 1`, `scarichi.js` chiede il file per nome come
+  prima. Prove: `node strumenti/prova-spedisci.mjs` (anche in `controlla.sh`); `cancello-finto.mjs` lo esegue con PHP vero, se c'è.
+- `avvio.js` — WebGL2, motore compresso (Brotli già aperto dal browser, sennò `index-1…3.wasm.gz` + `DecompressionStream`, ripiego `terzi/fflate.js`, MIT), avvisi, contesto perso.
 - `battito.js` — tiene vivo il caricamento a scheda nascosta, finché la masseria non è aperta.
 - `stile.css` — attesa e avvisi. `ponte.js` — l'altra metà di `nucleo/ponte.gd` (in più: `margini()`, `ricarica()`, `perche()`, `avviso()`).
 - `leggi.html`, `leggi.js`, `leggi.css` — il ricettario da leggere, senza 3D (`leggi.html#<slug>`; vale anche `#ricetta/<slug>`).

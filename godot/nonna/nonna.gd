@@ -330,7 +330,8 @@ func saluto_arrivo(contesto: Dictionary) -> void:
 	var festa: Dictionary = contesto.get("festa") if contesto.get("festa") is Dictionary else {}
 	var meteo := str(contesto.get("tempo", ""))
 	var stagione := str(contesto.get("stagione", ""))
-	if festa.get("nome", "") != "":
+	# solo il giorno giusto: alla vigilia e nelle feste dopo Natale lo dice la Casa (nella voce della nonna quelle frasi mancano)
+	if festa.get("nome", "") != "" and festa.get("oggi", "") == "Oggi è " + str(festa.nome):
 		var titoli: Array = (festa.get("ricette", []) as Array).map(func(r: Dictionary) -> String: return r.titolo)
 		if titoli.is_empty():
 			parti.append("Oggi è %s." % festa.nome)

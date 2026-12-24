@@ -21,7 +21,7 @@ const playwright = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'pla
 
 const t0 = Date.now(), secondi = () => ((Date.now() - t0) / 1000).toFixed(1);
 const chiesti = {};
-const server = await apri(DIR, {extra(q, r, u) {
+const server = await apri(DIR, {svelto: false, extra(q, r, u) {
   if (!u.startsWith(BASE)) return false;
   const nome = u.slice(BASE.length);
   if (SENZA && nome === 'index.js') {
