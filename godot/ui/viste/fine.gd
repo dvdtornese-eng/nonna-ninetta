@@ -81,7 +81,7 @@ func _registra() -> void:
 	Eventi.ricetta_finita.emit(_slug)  # la festa si sente e la frase la dice la nonna: ascoltano loro
 	if calmo:
 		_fai_festeggiare()
-	Ponte.annuncia("%s è in tavola!" % Ricettario.ricetta(_slug).titolo)
+	Ponte.annuncia("In tavola: %s!" % Ricettario.ricetta(_slug).titolo)
 
 
 func _fai_festeggiare() -> void:

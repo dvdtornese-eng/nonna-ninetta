@@ -168,14 +168,20 @@ func _mani_al_lavoro(delta: float) -> void:
 func _riempi() -> void:
 	if not ha_parola(["acqua", "ammollo", "bagno", "scola", "sciacqu", "coccio", "pentola"]):
 		return
-	_dentro = cibo([&"frisa", &"lievito", &"fave", &"ceci", &"grano"])
+	_dentro = cibo([&"frisa", &"lievito", &"fave", &"ceci", &"grano", &"carciofo", &"cicoria"])
 	if _dentro == &"":
 		return
-	var quanti: int = {&"frisa": 1, &"lievito": 9, &"fave": 46, &"ceci": 80, &"grano": 130}[_dentro]
-	var n := Cibo.mucchio(self, _dentro, quanti)
+	var quanti: int = {&"frisa": 1, &"lievito": 9, &"fave": 46, &"ceci": 80, &"grano": 130, &"carciofo": 13, &"cicoria": 9}[_dentro]
+	var n := Cibo.mucchio(self, &"spicchio_cotto" if _dentro == &"carciofo" else _dentro, quanti)
 	_ammollo.append(n)
 	if _dentro == &"frisa":
 		n.multimesh.set_instance_transform(0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 0.78), Vector3(0, 0.022, 0)))
+	elif _dentro == &"carciofo":  # crudi: più verdi dello spicchio cotto
+		Cibo.spargi(n, R * 0.66, 0.02, 0.01, 1.1)
+		for i in quanti:
+			n.multimesh.set_instance_color(i, Color(0.85, 1.08, 0.9))
+	elif _dentro == &"cicoria":
+		Cibo.spargi(n, R * 0.45, 0.016, 0.01, 0.62)
 	else:
 		Cibo.spargi(n, R * 0.7, 0.014, 0.008)
 	# nel coccio insieme ai legumi ci va quello che il passo nomina

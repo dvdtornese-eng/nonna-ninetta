@@ -35,8 +35,15 @@ func prepara() -> void:
 	piano = 0.055
 	elevazione = 58.0
 	Forme.ombra(self, 0.46, 0.46, Vector3(0, -0.012, 0), 0.6)
-	var ferro := Forme.materiale(Color("2e2a28"), 0.4, 0.75)
+	var ferro := Forme.materiale(Color("3b342f"), 0.35, 0.75)
 	Forme.pezzo(self, Forme.tornio([Vector2(0.001, -0.008), Vector2(R * 0.9, -0.006), Vector2(R * 1.1, 0.06), Vector2(R * 1.14, 0.07), Vector2(R * 1.06, 0.068), Vector2(R * 0.92, 0.012), Vector2(0.001, 0.01)], 44), ferro)
+	# il filo dell'orlo consumato dall'uso: senza, il bordo nero pareva un anello disegnato
+	var orlo := TorusMesh.new()
+	orlo.inner_radius = R * 1.075
+	orlo.outer_radius = R * 1.15
+	orlo.rings = 48
+	orlo.ring_segments = 8
+	Forme.pezzo(self, orlo, Forme.materiale(Color("8d8076"), 0.28, 0.85), Vector3(0, 0.069, 0))
 	# il manico a sinistra: la destra ha da fare con la schiumarola
 	Forme.pezzo(self, Forme.lastra(0.14, 0.032, 0.018, 0.012), Forme.legno(false), Vector3(-R * 1.55, 0.062, 0))
 	_olio.shader = load("res://cucina/olio.gdshader")

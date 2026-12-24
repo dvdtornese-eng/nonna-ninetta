@@ -4,7 +4,7 @@ extends Node3D
 
 const LINGUE := 11
 
-var _spente: Array[MeshInstance3D] = []  ## le lingue di casa tolte dalla vista
+var _spente: Array[VisualInstance3D] = []  ## le lingue e le faville di casa tolte dalla vista
 var _lingue: Array[MeshInstance3D] = []
 
 
@@ -48,10 +48,13 @@ func spegni_casa(casa: Node, vicino: Vector3) -> void:
 	if fuoco == null:
 		return
 	for n: Node in fuoco.get_children():
-		var m := n as MeshInstance3D
-		if m == null or not m.material_override is ShaderMaterial:
+		var m := n as VisualInstance3D
+		if m == null or m.global_position.distance_to(vicino) >= 0.8:
 			continue
-		if (m.material_override as ShaderMaterial).shader == FuocoCasa.FIAMMA and m.global_position.distance_to(vicino) < 0.8:
+		# le lingue, e le faville che salivano davanti al tegame: parevano fiammelle sopra l'olio
+		var lingua := m is MeshInstance3D and (m as MeshInstance3D).material_override is ShaderMaterial \
+			and ((m as MeshInstance3D).material_override as ShaderMaterial).shader == FuocoCasa.FIAMMA
+		if lingua or m is CPUParticles3D:
 			m.layers = 0
 			_spente.append(m)
 

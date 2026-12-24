@@ -18,7 +18,7 @@ var _ballo := 0.0  ## la mano va e viene col movimento, non striscia
 
 
 func prepara() -> void:
-	istruzione = "Premi e spingi la pasta"
+	istruzione = "Impasta la carne con le mani" if _macinato(self) else "Premi e spingi la pasta"
 	raggio = 0.19
 	alto = 0.155
 	piano = 0.055
@@ -34,6 +34,9 @@ func prepara() -> void:
 	var tinte := tinte_pasta(self)
 	_mat.set_shader_parameter(&"colore_ruvido", tinte[0])
 	_mat.set_shader_parameter(&"colore_liscio", tinte[1])
+	if _macinato(self):
+		_mat.set_shader_parameter(&"colore_farina", Color("d3ac6a"))
+		_mat.set_shader_parameter(&"macinato", 1.0)
 	var s := SphereMesh.new()
 	s.radius = RAGGIO
 	s.height = RAGGIO * 2.0
@@ -43,7 +46,7 @@ func prepara() -> void:
 	_palla.custom_aabb = AABB(Vector3(-0.3, -0.05, -0.3), Vector3(0.6, 0.3, 0.6))
 	_palla.visible = false
 	_ombra.visible = false
-	_farina = Forme.nuvola(self, 24, 0.7, 0.008, Color(1, 0.98, 0.93), Vector3(0, -0.6, 0), 0.22, 80.0)
+	_farina = Forme.nuvola(self, 24, 0.7, 0.008, Color("d3ac6a") if _macinato(self) else Color(1, 0.98, 0.93), Vector3(0, -0.6, 0), 0.22, 80.0)
 	_farina.one_shot = true
 	_farina.explosiveness = 0.9
 	_mani_a_posto(1.0)
@@ -52,6 +55,8 @@ func prepara() -> void:
 ## Che pasta è: la frolla è chiara di burro e uova, quella di patate quasi bianca, di semola color grano.
 ## [cruda, lavorata]
 static func tinte_pasta(g: GestoMani) -> Array:
+	if _macinato(g):
+		return [Color("a9503f"), Color("96472f")]
 	# la pasta verde: gli spinaci sono nell'impasto (non nel ripieno)
 	var testo := g.testo_passo()
 	if ("verd" in g.ricetta_nome and "spinac" in g.ingredienti) or (testo.contains("impast") and testo.contains("spinac")):
@@ -63,6 +68,12 @@ static func tinte_pasta(g: GestoMani) -> Array:
 	if g.ha_parola(["lievito", "pittul"]) or "pittule" in g.ricetta_nome:
 		return [Color("e4dcc4"), Color("eadcb6")]
 	return [Color("e0cd98"), Color("e2c478")]  # semola e acqua
+
+
+## Non è pasta ma l'impasto di carne delle polpette o del ripieno
+static func _macinato(g: GestoMani) -> bool:
+	var testo := g.testo_passo()
+	return Cibo.quali(testo, [&"carne"]).size() > 0 and not Cibo.dice(testo, "(farina|semola)")
 
 
 func premi(p: Vector3) -> void:
