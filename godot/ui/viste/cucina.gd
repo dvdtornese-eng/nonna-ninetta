@@ -38,6 +38,8 @@ func _exit_tree() -> void:
 	Ricettario.passo_corrente = -1
 	Ponte.sveglio(false)
 	_togli_piede()
+	if is_instance_valid(Gioco.nonna):  # da qualunque parte si esca, smette di spiegare il passo
+		Gioco.nonna.vai_stato(&"AttivitaQuotidiana", "esce dalla cucina")
 
 
 func mostra(argomento: String) -> void:
@@ -152,19 +154,15 @@ static func _nome_di(c: Control) -> String:
 	return c.accessibility_name if c.accessibility_name != "" else str(c.get("text"))
 
 
-## Il nome della ricetta sta già nella testata del pannello: qui solo il passo, l'uscita e la barra
+## Il nome della ricetta sta già nella testata del pannello, con la freccia per uscire: qui solo il passo e la barra.
+## Un tasto «Esci» in più si prendeva 44 punti, quelli del timer
 func _testa(p: Dictionary, quanti: int) -> void:
 	var sopra := "Passo %d di %d" % [_passo + 1, quanti]
 	if Formati.DOVE.has(p.get("luogo", "")):
 		sopra += " · " + str(Formati.DOVE[p.luogo])
 	var c := VBoxContainer.new()
-	c.add_theme_constant_override(&"separation", 4)
-	var riga := HBoxContainer.new()
-	var dove := Pezzi.testo(sopra, &"Muto")
-	dove.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	riga.add_child(dove)
-	riga.add_child(Pezzi.bottone("Esci", _esci, &"Link"))
-	c.add_child(riga)
+	c.add_theme_constant_override(&"separation", 2)
+	c.add_child(Pezzi.testo(sopra, &"Muto"))
 	c.add_child(BarraPassi.new(_passo, quanti))
 	add_child(c)
 
@@ -347,11 +345,10 @@ func _process(_delta: float) -> void:
 ## I tasti vanno a capo quando non ci stanno: in fila fissa allargavano il pannello oltre lo schermo
 func _naviga(ultimo: bool) -> void:
 	var riga := Pezzi.riga()
-	# con «Lo faccio io» in mezzo, Indietro resta una freccia: sul telefono tre scritte non ci stanno
-	var prima := Pezzi.bottone_icona(&"indietro", "Indietro", indietro, &"Velato") if _mani_tasto else Pezzi.bottone("Indietro", indietro)
+	# Indietro è sempre la freccia a sinistra: con la scritta nei passi senza «Lo faccio io» i tasti cambiavano posto
+	# da un passo all'altro, sotto il dito di chi tocca «Avanti» di fila
+	var prima := Pezzi.bottone_icona(&"indietro", "Indietro", indietro, &"Velato")
 	prima.disabled = _passo == 0
-	if not _mani_tasto:
-		prima.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var dopo := Pezzi.bottone("Servi in tavola" if ultimo else "Avanti", avanti, &"Pieno")
 	dopo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	riga.add_child(prima)
@@ -382,14 +379,14 @@ func _togli_piede() -> void:
 func indietro() -> void:
 	if _passo > 0:
 		_passo -= 1
-		_cambiato()
+		_cambiato(-1.0)
 
 
 ## Avanti; dall'ultimo passo si serve in tavola solo col tasto (le frecce e il dito non finiscono la ricetta)
 func avanti() -> void:
 	if _passo < (_ricetta.passi as Array).size() - 1:
 		_passo += 1
-		_cambiato()
+		_cambiato(1.0)
 		return
 	Ricettario.da_registrare = {"slug": _slug, "porzioni": _porzioni}
 	if Gioco.nonna:
@@ -398,15 +395,18 @@ func avanti() -> void:
 
 
 func vai_al_passo(n: int) -> void:
+	var prima := _passo
 	_passo = clampi(n, 0, (_ricetta.passi as Array).size() - 1)
-	_cambiato.call_deferred()  # il tasto toccato sta nel piede che si ridisegna
+	_cambiato.call_deferred(signf(_passo - prima))  # il tasto toccato sta nel piede che si ridisegna
 
 
-func _cambiato() -> void:
+## Il passo nuovo entra di lato (da destra andando avanti), come le pagine; il piede coi tasti resta fermo sotto il dito
+func _cambiato(verso: float) -> void:
 	_disegna()
 	var s := ViaRicette.scorrimento(self)
 	if s:
 		s.scroll_vertical = 0
+	Moto.scivola(self, verso)
 
 
 func _fammi_vedere() -> void:
@@ -427,12 +427,6 @@ func _con_lena() -> void:
 		Gioco.nonna.call(&"sprona")
 	if Gioco.nonna.visible:
 		Eventi.gesto.emit(&"farina", Gioco.nonna.mano_destra())
-
-
-func _esci() -> void:
-	if Gioco.nonna:
-		Gioco.nonna.vai_stato(&"AttivitaQuotidiana", "esce dalla cucina")
-	ViaRicette.apri(&"ricetta", _slug)
 
 
 func _input(e: InputEvent) -> void:

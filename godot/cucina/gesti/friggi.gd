@@ -4,6 +4,9 @@ extends GestoMani
 const R := 0.15
 ## tinte sopra il colore del cibo: crudo (chiaro), girato una volta, dorato
 const COLORI := [Color(1.12, 1.14, 1.22), Color(1.02, 0.98, 0.9), Color(0.82, 0.68, 0.5)]
+## la tria parte color pasta e finisce color oro (la sua maglia è già dorata)
+const COLORI_TRIA := [Color(1.1, 1.36, 2.3), Color(1.13, 1.26, 1.85), Color(0.93, 0.76, 0.6)]
+const RIPOSO_SCHIUMA := Vector3(0.07, 0.1, 0.09)
 
 var PEZZI := 7
 var quale: StringName = &"pittula"
@@ -16,6 +19,11 @@ var _posti: Array[Vector3] = []
 var _giri := PackedInt32Array()
 var _salto := PackedFloat32Array()  ## secondi che restano alla capriola
 var _sopra := -1  ## il pezzo sotto la schiumarola
+var _tinte: Array = COLORI
+var _olio := ShaderMaterial.new()
+var _gocce := Color("ffcf52")  ## di che colore sono gli schizzi (lessa.gd li vuole d'acqua)
+var _schiuma := PackedVector4Array()
+var _in_mano: MeshInstance3D  ## il prossimo pezzo, fra le dita
 
 
 func prepara() -> void:
@@ -27,11 +35,13 @@ func prepara() -> void:
 	Forme.ombra(self, 0.46, 0.46, Vector3(0, -0.012, 0), 0.6)
 	var ferro := Forme.materiale(Color("2e2a28"), 0.4, 0.75)
 	Forme.pezzo(self, Forme.tornio([Vector2(0.001, -0.008), Vector2(R * 0.9, -0.006), Vector2(R * 1.1, 0.06), Vector2(R * 1.14, 0.07), Vector2(R * 1.06, 0.068), Vector2(R * 0.92, 0.012), Vector2(0.001, 0.01)], 44), ferro)
-	Forme.pezzo(self, Forme.lastra(0.14, 0.032, 0.018, 0.012), Forme.legno(false), Vector3(R * 1.55, 0.062, 0))
-	# olio ambrato e lustro nel ferro nero
-	var olio := Forme.materiale(Color(0.7, 0.56, 0.08, 0.9), 0.05, 0.1)
-	olio.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	Forme.pezzo(self, Forme.tornio([Vector2(R * 1.0, 0.038), Vector2(R * 0.5, 0.039), Vector2(0.001, 0.039)], 40), olio)
+	# il manico a sinistra: la destra ha da fare con la schiumarola
+	Forme.pezzo(self, Forme.lastra(0.14, 0.032, 0.018, 0.012), Forme.legno(false), Vector3(-R * 1.55, 0.062, 0))
+	_olio.shader = load("res://cucina/olio.gdshader")
+	_olio.set_shader_parameter(&"raggio", R)
+	_olio.set_shader_parameter(&"mosso", 0.0 if calmo else 1.0)
+	_schiuma.resize(12)
+	Forme.pezzo(self, Forme.tornio([Vector2(R * 1.0, 0.038), Vector2(R * 0.5, 0.039), Vector2(0.001, 0.039)], 40), _olio)
 	# che cosa si frigge lo dicono le parole del passo
 	quale = cibo([&"patata", &"tria", &"pittula", &"melanzana", &"zucchina", &"peperone", &"carne"], &"pittula")
 	if ha_parola(["panzerott", "calzon", "raviol"]):
@@ -41,13 +51,14 @@ func prepara() -> void:
 		_forma = Vector3(1.25, 0.35, 1.1)
 		quale = &"pittula"
 	elif quale == &"tria":
-		_forma = Vector3(0.85, 1.9, 1.45)  # le striscioline si devono vedere nell'olio
+		_forma = Vector3(1.65, 1.8, 1.65)  # i riccioli si devono vedere nell'olio
+		_tinte = COLORI_TRIA
 		PEZZI = 10
 	elif quale == &"patata":
 		_forma = Vector3.ONE * 1.15
 		PEZZI = 9
 	_quanti()
-	var tutti := Cibo.mucchio(self, quale, PEZZI)
+	var tutti := Cibo.mucchio(self, &"tria_fritta" if quale == &"tria" else quale, PEZZI)
 	tutti.name = "Pezzi"
 	_mm = tutti.multimesh
 	_mm.visible_instance_count = 0
@@ -63,14 +74,33 @@ func prepara() -> void:
 	Forme.pezzo(_schiumarola, cerchio, acciaio)
 	for i in [-1, 0, 1]:
 		Forme.pezzo(_schiumarola, Forme.lastra(0.07, 0.004, 0.003, 0.0015, 0.0006), acciaio, Vector3(0, 0, i * 0.018))
-	var manico := Forme.pezzo(_schiumarola, Forme.lastra(0.012, 0.2, 0.006, 0.005, 0.0015), acciaio, Vector3(0, 0.05, 0.13))
+	var manico := Forme.pezzo(_schiumarola, Forme.lastra(0.012, 0.15, 0.006, 0.005, 0.0015), acciaio, Vector3(0, 0.04, 0.108))
 	manico.rotation.x = deg_to_rad(-27.0)
-	_schiumarola.position = Vector3(-0.1, 0.11, 0.12)
-	_bolle = Forme.nuvola(self, 70, 0.45, 0.0075, Color(1.0, 0.86, 0.45, 0.8), Vector3.ZERO, 0.012, 60.0)
+	_schiumarola.position = RIPOSO_SCHIUMA
+	_schiumarola.rotation.y = deg_to_rad(42.0)  # il manico esce verso la mano destra
+	_in_mano = Forme.pezzo(self, _mm.mesh, Cibo.materiale(0.6))
+	_in_mano.visible = false
+	_bolle = Forme.nuvola(self, 24, 0.45, 0.006, Color(1.0, 0.9, 0.55, 0.8), Vector3.ZERO, 0.02, 60.0)
 	_bolle.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
 	_fumo = Forme.nuvola(self, 10, 1.6, 0.07, Color(1, 0.96, 0.88, 0.13), Vector3(0, 0.02, 0), 0.07, 18.0, true)
 	_fumo.emission_sphere_radius = R * 0.55
 	_fumo.position = Vector3(0, 0.09, -0.03)
+	_mani_al_lavoro(1.0)
+
+
+## La destra cala i pezzi uno alla volta; quando son tutti dentro, prende la schiumarola
+func _mani_al_lavoro(delta: float) -> void:
+	_in_mano.visible = _posti.size() < PEZZI
+	if _in_mano.visible:
+		var su := Vector3(dito.x, 0.115, dito.z) if premuto else Vector3(0.11, 0.14, 0.085)
+		porta_mano(1, &"pizzico", &"pizzico", su, ManiNonna.base_mano(1, 46.0, 24.0, -12.0), delta, 18.0)
+		var m: MeshInstance3D = _mani.get(1)
+		if m:
+			_in_mano.transform = Transform3D(Basis(Vector3.UP, _posti.size() * 2.4).scaled(_forma), m.transform * ManiNonna.punto(m, &"pizzico") - Vector3(0, 0.012, 0))
+			(_in_mano.material_override as StandardMaterial3D).albedo_color = _tinte[0]
+		return
+	var b := _schiumarola.basis
+	impugna(1, _schiumarola.position + b * Vector3(0, 0.064, 0.154), b * -Vector3(0, 0.454, 0.891), Vector3(-0.85, -0.35, -0.4), delta, 22.0)
 
 
 ## Il cucchiaio (cucchiaio.gd) ne vuole un numero suo
@@ -89,10 +119,10 @@ func _cala(p: Vector3) -> void:
 	_posti.append(q)
 	_mm.visible_instance_count = i + 1
 	_salto[i] = 0.25
-	_mm.set_instance_color(i, COLORI[0])
+	_mm.set_instance_color(i, _tinte[0])
 	_metti(i)
 	_punti_bolle()
-	sbuffo(&"gocce", q, Color("ffcf52"))
+	sbuffo(&"gocce", q, _gocce)
 	_fumo.emitting = not calmo
 	vibra(15)
 	fatto = 0.3 * _posti.size() / PEZZI
@@ -113,7 +143,8 @@ func _punti_bolle() -> void:
 func _metti(i: int) -> void:
 	var u := clampf(_salto[i] / 0.35, 0.0, 1.0)
 	var base := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, (_giri[i] - u) * PI) * Basis.IDENTITY.scaled(_forma)
-	_mm.set_instance_transform(i, Transform3D(base, _posti[i] + Vector3(0, sin(u * PI) * 0.045, 0)))
+	# mezzi immersi nell'olio
+	_mm.set_instance_transform(i, Transform3D(base, _posti[i] + Vector3(0, sin(u * PI) * 0.045 - 0.006, 0)))
 
 
 func premi(p: Vector3) -> void:
@@ -135,10 +166,10 @@ func muovi(p: Vector3) -> void:
 	if sotto >= 0 and sotto != _sopra and _giri[sotto] < 2 and _salto[sotto] <= 0.0:
 		_giri[sotto] += 1
 		_salto[sotto] = 0.35
-		_mm.set_instance_color(sotto, COLORI[_giri[sotto]])
+		_mm.set_instance_color(sotto, _tinte[_giri[sotto]])
 		momento(&"posa", p, 200)
 		vibra(12)
-		sbuffo(&"gocce", _posti[sotto], Color("ffcf52"))
+		sbuffo(&"gocce", _posti[sotto], _gocce)
 		if _giri[sotto] >= 2:
 			pezzo_fatto(_posti[sotto])
 		var tutti := 0
@@ -169,8 +200,20 @@ func _process(delta: float) -> void:
 		if _salto[i] > 0.0:
 			_salto[i] = maxf(0.0, _salto[i] - delta)
 			_metti(i)
-	var meta := Vector3(dito.x, 0.062, dito.z) if premuto else Vector3(-0.1, 0.11, 0.12)
+	var meta := Vector3(dito.x, 0.058, dito.z) if premuto and _posti.size() >= PEZZI else RIPOSO_SCHIUMA
 	_schiumarola.position = _schiumarola.position.lerp(meta, 1.0 - exp(-delta * 16.0))
+	_mani_al_lavoro(delta)
+	_passo_schiuma(delta)
+
+
+## La schiuma segue i pezzi: furiosa appena cadono, poi si calma; riparte quando si girano
+func _passo_schiuma(delta: float) -> void:
+	for i in _posti.size():
+		var voluta := 1.0 if _salto[i] > 0.0 else (0.62 if _giri[i] < 2 else 0.45)
+		var f := maxf(voluta, _schiuma[i].z - delta * 0.25) if _schiuma[i].z > 0.0 else 1.35
+		_schiuma[i] = Vector4(_posti[i].x, _posti[i].z, f, 0.0)
+	_olio.set_shader_parameter(&"pezzi", _schiuma)
+	_olio.set_shader_parameter(&"quanti", _posti.size())
 
 
 func _exit_tree() -> void:

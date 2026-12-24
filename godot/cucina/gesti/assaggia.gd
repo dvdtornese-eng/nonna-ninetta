@@ -8,6 +8,7 @@ const SOFFIO := Vector3(0, 0.15, 0.03)  ## dove il cucchiaio aspetta che si soff
 var _liquido: ShaderMaterial
 var _cucchiaio := Node3D.new()
 var _sugo: MeshInstance3D
+var _manico: MeshInstance3D
 var _vapore: CPUParticles3D
 var _fase := 0  ## 0 pesca, 1 soffia, 2 porgi
 var _strada := 0.0
@@ -44,8 +45,8 @@ func prepara() -> void:
 	var legno := Forme.legno()
 	var coppa := Forme.pezzo(_cucchiaio, Forme.tornio([Vector2(0.001, -0.014), Vector2(0.026, -0.01), Vector2(0.039, 0.006), Vector2(0.033, 0.007), Vector2(0.022, 0.0), Vector2(0.001, -0.002)], 24), legno)
 	coppa.scale.z = 1.25
-	var manico := Forme.pezzo(_cucchiaio, Forme.lastra(0.015, 0.2, 0.009, 0.006, 0.002), legno, Vector3(0.078, 0.038, 0.075))
-	manico.rotation = Vector3(deg_to_rad(-18.0), deg_to_rad(48.0), 0)
+	_manico = Forme.pezzo(_cucchiaio, Forme.lastra(0.015, 0.19, 0.009, 0.006, 0.002), legno, Vector3(0.038, 0.038, 0.096))
+	_manico.rotation = Vector3(deg_to_rad(-18.0), deg_to_rad(22.0), 0)
 	# il boccone sta colmo nel cucchiaio, più chiaro del tegame: si vede che è pieno
 	_sugo = Forme.pezzo(_cucchiaio, Forme.tornio(Forme.sagoma_palla(0.031, 0.012, 8), 20), Forme.materiale((colori[0] as Color).lightened(0.18), 0.2), Vector3(0, 0.005, 0))
 	if pasta != &"":
@@ -116,6 +117,9 @@ func _process(delta: float) -> void:
 			var k := clampf((fatto - 0.8) / 0.2, 0.0, 1.0)
 			meta = SOFFIO.lerp(Vector3(0, 0.2, -0.17), k)
 	_cucchiaio.position = _cucchiaio.position.lerp(meta, 1.0 - exp(-delta * 12.0))
+	# la destra tiene il cucchiaio per il manico, anche mentre lo porge
+	var lungo := _manico.basis.z
+	impugna(1, _cucchiaio.position + _manico.position + lungo * 0.055, -lungo, Vector3(-0.9, -0.35, -0.25), delta, 20.0)
 	_liquido.set_shader_parameter(&"mestolo", Vector2(_cucchiaio.position.x, _cucchiaio.position.z))
 	_liquido.set_shader_parameter(&"mosso", 0.6 if premuto and _fase == 0 else 0.0)
 	_liquido.set_shader_parameter(&"gira", Time.get_ticks_msec() * 0.0002)

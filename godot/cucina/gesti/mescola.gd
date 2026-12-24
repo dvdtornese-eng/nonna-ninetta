@@ -6,9 +6,10 @@ const GIRI := 6.0
 ## parole → colore fresco, colore addensato (vale la prima riga che combacia)
 const COLORI := [
 	["(passata|pomodor|pelati|sugo)", "c4501f", "8e2a12"],
+	["(scalda latte|latte e panna)", "fbf7ea", "f6ecd2"],  # è ancora latte: la crema viene dopo
 	["(latte|crema si|besciamella|zucchero|tuorl|amido)", "f8e496", "eebc45"],
 	["(fav[ae]\\b|purè|purea|legum)", "d8bd6a", "b9953c"],
-	["(cec[ei]\\b|cicerchi)", "cda45a", "a97c34"],
+	["(cec[ei]\\b|cicerchi)", "b7873d", "8f6426"],
 	["(polpa|maionese|melanzan)", "c3b184", "a0875a"],
 	["(conigl|agnello|carne\\b)", "9a5a2a", "6a3416"],
 	["(soffri|appassire|rosola|scalda.*olio|litri d'olio)", "d9a62c", "b47c14"],
@@ -16,7 +17,7 @@ const COLORI := [
 	["(mosto|vincotto|vino\\b|miele)", "7a2418", "35100d"],
 ]
 ## quanti pezzi di ogni cibo stanno nel tegame
-const NEL_TEGAME := {&"ceci": 34, &"fave": 18, &"cipolla": 18, &"aglio": 4, &"peperone": 11, &"carciofo": 9, &"carne": 6,
+const NEL_TEGAME := {&"ceci": 72, &"fave": 18, &"cipolla": 18, &"aglio": 4, &"peperone": 11, &"carciofo": 9, &"carne": 6,
 	&"patata": 9, &"pomodoro": 7, &"tria": 16, &"alloro": 3, &"sedano": 4, &"basilico": 5, &"cicoria": 6}
 
 var _liquido: ShaderMaterial
@@ -86,10 +87,14 @@ func prepara() -> void:
 	var tinte := colori(self)
 	_liquido.set_shader_parameter(&"chiaro", tinte[0])
 	_liquido.set_shader_parameter(&"denso", tinte[1])
+	# creme, puree e besciamelle non sono brodi: coprenti, lisce, con le volute lasciate dal mestolo
+	var cremoso := Cibo.dice(testo_passo(), "(crema si|in crema|addens|besciamella|purè|purea)")
+	_liquido.set_shader_parameter(&"vellutato", 1.0 if cremoso else 0.0)
+	_liquido.set_shader_parameter(&"scurisce", 0.0 if tinte[0].get_luminance() > 0.93 else 1.0)
 	var disco := PlaneMesh.new()
 	disco.size = Vector2.ONE * R * 2.04
-	disco.subdivide_width = 40
-	disco.subdivide_depth = 40
+	disco.subdivide_width = 56 if cremoso else 40
+	disco.subdivide_depth = 56 if cremoso else 40
 	Forme.pezzo(self, disco, _liquido, Vector3(0, 0.062, 0)).name = "Sugo"
 	add_child(_mestolo)
 	# mestolo di legno: una conca ovale piena, col fondo sopra il pelo del sugo (se il sugo passava dentro, la testa
@@ -112,12 +117,13 @@ func prepara() -> void:
 	# il manico esce di lato, verso la mano destra, così si vede tutto
 	_manico_perno.rotation.y = deg_to_rad(65.0)
 	_mestolo.position = Vector3(0, 0, 0.06)
+	_mani_al_lavoro(1.0)
 	_metti_pezzi()
-	_vapore = Forme.nuvola(self, 11, 2.0, 0.06, Color(1, 0.97, 0.92, 0.13), Vector3(0, 0.02, 0), 0.07, 16.0, true)
+	_vapore = Forme.nuvola(self, 9, 1.8, 0.042, Color(1, 0.97, 0.92, 0.09), Vector3(0, 0.02, 0), 0.07, 16.0, true)
 	_vapore.emission_sphere_radius = R * 0.6
 	_vapore.position = Vector3(0, 0.1, -0.02)
 	_vapore.emitting = not calmo
-	_bolle = Forme.nuvola(self, 14, 0.7, 0.014, Color(1.0, 0.85, 0.6, 0.55), Vector3.ZERO, 0.004, 5.0)
+	_bolle = Forme.nuvola(self, 4 if cremoso else 14, 0.7, 0.014, Color(1.0, 0.85, 0.6, 0.35 if cremoso else 0.55), Vector3.ZERO, 0.004, 5.0)
 	_bolle.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	_bolle.emission_ring_axis = Vector3.UP
 	_bolle.emission_ring_radius = R * 0.88
@@ -142,7 +148,8 @@ func _metti_pezzi() -> void:
 		var posa: Array = []
 		for k in n.multimesh.instance_count:
 			i += 1
-			posa.append([R * 0.86 * sqrt(fmod(i * 0.618, 1.0) * 0.92 + 0.04), i * 2.39996])
+			# due passi diversi per distanza e angolo, sennò i pezzi si mettevano in cerchi
+			posa.append([R * 0.88 * sqrt(fmod(i * 0.7548777, 1.0) * 0.94 + 0.03), i * 2.39996])
 		_mucchi.append(n)
 		_posa.append(posa)
 	_galleggia()
@@ -150,10 +157,11 @@ func _metti_pezzi() -> void:
 
 ## I pezzi girano col sugo, si scansano dal mestolo e, se deve venire una crema, si disfano
 func _galleggia() -> void:
-	var y := 0.0625 - 0.012 * fatto
-	var grandezza := 1.0 - (0.8 * fatto if _si_disfa else 0.0)
+	var y := 0.0642 - 0.012 * fatto
+	var disfatti := 1.0 - (0.8 * fatto if _si_disfa else 0.0)
 	var m := Vector2(_mestolo.position.x, _mestolo.position.z)
 	for n in _mucchi.size():
+		var grandezza := disfatti * (1.25 if _mucchi[n].multimesh.mesh == Cibo.maglia(&"ceci") else 1.0)
 		var mm := _mucchi[n].multimesh
 		for k in mm.instance_count:
 			var r: float = _posa[n][k][0]
@@ -190,6 +198,13 @@ func muovi(p: Vector3) -> void:
 		vibra(8)
 
 
+## La destra gira il mestolo, la sinistra tiene fermo il tegame per l'ansa
+func _mani_al_lavoro(delta: float) -> void:
+	impugna(1, _mestolo.position + _manico_perno.basis * Vector3(0, 0.232, 0.106), _manico_perno.basis * Vector3(0, 0.848, 0.53),
+		Vector3(-0.8, -0.3, -0.52), delta, 24.0)
+	impugna(-1, Vector3(-R * 1.16 - 0.03, 0.09, 0.008), Vector3(0, 0, -1), Vector3(0.7, -0.25, -0.68), delta)
+
+
 func guida(t: float) -> Vector3:
 	return Vector3(cos(t * 3.6) * 0.075, piano, sin(t * 3.6) * 0.075)
 
@@ -197,6 +212,7 @@ func guida(t: float) -> Vector3:
 func _process(delta: float) -> void:
 	var meta := Vector3(dito.x, 0, dito.z).limit_length(R * 0.7) if premuto else _mestolo.position
 	_mestolo.position = _mestolo.position.lerp(meta, 1.0 - exp(-delta * 16.0))
+	_mani_al_lavoro(delta)
 	_veloce = lerpf(_veloce, 0.0, 1.0 - exp(-delta * 1.8))
 	continuo(&"mestolo", clampf(absf(_veloce) / 2.0, 0.0, 1.0) if premuto else 0.0)
 	_galleggia()

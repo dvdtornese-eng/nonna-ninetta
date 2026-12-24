@@ -6,6 +6,7 @@ extends RefCounted
 const F := preload("res://casa/forme.gd")
 const C := preload("res://casa/cose.gd")
 const Pareti := preload("res://casa/dettagli_pareti.gd")
+const Brocca := preload("res://casa/dettagli_brocca.gd")
 
 const OROLOGIO := Vector3(8.2, 1.75, 2.8)  ## sul muro sud, a est della finestra
 const LAMPADA := Vector3(9.2, 0.481, -1.5)  ## sul sedile della panca
@@ -13,19 +14,30 @@ const OTTONE := Color(0.78, 0.58, 0.22)
 
 
 static func costruisci(o: F, l: F) -> void:
-	_tappeto(o)
-	_crocifisso(o, Vector3(4.9, 1.65, 2.8))
-	_orologio(o, l)
-	_lampada(o, l, LAMPADA)
-	_cesto_pomodori(o, l, Vector3(8.0, 0.0, 1.9))
-	_friselle(o, l, Vector3(7.19, 0.768, -0.1))
-	_tegame(o, l, Vector3(6.199, 0.766, -0.117))
-	_cornice_mappa(o, Vector3(9.121, 0.849, 0.888))
-	# due quadri sul muro dell'arco: la masseria a sud, la natura morta a nord (la faccia guarda +x)
-	C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.66, 1.65)), 0.66, 0.48, F.PAESAGGIO)
-	C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.62, -1.65)), 0.4, 0.46, F.NATURA)
-	_pianta(o, Vector3(9.0, 0.2, 2.3))
-	Pareti.costruisci(o, l)
+	for passo in passi(o, l):
+		passo.call()
+
+
+## La stessa cosa a gruppi, uno per fotogramma: ciascuno sta sotto i 15 ms e l'ordine non cambia
+static func passi(o: F, l: F) -> Array[Callable]:
+	return [
+		func() -> void:
+			_tappeto(o)
+			_crocifisso(o, Vector3(4.9, 1.65, 2.8))
+			_orologio(o, l)
+			_lampada(o, l, LAMPADA)
+			_cesto_pomodori(o, l, Vector3(8.0, 0.0, 1.9)),
+		func() -> void:
+			_friselle(o, l, Vector3(7.19, 0.768, -0.1))
+			_tegame(o, l, Vector3(6.199, 0.766, -0.117))
+			_cornice_mappa(o, Vector3(9.121, 0.849, 0.888))
+			# due quadri sul muro dell'arco: la masseria a sud, la natura morta a nord (la faccia guarda +x)
+			C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.66, 1.65)), 0.66, 0.48, F.PAESAGGIO)
+			C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.62, -1.65)), 0.4, 0.46, F.NATURA)
+			_pianta(o, Vector3(9.0, 0.2, 2.3)),
+		func() -> void: Brocca.costruisci(l),
+		func() -> void: Pareti.costruisci(o, l),
+	]
 
 
 ## Il tappeto di pezzuole sotto il tavolo, con le frange ai capi
@@ -82,8 +94,8 @@ static func _friselle(o: F, l: F, dove: Vector3) -> void:
 			var b := an + TAU * m / 4.0 + caso.randf_range(-0.4, 0.4)
 			var q := p + Vector3(cos(b) * 0.04, 0.026, sin(b) * 0.04)
 			l.palla(q, Vector3(0.013, 0.006, 0.011) * caso.randf_range(0.85, 1.15), F.LISCIO,
-				Color(0.72, 0.13, 0.04).lightened(caso.randf() * 0.16), 8, 4, Basis(Vector3.UP, caso.randf() * TAU))
-		for m in 9:  # origano
+				Color(0.72, 0.13, 0.04).lightened(caso.randf() * 0.16), 7, 3, Basis(Vector3.UP, caso.randf() * TAU))
+		for m in 6:  # origano
 			var b := caso.randf() * TAU
 			l.scatola(p + Vector3(cos(b) * 0.04, 0.027 + 0.004 * caso.randf(), sin(b) * 0.04), Vector3(0.005, 0.0015, 0.003), F.LISCIO,
 				Color(0.2, 0.32, 0.1), Basis(Vector3.UP, caso.randf() * TAU))
@@ -150,7 +162,7 @@ static func _cesto_pomodori(o: F, l: F, dove: Vector3) -> void:
 	posti.append(Vector3(0.006, 0.222, -0.004))
 	var k := 0
 	for p in posti:
-		C.pomodoro(o, l, dove + p, 0.04 - 0.002 * (k % 3), Color(0.77, 0.1, 0.04).lerp(Color(0.88, 0.3, 0.06), 0.14 * (k % 4)))
+		C.pomodoro(o, l, dove + p, 0.04 - 0.002 * (k % 3), Color(0.77, 0.1, 0.04).lerp(Color(0.88, 0.3, 0.06), 0.14 * (k % 4)), 9, 5)
 		k += 1
 
 
@@ -178,10 +190,10 @@ static func _tegame(o: F, l: F, dove: Vector3) -> void:
 	var t := Transform3D(Basis.IDENTITY, dove)
 	var coccio := Color(0.56, 0.27, 0.13)
 	var smalto := Color(0.6, 0.3, 0.11)
-	o.tornio(C.profilo([[0, 0], [0.098, 0], [0.126, 0.012], [0.138, 0.036]]), t, F.COTTO, coccio, 30)
-	l.tornio(C.profilo([[0.138, 0.036], [0.143, 0.047], [0.134, 0.053], [0.122, 0.048]]), t, F.LISCIO, smalto.lightened(0.16), 30)
-	l.tornio(C.profilo([[0.122, 0.048], [0.112, 0.02], [0.094, 0.004], [0, 0.003]]), t, F.LISCIO, smalto, 30)
-	l.disco(C.a(dove.x, dove.y + 0.0045, dove.z), 0.095, F.LISCIO, Color(0.9, 0.55, 0.14), 30)
+	o.tornio(C.profilo([[0, 0], [0.098, 0], [0.126, 0.012], [0.138, 0.036]]), t, F.COTTO, coccio, 24)
+	l.tornio(C.profilo([[0.138, 0.036], [0.143, 0.047], [0.134, 0.053], [0.122, 0.048]]), t, F.LISCIO, smalto.lightened(0.16), 24)
+	l.tornio(C.profilo([[0.122, 0.048], [0.112, 0.02], [0.094, 0.004], [0, 0.003]]), t, F.LISCIO, smalto, 24)
+	l.disco(C.a(dove.x, dove.y + 0.0045, dove.z), 0.095, F.LISCIO, Color(0.9, 0.55, 0.14), 24)
 	for sg: float in [-1.0, 1.0]:
 		var p := PackedVector3Array()
 		for k in 7:

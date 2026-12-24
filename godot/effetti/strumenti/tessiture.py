@@ -44,8 +44,9 @@ for f in range(8):
         k = 0.85 + 0.45 * t
         d += np.clip(1 - (np.hypot(x - cx_ * k, y - cy_ * k) / (pr * (0.9 + 0.35 * t))) ** 2, 0, 1)
     rum = rumore(5, t * 1.6, -t * 1.1)
-    dens = np.clip(d * 0.75, 0, 1) * liscio(1.0, 0.45, r * (0.8 + 0.5 * rumore(3.5, t, t)))
-    alfa = liscio(0.02 + 0.3 * t, 1.0 + 0.25 * t, dens + (rum - 0.5) * (0.6 + 0.7 * t)) * (0.75 + 0.35 * rum) * liscio(1.0, 0.25, r)
+    fine = rumore(9, -t * 2.2, t * 1.7)     # sfilacci: senza, a schermo pareva un batuffolo pieno
+    dens = np.clip(d * 0.5, 0, 1) * liscio(1.0, 0.2, r * (0.75 + 0.6 * rumore(3.5, t, t)))
+    alfa = liscio(0.0 + 0.3 * t, 1.1 + 0.25 * t, dens + (rum - 0.5) * (1.0 + 0.5 * t) + (fine - 0.5) * 0.6) * (0.4 + 0.8 * rum) * liscio(0.95, 0.05, r)
     cella(f, alfa, 0.82 + 0.3 * rumore(4, -t, t) - 0.12 * y)
 # goccia: corpo quasi trasparente, bordo e un punto di luce
 cella(8, liscio(0.62, 0.5, r) * 0.55 + liscio(0.34, 0.5, r) * liscio(0.66, 0.5, r) * 0.45 + liscio(0.2, 0.05, np.hypot(x + 0.18, y + 0.2)), 0.75 + liscio(0.25, 0.05, np.hypot(x + 0.18, y + 0.2)))

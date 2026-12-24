@@ -78,12 +78,26 @@ func test_orto_dove_raccoglie_la_nonna() -> void:
 		verde.call("_rifai_unite", stagione)
 		assert_gt(solidi.mesh.get_surface_count(), 0, "l'orto c'è in " + stagione)
 		assert_gt(foglie.mesh.get_surface_count(), 0, "le verdure ci sono in " + stagione)
-		assert_between(solidi.mesh.get_aabb().end.x, -14.0, -12.5, "l'orto arriva accanto al punto di raccolta")
+		assert_between(solidi.mesh.get_aabb().end.x, -10.6, -9.5, "l'orto arriva intorno al punto di raccolta, fino alle sue spalle")
 	verde.call("_rifai_unite", "estate")
 	assert_gt(_rossi(solidi.mesh), 100, "d'estate i pomodori sono rossi")
 	verde.call("_rifai_unite", "inverno")
 	assert_eq(_rossi(solidi.mesh), 0, "d'inverno niente pomodori")
 	verde.call("_rifai_unite", str(Ambiente.stagione))
+
+
+func test_le_aiuole_vicine_lasciano_libera_la_strada() -> void:
+	var strade := load("res://nonna/luoghi.gd")
+	var da: Vector2 = strade.SNODI_FUORI[&"verso_orto"]
+	var orto: Array = strade.FUORI[&"orto"]
+	var a := Vector2(orto[0], orto[1])
+	var Orto := load("res://mondo/verde/orto.gd")
+	for i in 101:
+		var p := da.lerp(a, i / 100.0)
+		for lato: float in [-0.2, 0.0, 0.2]:
+			assert_false(Orto.sulla_porca(p.x, p.y + lato), "aiuola sulla strada in %s" % p)
+		if is_failing():
+			return
 
 
 func test_fili_veri_solo_vicino_alla_camera() -> void:

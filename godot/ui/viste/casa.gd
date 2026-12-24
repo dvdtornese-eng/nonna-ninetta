@@ -1,5 +1,5 @@
 extends Vista
-## La Casa: saluto, stagione e festa, «Nonna, cosa preparo?», la ricetta lasciata a metà, i luoghi, le ricette del momento.
+## La Casa: saluto e stagione, la ricetta lasciata a metà, «Nonna, cosa preparo?», la festa, i luoghi, le ricette del momento.
 
 const GIORNI := ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"]
 const MESI := ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"]
@@ -12,11 +12,11 @@ func mostra(_argomento: String) -> void:
 	svuota()
 	titolo = titolo_per(Ambiente.ora)  # il saluto fa da titolo: una riga sola, più spazio al resto
 	_oggi()
-	_festa()
 	if Ricettario.rete == &"errore":
 		_rete()
 	_riprendi()
 	_strade()
+	_festa()  # sotto i tasti: sopra, su un telefono basso spingeva «Nonna, cosa preparo?» fuori dallo schermo
 	_luoghi()
 	_momento()
 	if Ricettario.rete == &"cache":

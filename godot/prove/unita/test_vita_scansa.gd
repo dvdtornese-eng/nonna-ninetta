@@ -12,19 +12,29 @@ const AVANTI_MAX := 0.12  ## m: quanto al massimo lo si può portare avanti nell
 var animali: Node3D
 var nonna: Nonna
 var _ora_prima: float
+var _voce: Object
 
 
+## Senza voce: quanto dura una frase lo dice l'orologio vero, e spostava tutti i tiri a sorte venuti dopo (queste prove
+## passavano o no secondo quanto era carica la macchina)
 func before_all() -> void:
+	_voce = Suoni.voce
+	Suoni.voce = null
 	_ora_prima = Ambiente.ora
 	Ambiente.fermo = true
 
 
 func after_all() -> void:
+	Suoni.voce = _voce
 	Ambiente.fermo = false
 	Ambiente.imposta_ora(_ora_prima)
 
 
 func before_each() -> void:
+	_nuovo()
+
+
+func _nuovo() -> void:
 	Ambiente.imposta_ora(0.45)
 	nonna = (load("res://nonna/nonna.tscn") as PackedScene).instantiate()
 	add_child_autofree(nonna)
@@ -140,14 +150,46 @@ func test_il_gatto_non_la_insegue_mentre_cammina() -> void:
 	assert_ne(g.stato, &"accorre", "lei riparte: lui resta dov'è")
 
 
-## La nonna vera, con le sue strade: in tutto il giro nessuno le resta davanti ai piedi a farsi portare
+## Il caso peggiore: riparte a due passi e gli va dritta addosso, al cane seduto (che cammina quanto lei) come al
+## gallo. Da così vicino un poco ci arriva, ma non ci passa attraverso (prima: 28 cm dentro il cane)
+func test_ripartendogli_addosso_non_lo_passa_da_parte_a_parte() -> void:
+	for caso: Array in [[&"cane", &"gratta"], [&"cane", &"guardia"], [&"gallo", &"ferma"]]:
+		var peggio := 0.0
+		for giro in 4:
+			var b := _b(caso[0])
+			b.metti(6.5, -2.5, PI * 0.5 * giro)
+			b.cambia(caso[1], 100.0)
+			nonna.position = Vector3(-50, 0, 0)
+			for i in 90:
+				animali.passo(PASSO)
+			var lui := b.piano()
+			var da := lui + Vector2(0.0, GONNA + Ingombro.raggio(b) + 0.2)
+			peggio = maxf(peggio, _passa(b, da, lui - Vector2(0.0, 1.5))[0])
+		gut.p("%s %s, ripartendogli addosso: %.0f cm" % [caso[0], caso[1], peggio * 100.0])
+		assert_lt(peggio, 0.15, "%s %s: lei non lo passa da parte a parte" % [caso[0], caso[1]])
+
+
+## La nonna vera, con le sue strade: in tutto il giro nessuno le resta davanti ai piedi a farsi portare.
+## Più giorni: le bestie nascono in posti decisi dal giorno
 func test_nel_giro_dell_aia_nessuno_le_sta_fra_i_piedi() -> void:
+	var oggi: Variant = Ambiente.data.get("day", 1)
+	for giorno: int in [5, 17, 24]:
+		animali.free()
+		nonna.free()
+		Ambiente.data["day"] = giorno
+		_nuovo()
+		_giro_dell_aia(giorno)
+	Ambiente.data["day"] = oggi
+
+
+func _giro_dell_aia(giorno: int) -> void:
 	nonna.giro(false)
 	var tratti := [&"pozzo", &"porta_fuori", &"pozzo", &"orto", &"porta_fuori", &"belvedere", &"pozzo", &"uliveto", &"orto", &"pozzo"]
 	nonna.salta(tratti[0])
 	var peggio_avanti := 0.0
 	var peggio_dentro := 0.0
 	var chi := ""
+	var strada := 0.0
 	for k in range(1, tratti.size()):
 		nonna.vai_a(tratti[k])
 		var avanti := {}
@@ -159,6 +201,7 @@ func test_nel_giro_dell_aia_nessuno_le_sta_fra_i_piedi() -> void:
 			var lei := Vector2(nonna.global_position.x, nonna.global_position.z)
 			var va: Vector2 = lei - lei_prima
 			lei_prima = lei
+			strada += va.length()
 			for b: Bestia in animali.bestie:
 				if not b.nel_mondo or b is Gatto:
 					continue
@@ -177,6 +220,8 @@ func test_nel_giro_dell_aia_nessuno_le_sta_fra_i_piedi() -> void:
 			if avanti[b] > peggio_avanti:
 				peggio_avanti = avanti[b]
 				chi = "%s fra %s e %s" % [b.specie, tratti[k - 1], tratti[k]]
-	gut.p("giro: attraversata di %.0f cm al massimo; il più portato avanti %.0f cm (%s)" % [peggio_dentro * 100.0, peggio_avanti * 100.0, chi])
-	assert_lt(peggio_dentro, 0.08, "lei non passa attraverso nessuno")
-	assert_lt(peggio_avanti, 0.3, "nessuno portato davanti ai piedi")
+	gut.p("giro del %d: attraversata di %.0f cm al massimo; il più portato avanti %.0f cm (%s)" % [giorno, peggio_dentro * 100.0, peggio_avanti * 100.0, chi])
+	assert_gt(strada, 100.0, "giorno %d: il giro si è fatto davvero (%.0f m)" % [giorno, strada])
+	gut.p("giorno %d: %.0f m di strada" % [giorno, strada])
+	assert_lt(peggio_dentro, 0.08, "giorno %d: lei non passa attraverso nessuno" % giorno)
+	assert_lt(peggio_avanti, 0.3, "giorno %d: nessuno portato davanti ai piedi" % giorno)

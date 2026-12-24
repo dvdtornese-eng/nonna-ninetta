@@ -1,9 +1,8 @@
-[gd_resource type="ShaderMaterial" load_steps=13 format=3]
+[gd_resource type="ShaderMaterial" load_steps=12 format=3]
 
 [ext_resource type="Shader" path="res://materiali/terreno/suolo.gdshader" id="s"]
 [ext_resource type="Texture2D" path="res://modelli/tex/suolo-0.webp" id="t0"]
 [ext_resource type="Texture2D" path="res://modelli/tex/suolo-1.webp" id="t1"]
-[ext_resource type="Texture2D" path="res://modelli/tex/suolo-2.webp" id="t2"]
 [ext_resource type="Texture2D" path="res://modelli/tex/suolo-3.webp" id="t3"]
 [ext_resource type="Texture2D" path="res://modelli/tex/suolo-miscela.webp" id="t4"]
 [ext_resource type="Texture2D" path="res://materiali/terreno/colore.png" id="t5"]
@@ -17,7 +16,6 @@
 shader = ExtResource("s")
 shader_parameter/s_terra = ExtResource("t0")
 shader_parameter/s_prato = ExtResource("t1")
-shader_parameter/s_chianche = ExtResource("t2")
 shader_parameter/s_sterrato = ExtResource("t3")
 shader_parameter/miscela = ExtResource("t4")
 shader_parameter/colore_alto = ExtResource("t5")

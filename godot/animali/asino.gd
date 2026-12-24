@@ -8,10 +8,17 @@ extends Bestia
 const CASA := Rect2(2.0, 31.0, 0.75, 0.5)
 const ORIENTATO := 1.5  ## rad: il muso verso chi guarda dal belvedere, sennò finisce dietro la nonna
 
+## vezzi: ritto a guardare, con la testa nell'erba, di notte ([s minimi, massimi])
+const IN_GUARDIA := {&"scrolla": Vector2(0.8, 1.1), &"zampa": Vector2(0.9, 1.2), &"mosche": Vector2(1.4, 2.4), &"fianco": Vector2(2.2, 3.2),
+	&"orecchie": Vector2(1.1, 1.8), &"annusa": Vector2(2.2, 3.2), &"lontano": Vector2(2.0, 3.0)}
+const NELL_ERBA := {&"mosche": Vector2(1.4, 2.4), &"orecchie": Vector2(1.0, 1.6), &"su": Vector2(2.2, 3.4)}
+const SENZA_ALZARE := {&"mosche": Vector2(1.4, 2.4), &"orecchie": Vector2(1.0, 1.6)}
+const DI_NOTTE := {&"orecchie": Vector2(1.0, 1.6), &"mosche": Vector2(1.0, 1.6)}
+
 var corpo: Quadrupede
+var vezzi := Vezzi.new(Vector2(0.5, 2.2))
+var _da := 0.0  ## s nello stato
 var _guarda := 0.0
-var _vezzo := &""  ## scrollata, zampata: piccole cose che fa stando fermo
-var _vezzo_resta := 0.0
 var _pausa_saluto := 0.0
 
 
@@ -24,7 +31,7 @@ func prepara() -> void:
 	corpo = Quadrupede.new()
 	add_child(corpo)
 	corpo.prepara(Modelli.scena("asino"), Ricette.asino())
-	corpo.passo_lungo = 0.68
+	corpo.passo_lungo = 0.6
 	corpo.alza_piede = 0.11
 	corpo.morbido = 2.2
 	metti(2.3, 31.3, ORIENTATO)
@@ -52,6 +59,7 @@ func scegli() -> void:
 
 
 func entra() -> void:
+	_da = 0.0
 	var v := corpo.voglio
 	v.collo = 0.0
 	v.testa = 0.0
@@ -68,13 +76,13 @@ func entra() -> void:
 	v.testa_inclina = 0.0
 	match stato:
 		&"bruca":
-			# il muso deve arrivare all'erba (misurato: a 3-4 cm da terra): gambe davanti appena piegate, spalle giù, collo disteso
-			v.collo = 2.7
-			v.testa = -1.3
+			# il muso arriva all'erba davanti agli zoccoli, col collo teso in avanti e le gambe quasi dritte
+			v.collo = 2.1
+			v.testa = -1.05
 			v.bruca = 1.0
-			v.abbassa = 0.07
-			v.beccheggio = -0.22
-			v.allunga = 0.68
+			v.abbassa = 0.04  # le gambe elastiche lo reggono senza piegare le ginocchia
+			v.beccheggio = -0.12
+			v.allunga = 0.55
 		&"cammina":
 			vai(recinto.a_caso(piano(), 0.7, 0.3), 0.3)
 		&"guarda":
@@ -101,6 +109,9 @@ func riposa_piedi() -> void:
 ## Toccato, sobbalza buttando su la testa; poi pianta le zampe, raglia, si scrolla, fa sì e batte lo zoccolo
 func reagisci() -> void:
 	super()
+	vezzi.smetti()
+	corpo.vezzo_peso = 0.0
+	corpo.scosse = {}
 	cambia(&"raglia", DURATA_TOCCO)
 
 
@@ -175,20 +186,6 @@ func anima(dt: float) -> void:
 	if not in_cammino() and stato in [&"bruca", &"guarda", &"riposa"]:
 		guarda_verso(piano() + Vector2(sin(ORIENTATO), cos(ORIENTATO)), dt, 0.5)
 		rotation.y = _yaw
-	# mai una statua: fra una cosa e l'altra si scrolla via le mosche o batte uno zoccolo
-	_vezzo_resta -= dt
-	if _vezzo_resta <= 0.0:
-		v.scrolla = 0.0
-		v.zampa = 0.0
-		if _vezzo == &"" and stato != &"cammina" and stato != &"riposa" and not calmo:
-			_vezzo = &"scrolla" if randf() < 0.6 or stato == &"bruca" else &"zampa"
-			_vezzo_resta = 0.7
-			v[String(_vezzo)] = 1.0 if _vezzo == &"scrolla" else 0.3
-		else:
-			_vezzo = &""
-			_vezzo_resta = randf_range(4.0, 9.0)
-	if in_cammino():
-		v.zampa = 0.0  # camminando non si batte lo zoccolo
 	v.coda_onda = 0.3 if stato != &"riposa" else 0.05
 	v.coda_ritmo = 2.0 + sin(_t * 0.4)
 	if stato == &"guarda" or (stato == &"cammina" and not in_cammino()):
@@ -198,5 +195,51 @@ func anima(dt: float) -> void:
 			a = angolo_verso(n, 1.4)
 		v.collo_gira = a * 0.6
 		v.testa_gira = a * 0.45
+	_vezzo(dt)
 	corpo.velocita = velocita
 	corpo.aggiorna(dt)
+
+
+func _si_puo() -> Dictionary:
+	if calmo or fermo_per > 0.0 or in_cammino():
+		return {}
+	match stato:
+		&"guarda", &"cammina":
+			return IN_GUARDIA
+		&"bruca":  # prima si riempie la bocca: la testa la alza dopo un po'
+			return NELL_ERBA if _da > 6.0 else SENZA_ALZARE
+		&"riposa":
+			return DI_NOTTE
+	return {}
+
+
+## Mai una statua: si scrolla, batte lo zoccolo, caccia le mosche con la coda, si morde il fianco, annusa, alza la testa
+func _vezzo(dt: float) -> void:
+	_da += dt
+	vezzi.avanza(dt, _si_puo())
+	var k := vezzi.t
+	var lato := vezzi.lato
+	var posa := {}
+	var colpi := {}
+	match vezzi.nome:
+		&"scrolla":
+			colpi = {"scrolla": 1.0, "orecchie": sin(k * 19.0) * 0.4}
+		&"zampa":
+			colpi = {"zampa": 0.3}
+		&"mosche":
+			posa = {"coda_alza": 0.25}
+			colpi = {"coda_gira": sin(k * 8.0) * 0.9}
+		&"fianco":
+			posa = {"collo_gira": 1.25 * lato, "testa_gira": 0.7 * lato, "collo": 0.45, "testa": 0.35}
+			colpi = {"testa": sin(k * 10.0) * 0.12}
+		&"orecchie":
+			colpi = {"orecchie": sin(k * 8.0) * 0.6, "testa_inclina": sin(k * 3.0) * 0.18}
+		&"annusa":
+			posa = {"collo": 1.3, "testa": -0.55, "allunga": 0.4, "collo_gira": 0.3 * lato}
+			colpi = {"testa": sin(k * 11.0) * 0.07}
+		&"lontano":
+			posa = {"collo": -0.3, "testa": -0.25, "orecchie": -0.35, "collo_gira": 0.7 * lato, "testa_gira": 0.4 * lato}
+		&"su":  # alza la testa dall'erba e mastica guardando in giro
+			posa = {"collo": 0.2, "testa": -0.1, "allunga": 0.0, "beccheggio": 0.0, "collo_gira": 0.5 * lato, "testa_gira": 0.4 * lato}
+			colpi = {"testa": sin(k * 9.0) * 0.07}
+	vezzi.vesti(corpo, posa, colpi)
