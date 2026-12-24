@@ -23,7 +23,7 @@ static func vesti(materiale: Material) -> void:
 			continue
 		m.mesh = maglia()
 		m.material_override = materiale
-	# la pala è di legno asciutto: una copia del materiale senza il lucido
+	# pala e impasto sono opachi (legno asciutto, semola): una copia del materiale senza il lucido
 	var legno := materiale.duplicate() as ShaderMaterial
 	if legno != null:
 		legno.set_shader_parameter("ruvido", 0.85)
@@ -36,6 +36,34 @@ static func vesti(materiale: Material) -> void:
 			continue
 		m.mesh = pala()
 		m.material_override = legno if legno != null else materiale
+	# e l'impasto sulla spianatoia, che era mezzo uovo liscio
+	for n: Node in Gioco.nonna.find_children("og_pasta", "MeshInstance3D", true, false):
+		var m := n as MeshInstance3D
+		var suo := m.mesh.surface_get_material(0)
+		if suo == null or suo.resource_name != "pasta":
+			continue
+		m.mesh = impasto()
+		m.material_override = legno if legno != null else materiale
+
+
+## L'impasto di semola, nelle misure di quello del modello (raggio 9,5 cm, alto 10,5): una palla lavorata a mano,
+## seduta e bozzuta, con le pieghe e un velo di farina in cima
+static func impasto() -> ArrayMesh:
+	var o: F = F.new()
+	var quote := PackedFloat32Array([0.0, 0.006, 0.018, 0.032, 0.048, 0.064, 0.078, 0.09, 0.099, 0.105])
+	o.rivoluzione(Transform3D.IDENTITY, quote, F.angoli(28),
+		func(q: float, a: float) -> float:
+			var r := 0.091 * sqrt(maxf(0.0, 1.0 - pow(maxf(0.0, q - 0.018) / 0.087, 2.0)))
+			if q < 0.018:
+				r = lerpf(0.077, 0.091, sqrt(q / 0.018))
+			return r * (1.0 + 0.06 * sin(a * 2.0 + q * 55.0) + 0.035 * sin(a * 5.0 - q * 130.0 + 1.3)),
+		func(q: float, a: float) -> Color:
+			var piega := smoothstep(0.8, 1.0, sin(a * 2.0 + q * 75.0 + 0.8))
+			var c := Color(1.0, 0.93, 0.72).darkened(0.11 * piega + 0.04 * RifattiCasa.caso(a * 9.0, q * 400.0))
+			var farina := smoothstep(0.045, 0.095, q) * smoothstep(0.4, 0.8, RifattiCasa.caso(a * 4.0, q * 160.0, 7.0))
+			return c.lerp(Color(1.0, 0.99, 0.95), farina * 0.9),
+		F.LISCIO)
+	return o.maglia()
 
 
 ## La pala del forno, nelle misure di quella del modello (pala in basso, manico in su, alta 1,04 m): tre tavolette
