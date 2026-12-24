@@ -71,7 +71,36 @@ func direzione() -> float:
 	return h
 
 
+## Si volta un momento verso chi guarda, senza salutare: ci si gira, sta, torna (chi cucina di spalle)
+func volta(anim: RefCounted, piano: Percorso, base: Dictionary, secondi: float, h0: float, verso: float, faccia: float) -> float:
+	in_corso = {"nome": &"Idle", "t": 0.0, "dur": secondi, "tutto": true, "base": base, "giri": [],
+		"fasi": [{"clip": &"Idle", "da": 0.0, "a": secondi}], "h0": 0.0}
+	return prepara_volta(anim, piano, h0, verso, faccia)
+
+
+## Voltata senza salutare: torna subito al lavoro, girandosi (tagliare la sosta, non il giro: sennò scatta)
+func rientra() -> void:
+	if not attivo() or in_corso.nome != &"Idle":
+		return
+	var giri: Array = in_corso.giri
+	var taglio := float(giri[1].da) - maxf(float(in_corso.t), float(giri[0].da) + float(giri[0].dur))
+	if taglio <= 0.0:
+		return
+	giri[1].da -= taglio
+	in_corso.dur -= taglio
+	var fasi: Array = in_corso.fasi
+	if fasi.size() == 1:
+		fasi[0].a -= taglio
+	else:
+		fasi[1].a -= taglio
+		fasi[2].da -= taglio
+		fasi[2].a -= taglio
+
+
 func interrompi() -> void:
+	if attivo() and in_corso.nome == &"Idle":
+		rientra()
+		return
 	if attivo() and in_corso.tutto:
 		in_corso.t = maxf(in_corso.t, float(in_corso.dur) - 0.45)
 	if attivo() and not in_corso.base.is_empty():

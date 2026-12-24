@@ -36,6 +36,13 @@ const CURIOSA_DURA_S := 3.5  ## s: …per tanto
 const CURIOSA_ANGOLO := 1.6  ## rad: anche di fianco, la vista di partenza al pozzo sta a 79°
 ## lavori in cui la testa è del gesto da capo a fondo ma guardare chi gioca ci sta: al pozzo non lo faceva mai
 const OCCHIATA: Array[StringName] = [&"Pozzo"]
+## Durante un passo di ricetta, se chi guarda le vede la schiena (al forno, al pozzo), dopo un po' di lavoro si
+## volta un momento verso di lui e poi riprende (collaudo, giro 11)
+const DI_SPALLE := deg_to_rad(95.0)
+const SBIECO := deg_to_rad(25.0)  ## non si pianta di fronte: resta un poco di tre quarti
+const VOLTA_DOPO := 5.0  ## s di lavoro prima di voltarsi la prima volta
+const VOLTA_OGNI := 12.0
+const VOLTA_STA := 3.0
 const ALZA_AL_TAGLIO := 0.75  ## rad (ne arrivano quattro quinti: 34°)
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
 const RIPOSO_DURA := 75.0  ## s al belvedere: «un minuto», poi riprende il giro (prima ci restava per sempre)
@@ -99,6 +106,8 @@ var _sveglia_t := -10.0
 var _salto_t := -1.0  ## quando è comparsa l'ultima volta
 var _tocco_t := -999.0
 var _guarda_t := 0.0
+var _al_passo := false  ## si sta cucinando un passo di ricetta
+var _spalle_t := 0.0  ## da quanto lavora con la schiena a chi guarda
 var _sosta_t := 0.0  ## s che è ferma con chi gioca vicino
 var _curiosa := false  ## sta dando un'occhiata a chi gioca
 var _oltre_t := 0.0
@@ -425,6 +434,7 @@ func cambia() -> StringName:
 ## «Fammi vedere»: rifà da capo il gesto del passo
 func rifai() -> void:
 	guarda_chi_gioca(3.0)
+	_spalle_t = 0.0
 	lascia_mani()  # se stava guardando le mani di chi gioca, torna al suo posto e lo fa
 	_saluto.interrompi()
 	# per strada il gesto comincerà da sé all'arrivo
@@ -594,6 +604,7 @@ func passo_mondo(dt: float) -> void:
 	_riposa(dt)
 	if gesti.osserva:
 		_approva(dt)
+	_voltati(dt)
 	_saluto.avanza(dt, _anim)
 	_richiamo.avanza(dt)
 	_feste.avanza()
@@ -653,6 +664,27 @@ func _posa(dt: float) -> void:
 	if dt > 0.0 and _forzata.is_empty():
 		_oggetti.annuncia(_anim.voce(), mano_destra())
 		gesti.annuncia(_anim.voce(), mano_destra())
+
+
+## Di spalle mentre cucina un passo: ogni tanto, a mani libere, si volta verso chi guarda
+func _voltati(dt: float) -> void:
+	if _saluto.attivo():
+		return
+	var g := gesti.qui()
+	if not _al_passo or g == &"" or _anim.corrente() != g or _cammino.occupata() or not _cammino.voluto.is_empty() \
+			or gesti.osserva or Preferenze.calmo():
+		_spalle_t = 0.0
+		return
+	var occhio := _occhio()
+	var a := angle_difference(rotation.y, atan2(occhio.x - _cammino.pos.x, occhio.z - _cammino.pos.z))
+	if absf(a) < DI_SPALLE:
+		_spalle_t = 0.0
+		return
+	_spalle_t += dt
+	if _spalle_t < VOLTA_DOPO or not gesti.mani_libere() or gesti.in_mano():
+		return
+	_spalle_t = VOLTA_DOPO - VOLTA_OGNI
+	_guarda_t = _saluto.volta(_anim, _cammino.piano, _anim.voce(), VOLTA_STA, rotation.y, rotation.y + a - signf(a) * SBIECO, _cammino.faccia)
 
 
 # --- lo sguardo
@@ -786,6 +818,9 @@ func _segui_cucina() -> void:
 
 func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 	attivita()
+	_al_passo = true
+	_spalle_t = 0.0
+	_saluto.rientra()
 	var dove := StringName(str(passo.get("stazione", passo.get("luogo", ""))))
 	var che_cosa := StringName(str(passo.get("atto", passo.get("azione", "wait"))))
 	var testo := str(passo.get("testo", ""))
@@ -806,10 +841,13 @@ func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 ## lasciata la cucina, sul tagliere tornano le sue zucchine
 func _su_vista(vista: StringName, _slug: String) -> void:
 	if vista != &"cucina":
+		_al_passo = false
 		_oggetti.sul_tagliere(&"")
 
 
 func _su_ricetta_finita(slug: String) -> void:
+	_al_passo = false
+	_saluto.rientra()
 	# nel tardo pomeriggio di una bella giornata si mangia al belvedere, se no in sala
 	var ora := Ambiente.ora * 24.0
 	_piatto.cucinato(Ricettario.ricetta(slug))
