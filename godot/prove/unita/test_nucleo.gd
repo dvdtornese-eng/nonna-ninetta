@@ -20,6 +20,13 @@ func test_stagioni_e_feste() -> void:
 	assert_eq(Calendario.festa_mondo({"month": 7, "day": 1}, {}), &"")
 
 
+func test_natale_e_un_giorno_solo() -> void:
+	var ricette := [{"slug": "a", "titolo": "A", "festivita": [{"chiave": "natale", "nome": "Natale", "data": null}]}]
+	for caso: Array in [[12, 23, ""], [12, 24, "Oggi è la vigilia di Natale"], [12, 25, "Oggi è Natale"], [12, 26, "Sono le feste di Natale"],
+			[1, 6, "Sono le feste di Natale"], [1, 7, ""]]:
+		assert_eq(Calendario.festa({"month": caso[0], "day": caso[1]}, ricette).get("oggi", ""), caso[2], "%d/%d" % [caso[1], caso[0]])
+
+
 func test_tempo_fermo_nel_giorno() -> void:
 	var d := {"year": 2026, "month": 12, "day": 21}
 	assert_eq(Calendario.tempo(d), Calendario.tempo(d))

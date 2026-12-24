@@ -35,7 +35,7 @@ static func tempo(d: Dictionary) -> StringName:
 	return &"pioggia" if x < p[0] else (&"nuvoloso" if x < p[0] + p[1] else &"sereno")
 
 
-## La festa del giorno, dalle ricette pubblicate: {chiave, nome, ricette:[{slug, titolo}]} oppure {}
+## La festa del giorno, dalle ricette pubblicate: {chiave, nome, oggi, ricette:[{slug, titolo}]} oppure {}; `oggi` è la frase intera
 static func festa(d: Dictionary, ricette: Array) -> Dictionary:
 	var k := mese_giorno(d)
 	var trovate := {}
@@ -44,9 +44,16 @@ static func festa(d: Dictionary, ricette: Array) -> Dictionary:
 			var vale: bool = f.get("data") == k or (f.chiave == "immacolata" and k == "12-08") or (f.chiave == "natale" and (k >= "12-24" or k <= "01-06"))
 			if vale:
 				if not trovate.has(f.chiave):
-					trovate[f.chiave] = {"chiave": f.chiave, "nome": f.nome, "ricette": []}
+					trovate[f.chiave] = {"chiave": f.chiave, "nome": f.nome, "oggi": _frase(k, f), "ricette": []}
 				trovate[f.chiave].ricette.append({"slug": r.slug, "titolo": r.titolo})
 	return trovate.values()[0] if not trovate.is_empty() else {}
+
+
+## Le ricette di Natale valgono dalla vigilia all'Epifania, ma Natale è un giorno solo
+static func _frase(k: String, f: Dictionary) -> String:
+	if f.chiave == "natale" and k != "12-25":
+		return "Oggi è la vigilia di Natale" if k == "12-24" else "Sono le feste di Natale"
+	return "Oggi è %s" % f.nome
 
 
 ## Che festa si vede nel mondo: le lucine stanno dall'8 dicembre al 6 gennaio
