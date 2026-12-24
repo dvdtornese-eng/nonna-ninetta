@@ -417,7 +417,7 @@ func _voluta() -> Vector3:
 		# arrivando si sta dal fianco da cui poi si guarda il luogo: per cambiare fianco all'ultimo la camera le girava
 		# davanti, e all'uliveto in mezzo c'è l'albero
 		if not nonna.dentro and not st.is_empty() and p.distance_to(Luoghi.nodi()[nonna.luogo].p) < IN_ARRIVO:
-			if Vector3(avanti.z, 0, -avanti.x).dot(st.camera) < 0.0:
+			if Vector3(avanti.z, 0, -avanti.x).dot(Veduta.POSTO.get(nonna.luogo, st.camera)) < 0.0:
 				lato = -lato
 		off = avanti * lontano + Vector3(avanti.z * lato, 1.6 if nonna.dentro else 1.75, -avanti.x * lato)
 	else:

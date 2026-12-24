@@ -12,14 +12,16 @@ const CAMPO_MASSIMO := 84.0  ## gradi su tutto lo schermo (la striscia ne vede m
 ## piedi (con le misure della striscia in piedi restava tagliata alle ginocchia)
 const ALTA_GIRATO := 2.4  ## m
 const TESTA_IN_GIRATO := 0.38  ## sopra resta il posto per un fumetto di due righe
-## dove la striscia vuole altro: al pozzo la conca dell'acqua sta per terra davanti a lei
-const ALTA_AL := {&"pozzo": 2.6}
+## dove la striscia vuole altro: al pozzo la conca dell'acqua sta per terra davanti a lei, all'orto lavora chinata
+const ALTA_AL := {&"pozzo": 2.6, &"orto": 2.4}
 ## la camera del luogo sulla striscia, rispetto alla nonna: al pozzo più alta e girata, perché la conca non stia sotto il
 ## foglio; alla dispensa dall'altro lato, perché da vicino lei usciva di lato e davanti c'era solo il formaggio
 const POSTO_AL := {&"pozzo": Vector3(3.3, 3.0, -0.5), &"dispensa": Vector3(-0.4, 1.7, -1.8)}
 ## la camera del luogo scelta qui al posto di quella di luoghi.gd, su ogni schermo: al focolare lo stipite del camino
-## copriva la pentola e un terzo della vista. Di fianco: da dietro di lei si vedeva solo la schiena (né viso né mani)
-const POSTO := {&"focolare": Vector3(1.9, 1.75, 0.55)}
+## copriva la pentola e un terzo della vista. Di fianco: da dietro di lei si vedeva solo la schiena (né viso né mani).
+## All'orto la camera stava dentro le porche guardando il muro: dell'orto non si vedeva niente. Da sud: lei di profilo,
+## le porche a sinistra e la casa a destra
+const POSTO := {&"focolare": Vector3(1.9, 1.75, 0.55), &"orto": Vector3(0.45, 2.05, 2.9), &"tagliere": Vector3(0.45, 2.15, -1.6)}
 ## iPad in piedi: accanto alla colonna resta una fetta alta e stretta, e con il campo normale lei la riempie
 const LARGA_COLONNA := 1.5  ## m che devono starci in larghezza, alla distanza della testa
 ## la camera del luogo accanto alla colonna: in dispensa da vicino c'erano solo lei e il forno
