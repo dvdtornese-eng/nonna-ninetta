@@ -12,9 +12,9 @@ const APRE_S := 0.11
 ## umore o espressione → [sorriso, sopracciglia, stupore]
 const ESPRESSIONI := {
 	&"": [0.0, 0.0, 0.0],
-	&"cordiale": [0.35, 0.12, 0.0],
+	&"cordiale": [0.45, 0.14, 0.0],
 	&"sorriso": [1.0, 0.25, 0.0],
-	&"concentrata": [0.0, -0.75, 0.0],
+	&"concentrata": [0.0, -1.0, 0.0],
 	&"sorpresa": [0.1, 0.9, 0.65],
 }
 const FORME: Array[float] = [-0.9, 0.0, 0.85]  ## o, a, e
