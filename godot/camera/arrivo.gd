@@ -5,6 +5,7 @@ extends RefCounted
 
 const DURA_S := 5.0
 const DA := Vector3(24.0, 20.0, 30.0)  ## da dove parte la discesa, rispetto a lei
+const DA_VICINO := 0.4  ## sul telefono si parte più vicini: da lontano il primo schermo aveva lei ridotta a un puntino
 const POSTO := Vector3(-9.0, 4.2, -1.0)
 const MIRA := Vector3(8.0, 2.2, 1.8)
 const LATO_PICCOLO := 500.0  ## punti: con un lato della parte libera più corto di così si punta lei
@@ -16,6 +17,11 @@ const Veduta := preload("res://camera/veduta.gd")
 var in_posa := false  ## si sta ancora sulla ripresa d'arrivo
 var resta_s := 0.0  ## s di discesa che mancano
 var _saltata := false  ## si è già aperta una ricetta: niente discesa dall'alto
+
+
+## Da dove comincia la discesa per quella parte libera
+static func da(libero: Rect2) -> Vector3:
+	return DA * DA_VICINO if libero.has_area() and minf(libero.size.x, libero.size.y) < LATO_PICCOLO else DA
 
 
 ## La ripresa per quella parte libera: {posto, mira, campo}; campo 0 = quello normale

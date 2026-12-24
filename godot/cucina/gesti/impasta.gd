@@ -52,6 +52,10 @@ func prepara() -> void:
 ## Che pasta è: la frolla è chiara di burro e uova, quella di patate quasi bianca, di semola color grano.
 ## [cruda, lavorata]
 static func tinte_pasta(g: GestoMani) -> Array:
+	# la pasta verde: gli spinaci sono nell'impasto (non nel ripieno)
+	var testo := g.testo_passo()
+	if ("verd" in g.ricetta_nome and "spinac" in g.ingredienti) or (testo.contains("impast") and testo.contains("spinac")):
+		return [Color("b3bd74"), Color("9fb552")]
 	if g.ha_parola(["frolla", "burro", "tuorl"]) or "pasticciotto" in g.ricetta_nome:
 		return [Color("e8d49c"), Color("ebcb80")]
 	if g.ha_parola(["patat", "gnocch", "pecorino"]) or "gnocchi" in g.ricetta_nome:

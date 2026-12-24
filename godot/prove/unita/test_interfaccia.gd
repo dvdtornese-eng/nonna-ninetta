@@ -643,7 +643,7 @@ func test_la_barra_con_torna_al_sito_sta_nello_schermo() -> void:
 
 func test_la_scritta_breve_non_copre_il_pannello() -> void:
 	var lunga := "Senza rete: uso il ricettario salvato su questo dispositivo."
-	await _apri_a(Vector2i(820, 1180))
+	await _apri_a(Vector2i(1180, 820))
 	Eventi.avviso.emit(lunga)
 	await wait_process_frames(4)
 	assert_false(_ui.avvisi.ingombro().intersects(_ui.pannello.get_global_rect()), "di lato: sta sopra la scena %s %s" % [_ui.avvisi.ingombro(), _ui.pannello.get_global_rect()])
@@ -763,7 +763,7 @@ func test_telefono_in_piedi_in_cucina_senza_schede() -> void:
 	assert_false(riga.visible)
 	p.segna_scheda(&"casa")
 	assert_true(riga.visible, "fuori dalla cucina tornano")
-	await _apri_a(Vector2i(820, 1180))
+	await _apri_a(Vector2i(1180, 820))
 	_ui.pannello.segna_scheda(&"cucina")
 	assert_true((_ui.pannello.scheda(&"casa").get_parent().get_parent().get_parent() as Control).visible, "nella colonna c'è posto")
 	_ui.pannello.segna_scheda(&"casa")
@@ -992,3 +992,92 @@ func test_la_rotella_non_chiude_il_menu_dei_luoghi() -> void:
 	await wait_process_frames(2)
 	Gioco.nonna = prima
 	finta.free()
+
+
+## Collaudo G3: nei giorni di festa, sul telefono basso, «Nonna, cosa preparo?» si vede senza scorrere
+func test_nei_giorni_di_festa_cosa_preparo_resta_in_vista() -> void:
+	var prima := {"data": Ambiente.data, "fermo": Ambiente.fermo}
+	Ambiente.fermo = true
+	Ambiente.data = {"year": 2026, "month": 12, "day": 24, "weekday": 4}
+	for r: Dictionary in _ricette:
+		CucinaSalvata.togli(str(r.slug))
+	await _apri_a(Vector2i(390, 664))
+	_ui.nodo_vista().mostra("")
+	await wait_process_frames(4)
+	assert_false(Calendario.festa(Ambiente.data, _ricette).is_empty(), "è festa")
+	var tasti: Array = _ui.nodo_vista().find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Nonna, cosa preparo?")
+	assert_eq(tasti.size(), 1)
+	var lista: Rect2 = _ui.pannello.scorri.get_global_rect()
+	assert_true(lista.encloses((tasti[0] as Control).get_global_rect()), "%s dentro %s" % [(tasti[0] as Control).get_global_rect(), lista])
+	Ambiente.data = prima.data
+	Ambiente.fermo = prima.fermo
+
+
+## Collaudo M3: il saluto non segue la nonna in un altro luogo, né resta lì se lei non va avanti
+func test_il_saluto_se_ne_va_cambiando_luogo_e_da_solo() -> void:
+	var di_prima := Gioco.nonna
+	var nonna := Nonna.new()
+	Gioco.nonna = nonna
+	var cammino: RefCounted = nonna.get(&"_cammino")
+	cammino.luogo = &"pozzo"
+	await _apri_a(Vector2i(390, 844))
+	var f: Fumetto = _ui.fumetto
+	Eventi.battuta.emit("Buongiorno!", 1, 3)
+	await wait_process_frames(3)
+	assert_true(f.attivo())
+	cammino.luogo = &"orto"
+	await wait_process_frames(3)
+	assert_false(f.attivo(), "andata all'orto il saluto del pozzo non resta")
+	Eventi.battuta.emit("Il caffè è sul fuoco.", 2, 3)
+	assert_false(f.attivo(), "né torna con la pagina dopo")
+	Eventi.battuta.emit("Ecco l'orto.", 1, 1)
+	await wait_process_frames(3)
+	assert_true(f.attivo(), "ciò che dice sul posto si legge")
+	# con le mani occupate la meta aspetta: la frase detta intanto vale già per là
+	cammino.voluto = {"luogo": &"forno", "atto": &"oven"}
+	Eventi.battuta.emit("Al forno!", 1, 1)
+	cammino.voluto = {}
+	cammino.luogo = &"forno"
+	await wait_process_frames(3)
+	assert_true(f.attivo(), "partendo la frase resta")
+	# pagina mai chiusa (il gioco rallentato): scade sull'orologio vero
+	Eventi.battuta.emit("Buongiorno!", 1, 3)
+	var manca := f._scade - Time.get_ticks_msec()
+	assert_between(manca, 8000, 12000, "il tempo di leggerla e il silenzio")
+	f._scade = Time.get_ticks_msec() - 1
+	await wait_process_frames(3)
+	assert_false(f.attivo(), "scaduta se ne va")
+	Gioco.nonna = di_prima
+	nonna.free()
+
+
+## Collaudo M4: foglio tirato su e poi «Cuciniamola»: scende a metà e la cucina si vede
+func test_cucinando_il_foglio_non_resta_a_tutto_schermo() -> void:
+	await _apri_a(Vector2i(390, 844))
+	_ui.apri(&"ricetta", str(_ricette[0].slug))
+	_ui.pannello.metti_stato(&"pieno", true)
+	await wait_process_frames(3)
+	_ui.apri(&"cucina", str(_ricette[0].slug))
+	await wait_process_frames(6)
+	assert_eq(_ui.pannello.stato, &"ridotto")
+	assert_false(_finestra.disable_3d, "la scena si ridisegna")
+	_ui.pannello.metti_stato(&"pieno", true)
+	_ui.pannello.segna_scheda(&"cucina")
+	assert_eq(_ui.pannello.stato, &"pieno", "cucinando lo si può ancora aprire tutto")
+	CucinaSalvata.togli(str(_ricette[0].slug))
+
+
+## Collaudo M2: sul tablet in piedi il foglio sta in basso e lascia più di metà schermo alla scena; girato, è di lato
+func test_tablet_in_piedi_col_foglio_in_basso() -> void:
+	for m: Vector2i in [Vector2i(820, 1180), Vector2i(1024, 1366), Vector2i(744, 1133)]:
+		await _apri_a(m)
+		var p: Pannello = _ui.pannello
+		assert_false(p.largo(), "%s: foglio" % m)
+		assert_eq(p.size.x, float(m.x), "%s: largo quanto lo schermo" % m)
+		assert_between(p.position.y / m.y, 0.55, 0.62, "%s: la scena ha più di metà" % m)
+		assert_lte(p.contenuto.size.x, Pannello.DENTRO_TABLET, "%s: righe non tirate" % m)
+		_controlla("tablet in piedi")
+		_finestra.queue_free()
+		await wait_process_frames(2)
+	for m: Vector2i in [Vector2i(1180, 820), Vector2i(1280, 800), Vector2i(844, 390)]:
+		assert_true(Misure.colonna(Vector2(m)), "%s: di lato" % m)

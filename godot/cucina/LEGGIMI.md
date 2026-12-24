@@ -6,13 +6,22 @@
   `finito` si chiama senza argomenti, una volta, sia a gesto compiuto sia lasciato.
 - Niente punti, tempo o errori. «Fai tu, nonna» o Esc per lasciare. Da tastiera: spazio o una freccia tenuti giù.
 - Gesti (`gesti/`, base `gesto.gd`): `knead` impasta (`rigira` se nella teglia c'è la carne), `cut` taglia, `stir` mescola,
-  `pour` `water` `sprinkle` versa, `roll` stendi (coi tagli se dice «a strisce»), `shape` forma (orecchiette, sagne
-  'ncannulate, gnocchi), `stampini` (pasticciotti) o `cucchiaio` (pittule nell'olio), `plate` impiatta, `oven` forno,
-  `fry` friggi, `pick` monda, `taste` assaggia. `wait` non ha gesto. La scelta è in `CucinaMani.quale`.
-  Il dito arriva come punti sul piano: la tastiera usa `guida(t)`.
+  `pour` `water` `sprinkle` versa, `roll` stendi (coi tagli se dice «a strisce»), `shape` forma, `stampini` (pasticciotti)
+  o `cucchiaio` (pittule nell'olio), `plate` impiatta, `oven` forno, `fry` friggi, `pick` monda, `taste` assaggia.
+  `wait` non ha gesto. La scelta è in `CucinaMani.quale`. Il dito arriva come punti sul piano: la tastiera usa `guida(t)`.
+- Il gesto segue le parole del passo, non solo l'azione: «tuffali», «lessa», «butta la pasta» → `lessa` (si calano
+  nell'acqua che bolle e si tirano su; nel brodo si schiuma; l'ammollo e l'acqua fredda restano da versare); «scalda
+  l'olio» e basta → `riscalda` (si sventola il fuoco); un passo che comincia con «taglia» → `taglia`. Formati di
+  `forma` (`quale_forma`): sagne, gnocchi (forchetta o grattugia), orecchiette, cappelletti, taralli, salame, palline;
+  le maglie sono in `forma_forme.gd`. Dove nessun gesto racconta il passo (`SENZA_GESTO`: tappi, spago, setaccio) non
+  c'è il tasto. Un passo nuovo che sbaglia gesto: un caso in `prove/unita/test_cucina_gesti_passo.gd`.
 - Il cibo (`cibo.gd`): riconosce le parole (da inizio parola) nel passo, poi nel titolo, poi negli ingredienti della
   ricetta (`GestoMani.cibo`), e ne fa le forme: legumi, ortaggi, carne, paste, pittule, pasticciotti, frisa… Nel tegame,
   nella terrina, in teglia, nell'olio e nel piatto ci va quello della ricetta; i colori del sugo in `mescola.COLORI`, i piatti in `portata.PIATTI`. Se una parola manca, forma generica.
+- Tagliare: che cosa sta sul tagliere lo decide `taglio_scelta.gd` (vince il cibo che segue il verbo del taglio; se il
+  passo non lo nomina, titolo e ingredienti); le forme sono in `taglio_forme.gd` (corpi, strati, funghi e carciofi,
+  mucchi che diventano trito, ricci). Una parola nuova si aggiunge in `PAROLE` con la sua riga in `COSE`, e un caso in
+  `prove/unita/test_cucina_taglio.gd`.
 - Le mani sono le sue (`mani_nonna.gd`): ritagliate dal modello della nonna (mani, avambracci, risvolto della manica),
   cinque pose, una maglia ferma per posa e per lato, preparate in ozio da `scalda`. Nei gesti: `porta_mano` (un punto della
   mano va in un posto) e `impugna` (un manico). L'avambraccio deve uscire **di lato o in basso**: puntato verso la camera
@@ -63,7 +72,7 @@
 - «Fammi vedere» (`ui/viste/cucina.gd`): rifà il gesto, chiama `Gioco.nonna.sprona()` se c'è e fa lo sbuffo di farina.
 
 ## Suoni usati (`Suoni.effetto` / `continuo`)
-`impasto coltello mattarello orecchietta spolvera piatto bravo soffia posa tonfo bicchiere pala forno_apre forno_chiude`,
+`impasto coltello mattarello orecchietta spolvera piatto bravo soffia posa tonfo bicchiere versa_fine pala forno_apre forno_chiude`,
 continui `mestolo versa friggere`; via `Eventi.gesto`: `farina mescola posa`. Il baccello che si apre è qui:
 `suoni/baccello_*.ogg` (sintesi nostra, CC0, `python3 cucina/suoni/genera.py`).
 

@@ -124,7 +124,7 @@ func _entra() -> void:
 		salta_dietro()
 		return
 	_arrivo.scendi()
-	_pos = Gioco.nonna.global_position + Arrivo.DA
+	_pos = Gioco.nonna.global_position + Arrivo.da(_libero)
 	_sguarda = Gioco.nonna.testa()
 
 
@@ -341,7 +341,7 @@ func _passo_primo(dt: float) -> void:
 ## Lo sguardo lascia lei per il panorama solo alla fine: a metà discesa non esce mai dall'inquadratura
 func _passo_entrata(dt: float) -> void:
 	var u := _arrivo.avanza(dt)
-	_pos = (Gioco.nonna.global_position + Arrivo.DA).lerp(_voluta(), u)
+	_pos = (Gioco.nonna.global_position + Arrivo.da(_libero)).lerp(_voluta(), u)
 	_campo = lerpf(_campo_schermo, _campo_voluto(), u)
 	var testa := Gioco.nonna.testa()
 	_sguarda = Arrivo.tenendola(_pos, testa, testa.lerp(_mira(), u * u * u), riquadro_libero(), get_viewport().get_visible_rect().size.y, _campo)
