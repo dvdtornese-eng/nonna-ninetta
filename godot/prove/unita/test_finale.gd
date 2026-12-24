@@ -130,6 +130,8 @@ func test_la_nonna_ancora_per_strada_arriva_e_festeggia_di_fronte() -> void:
 	var prima := {"ricette": Ricettario.ricette.duplicate(), "categorie": Ricettario.categorie.duplicate()}
 	var copia: Variant = Memoria.leggi(Ricettario.CACHE)
 	var mio: Dictionary = Ricettario.mio.duplicate(true)
+	var rete := Ricettario.rete
+	Ricettario.rete = &"ok"  # la vista chiama assicura(): senza, parte un caricamento vero che fallisce durante le prove dopo
 	Ricettario.usa(JSON.parse_string(FileAccess.get_file_as_string("res://prove/dati/ricettario.json")))
 	var nonna: Nonna = (load("res://nonna/nonna.tscn") as PackedScene).instantiate()
 	add_child_autofree(nonna)
@@ -145,6 +147,7 @@ func test_la_nonna_ancora_per_strada_arriva_e_festeggia_di_fronte() -> void:
 	assert_eq(nonna._saluto.in_corso.get("nome", &""), &"FestaT", "batte le mani a tutto corpo")
 	assert_eq(Ricettario.da_registrare, {}, "segnata una volta sola")
 	Ricettario.usa(prima)
+	Ricettario.rete = rete
 	Ricettario.mio = mio
 	StatoPersonale.salva_locale(mio)
 	if copia == null:
