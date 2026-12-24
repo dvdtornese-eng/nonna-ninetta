@@ -299,9 +299,10 @@ def gatto():
         u = np.cross(verso, r)
         giro = [o + verso * 0.0082 + r * np.cos(t) * 0.0106 + u * np.sin(t) * 0.0098 for t in np.linspace(0, 2 * np.pi, 13)]
         a.filo(giro, [0.0014] * 13, "testa", scuro, NUDO)
-        # la palpebra: scompare dentro l'occhio quando è aperto (la scala il quadrupede)
+        # la palpebra: scompare dentro l'occhio quando è aperto (la scala il quadrupede). Chiara come il pelo attorno
+        # all'occhio: del colore del mantello, chiusa sul gatto nero pareva un buco
         a.pezzo([(ellissoide(o, (0.0146, 0.0146, 0.0146)), "palpebra_" + l)], 0.0042,
-                lambda V, N, o=o: maschere(V, vicino(V, o + (0, -0.002, 0.013), 0.016, 0.002, (1.2, 0.16, 1.4)), 0.0), 0.001, PELO)
+                lambda V, N, o=o: maschere(V, vicino(V, o + (0, -0.002, 0.013), 0.016, 0.002, (1.2, 0.16, 1.4)), 0.5), 0.001, PELO)
         # baffi e sopracciglia
         for i, (dy, fuori, cala) in enumerate(((0.004, 0.072, -0.006), (-0.001, 0.08, 0.008), (-0.0055, 0.07, 0.022), (0.0015, 0.058, 0.02))):
             p0 = sul_muso((0.018 * x, 0.2968 + dy, 0.2775 - i * 0.001)) - (0.001 * x, 0, 0.001)

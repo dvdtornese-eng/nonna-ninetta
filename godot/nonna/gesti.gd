@@ -30,6 +30,7 @@ const MOMENTI := {
 ## test_nonna_gesti.gd: se si rifà una scena, la prova dice dove non tornano.
 const TIENE := {
 	&"Pozzo": [[2.8, 17.8]], &"Orto": [[2.4, 6.2]], &"Focolare": [[2.2, 12.3]], &"Sala": [[2.0, 4.2], [5.7, 7.6]],
+	&"Semina": [[0.35, 7.3]],
 	&"Forno": [[2.0, 9.0]], &"Taglia": [[1.8, 8.9]], &"Cantina": [[1.9, 10.3]], &"Dispensa": [[2.8, 10.0]],
 	&"Uliveto": [[2.1, 10.6]], &"Legna": [[2.6, 4.8]], &"Stendi": [[1.6, 7.6]], &"Forma": [[0.8, 11.2]],
 	&"Spargi": [[1.4, 7.5]], &"Ciotola": [[0.7, 7.2]], &"Assaggia": [[1.6, 7.3]], &"Friggi": [[1.2, 10.5]],
@@ -49,6 +50,8 @@ var _oggetti: Oggetti
 var osserva := false
 ## clip che tiene una volta arrivata, al posto del gesto del luogo (servire il piatto); «» = il gesto del luogo
 var al_posto: StringName = &""
+## il passo di adesso fa asciugare la pasta: in cantina ci sono le sagne stese (altrimenti in cantina aspetta e basta)
+var sagne := false
 
 const FRETTA := 1.8  ## quanto va più svelta quando ci mette lena («sprona»)
 var fretta_fino := -1.0  ## tempo fino a cui ci mette lena
@@ -81,7 +84,10 @@ func qui() -> StringName:
 		return suo
 	for tabella: Dictionary in [Luoghi.GESTO, Luoghi.GESTO_ALTRO]:
 		var g: Array = tabella.get(_cammino.luogo, [])
-		if not g.is_empty() and g[1].has(_cammino.atto) and _anim.clip.has(g[0]):
+		if not g.is_empty() and g[1].has(_cammino.atto) and _anim.clip.has(g[0]) and (g[0] != &"Asciuga" or sagne):
+			# di notte o col brutto tempo al belvedere non si ripara gli occhi dal sole
+			if g[0] == &"Belvedere" and _anim.clip.has(&"Sera") and (Ambiente.tempo != &"sereno" or Ambiente.notte_k > 0.5):
+				return &"Sera"
 			return g[0]
 	return &""
 

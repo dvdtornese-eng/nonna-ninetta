@@ -63,6 +63,12 @@ static func separa(bestie: Array[Bestia], dt: float) -> void:
 			b.scosta(-v * (wb / tutto))
 
 
-## I pulcini di notte stanno sotto la chioccia
+## I pulcini di notte stanno sotto la chioccia, ammucchiati: non si scansano né da lei né fra loro (i loro posti sono
+## più vicini di quanto sono larghi, e spingendosi camminavano senza fine)
 static func _covati(piccolo: Bestia, grande: Bestia) -> bool:
-	return piccolo is Pennuto and (piccolo as Pennuto).chioccia == grande and grande.stato == &"dorme"
+	if not (piccolo is Pennuto) or (piccolo as Pennuto).chioccia == null:
+		return false
+	var madre := (piccolo as Pennuto).chioccia
+	if madre.stato != &"dorme":
+		return false
+	return madre == grande or (grande is Pennuto and (grande as Pennuto).chioccia == madre)

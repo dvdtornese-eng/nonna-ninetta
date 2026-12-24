@@ -10,6 +10,7 @@ var _pannello_filtri: VBoxContainer
 var _categorie: Dictionary = {}  ## slug ("" = tutte) → chip
 var _filtri: Dictionary = {}  ## "chiave|valore" → chip
 var _cerca: LineEdit
+var _girato := false  ## disegnata per il telefono girato
 
 
 func mostra(_argomento: String) -> void:
@@ -20,7 +21,14 @@ func mostra(_argomento: String) -> void:
 	_disegna()
 
 
+## Girando il telefono la pagina si rifà: cambia il posto delle categorie
+func _notification(cosa: int) -> void:
+	if cosa == NOTIFICATION_RESIZED and _elenco and Misure.corto(get_viewport_rect().size) != _girato:
+		_disegna.call_deferred()
+
+
 func _disegna() -> void:
+	_girato = is_inside_tree() and Misure.corto(get_viewport_rect().size)
 	svuota()
 	_categorie.clear()
 	_filtri.clear()
@@ -36,7 +44,8 @@ func _disegna() -> void:
 			add_child(Pezzi.testo("Il ricettario per ora è vuoto.", &"Muto"))
 		return
 	_riga_ricerca()
-	_riga_categorie()
+	if not _girato:
+		_riga_categorie(self)
 	_riquadro_filtri()
 	add_child(_quante)
 	_vuoto = VBoxContainer.new()
@@ -63,7 +72,7 @@ func _riga_ricerca() -> void:
 	add_child(r)
 
 
-func _riga_categorie() -> void:
+func _riga_categorie(dove: Control) -> void:
 	# Scorri e non lo scorrimento del motore: la riga si trascina anche partendo col dito da una categoria
 	var scorre := Scorri.new()
 	scorre.orizzontale = true
@@ -79,7 +88,7 @@ func _riga_categorie() -> void:
 	for c: Dictionary in Ricettario.categorie:
 		if conta.has(c.slug):
 			_chip_categoria(riga, str(c.slug), str(c.nome), conta[c.slug])
-	add_child(scorre)
+	dove.add_child(scorre)
 	_mostra_scelta.call_deferred(scorre)
 
 
@@ -105,6 +114,9 @@ func _riquadro_filtri() -> void:
 	_pannello_filtri = VBoxContainer.new()
 	_pannello_filtri.add_theme_constant_override(&"separation", 8)
 	_pannello_filtri.visible = Ricettario.filtri_aperti
+	# col telefono girato le categorie stanno qui dentro: nella pagina toglievano il posto alle ricette
+	if _girato:
+		_riga_categorie(_pannello_filtri)
 	var feste := {}
 	for r: Dictionary in Ricettario.ricette:
 		for f: Dictionary in r.get("festivita", []):
@@ -148,7 +160,9 @@ func _aggiorna() -> void:
 	var f := Ricettario.filtri
 	var trovate := Ricerca.filtra(Ricettario.ricette, f)
 	_quante.text = "1 ricetta" if trovate.size() == 1 else "%d ricette" % trovate.size()
-	var altri := Ricerca.quanti_altri(f)
+	var altri := Ricerca.quanti_altri(f) + int(_girato and f.categoria != "")
+	# girato, il numero si scrive solo quando dice qualcosa (una ricerca o un filtro)
+	_quante.visible = not _girato or altri > 0 or str(f.q).strip_edges() != ""
 	_tasto_filtri.text = "Filtri · %d" % altri if altri else "Filtri"
 	for slug: String in _categorie:
 		(_categorie[slug] as Button).set_pressed_no_signal(f.categoria == slug)

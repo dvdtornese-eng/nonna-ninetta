@@ -137,3 +137,86 @@ func test_col_pannello_riaperto() -> void:
 	var largo := _punto(cam, g.centro + Vector3(g.raggio, 0, 0)).x - _punto(cam, g.centro - Vector3(g.raggio, 0, 0)).x
 	assert_lte(largo, (_ui.call(&"libero") as Rect2).size.x, "la pentola ci sta tutta")
 	_mani.lascia()
+
+
+## serve il piatto tenendo il dito fermo sul centro: rende il gesto a porzione finita, col dito ancora giù
+func _servi(testo: String) -> GestoMani:
+	_apri(Vector2i(390, 844))
+	_mani.prova_gesto("plate", testo)
+	var g := _mani.gesto
+	g.premi(Vector3(0, g.piano, 0))
+	for i in 80:
+		g.call(&"_process", 0.05)
+	return g
+
+
+## il pasticciotto si posa con la paletta (col mestolo pareva un uovo) e uno è spezzato, con la crema (collaudo P1)
+func test_il_pasticciotto_si_posa_con_la_paletta() -> void:
+	var g := _servi("Impiatta il pasticciotto")
+	assert_true(g.get(&"_paletta"), "paletta, non mestolo")
+	var nomi: Array = []
+	for n: MultiMeshInstance3D in g.get(&"_pezzi"):
+		nomi.append(String(n.name))
+		assert_eq(n.multimesh.visible_instance_count, n.multimesh.instance_count, "%s: tutti nel piatto" % n.name)
+	assert_eq(nomi, ["pasticciotto", "pasticciotto_aperto"])
+	_mani.lascia()
+
+
+## un piatto senza condimento, col dito ancora giù: niente errore, e il mestolo non resta appeso in aria (P11, LG-03)
+func test_senza_condimento_nessun_errore_e_l_attrezzo_se_ne_va() -> void:
+	for testo: String in ["Impiatta il pasticciotto", "Servi le pittule"]:
+		var g := _servi(testo)
+		assert_eq(g.fatto, 1.0, testo)
+		g.muovi(Vector3(0.03, g.piano, 0.02))
+		assert_false((g.get(&"_mestolo") as Node3D).visible, "%s: attrezzo ancora in scena" % testo)
+		_mani.lascia()
+		_mani.queue_free()
+
+
+## il piatto col sugo e l'olio: finita la porzione il mestolo esce anche qui
+func test_il_mestolo_esce_prima_del_filo_d_olio() -> void:
+	var g := _servi("Impiatta le fave")
+	assert_false((g.get(&"_mestolo") as Node3D).visible)
+	g.muovi(Vector3(0.06, g.piano, 0.0))
+	g.muovi(Vector3(0.0, g.piano, 0.06))
+	assert_gt((g.get(&"_olio") as MultiMeshInstance3D).multimesh.visible_instance_count, 0, "l'olio scende")
+	_mani.lascia()
+
+
+## la pasta impastata non si buca (LG-01): l'altezza si schiaccia in proporzione, sopra e sotto insieme; togliendo
+## dei metri il sopra passava sotto la pancia e da lì si vedeva il tavolo
+func test_la_pasta_non_si_buca() -> void:
+	var shader := FileAccess.get_file_as_string("res://cucina/pasta.gdshader")
+	assert_false(shader.contains("p.y -="), "nessuna sottrazione dall'altezza")
+
+
+## il primo «Lo faccio io» andava a scatto: grane, maglie e script si preparano prima, un poco a fotogramma (AP-2)
+func test_la_cucina_si_scalda_prima() -> void:
+	_apri(Vector2i(390, 844))
+	var scalda := _mani.get_node(^"Scalda")
+	assert_false(scalda.is_processing(), "senza niente da preparare sta spento")
+	var dati: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prove/dati/ricettario.json"))
+	for r: Dictionary in dati.ricette:
+		if r.slug == "pasticciotto":
+			scalda.ricetta(r)
+	var giri := 0
+	while not scalda.coda.is_empty() and giri < 2000:
+		scalda._process(0.016)
+		giri += 1
+	assert_true(scalda.coda.is_empty(), "la coda si svuota")
+	assert_false(scalda.is_processing(), "e poi si spegne")
+	for chiave: String in Forme.GRANE:
+		assert_true(Forme._tessiture.has(chiave), "grana %s" % chiave)
+
+
+## la grana fatta a fette è la stessa di quella fatta in una volta
+func test_la_grana_a_fette_e_la_stessa() -> void:
+	var colori := [Color("8f6338"), Color("b98d58")]
+	Forme._tessiture.erase("ulivo")
+	var fette := 0
+	while not Forme.tessitura_a_fette("ulivo", colori[0], colori[1], Vector2(0.12, 1.6), 0.09, 256, 200):
+		fette += 1
+	assert_gt(fette, 2, "in più volte")
+	var a := Forme.grana("ulivo").get_image().get_data()
+	Forme._tessiture.erase("ulivo")
+	assert_eq(Forme.grana("ulivo").get_image().get_data(), a)

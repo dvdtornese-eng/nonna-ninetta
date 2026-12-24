@@ -11,7 +11,7 @@ vengono dagli Empty TOCCO_sala_* di interni-arredi.glb (tocchi_arredi.py), rifer
 in avanti. `controlla.py Sala` misura che le mani siano davvero sugli oggetti.
 """
 from scena import *
-from prese import Oggetto, mano_porta, presa_di_lato, mescola, finestra
+from prese import Oggetto, mano_porta, mescola, finestra
 from tocchi import Luogo
 
 VICINO, LATO = 0.84, 0.0                        # metri del mondo: li legge anche mondo.js (dati della scena)
@@ -39,13 +39,17 @@ class Sala(Scena):
         self.pia = Oggetto("og_piatto", PIATTO + SU)
 
         # ---- la destra: il bicchiere, controluce davanti agli occhi
-        B = presa_di_lato(BIC_C, np.array([0.05, 0, 1.0]), M(0.036), "Right")      # da davanti a sé, un filo da destra
+        # la mano sul fianco destro del bicchiere, le dita in avanti e il pollice in su (con le dita di traverso e il
+        # pollice in giù il polso stava a 98 gradi)
+        verso = unita((0.99, 0.0, -0.12))                                              # dal palmo al bicchiere
+        B = dict(pos=BIC_C - verso * (M(0.036) + 0.014), f=np.array((-verso[2], 0.0, verso[0])), n=verso)
         Dx.k(0, **gr("Right")).k(0.8, **gr("Right"))
-        Dx.k(1.5, arco=(-0.04, 0.05, 0.0), **dict(B, pos=B["pos"] - unita(B["n"]) * 0.05 + (0, 0.02, 0)), polo=polo_d, **aperta)
+        Dx.k(1.5, arco=(-0.02, 0.05, 0.0), **dict(B, pos=B["pos"] + (-0.015, 0.02, -0.05)), polo=polo_d, **aperta)
         Dx.k(1.8, **B, polo=polo_d, **aperta).k(1.95, **B, polo=polo_d, **stretta)
         T_B0, T_B1 = 2.0, 4.35
         self.bic.prendi("Right", T_B0, T_B1, B)
-        luce = np.array([-0.08, 1.42, 0.30])
+        # controluce col braccio disteso e di lato: davanti al viso sembrava che bevesse (23/12)
+        luce = np.array([-0.21, 1.37, 0.40])
         def alzato(gradi, inclina=0.0):
             p0, q0 = self.bic.dove(T_B0); q = qmul(qasse(Y, gradi * G), qasse(X, -inclina * G))
             return mano_porta(B, p0, q0, luce, qmul(q, q0))
@@ -53,7 +57,8 @@ class Sala(Scena):
         Dx.k(3.05, **alzato(-28, 10), polo=polo_d, **stretta).k(3.45, **alzato(22, 10), polo=polo_d, **stretta).k(3.75, **alzato(0, 6), polo=polo_d, **stretta)
         Dx.k(4.15, arco=(0, 0.04, 0), **dict(B, pos=B["pos"] + (0, 0.006, 0)), polo=polo_d, **stretta)
         Dx.k(4.3, **B, polo=polo_d, **stretta).k(4.45, **B, polo=polo_d, **aperta)
-        Dx.k(4.7, **dict(B, pos=B["pos"] - unita(B["n"]) * 0.04 + (0, 0.025, 0)), polo=polo_d, **aperta)
+        # si ritira verso di sé: più di lato il braccio non arrivava
+        Dx.k(4.7, **dict(B, pos=B["pos"] + (-0.012, 0.025, -0.045)), polo=polo_d, **aperta)
 
         # ---- la destra: il coltello, lucidato nel grembiule
         sopra = dict(pos=MANICO + (0, 0.022, 0), f=unita((0.12, -0.2, 1.0)), n=(0.0, -1.0, -0.2))

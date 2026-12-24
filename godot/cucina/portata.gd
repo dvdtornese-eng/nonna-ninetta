@@ -7,7 +7,7 @@ const Cibo := preload("res://cucina/cibo.gd")
 ## Il piatto di ogni ricetta, dalla parola che lo riconosce (vale la prima che combacia):
 ## [parola, colore del fondo («» = niente), [[cibo, quanti, grandezza], …], che cosa ci va sopra, in che cosa si serve]
 const PIATTI := [
-	["pasticciott", "", [[&"pasticciotto", 3, 1.35]], "", &"piatto"],
+	["pasticciott", "", [[&"pasticciotto", 2, 1.55], [&"pasticciotto_aperto", 1, 1.55]], "", &"piatto"],
 	["pittul", "", [[&"pittula", 9, 0.9]], "", &"piatto"],
 	["fris", "", [[&"frisa", 1, 1.0], [&"pomodoro", 8, 0.9]], "olio", &"piatto"],
 	["(ciceri|tria\\b)", "b8842f", [[&"tria", 18, 0.85], [&"ceci", 22, 1.0], [&"tria_fritta", 7, 0.9]], "olio", &"coccio"],
@@ -79,7 +79,7 @@ static func _fitta(punti: Array, passo: float = 0.0028) -> Array:
 
 
 ## Il piatto di maiolica: fondo color latte, filo ocra, fioretti blu e verdi sulla tesa, orlo cobalto
-static func _maiolica(padre: Node3D) -> void:
+static func _maiolica(padre: Node3D, sotto: bool) -> void:
 	var sagoma := _fitta([Vector2(0.001, 0.006), Vector2(0.098, 0.0065), Vector2(0.12, 0.016), Vector2(0.14, 0.0255), Vector2(0.162, 0.029), Vector2(0.169, 0.026)])
 	var tinta := func(i: int, a: float) -> Color:
 		var r: float = (sagoma[i] as Vector2).x
@@ -99,7 +99,8 @@ static func _maiolica(padre: Node3D) -> void:
 				return Color("4f7a3a")
 		return c
 	Forme.pezzo(padre, Forme.tornio(sagoma, 112, tinta), _smalto_dipinto())
-	Forme.pezzo(padre, Forme.tornio([Vector2(0.001, -0.007), Vector2(0.09, -0.007), Vector2(0.135, 0.01), Vector2(0.169, 0.026)], 56), Forme.smalto())
+	if sotto:
+		Forme.pezzo(padre, Forme.tornio([Vector2(0.001, -0.007), Vector2(0.09, -0.007), Vector2(0.135, 0.01), Vector2(0.169, 0.026)], 56), Forme.smalto())
 
 
 ## La scodella di coccio: fuori terra rossa, dentro invetriata color miele con il filo chiaro sotto l'orlo
@@ -117,11 +118,12 @@ static func _coccio(padre: Node3D) -> void:
 	Forme.pezzo(padre, Forme.tornio([Vector2(0.001, -0.008), Vector2(0.085, -0.008), Vector2(0.13, 0.012), Vector2(0.158, 0.046), Vector2(0.163, 0.056), Vector2(0.158, 0.058)], 56), Forme.coccio())
 
 
-static func stoviglia(padre: Node3D, quale: StringName) -> void:
+## `sotto`: la pancia del piatto di maiolica, che guardando di sbieco dall'alto non si vede mai (un disegno in più)
+static func stoviglia(padre: Node3D, quale: StringName, sotto: bool = true) -> void:
 	if quale == &"coccio":
 		_coccio(padre)
 	else:
-		_maiolica(padre)
+		_maiolica(padre, sotto)
 
 
 # ---------------------------------------------------------------- il cibo
@@ -136,14 +138,19 @@ static func su(riga: Array, r: float) -> float:
 	return maxf(0.008, 0.048 - r * r * 4.6)
 
 
+## La grana del sugo di quel colore, come gli argomenti di `Forme.tessitura` (la prepara in anticipo anche scalda.gd)
+static func grana_fondo(esadecimale: String) -> Array:
+	var colore := Color(esadecimale)
+	return ["cibo" + esadecimale, colore.darkened(0.22), colore.lightened(0.22), Vector2.ONE, 0.13, 128]
+
+
 ## Il cibo nel piatto. Rende {"fondo": il mucchio o il sugo (o null), "materiale": il suo, "pezzi": i mucchi}
 static func porzione(padre: Node3D, riga: Array) -> Dictionary:
 	var fondo: MeshInstance3D = null
 	var m: StandardMaterial3D = null
 	if str(riga[1]) != "":
-		var colore := Color(str(riga[1]))
 		m = Forme.materiale(Color.WHITE, 0.3)
-		m.albedo_texture = Forme.tessitura("cibo" + str(riga[1]), colore.darkened(0.22), colore.lightened(0.22), Vector2.ONE, 0.13)
+		m.albedo_texture = Forme.tessitura.callv(grana_fondo(str(riga[1])))
 		m.uv1_triplanar = true
 		m.uv1_scale = Vector3.ONE * 6.0
 		var mucchio: Array = [Vector2(0.104, 0.006), Vector2(0.095, 0.015), Vector2(0.082, 0.022), Vector2(0.064, 0.031), Vector2(0.046, 0.039), Vector2(0.03, 0.044), Vector2(0.015, 0.047), Vector2(0.001, 0.048)]
@@ -181,8 +188,12 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 					fondo.scale = Vector3(0.56, 0.85, 0.56)
 					fondo.position.y = 0.012
 			&"pasticciotto":
-				dove = Vector3(cos(i * TAU / 3.0 - 1.2) * 0.058, 0.02, sin(i * TAU / 3.0 - 1.2) * 0.058)
-				base = Basis(Vector3.UP, i * 1.9 + 0.5)
+				# due interi dietro, quello spezzato davanti: la crema si deve vedere
+				dove = Vector3(-0.056 + i * 0.11, 0.0072, -0.03 - i * 0.014)
+				base = Basis(Vector3.UP, 0.55 - i * 1.25)
+			&"pasticciotto_aperto":
+				dove = Vector3(0.0, 0.0074, 0.056)
+				base = Basis(Vector3.UP, PI / 2.0 - 0.32)
 			&"pittula":
 				# il mucchio delle pittule: sei sotto, tre sopra
 				var giu := i < 6
@@ -203,11 +214,9 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 			&"patata":
 				dove = Vector3(cos(a) * (0.03 + 0.062 * k), 0.018 + 0.002 * (i % 3), sin(a) * (0.03 + 0.062 * k))
 		mm.set_instance_transform(i, Transform3D(base.scaled_local(Cibo.misura(i, 0.8) * grandezza), dove))
-		if nome == &"pasticciotto":
-			# esce dal forno color nocciola e lucido d'uovo: chiaro e opaco sembra una patata
-			mm.set_instance_color(i, Cibo.tinta(i) * Color(0.9, 0.83, 0.74))
-	if nome == &"pasticciotto":
-		n.material_override = Cibo.materiale(0.26)
+		if nome in [&"pasticciotto", &"pasticciotto_aperto"]:
+			# la cottura sta già nei colori della frolla: fra uno e l'altro solo un filo
+			mm.set_instance_color(i, Cibo.tinta(i, 0.3))
 	return n
 
 

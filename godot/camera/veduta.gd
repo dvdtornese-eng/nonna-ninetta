@@ -8,18 +8,33 @@ const PICCOLA := 500.0  ## punti: una parte libera alta meno di così è una str
 const ALTA := 1.8  ## m che ci devono stare, alla distanza della testa
 const TESTA_IN := 0.45  ## dove cade la testa nella striscia (0 = bordo alto)
 const CAMPO_MASSIMO := 84.0  ## gradi su tutto lo schermo (la striscia ne vede meno della metà: niente distorsioni)
+## col telefono girato la parte libera è bassa ma larga: il fumetto si arrangia di lato e lei deve starci dalla testa ai
+## piedi (con le misure della striscia in piedi restava tagliata alle ginocchia)
+const ALTA_GIRATO := 2.4  ## m
+const TESTA_IN_GIRATO := 0.38  ## sopra resta il posto per un fumetto di due righe
 ## dove la striscia vuole altro: al pozzo la conca dell'acqua sta per terra davanti a lei
 const ALTA_AL := {&"pozzo": 2.6}
 ## la camera del luogo sulla striscia, rispetto alla nonna: al pozzo più alta e girata, perché la conca non stia sotto il
 ## foglio; alla dispensa dall'altro lato, perché da vicino lei usciva di lato e davanti c'era solo il formaggio
 const POSTO_AL := {&"pozzo": Vector3(3.3, 3.0, -0.5), &"dispensa": Vector3(-0.4, 1.7, -1.8)}
 ## la camera del luogo scelta qui al posto di quella di luoghi.gd, su ogni schermo: al focolare lo stipite del camino
-## copriva la pentola e un terzo della vista
-const POSTO := {&"focolare": Vector3(1.9, 1.75, 1.4)}
+## copriva la pentola e un terzo della vista. Di fianco: da dietro di lei si vedeva solo la schiena (né viso né mani)
+const POSTO := {&"focolare": Vector3(1.9, 1.75, 0.55)}
 ## iPad in piedi: accanto alla colonna resta una fetta alta e stretta, e con il campo normale lei la riempie
 const LARGA_COLONNA := 1.5  ## m che devono starci in larghezza, alla distanza della testa
 ## la camera del luogo accanto alla colonna: in dispensa da vicino c'erano solo lei e il forno
-const POSTO_IN_COLONNA := {&"dispensa": Vector3(-0.4, 1.7, -1.8)}
+## e in sala da quella di sempre c'era una sedia enorme in primo piano: di fianco al tavolo si vedono lei e il piatto
+const POSTO_IN_COLONNA := {&"dispensa": Vector3(-0.4, 1.7, -1.8), &"sala": Vector3(2.5, 2.2, 0.2)}
+
+
+## quanti metri di altezza ci devono stare sulla striscia, in quel luogo («» = camminando)
+static func alta(dove: StringName, schermo: Vector2) -> float:
+	return maxf(ALTA_AL.get(dove, ALTA), ALTA_GIRATO if schermo.x > schermo.y else ALTA)
+
+
+## dove cade la testa nella striscia (0 = bordo alto)
+static func testa_in(schermo: Vector2) -> float:
+	return TESTA_IN_GIRATO if schermo.x > schermo.y else TESTA_IN
 
 
 static func colonna(libero: Rect2, schermo: Vector2) -> bool:

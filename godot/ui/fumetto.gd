@@ -10,6 +10,8 @@ const LARGO_STRISCIA := 322.0  ## sulla striscia del telefono: più largo vuol d
 const STRISCIA := 460.0  ## punti: una scena più bassa di così vuole il fumetto basso
 const CORPO_MINIMO := 15  ## sulla scena bassa la frase si scrive più piccola fino a qui, pur di starci
 const VISO_ALTO := 56.0  ## punti: il viso alla distanza di sempre
+const CIMA_CAPO := 0.2  ## m sopra l'osso del capo (che sta all'altezza del mento): l'attaccatura dei capelli
+const SOTTO_IL_MENTO := 0.02  ## m
 const FERMA := 22.0  ## punti: la testa che dondola meno di così non sposta il fumetto
 const SEGNO_IA := "Risposta scritta dall'IA"  ## la stessa etichetta della chat (ui/chat)
 
@@ -305,6 +307,8 @@ func _posa(peso: float) -> void:
 	elif not _ancora.is_finite() or _ancora.distance_to(testa) > FERMA:
 		_ancora = testa
 	var volto := _volto()
+	if _ancora.is_finite() and volto.x > -INF and volto.x < _ancora.y - 2.0:
+		_ancora.y = volto.x  # si è tirata su: il punto fermo di prima adesso le starebbe sulla fronte
 	var meta := posizione(_limiti, Vector2(w, h), _ancora, _mani(), ingombri, volto.x, volto.y)
 	# segue la testa con morbidezza; i salti grandi vanno subito
 	if peso < 1.0 and position.distance_to(meta) < 160.0 and not Preferenze.calmo():
@@ -315,12 +319,12 @@ func _posa(peso: float) -> void:
 	_coda.queue_redraw()
 
 
-## Il viso, sotto il punto dove si appoggia la punta del fumetto; «fronte» è dove comincia davvero e «alto» quanto
-## è grande, se si sa. Mai più piccolo di 52×56 punti
-static func viso(testa: Vector2, fronte: float = -INF, alto: float = VISO_ALTO) -> Rect2:
+## Il viso, sotto il punto dove si appoggia la punta del fumetto; «cima» è dove cominciano davvero i capelli e «alto»
+## quanto è grande, se si sa. Mai più piccolo di 52×56 punti
+static func viso(testa: Vector2, cima: float = -INF, alto: float = VISO_ALTO) -> Rect2:
 	var a := maxf(VISO_ALTO, alto)
 	var l := a * 52.0 / VISO_ALTO
-	return Rect2(testa.x - l / 2.0, maxf(testa.y + 6.0, fronte), l, a)
+	return Rect2(testa.x - l / 2.0, cima if is_finite(cima) else testa.y + 6.0, l, a)
 
 
 ## Dove comincia il viso sullo schermo e quanto è alto: guardandola da vicino il punto del fumetto sta ben più su dei
@@ -330,12 +334,14 @@ func _volto() -> Vector2:
 	var ignoto := Vector2(-INF, VISO_ALTO)
 	if Gioco.nonna == null or cam == null or not cam.is_inside_tree():
 		return ignoto
-	var su := Gioco.nonna.testa() + Vector3(0, 0.11, 0)
-	var giu := Gioco.nonna.testa() - Vector3(0, 0.12, 0)
+	# «testa()» è l'osso del capo, all'altezza del mento: i capelli arrivano 23 cm più su (col riquadro di prima la
+	# fronte e gli occhi restavano scoperti al fumetto)
+	var su := Gioco.nonna.testa() + Vector3(0, CIMA_CAPO, 0)
+	var giu := Gioco.nonna.testa() - Vector3(0, SOTTO_IL_MENTO, 0)
 	if cam.is_position_behind(su) or cam.is_position_behind(giu):
 		return ignoto
-	var fronte := cam.unproject_position(su).y
-	return Vector2(fronte, cam.unproject_position(giu).y - fronte)
+	var cima := cam.unproject_position(su).y
+	return Vector2(cima, cam.unproject_position(giu).y - cima)
 
 
 ## Dove stanno le mani sullo schermo: la destra e il suo specchio rispetto alla testa (nei gesti lavorano davanti)
@@ -393,10 +399,18 @@ static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani
 			var r := Rect2(p, misura)
 			if not r.intersects(faccia) and not da_evitare.any(func(o: Rect2) -> bool: return o.has_area() and r.intersects(o)):
 				return p.round()
-	# non c'è un posto libero: quello che copre meno viso
+	# non c'è un posto libero: prima si salva il viso vero (dai capelli al mento), poi il «?» e la scritta, poi il
+	# margine sotto il mento. Il riquadro largo da solo faceva preferire la fronte al collo
+	var vero := Rect2(faccia.position, Vector2(faccia.size.x, minf(faccia.size.y, alto)))
+	var costo := func(p: Vector2) -> Vector3:
+		var r := Rect2(p, misura)
+		var sopra_altro := 0.0
+		for o in occupati:
+			sopra_altro += r.intersection(o).get_area()
+		return Vector3(r.intersection(vero).get_area(), sopra_altro, r.intersection(faccia).get_area())
 	var meglio := sopra
 	for p in scelte:
-		if Rect2(p, misura).intersection(faccia).get_area() < Rect2(meglio, misura).intersection(faccia).get_area():
+		if costo.call(p) < costo.call(meglio):
 			meglio = p
 	return meglio.round()
 

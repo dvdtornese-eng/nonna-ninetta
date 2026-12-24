@@ -121,6 +121,22 @@ func prepara_chiome() -> void:
 			_chiome.append([b.get_center(), b.size * 0.5 * CHIOMA_PIENA])
 	ulivi.free()
 	radice.free()
+	_ulivo_del_gesto()
+
+
+## L'ulivo sotto cui lei raccoglie è un oggetto suo, non del verde (e resta in scena anche quando lei è altrove):
+## senza, camminando lì intorno la camera ci finiva dietro o dentro. Tronco e foglie sono le sue due superfici
+func _ulivo_del_gesto() -> void:
+	var albero := Gioco.nonna.find_child("og_tronco", true, false) as MeshInstance3D if Gioco.nonna else null
+	if albero == null:
+		return
+	for i in albero.mesh.get_surface_count():
+		var punti: PackedVector3Array = albero.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		var b := AABB(punti[0], Vector3.ZERO)
+		for p in punti:
+			b = b.expand(p)
+		b = albero.global_transform * b
+		_chiome.append([b.get_center(), b.size * 0.5])
 
 
 ## il punto sta dentro una chioma (allargata di «margine» metri)

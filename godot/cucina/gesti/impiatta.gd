@@ -1,10 +1,14 @@
 extends GestoMani
-## Impiattare: si porta il mestolo sopra il piatto e nasce il piatto di quella ricetta; poi, se ci va,
-## il filo d'olio (o la grattata, il prezzemolo, lo zucchero) disegnato in tondo.
+## Impiattare: si porta il mestolo (o la paletta, per i pezzi asciutti: pasticciotti, pittule, frise…) sopra il
+## piatto e nasce il piatto di quella ricetta; poi, se ci va, il filo d'olio (o la grattata, il prezzemolo, lo
+## zucchero) disegnato in tondo.
 
 const Portata := preload("res://cucina/portata.gd")
 
 var sopra_cosa := "olio"
+var _paletta := false  ## pezzi asciutti: si posano uno a uno con la paletta, non col mestolo
+var _posti: Array = []  ## con la paletta, ogni pezzo nell'ordine in cui si posa: [MultiMesh, indice, posto]
+var _via := 0.0  ## il mestolo, finita la porzione, se ne va
 var _mestolo := Node3D.new()
 var _porzione := Node3D.new()
 var _fondo: MeshInstance3D
@@ -28,6 +32,9 @@ func prepara() -> void:
 	elevazione = 55.0
 	var p := Portata.riga_di(ricetta_nome, testo_passo(), ingredienti)
 	_riga = p
+	_paletta = str(p[1]) == "" and p[4] == &"piatto"
+	if _paletta:
+		istruzione = "Paletta sul piatto: tieni premuto"
 	sopra_cosa = p[3]
 	if sopra_cosa == "" and ha_parola(["olio"]) and not (p[0] in ["pittul", "pasticciott"]):
 		sopra_cosa = "olio"
@@ -40,20 +47,47 @@ func prepara() -> void:
 	var m: StandardMaterial3D = fatta.materiale
 	_porzione.visible = false
 	add_child(_mestolo)
-	var coppa := [Vector2(0.001, -0.028), Vector2(0.026, -0.022), Vector2(0.042, 0.004), Vector2(0.038, 0.006), Vector2(0.024, -0.015), Vector2(0.001, -0.02)]
-	Forme.pezzo(_mestolo, Forme.tornio(coppa, 28), Forme.acciaio())
-	if m:
-		_nel_mestolo = Forme.pezzo(_mestolo, Forme.tornio(Forme.sagoma_palla(0.03, 0.014, 8), 20), m, Vector3(0, -0.006, 0))
+	if _paletta:
+		_fai_paletta()
 	else:
-		var primo: StringName = p[2][0][0]
-		var uno := Forme.pezzo(_mestolo, Cibo.maglia(primo), Cibo.materiale(Cibo.ruvido(primo)))
-		uno.scale = Vector3.ONE * (0.34 if primo == &"frisa" else 0.85)
-		_nel_mestolo = uno
-	var manico := Forme.pezzo(_mestolo, Forme.lastra(0.014, 0.19, 0.005, 0.006, 0.0015), Forme.acciaio(), Vector3(0, 0.04, 0.12))
-	manico.rotation.x = deg_to_rad(-24.0)
+		_fai_mestolo(m)
 	_mestolo.position = Vector3(-0.12, 0.12, 0.08)
 	if sopra_cosa != "":
 		_prepara_sopra()
+
+
+## Il mestolo di legno con dentro quello che si serve
+func _fai_mestolo(m: StandardMaterial3D) -> void:
+	var coppa := [Vector2(0.001, -0.028), Vector2(0.026, -0.022), Vector2(0.042, 0.004), Vector2(0.038, 0.006), Vector2(0.024, -0.012), Vector2(0.001, -0.016)]
+	var legno := Forme.legno().duplicate() as StandardMaterial3D
+	legno.cull_mode = BaseMaterial3D.CULL_DISABLED
+	Forme.pezzo(_mestolo, Forme.tornio(coppa, 28), legno)
+	if m:
+		_nel_mestolo = Forme.pezzo(_mestolo, Forme.tornio(Forme.sagoma_palla(0.032, 0.014, 8), 20), m, Vector3(0, -0.005, 0))
+	else:
+		var primo: StringName = _riga[2][0][0]
+		var uno := Forme.pezzo(_mestolo, Cibo.maglia(primo), Cibo.veste(primo))
+		uno.scale = Vector3.ONE * 0.85
+		_nel_mestolo = uno
+	var manico := Forme.pezzo(_mestolo, Forme.lastra(0.016, 0.19, 0.008, 0.006, 0.002), legno, Vector3(0, 0.04, 0.12))
+	manico.rotation.x = deg_to_rad(-24.0)
+
+
+## La paletta di legno col pezzo sopra: pasticciotti, pittule e frise si posano, non si versano
+func _fai_paletta() -> void:
+	var legno := Forme.legno()
+	Forme.pezzo(_mestolo, Forme.lastra(0.092, 0.105, 0.006, 0.024, 0.0015), legno, Vector3(0, -0.006, 0.0))
+	var manico := Forme.pezzo(_mestolo, Forme.lastra(0.022, 0.15, 0.01, 0.009, 0.0025), legno, Vector3(0, 0.012, 0.118))
+	manico.rotation.x = deg_to_rad(-13.0)
+	var primo: StringName = _riga[2][0][0]
+	var uno := Forme.pezzo(_mestolo, Cibo.maglia(primo), Cibo.veste(primo), Vector3(0, -0.003, -0.004))
+	uno.scale = Vector3.ONE * (0.55 if primo == &"frisa" else 1.15)
+	uno.rotation.y = 0.5
+	_nel_mestolo = uno
+	# i pezzi del piatto, per farli scendere uno alla volta al loro posto
+	for n in _pezzi:
+		for i in n.multimesh.instance_count:
+			_posti.append([n.multimesh, i, n.multimesh.get_instance_transform(i)])
 
 
 ## Dal piatto caldo sale il vapore (la frisa e i carciofi canditi si mangiano freddi)
@@ -129,7 +163,7 @@ func _prepara_sopra() -> void:
 func muovi(p: Vector3) -> void:
 	super(p)
 	var lontano := Vector2(p.x, p.z).length()
-	if _fase != 1 or not premuto or lontano > 0.12:
+	if _fase != 1 or _olio == null or not premuto or lontano > 0.12:
 		return
 	var q := Vector3(p.x, Portata.su(_riga, lontano) + (0.006 if _pezzi.is_empty() else 0.022), p.z)
 	if _ultimo == Vector3.INF:
@@ -171,8 +205,21 @@ func _cresci(k: float) -> void:
 	if _fondo:
 		var largo := 0.56 if _fondo.position.y > 0.0 else 1.0
 		_fondo.scale = Vector3(largo * (0.3 + 0.7 * k), k * (0.85 if largo < 1.0 else 1.0), largo * (0.3 + 0.7 * k))
+	if not _paletta:
+		for n in _pezzi:
+			n.multimesh.visible_instance_count = ceili(k * n.multimesh.instance_count)
+		return
 	for n in _pezzi:
-		n.multimesh.visible_instance_count = ceili(k * n.multimesh.instance_count)
+		n.multimesh.visible_instance_count = 0
+	for g in _posti.size():
+		var q := clampf(k * _posti.size() - g, 0.0, 1.0)
+		if q <= 0.0:
+			break
+		var mm: MultiMesh = _posti[g][0]
+		var posto: Transform3D = _posti[g][2]
+		# scende dalla paletta e si assesta
+		mm.set_instance_transform(_posti[g][1], posto.translated(Vector3(0, 0.05 * (1.0 - q) * (1.0 - q), 0)))
+		mm.visible_instance_count = maxi(mm.visible_instance_count, int(_posti[g][1]) + 1)
 
 
 func _process(delta: float) -> void:
@@ -186,11 +233,14 @@ func _process(delta: float) -> void:
 			meta = Vector3(dito.x, 0.12, dito.z)
 			var sopra := Vector2(_mestolo.position.x, _mestolo.position.z).length() < 0.06
 			_sopra = _sopra + delta if sopra else 0.0
-			_mestolo.rotation.z = clampf(_sopra * 2.6, 0.0, 1.9)
+			if _paletta:  # la paletta si inclina appena: il pezzo scivola, non si rovescia
+				_mestolo.rotation.x = -clampf(_sopra * 1.4, 0.0, 0.34)
+			else:
+				_mestolo.rotation.z = clampf(_sopra * 2.6, 0.0, 1.9)
 			if _sopra > 0.25:
 				var k := clampf((_sopra - 0.25) / 0.9, 0.0, 1.0)
 				_cresci(k)
-				_nel_mestolo.visible = k < 0.6
+				_nel_mestolo.visible = k < (0.7 if _paletta else 0.6)
 				fatto = maxf(fatto, k * (0.5 if sopra_cosa != "" else 1.0))
 				suono(&"piatto", 2000)
 				if k >= 1.0:
@@ -202,7 +252,11 @@ func _process(delta: float) -> void:
 						istruzione = Portata.SOPRA[sopra_cosa][0]
 					vibra(20)
 	else:
-		_mestolo.rotation.z = lerpf(_mestolo.rotation.z, 0.0, 1.0 - exp(-delta * 6.0))
+		# finito di servire, il mestolo esce di scena: fermo in aria sembrava una palla sospesa
+		_via = 1.0 if calmo else minf(1.0, _via + delta * 2.2)
+		meta = Vector3(-0.34, 0.1, 0.34)
+		_mestolo.rotation = _mestolo.rotation.lerp(Vector3.ZERO, 1.0 - exp(-delta * 6.0))
+		_mestolo.visible = _via < 1.0
 	_mestolo.position = _mestolo.position.lerp(meta, 1.0 - exp(-delta * 9.0))
 
 

@@ -10,6 +10,8 @@ di scena piantato dove la fila continua: mentre lei si asciuga la fronte ne ricr
 from scena import *
 
 FORMA = np.array([1.1, 1.7, 1.1])              # il cespo da cogliere è più dritto e alto di quelli della fila
+# strappato e stretto in mano le foglie si raccolgono: largo com'era (47 cm) nel cesto (39 cm) bucava il vimini (23/12)
+MAZZO = np.array([0.62, 1.5, 0.62])
 PIANTA = np.array([-0.11, 0.050, 0.43])        # la base del cespo: davanti a lei, un po' a destra; il terreno lì sale appena
 ALTA = 0.17                                    # dove la mano stringe le foglie, sopra la base
 PRESA = PIANTA + np.array([0, ALTA + 0.035, -0.03])            # il palmo quando stringe
@@ -33,7 +35,7 @@ class Orto(Scena):
         Dx.k(2.36, pos=PRESA, dita=0.22, pollice=0.1, **apre).k(T_PRESA, pos=PRESA, f=F_PRESA, n=N_PRESA, **tiene)
         Dx.k(2.72, pos=PRESA, f=gira(38), n=N_PRESA, **tiene).k(2.94, pos=PRESA, f=gira(-30), n=N_PRESA, **tiene).k(3.1, pos=PRESA, f=F_PRESA, n=N_PRESA, **tiene)
         Dx.k(3.36, "o3", pos=PRESA + (0, 0.13, -0.04), f=F_PRESA, n=N_PRESA, **tiene)                    # lo strappo
-        scuote = np.array([-0.24, 0.66, 0.36]); fs, ns = (0.1, -0.3, 1.0), (0.0, -1.0, -0.1)
+        scuote = np.array([-0.22, 0.68, 0.33]); fs, ns = (0.1, -0.3, 1.0), (0.0, -1.0, -0.1)
         Dx.k(4.2, pos=scuote, f=fs, n=ns, **tiene)
         for i, t in enumerate(np.arange(4.34, 4.99, 0.13)):                                               # scuote via la terra
             Dx.k(t, "l", pos=scuote + ((0, -0.055, 0.01) if i % 2 == 0 else (0, 0.02, 0)), f=fs, n=ns, **tiene)
@@ -48,7 +50,8 @@ class Orto(Scena):
         Dx.k(7.95, pos=(-0.055, 1.607, 0.14), **fronte).k(8.95, pos=(0.045, 1.612, 0.138), **fronte)
         Dx.k(9.45, **petto).k(9.95, **gr("Right"))
         # ---------------- la sinistra: sul ginocchio mentre è china, sulle reni quando si raddrizza
-        ginocchio = dict(sp="LeftUpLeg", pos=(0.088, 0.565, 0.112), f=(-0.15, -1.0, 0.2), n=(0.1, 0.1, -1.0), polo=(1.0, 0.25, -0.2), dita=0.3, pollice=0.2, allarga=0.15)
+        # sulla coscia, verso l'esterno: più al centro c'è il grembiule, e la mano gli spuntava da dentro (23/12)
+        ginocchio = dict(sp="LeftUpLeg", pos=(0.170, 0.620, 0.100), f=(-0.2, -1.0, 0.25), n=(-0.8, 0.0, -0.6), polo=(1.0, 0.25, -0.2), dita=0.3, pollice=0.2, allarga=0.15)
         reni = dict(sp="Hips", pos=(0.085, 1.005, -0.128), f=(-0.35, -1.0, 0.0), n=(0.0, 0.1, 1.0), polo=(1.0, -0.2, -0.8), dita=0.3, pollice=0.25, allarga=0.0)
         Sx.k(0, **gr("Left")).k(0.95, **gr("Left"))
         Sx.k(1.95, arco=(0.06, 0, 0.05), **ginocchio).k(6.25, **ginocchio)
@@ -101,15 +104,16 @@ class Orto(Scena):
         q = qslerp(Q_CESTO, rot, w)
         v = float(self.vede(t)[0])
         if t > 8.5: p[1] -= 0.06 * (1 - v)                                # affonda fra le foglie del cesto
-        return {"og_cicoria": (p, q, K * FORMA * v), "og_cicoria_terra": (PIANTA, QI, K * FORMA * float(self.ricresce(t)[0]))}
+        m = min(1.0, max(0.0, (t - T_PRESA) / 0.9)); forma = FORMA + (MAZZO - FORMA) * m * m * (3 - 2 * m)
+        return {"og_cicoria": (p, q, K * forma * v), "og_cicoria_terra": (PIANTA, QI, K * FORMA * float(self.ricresce(t)[0]))}
 
     def nodi(self):
         g = "og_orto"; k3 = (K, K, K)
         return [dict(nome=g),
                 dict(nome="og_cesto", padre=g, mesh="cesto", pos=CESTO, rot=qasse(Y, 0.5), scala=k3),
                 dict(nome="og_cesto_manico", padre="og_cesto", mesh="cesto_manico"),
-                dict(nome="og_cicoria_c1", padre="og_cesto", mesh="cicoria", pos=(-0.05, 0.09, 0.03), rot=qmul(qasse(Y, 2.4), qasse(Z, 62 * G)), scala=(0.85, 1.3, 0.85)),
-                dict(nome="og_cicoria_c2", padre="og_cesto", mesh="cicoria", pos=(0.04, 0.07, -0.06), rot=qmul(qasse(Y, -1.3), qasse(Z, 75 * G)), scala=(0.8, 1.25, 0.8)),
+                dict(nome="og_cicoria_c1", padre="og_cesto", mesh="cicoria", pos=(0.02, 0.10, 0.01), rot=qmul(qasse(Y, 2.4), qasse(Z, 40 * G)), scala=(0.55, 1.0, 0.55)),
+                dict(nome="og_cicoria_c2", padre="og_cesto", mesh="cicoria", pos=(-0.02, 0.09, -0.03), rot=qmul(qasse(Y, -1.3), qasse(Z, 48 * G)), scala=(0.5, 0.95, 0.5)),
                 dict(nome="og_cicoria_terra", padre=g, mesh="cicoria", pos=PIANTA, scala=tuple(K * FORMA)),
                 dict(nome="og_cicoria", padre=g, mesh="cicoria", pos=NEL_CESTO, rot=Q_CESTO, scala=tuple(K * FORMA * 0.001))]
 

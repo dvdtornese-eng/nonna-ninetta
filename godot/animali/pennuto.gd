@@ -4,6 +4,13 @@ extends Bestia
 ## chioccia, di notte tutti si accovacciano al riparo. Il modello ha le sue clip: il passo va alla velocità vera.
 
 const PASSO_CLIP := {&"gallina": 0.52, &"gallo": 0.56, &"pulcino": 0.2}  ## m/s a cui i piedi delle clip non scivolano
+## dormendo il collo rientra fra le spalle (le ossa e quanto restano lunghe) e il becco va giù: accovacciati ma a
+## testa alta parevano svegli
+const COLLO := {&"gallina": {"Bone_018": 0.3, "Bone_017": 0.3, "Bone_016": 0.3}, &"gallo": {"testa": 0.45, "Backbone_002": 0.5},
+	&"pulcino": {"testa": 0.6}}
+const BECCO_GIU := {&"gallina": 0.55, &"gallo": 0.55, &"pulcino": 0.35}  ## rad
+## di quanto scende il corpo accovacciandosi (m, alla misura 1): il gallo ha le gambe lunghe e restava in piedi
+const SI_ABBASSA := {&"gallina": 0.11, &"gallo": 0.19, &"pulcino": 0.03}
 
 var chioccia: Pennuto
 var posto := Vector2.ZERO  ## del pulcino attorno alla chioccia
@@ -20,6 +27,8 @@ var zampette: Zampette  ## gallina e gallo: piedi piantati sopra la clip
 var _sk: Skeleton3D
 var _testa := -1
 var _testa_riposo := Quaternion.IDENTITY
+var _collo := {}  ## osso → quanto resta lungo nel sonno
+var _incassata := false
 var _guarda_t := 0.0
 var _gira_testa := Vector2.ZERO  ## (di lato, piegata) voluti
 var _testa_ora := Vector2.ZERO
@@ -41,6 +50,12 @@ func prepara(che: StringName, modello: Node3D, s: float) -> void:
 	_sk = _modello.find_children("*", "Skeleton3D", true, false)[0]
 	_testa = _sk.find_bone("testa")
 	_testa_riposo = _sk.get_bone_rest(_testa).basis.get_rotation_quaternion()
+	for nome: String in COLLO[che]:
+		var k := _sk.find_bone(nome)
+		if k < 0:
+			k = _sk.find_bone(nome.replace("_0", ".0"))
+		if k >= 0:
+			_collo[k] = COLLO[che][nome]
 	if che != &"pulcino":
 		zampette = Zampette.new()
 		zampette.prepara(self, _sk, che, s)
@@ -60,9 +75,10 @@ func riposa_piedi() -> void:
 		zampette.andatura.pronta = false
 
 
-## Verso il becchime (o la nonna che si è fermata): arriva di corsa e si mette a becchettare lì attorno
+## Verso il becchime (o la nonna che si è fermata): arriva di corsa e si mette a becchettare lì attorno. Di notte no:
+## chi sta rientrando non si lascia richiamare
 func accorri(dove: Vector2) -> void:
-	if calmo or recinto == null or fermo_per > 0.0 or stato == &"dorme":
+	if calmo or recinto == null or fermo_per > 0.0 or stato == &"dorme" or Ambiente.notte_k > 0.5:
 		return
 	_punto_accorri = dove
 	_pausa_accorri = 25.0
@@ -189,7 +205,7 @@ func anima(dt: float) -> void:
 		_salto -= dt
 	_giu = move_toward(_giu, 1.0 if stato == &"dorme" else 0.0, dt * 1.5)
 	# accovacciata: il corpo scende fino a coprire le zampe; il saltino quando la si tocca
-	_modello.position.y = -_giu * (0.03 if specie == &"pulcino" else 0.11 * scala) + maxf(0.0, sin(PI * clampf(_salto / 0.55, 0.0, 1.0))) * (0.2 if specie == &"pulcino" else 0.36)
+	_modello.position.y = -_giu * SI_ABBASSA[specie] * (1.0 if specie == &"pulcino" else scala) + maxf(0.0, sin(PI * clampf(_salto / 0.55, 0.0, 1.0))) * (0.2 if specie == &"pulcino" else 0.36)
 	_modello.rotation.x = move_toward(_modello.rotation.x, -0.38 if stato == &"canta" else (-0.12 * sin(_t * 18.0) * clampf(_salto * 4.0, 0.0, 1.0)), dt * 2.0)
 	_sk.set_bone_pose_rotation(_testa, _testa_riposo)  # la clip non sempre la riscrive
 	if velocita > 0.03:
@@ -207,7 +223,17 @@ func anima(dt: float) -> void:
 			zampette.andatura.pronta = false
 		else:
 			zampette.posa(dt, global_transform)
+	_incassa()
 	_occhiate(dt)
+
+
+## La testa fra le spalle di chi dorme, quanto è giù
+func _incassa() -> void:
+	if _giu <= 0.0 and not _incassata:
+		return
+	_incassata = _giu > 0.0
+	for k: int in _collo:
+		_sk.set_bone_pose_position(k, _sk.get_bone_rest(k).origin * lerpf(1.0, _collo[k], _giu))
 
 
 ## Mai statue: scatti di testa di lato, come fanno le galline; se la nonna è vicina la guardano
@@ -224,11 +250,14 @@ func _occhiate(dt: float) -> void:
 			else:
 				_gira_testa = Vector2(randf_range(-0.9, 0.9), randf_range(-0.25, 0.25)) if randf() < 0.75 else Vector2.ZERO
 	_testa_ora = _testa_ora.lerp(_gira_testa, 1.0 - exp(-14.0 * dt))
-	if _testa_ora.length() < 0.01:
+	if _testa_ora.length() < 0.01 and _giu <= 0.0:
 		return
 	var padre := _sk.get_bone_global_pose(_sk.get_bone_parent(_testa)).basis.orthonormalized()
 	var testa := _sk.get_bone_global_pose(_testa).basis.orthonormalized()
 	testa = Basis(Vector3.UP, _testa_ora.x) * Basis(Vector3.BACK, _testa_ora.y) * testa
+	# il becco va giù attorno all'asse di traverso del corpo, comunque sia girato lo scheletro
+	var traverso := (_sk.global_basis.orthonormalized().inverse() * _modello.global_basis.orthonormalized()) * Vector3.RIGHT
+	testa = Basis(traverso.normalized(), BECCO_GIU[specie] * _giu) * testa
 	_sk.set_bone_pose_rotation(_testa, (padre.inverse() * testa).get_rotation_quaternion())
 
 

@@ -307,7 +307,8 @@ func test_serve_il_piatto_in_sala() -> void:
 			break
 	assert_eq(fasi, [&"porta", &"serve", &"servito"] as Array[StringName])
 	var tavola: Node3D = nonna._oggetti.nodo("og_piatto")
-	assert_almost_eq(nonna._piatto.piatto.global_position.distance_to(tavola.global_position), 0.0, 0.03, "il piatto è in tavola")
+	var posto: Vector3 = tavola.global_position + nonna._piatto.SERVITO_SPOSTA
+	assert_almost_eq(nonna._piatto.piatto.global_position.distance_to(posto), 0.0, 0.03, "il piatto è in tavola")
 	nonna.vai_a(&"tavola", &"knead")
 	for i in 60 * 40:
 		nonna.passo_mondo(DT)

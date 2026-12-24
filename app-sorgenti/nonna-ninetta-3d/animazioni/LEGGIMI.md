@@ -43,7 +43,7 @@ non va nel gioco). Dopo, si passa `quantizza.py` (fai.py esporta tutto in virgol
 | `scene_sala.py` | Al posto apparecchiato (la sedia scostata, D-57) raddrizza la tovaglietta, il piatto, le posate e il bicchiere. 12 s. |
 | `scene_forno.py` | Apre il chiusino del forno e lo tiene al fianco, sente il caldo col palmo, guarda il pane, richiude (D-58). 12 s. |
 | `scene_taglia.py` | Al tagliere (postazione `tagliere`, D-59) affetta una zucchina con le dita ad artiglio, mette le fette nella ciotola. 12 s. |
-| `scene_cantina.py` | Prende la brocca dal coperchio della botte, si accovaccia, la tiene sotto la cannella e apre la chiave, richiude, annusa il vino, la rimette (D-60). 14 s. |
+| `scene_cantina.py` | Prende la brocca dal coperchio della botte, si china, la tiene sotto la cannella e apre la chiave, richiude, annusa il vino, la rimette (D-60). 14 s. |
 | `prese.py` | `Oggetto`: un oggetto preso, portato e lasciato da una mano (la posa dell'oggetto segue il palmo vero); `mano_porta()`: dove va la mano quando l'oggetto deve stare in un punto. |
 | `tocchi.py` | `Luogo`: legge la postazione `ST_<luogo>` e i punti `TOCCO_<luogo>_<punto>` di `sorgenti/interni-arredi.glb` (li scrive `../tocchi_arredi.py`) nelle misure della scena. |
 | `controlla.py` | `python controlla.py Cantina`: quanto manca alla mano per arrivare dove la scena la vuole, e per ogni presa se il palmo è sull'oggetto quando lo prende, lo tiene e lo lascia. Deve finire con «tutto a posto». |
@@ -100,7 +100,8 @@ non va nel gioco). Dopo, si passa `quantizza.py` (fai.py esporta tutto in virgol
 - **La torsione dell'avambraccio non riparte dall'altra parte** (23/12): `braccio()` la spartisce fra braccio e
   avambraccio, e passando da +180° a −180° tutto il braccio si rivoltava per un fotogramma (tavola e orecchiette).
   `cuoci` la rende continua lungo la clip (`srotola` in `gesti.py`). La «Sala» del GLB three.js ha ancora il difetto:
-  `aggiungi_godot.py` la ricuoce per la sola versione Godot (`RIFATTE`).
+  `aggiungi_godot.py` la ricuoce per la sola versione Godot (`RIFATTE`). Di una scena rifatta si riscrivono solo gli
+  oggetti che la clip muove: uno fermo da spostare va anche in `FERMI`, sennò resta dov'era nel GLB di partenza.
 - **Le prese si misurano, non si guardano.** Un oggetto che lei prende (`Oggetto.prendi` di `prese.py`) segue il palmo
   vero dal momento della presa a quello in cui lo lascia; `controlla.py <Scena>` misura che nel momento della presa il
   palmo sia sull'oggetto (sotto 1 cm e qualche grado) e che mentre lo tiene non giri rispetto a lui. Le posizioni dei
@@ -110,6 +111,8 @@ non va nel gioco). Dopo, si passa `quantizza.py` (fai.py esporta tutto in virgol
   in due le spalle non scendevano sotto i 90 cm e la mano restava 15 cm sopra l'ansa; chinata di più arrivava, ma la
   testa entrava nell'orlo della botte. La nonna si accovaccia (`CHINATA` in `scene_cantina.py`): si controllano la
   portata, la testa contro la botte e le ginocchia contro la brocca in ogni fotogramma.
+  (23/12: piegata fino in fondo era una palla dietro la botte: se il corpo deve piegarsi così tanto, si alza il mobile —
+  la cannella ora sta a 70 cm, con `scene_cantina.py`.)
 - **Un oggetto che compare solo a un certo punto** (la cicoria strappata) sta a scala quasi zero prima di quel
   punto: con una chiave «salto» la scala passa a 1 nello stesso fotogramma in cui la mano lo prende.
 - **Le chiavi non frenano** (12/12, Davide: al pozzo «sembra epilettica»). Le chiavi morbide (`"io"`, il modo di
