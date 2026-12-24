@@ -11,6 +11,9 @@ const MIRA := Vector3(8.0, 2.2, 1.8)
 const LATO_PICCOLO := 500.0  ## punti: con un lato della parte libera più corto di così si punta lei
 const ALTA := 3.4  ## m che devono stare nella parte libera in altezza
 const LARGA := 2.6  ## m che devono starci in larghezza
+## col telefono in piedi si stringe un poco (lei non resti una figurina) senza perdere il cortile
+const ALTA_IN_PIEDI := 3.0
+const LARGA_IN_PIEDI := 2.4
 const DI_LATO := 0.14  ## di quanta larghezza lei sta a destra del centro: a sinistra resta la masseria
 const Veduta := preload("res://camera/veduta.gd")
 
@@ -28,8 +31,9 @@ static func da(libero: Rect2) -> Vector3:
 static func ripresa(libero: Rect2, schermo_alto: float, piedi: Vector3) -> Dictionary:
 	if not libero.has_area() or minf(libero.size.x, libero.size.y) >= LATO_PICCOLO:
 		return {"posto": POSTO, "mira": MIRA, "campo": 0.0}
-	var alta := maxf(ALTA, LARGA * libero.size.y / libero.size.x)
-	var mira := piedi + Vector3(0, 1.3, -DI_LATO * alta * libero.size.x / libero.size.y)
+	var in_piedi := libero.size.x < schermo_alto * 0.75
+	var alta := maxf(ALTA_IN_PIEDI if in_piedi else ALTA, (LARGA_IN_PIEDI if in_piedi else LARGA) * libero.size.y / libero.size.x)
+	var mira := piedi + Vector3(0, 1.45 if in_piedi else 1.3, -DI_LATO * alta * libero.size.x / libero.size.y)
 	var campo := Veduta.campo(alta, POSTO.distance_to(mira), libero.size.y / maxf(1.0, schermo_alto))
 	return {"posto": POSTO, "mira": mira, "campo": minf(campo, Veduta.CAMPO_MASSIMO)}
 
