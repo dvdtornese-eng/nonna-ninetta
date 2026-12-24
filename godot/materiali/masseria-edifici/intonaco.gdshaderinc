@@ -128,14 +128,14 @@ void fragment() {
 	float bordo_z = alto - (r_medio.r - 0.5) * 0.3 - (dl.g - 0.5) * 0.16 - (d.r - 0.5) * 0.22;
 	float zoccolo = (1.0 - smoothstep(0.38, 0.62, bordo_z)) * parete;
 	float umido = (1.0 - smoothstep(0.5, 1.6, bordo_z + (r_largo.g - 0.5) * 1.0)) * parete;
-	// segni del tempo, non un'alluvione: una velatura calda in basso e solo al piede la terra schizzata
-	c = mix(c, c * vec3(0.9, 0.855, 0.76), umido * 0.45 * calce);
-	c = mix(c, vec3(0.38, 0.3, 0.2) * (0.6 + 0.8 * d.r), zoccolo * 0.36 * max(calce, pietra));
-	c = mix(c, c * vec3(0.78, 0.65, 0.52), (1.0 - smoothstep(0.02, 0.2, bordo_z)) * parete * 0.5);
+	// segni del tempo, non un'alluvione: una velatura calda appena accennata e solo al piede un po' di terra schizzata
+	c = mix(c, c * vec3(0.94, 0.91, 0.84), umido * 0.35 * calce);
+	c = mix(c, vec3(0.46, 0.39, 0.29) * (0.7 + 0.6 * d.r), zoccolo * 0.12 * max(calce, pietra));
+	c = mix(c, c * vec3(0.84, 0.76, 0.64), (1.0 - smoothstep(0.02, 0.14, bordo_z)) * parete * 0.35);
 	// scrostature: la calce caduta lascia vedere il tufo, soprattutto in basso
 	// (in alto niente: macchie brune sparse sulla calce pulita sembravano adesivi)
 	float scrosta = smoothstep(0.962, 0.985, texture(rumore, faccia / 5.2 + 0.13).g + (d.g - 0.5) * 0.3) * calce * parete * (1.0 - smoothstep(0.5, 1.5, alto));
-	c = mix(c, vec3(0.5, 0.37, 0.22) * (0.7 + 0.6 * d.r), scrosta * 0.65);
+	c = mix(c, vec3(0.5, 0.4, 0.26) * (0.7 + 0.6 * d.r), scrosta * 0.45);
 	// crepe sottili: le curve di livello del rumore, solo a tratti
 	float n_crepa = texture(rumore, faccia / 6.5 + vec2(0.7, 0.2)).a + (d.g - 0.5) * 0.09;
 	float spess = max(0.006, fwidth(n_crepa) * 0.7);
@@ -175,22 +175,23 @@ void fragment() {
 		c *= 1.0 + (suo - 0.5) * 0.065 * magro * muratura;
 		rilievo_y = (fract(v_mondo.y / 0.27) - 0.5 > 0.0 ? 1.0 : -1.0) * fessura(da_fila, 0.02, px_su) * magro;
 	}
-	// lo zoccolo di conci a vista: quello che stacca la casa dalla terra
-	if (muratura > 0.3 && alto < 0.5) {
-		float alt_z = 0.44;
-		float fila = step(0.22, alto);
+	// lo zoccolo di conci sotto la calce data e ridata: un gradino basso e chiaro che stacca la casa dalla terra
+	if (muratura > 0.3 && alto < 0.4) {
+		float alt_z = 0.32;
+		float fila = step(0.16, alto);
 		float lungo = u_muro + n_muro + fila * 0.37;
 		float concio = floor(lungo / 0.74);
 		float suo = fract(sin(concio * 41.3 + fila * 9.7) * 43758.5453);
-		vec3 tufo = mix(vec3(0.37, 0.27, 0.15), vec3(0.5, 0.41, 0.27), suo) * (0.6 + 0.8 * d.r) * (0.85 + 0.3 * dl.g);
-		float giunti = max(fessura((0.5 - abs(fract(lungo / 0.74) - 0.5)) * 0.74, 0.008, px_lungo), fessura(abs(alto - 0.22), 0.007, px_su));
-		tufo *= 1.0 - 0.45 * giunti;
-		tufo *= mix(0.62, 1.0, smoothstep(0.0, 0.2, alto + (d.g - 0.5) * 0.12));  // schizzi al piede
-		tufo *= 1.0 + 0.3 * smoothstep(alt_z - 0.035, alt_z - 0.02, alto);        // il filo di luce sullo spigolo
+		// (tufo pieno e scuro pareva la riga di fango di un'alluvione: traspare appena dalla calce, concio per concio)
+		vec3 tufo = mix(c * vec3(0.9, 0.85, 0.74), vec3(0.5, 0.41, 0.27) * (0.6 + 0.8 * d.r), 0.18 + 0.22 * suo) * (0.92 + 0.16 * dl.g);
+		float giunti = max(fessura((0.5 - abs(fract(lungo / 0.74) - 0.5)) * 0.74, 0.008, px_lungo), fessura(abs(alto - 0.16), 0.007, px_su));
+		tufo *= 1.0 - 0.22 * giunti;
+		tufo *= mix(0.78, 1.0, smoothstep(0.0, 0.12, alto + (d.g - 0.5) * 0.1));  // schizzi al piede
+		tufo *= 1.0 + 0.12 * smoothstep(alt_z - 0.035, alt_z - 0.02, alto);       // il filo di luce sullo spigolo
 		float px = max(px_su, 0.002);
 		c = mix(c, tufo, (1.0 - smoothstep(alt_z - px, alt_z + px, alto)) * muratura);
 		// il gradino fa un filo d'ombra sopra, dove la calce gli si appoggia
-		c *= 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.035, abs(alto - alt_z - 0.02))) * muratura;
+		c *= 1.0 - 0.13 * (1.0 - smoothstep(0.0, 0.03, abs(alto - alt_z - 0.02))) * muratura;
 		rilievo_y *= step(alt_z, alto);
 	}
 	// l'ombra sotto cornici e copertine

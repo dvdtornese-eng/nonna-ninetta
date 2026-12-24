@@ -101,3 +101,15 @@ func test_le_finestre_accese_rischiarano_il_suolo() -> void:
 	for v: Vector4 in (m.get_shader_parameter(&"chiarori") as PackedVector4Array).slice(0, n):
 		assert_between(v.w, 0.1, 1.0, "finestra accesa")
 		assert_between(v.z, 1.0, 4.0, "un chiarore raccolto, in metri")
+
+
+## MAC-07: ogni muro (13, in muri.py) finisce con due testate di pietre vere, non col taglio piatto da tronco segato
+func test_le_testate_dei_muretti_hanno_le_pietre() -> void:
+	var muretti := preload("res://mondo/terra/muretti.gd")
+	for suf: String in ["", "-leggera"]:
+		var scena := (load("res://modelli/muri%s.glb" % suf) as PackedScene).instantiate()
+		var muri := scena.find_child("muri", true, false) as MeshInstance3D
+		assert_eq(muretti.tagli(muri.mesh).size(), 26, "testate trovate in muri%s" % suf)
+		var pietre: Array[Transform3D] = muretti.teste(muri.mesh)
+		assert_between(pietre.size(), 26 * 5, 26 * 14, "pietre delle testate in muri%s" % suf)
+		scena.free()

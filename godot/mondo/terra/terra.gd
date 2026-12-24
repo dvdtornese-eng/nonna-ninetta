@@ -189,7 +189,7 @@ func _raggruppa_coperture(muri: Node3D, teste: Array[Transform3D]) -> void:
 		mm.queue_free()
 	# le testate dei muri, con gli stessi sassi: stanno negli stessi pezzi, nessuna chiamata in più
 	for i in teste.size():
-		_posa_pietra(riquadri, sassi[(i * 5 + 2) % sassi.size()], teste[i], caso.randf())
+		_posa_pietra(riquadri, sassi[(i * 5 + 2) % sassi.size()], teste[i], caso.randf(), true)
 	for cella in riquadri:
 		var r: Array = riquadri[cella]
 		var a: Array = []
@@ -217,8 +217,9 @@ func _raggruppa_coperture(muri: Node3D, teste: Array[Transform3D]) -> void:
 			_materiali.append(materiale)
 
 
-## Una pietra aggiunta al pezzo del suo riquadro, al posto `t`; `suo` è il numero che la fa diversa dalle altre
-func _posa_pietra(riquadri: Dictionary[Vector2i, Array], dati: Array, t: Transform3D, suo: float) -> void:
+## Una pietra aggiunta al pezzo del suo riquadro, al posto `t`; `suo` è il numero che la fa diversa dalle altre.
+## Con `bozza` la luce la gira tonda: le lastre ingrossate delle testate, a spigoli vivi, parevano cubetti
+func _posa_pietra(riquadri: Dictionary[Vector2i, Array], dati: Array, t: Transform3D, suo: float, bozza := false) -> void:
 	var cella := Vector2i(floori(t.origin.x / RIQUADRO), floori(t.origin.z / RIQUADRO))
 	if not riquadri.has(cella):
 		riquadri[cella] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
@@ -227,7 +228,11 @@ func _posa_pietra(riquadri: Dictionary[Vector2i, Array], dati: Array, t: Transfo
 	var v: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
 	r[0].append_array(t * v)
 	var giro := t.basis.inverse().transposed()  # le pietre delle testate sono allungate: le normali vanno così
-	for n: Vector3 in dati[Mesh.ARRAY_NORMAL]:
+	var normali: PackedVector3Array = dati[Mesh.ARRAY_NORMAL]
+	for j in v.size():
+		var n := normali[j]
+		if bozza:  # la normale dell'uovo che avvolge il sasso (misure medie 40 × 16 × 29 cm), mischiata alla sua
+			n = (n * 0.6 + Vector3(v[j].x / 0.04, v[j].y / 0.0064, v[j].z / 0.021).normalized()).normalized()
 		r[1].append((giro * n).normalized())
 	r[2].append_array(dati[Mesh.ARRAY_TEX_UV])
 	for j in v.size():

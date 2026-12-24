@@ -5,6 +5,8 @@ extends RefCounted
 
 const PANCIA := 0.06  ## metri: di quanto il fianco esce o rientra
 const CRESTA := 0.045  ## metri: su e giù della cima
+const STRINGE := 0.16  ## di quanto il muro si stringe arrivando alla testata
+const TRATTO := 0.6  ## metri: in quanto spazio si stringe
 
 
 static func storto(intera: Mesh) -> ArrayMesh:
@@ -12,9 +14,20 @@ static func storto(intera: Mesh) -> ArrayMesh:
 	var punti: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
 	var vecchie: PackedVector3Array = dati[Mesh.ARRAY_NORMAL]
 	var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]
+	var testate := tagli(intera)
 	for i in punti.size():
 		var p := punti[i]
-		punti[i] = p + Vector3(
+		# verso le testate il muro si stringe e si abbassa appena: non finisce col filo dritto di un taglio
+		for testata: Array in testate:
+			var fuori: Vector3 = testata[0]
+			var da := p - (testata[1] as Vector3)
+			var indietro := -da.dot(fuori)
+			var di_lato := da.dot(Vector3.UP.cross(fuori))
+			if indietro > -0.05 and indietro < TRATTO and absf(di_lato) < testata[2] + 0.02 and da.y < testata[3] + 0.1:
+				var k := 1.0 - smoothstep(0.0, TRATTO, indietro)
+				punti[i] -= Vector3.UP.cross(fuori) * di_lato * STRINGE * k + Vector3.UP * maxf(da.y, 0.0) * 0.05 * k
+				break
+		punti[i] += Vector3(
 			_onda(p.z * 5.3 + p.y * 6.1, p.x * 2.1 - p.z * 1.3) * PANCIA,
 			_onda(p.x * 3.7 + p.z * 4.9, p.x * 1.1 + p.z * 1.7) * CRESTA,
 			_onda(p.x * 5.9 - p.y * 5.3, p.z * 2.3 + p.x * 1.6) * PANCIA)
@@ -44,7 +57,7 @@ static func storto(intera: Mesh) -> ArrayMesh:
 
 
 ## Le testate dei muri nel modello sono un taglio piatto (un salame affettato). Un muro a secco finisce invece con
-## pietre grosse impilate a mano: per ogni testata, a corsi di una o due pietre che sporgono quanto capita.
+## pietre grosse impilate a mano: per ogni testata, a corsi di una o due pietre che si accavallano e sporgono poco.
 ## Torna le pietre da aggiungere a quelle di copertura, ognuna con il suo posto, giro e misura.
 static func teste(intera: Mesh) -> Array[Transform3D]:
 	var caso := RandomNumberGenerator.new()
@@ -53,29 +66,30 @@ static func teste(intera: Mesh) -> Array[Transform3D]:
 	for testata: Array in tagli(intera):
 		var fuori: Vector3 = testata[0]  # verso in cui il muro finisce
 		var piede: Vector3 = testata[1]  # mezzeria, a terra
-		var largo: float = testata[2]    # mezza larghezza al piede
+		var largo: float = testata[2] * (1.0 - STRINGE)  # mezza larghezza al piede, dopo la rastrematura
 		var alto: float = testata[3]
-		var lato := Vector3(-fuori.z, 0.0, fuori.x)
-		var y := -0.03
+		var lato := Vector3.UP.cross(fuori)  # con lato, su e fuori la base è destra
+		var y := -0.04
 		var corso := 0
-		while y < alto - 0.08:
-			var h := minf(caso.randf_range(0.17, 0.27), alto - y)
+		while y < alto - 0.12:
+			var h := minf(caso.randf_range(0.17, 0.26), alto - y)
 			var k := clampf(y / alto, 0.0, 1.0)
-			var mezza := largo * (1.0 - 0.3 * k * k)  # la scarpa: in cima il muro si stringe
-			var quante := 1 if corso % 3 == 2 else 2
-			var taglio := caso.randf_range(-0.22, 0.22) * mezza  # dove si toccano le due, mai sulla stessa riga
+			var mezza := largo * (1.02 - 0.32 * k * k)  # la scarpa: in cima il muro si stringe
+			var quante := 1 if corso % 3 == 2 else 2  # ogni tanto una pietra lunga che lega le altre
+			var bordi: Array[float] = [-mezza]
+			for i in range(1, quante):  # dove si toccano, mai sulla stessa riga
+				bordi.append(mezza * (2.0 * i / quante - 1.0 + caso.randf_range(-0.2, 0.2)))
+			bordi.append(mezza)
 			for i in quante:
-				var da := -mezza if i == 0 else taglio
-				var a := mezza if i == quante - 1 else taglio
-				# al piede sporgono di più, come un contrafforte: niente filo a piombo
-				var avanti := lerpf(0.07, -0.05, k) + caso.randf_range(-0.035, 0.06)
-				var posto := piede + lato * ((da + a) * 0.5) + fuori * avanti + Vector3.UP * (y + h * 0.48)
-				var giro := Basis(lato, Vector3.UP, fuori) if lato.cross(Vector3.UP).dot(fuori) > 0.0 else Basis(-lato, Vector3.UP, fuori)
-				giro = giro * Basis.from_euler(Vector3(caso.randf_range(-0.12, 0.12), caso.randf_range(-0.3, 0.3), caso.randf_range(-0.14, 0.14)))
-				# le misure dei sassi di copertura: circa 40 × 10 × 29 cm
-				var misura := Vector3((a - da) * 0.54 / 0.2, h / 0.098, caso.randf_range(0.85, 1.25))
+				# al piede sporgono un filo di più, come un contrafforte
+				var avanti := lerpf(-0.02, -0.09, k) + caso.randf_range(-0.025, 0.035)
+				var posto := piede + lato * ((bordi[i] + bordi[i + 1]) * 0.5) + fuori * avanti + Vector3.UP * (y + h * caso.randf_range(0.42, 0.55))
+				var giro := Basis(lato, Vector3.UP, fuori) * Basis.from_euler(
+					Vector3(caso.randf_range(-0.14, 0.14), caso.randf_range(-0.3, 0.3), caso.randf_range(-0.16, 0.16)))
+				# i sassi di copertura sono lastre di circa 40 × 10 × 29 cm: qui diventano bozze
+				var misura := Vector3((bordi[i + 1] - bordi[i]) * 1.12 / 0.4, h * 1.14 / 0.1, caso.randf_range(0.85, 1.1))
 				pietre.append(Transform3D(giro * Basis.from_scale(misura), posto))
-			y += h * 0.92
+			y += h * 0.9
 			corso += 1
 	return pietre
 
