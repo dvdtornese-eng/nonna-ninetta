@@ -12,6 +12,7 @@ uniform sampler2D orm : hint_default_white, filter_linear_mipmap;
 uniform sampler2D mappa : filter_linear, repeat_disable;
 uniform sampler2D fronte : source_color, filter_linear_mipmap, repeat_disable;
 uniform float forza_normali = 1.0;
+uniform float avvolgi = 0.45;
 uniform float palpebre : hint_range(0.0, 1.0) = 0.0;  // 0 aperte, 1 chiuse
 uniform float bocca : hint_range(0.0, 1.0) = 0.0;
 uniform float forma : hint_range(-1.0, 1.0) = 0.0;  // -1 tonda (o, u), 0 aperta (a), 1 stirata (e, i)
@@ -230,7 +231,9 @@ void fragment() {
 // però si spegne piano quando il sole arriva di striscio.
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	float cnl = clamp(nl, 0.0, 1.0);
+	// la luce gira un poco oltre il bordo: con pochi triangoli intorno a naso e bocca l'ombra di striscio faceva schegge
+	float cnl = clamp((nl + avvolgi) / (1.0 + avvolgi), 0.0, 1.0);
+	float cnl_netto = clamp(nl, 0.0, 1.0);  // il riflesso no: non ne nasce uno sul lato in ombra
 	float nv = max(dot(NORMAL, VIEW), 0.0001);
 	vec3 h = normalize(VIEW + LIGHT);
 	float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
@@ -242,9 +245,9 @@ void light() {
 	float a = ROUGHNESS * ROUGHNESS;
 	float k = a / max(1.0 - nh * nh + nh * nh * a * a, 0.000001);
 	float d = k * k / PI;
-	float g = 0.5 / max(mix(2.0 * cnl * nv, cnl + nv, a), 0.0001);
+	float g = 0.5 / max(mix(2.0 * cnl_netto * nv, cnl_netto + nv, a), 0.0001);
 	vec3 f0 = mix(vec3(0.16 * 0.25), ALBEDO, METALLIC);
 	float f90 = clamp(dot(f0, vec3(50.0 * 0.33)), METALLIC, 1.0);
 	vec3 f = f0 + (f90 - f0) * pow(1.0 - lh, 5.0);
-	SPECULAR_LIGHT += LIGHT_COLOR * cnl * d * g * f * piano * ATTENUATION * SPECULAR_AMOUNT;
+	SPECULAR_LIGHT += LIGHT_COLOR * cnl_netto * d * g * f * smoothstep(0.0, 0.6, cnl_netto) * ATTENUATION * SPECULAR_AMOUNT;
 }
