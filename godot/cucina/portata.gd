@@ -10,7 +10,7 @@ const PIATTI := [
 	["pasticciott", "", [[&"pasticciotto", 2, 1.55], [&"pasticciotto_aperto", 1, 1.55]], "", &"piatto"],
 	["pittul", "", [[&"pittula", 9, 0.9]], "", &"piatto"],
 	["fris", "", [[&"frisa", 1, 1.0], [&"pomodoro", 8, 0.9]], "olio", &"piatto"],
-	["(ciceri|tria\\b)", "a66a1a", [[&"tria", 15, 1.15], [&"ceci", 30, 1.35], [&"tria_fritta", 9, 1.3], [&"alloro", 1, 0.7]], "olio", &"coccio"],
+	["(ciceri|tria\\b)", "a66a1a", [[&"tria", 15, 1.15], [&"ceci", 30, 1.35], [&"tria_fritta", 9, 1.3]], "olio", &"coccio"],
 	["fav.*pane", "d8c46c", [[&"pane", 1, 1.0], [&"cicoria", 6, 0.62]], "olio", &"coccio"],
 	["fav", "d8c46c", [[&"cicoria", 8, 0.62]], "olio", &"coccio"],
 	["sagn", "a8341a", [[&"sagne", 13, 0.92]], "formaggio", &"piatto"],
@@ -181,9 +181,6 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 			&"tria_fritta":
 				# i riccioli croccanti stanno in cima, raccolti nel mezzo
 				dove = Vector3(cos(a) * 0.05 * k, su(riga, 0.05 * k) + 0.013 + 0.003 * (i % 2), sin(a) * 0.05 * k)
-			&"alloro":
-				if riga[1] != "":
-					dove = Vector3(0.062, su(riga, 0.08) + 0.012, 0.05)
 			&"frisa":
 				dove = Vector3(0, 0.022, 0)
 				base = Basis.IDENTITY

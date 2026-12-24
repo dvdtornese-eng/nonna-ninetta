@@ -41,7 +41,7 @@ vec3 deforma(vec3 n) {
 	p += n * raggio * (rumore(n * 2.3 + 1.0) - 0.5) * mix(0.2, 0.06, liscio);
 	p += n * raggio * (rumore(n * 6.0) - 0.5) * 0.2 * crudo;
 	p += n * raggio * (rumore(n * 15.0) - 0.5) * 0.085 * crudo;
-	p.y -= piega_a(n) * raggio * 0.065 * (0.35 + 0.65 * liscio);
+	p.y *= 1.0 - piega_a(n) * 0.11 * (0.35 + 0.65 * liscio);  // in proporzione, vedi sotto
 	// spinta: si allunga e una piega si solleva dietro
 	float solco = 0.0;
 	float lungo = length(spinta);

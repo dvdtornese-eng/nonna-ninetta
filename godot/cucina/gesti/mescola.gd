@@ -7,7 +7,7 @@ const GIRI := 6.0
 const COLORI := [
 	["(passata|pomodor|pelati|sugo)", "c4501f", "8e2a12"],
 	["(scalda latte|latte e panna)", "fbf7ea", "f6ecd2"],  # è ancora latte: la crema viene dopo
-	["(latte|crema si|besciamella|zucchero|tuorl|amido)", "fbeaa6", "f4cf5e"],
+	["(latte|crema si|besciamella|zucchero|tuorl|amido)", "f8e496", "eebc45"],
 	["(fav[ae]\\b|purè|purea|legum)", "d8bd6a", "b9953c"],
 	["(cec[ei]\\b|cicerchi)", "b7873d", "8f6426"],
 	["(polpa|maionese|melanzan)", "c3b184", "a0875a"],
