@@ -34,7 +34,13 @@ Tutti fra 0,12 e 0,24 s, fatti con un Tween: a riposo non resta niente acceso e 
   dito tocca dove toccava e le prove misurano come prima;
 - un tasto fatto con `Pezzi.bottone` si schiaccia (0,97) e col mouse si alza di 2 punti da sé; il `SopraCarta` muove la carta;
 - la pagina nuova entra di lato (`interfaccia.verso_di`): fra le schede nel loro ordine, a fondo da destra, Indietro da sinistra;
+  in cucina lo stesso fra un passo e l'altro (i tasti in fondo restano fermi);
 - le carte entrano in cascata (`Moto.cascata`) quando la vista si apre, non scorrendo né filtrando.
+
+## Cucina e piatto in tavola
+Sul telefono, a foglio aperto, il foglio è tutto del passo (e poi del piatto): niente schede, si esce con la freccia in
+testata. Le schede tornano a foglio chiuso e fuori di lì. In fondo stanno fermi: in cucina [freccia] [Lo faccio io]
+[Avanti], sempre in quest'ordine; in tavola [Il quaderno] [Un'altra ricetta]. Dal piatto la freccia torna alla scheda.
 
 ## «Lo faccio io»
 Mentre `CucinaMani` ha un gesto, barra e foglio escono di scena (`interfaccia.guarda_mani`, lo capisce dai figli

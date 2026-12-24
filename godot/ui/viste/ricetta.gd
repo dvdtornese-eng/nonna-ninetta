@@ -49,7 +49,7 @@ func _disegna() -> void:
 			add_child(rete)
 		add_child(Pezzi.testo("Apro il ricettario…" if Ricettario.rete == &"attesa" else "Questa ricetta nel ricettario non c'è.", &"Muto"))
 		return
-	titolo = "Ricetta"
+	titolo = str(_ricetta.titolo)  # nella testata: sul telefono la foto spingeva il nome sotto la piega
 	var salvata := CucinaSalvata.leggi(_slug)
 	_presi = salvata.get("got", {})
 	_porzioni = int(float(salvata.get("serv", _ricetta.get("porzioni") if _ricetta.get("porzioni") else 4)))
@@ -76,13 +76,12 @@ func _testa() -> void:
 	if rete:
 		add_child(rete)
 	var foto := ParteRicetta.foto_grande(_ricetta)
-	# col telefono girato la foto da sola riempiva il pannello: prima il nome e i dati, lei dopo i tasti
+	# col telefono girato la foto da sola riempiva il pannello: prima i dati, lei dopo i tasti
 	var foto_dopo := Misure.corto(get_viewport_rect().size)
 	if foto and not foto_dopo:
 		add_child(foto)
 	var nome := VBoxContainer.new()
 	nome.add_theme_constant_override(&"separation", 6)
-	nome.add_child(Pezzi.titolo(str(_ricetta.titolo)))
 	var dialetto: Variant = _ricetta.get("titolo_dialetto")
 	if dialetto and str(dialetto).to_lower() != str(_ricetta.titolo).to_lower():
 		nome.add_child(Pezzi.testo(str(dialetto), &"Mano"))
