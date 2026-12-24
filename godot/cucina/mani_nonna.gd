@@ -23,7 +23,7 @@ const POSE := {
 const STRETTA := {&"piatta": [13.0, 6.0], &"conca": [13.0, 7.0], &"presa": [6.0, 4.0], &"pizzico": [9.0, 7.0], &"artiglio": [9.0, 5.0]}
 
 const PUGNO := Vector3(0, -0.026, 0.004)  ## dal mezzo delle nocche al centro del pugno chiuso
-const LUCE_PROPRIA := 0.13
+const LUCE_PROPRIA := 0.3  ## quanta della sua tinta rende da sola (lineare)
 const FETTA := 1500  ## vertici guardati prima di controllare l'orologio
 
 static var _pezzi: Dictionary = {}  ## per lato: il ritaglio in posa di riposo

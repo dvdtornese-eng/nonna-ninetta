@@ -2,7 +2,7 @@ extends "res://cucina/gesti/friggi.gd"
 ## Le pittule col cucchiaio: si porta l'impasto sopra l'olio caldo e a ogni punto nuovo ne cade un poco.
 ## La pentola e le bolle sono quelle della frittura; qui non si gira niente, si cala soltanto.
 
-const RIPOSO := Vector3(0.08, 0.12, 0.09)
+const RIPOSO := Vector3(0.08, 0.09, 0.2)  ## davanti al tegame: le pittule restano in vista
 
 var _impasto: MeshInstance3D  ## il boccone sul cucchiaio
 var _china := 0.0  ## quanto resta del colpo di polso
@@ -52,7 +52,7 @@ func muovi(p: Vector3) -> void:
 ## La destra tiene il cucchiaio per il manico
 func _mani_al_lavoro(delta: float) -> void:
 	var b := _schiumarola.basis
-	impugna(1, _schiumarola.position + b * Vector3(0, 0.062, 0.155), b * -Vector3(0, 0.41, 0.91), Vector3(-0.85, -0.35, -0.4), delta, 22.0)
+	impugna(1, _schiumarola.position + b * Vector3(0, 0.062, 0.155), b * -Vector3(0, 0.41, 0.91), Vector3(-1.0, -0.35, -0.15), delta, 22.0)
 
 
 ## Il dito finto va in tondo, ora largo ora stretto, finché ha calato tutto

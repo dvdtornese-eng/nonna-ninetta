@@ -54,3 +54,28 @@ func test_il_pugno_sta_sul_manico() -> void:
 		assert_almost_eq(m.transform * ManiNonna.punto(m, &"presa"), dove, Vector3.ONE * 0.001, "il manico passa nel pugno")
 		assert_almost_eq(m.transform.basis * ManiNonna.punto(m, &"asse"), asse, Vector3.ONE * 0.01, "e le dita ci girano attorno")
 	remove_child(g)
+
+
+func test_le_faville_finali_nascono_fuori_e_vanno_in_fuori() -> void:
+	var cucina: CucinaMani = (load("res://cucina/cucina.tscn") as PackedScene).instantiate()
+	add_child_autofree(cucina)
+	cucina.prova_gesto("plate", "Impiatta le fave")
+	var g := cucina.gesto
+	g.calmo = false
+	g.fatto = 1.0
+	cucina._process(0.02)
+	var faville := g.find_children("Faville*", "CPUParticles3D", false, false)
+	assert_gt(faville.size(), 0)
+	for n: CPUParticles3D in faville:
+		for i in n.emission_points.size():
+			var p := n.emission_points[i]
+			assert_gte(Vector2(p.x, p.z).length(), g.raggio * 0.8, "fuori dal lavoro")
+			assert_gt(n.emission_normals[i].dot(p), 0.0, "e via di lì")
+	cucina.lascia()
+
+
+func test_la_mano_sta_dalla_parte_del_pezzo() -> void:
+	var g: GestoMani = autofree(GestoMani.new())
+	assert_eq(g.dalla_parte(-0.1, 1), -1)
+	assert_eq(g.dalla_parte(0.1, -1), 1)
+	assert_eq(g.dalla_parte(0.0, -1), -1, "nel mezzo non cambia mano")

@@ -18,6 +18,7 @@ var _schiacciata := false
 var _mm: MultiMesh  ## tutti i pezzetti in un disegno: (incavo, verso x, verso z, seme) per ognuno
 var _fatti := PackedFloat32Array()
 var _sotto := -1
+var _lato := 1  ## la mano al lavoro
 var _pollice: MeshInstance3D
 
 
@@ -272,31 +273,32 @@ func accenno(t: float) -> Vector3:
 	return posto(maxi(0, _primo())) + Vector3(0, piano, fmod(t, 0.75) * 0.08 - 0.03)
 
 
-## La destra lavora dove sta il dito; la sinistra tiene l'altro capo del nastro, o il manico della forchetta
+## La mano dalla parte del pezzo lavora dove sta il dito (per gli gnocchi è la destra: la sinistra ha la forchetta).
+## Le sagne si attorcigliano a due mani, un capo per parte.
 func _mani_al_lavoro(delta: float) -> void:
 	var i := _sotto if _sotto >= 0 else _primo()
-	var destra := Vector3(0.14, 0.07, 0.14)
-	var rollio := -10.0
-	if i >= 0 and tipo == &"sagne":
+	if i < 0 and not premuto:
+		scosta(1, delta)
+		scosta(-1, delta)
+		return
+	var p := posto(maxi(0, i))
+	if tipo == &"sagne":
 		# i due capi fra le dita: la destra rigira il polso mentre il nastro si attorciglia
-		var p := posto(i)
-		destra = p + Vector3(0.062, 0.022, 0.0)
-		rollio += 34.0 * sin(_fatti[i] * PI * 5.0)
-		if premuto:
-			destra.z += clampf(dito.z - p.z, -0.03, 0.03) * 0.5
-		porta_mano(-1, &"pizzico", &"pizzico", p + Vector3(-0.062, 0.022, 0.0), ManiNonna.base_mano(-1, 64.0, 9.0, -10.0), delta, 16.0)
-	elif premuto:
-		destra = Vector3(dito.x, 0.042, dito.z)
-	if i < 0:
-		destra = Vector3(0.2, 0.06, 0.18)
-		if tipo == &"sagne":
-			porta_mano(-1, &"pizzico", &"pizzico", Vector3(-0.2, 0.06, 0.18), ManiNonna.base_mano(-1, 64.0, 9.0, -10.0), delta, 8.0)
-	porta_mano(1, &"pizzico", &"pizzico", destra, ManiNonna.base_mano(1, 58.0, 12.0, rollio), delta, 18.0)
-	if _forchetta:
-		if _forchetta.visible:
-			impugna(-1, _forchetta.position + Vector3(0, 0.012, 0.162 if not _grattugia else 0.125), Vector3(0, 0, -1), Vector3(0.85, -0.3, -0.4), delta, 20.0)
-		elif _mani.has(-1):
-			porta_mano(-1, &"presa", &"presa", Vector3(-0.24, 0.07, 0.24), ManiNonna.base_mano(-1, 40.0, 20.0, 10.0), delta, 8.0)
+		var rollio := -10.0 + 34.0 * sin(_fatti[maxi(0, i)] * PI * 5.0)
+		var tira := clampf(dito.z - p.z, -0.03, 0.03) * 0.5 if premuto else 0.0
+		porta_mano(-1, &"pizzico", &"pizzico", p + Vector3(-0.07, 0.022, 0.0), ManiNonna.base_mano(-1, DI_LATO, 9.0, -10.0), delta, 16.0)
+		porta_mano(1, &"pizzico", &"pizzico", p + Vector3(0.07, 0.022, tira), ManiNonna.base_mano(1, DI_LATO, 9.0, rollio), delta, 18.0)
+		return
+	_lato = 1 if _forchetta else dalla_parte(dito.x if premuto else p.x, _lato)
+	# le dita stanno sul fianco del pezzo, dalla parte del braccio: il pezzo si vede mentre prende forma
+	var dove := Vector3(dito.x + 0.022 * _lato, 0.046, dito.z) if premuto else p + Vector3(0.058 * _lato, 0.07, 0.02)
+	porta_mano(_lato, &"pizzico", &"pizzico", dove, ManiNonna.base_mano(_lato, DI_LATO, 12.0, -10.0), delta, 18.0)
+	if not _forchetta:
+		scosta(-_lato, delta)
+	elif _forchetta.visible:
+		impugna(-1, _forchetta.position + Vector3(0, 0.012, 0.162 if not _grattugia else 0.125), Vector3(0, 0, -1), Vector3(1.0, -0.3, -0.2), delta, 20.0)
+	else:
+		scosta(-1, delta)
 
 
 func _process(_delta: float) -> void:

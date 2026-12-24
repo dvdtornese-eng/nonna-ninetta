@@ -7,6 +7,7 @@ extends Node3D
 const Cibo := preload("res://cucina/cibo.gd")
 const ManiNonna := preload("res://cucina/mani_nonna.gd")
 const ManoViva := preload("res://cucina/mano_viva.gd")
+const DI_LATO := 78.0  ## giro della mano il cui braccio esce di lato invece di attraversare il lavoro (gradi)
 
 var passo: Dictionary = {}
 var ricetta_nome := ""  ## il titolo della ricetta, in minuscolo (per i passi che non nominano il cibo)
@@ -107,9 +108,11 @@ func sbuffo(tipo: StringName, p: Vector3, colore: Color = Color(1.0, 0.8, 0.35))
 	n.restart()
 
 
-## Un pezzo è finito (un'orecchietta, uno stampino, una foglia nella ciotola): due scintille proprio lì
+## Un pezzo è finito (un'orecchietta, uno stampino, una foglia nella ciotola): due scintille proprio lì. All'ultimo
+## no: la riuscita fa le sue, tutt'attorno, e il piatto finito resta pulito
 func pezzo_fatto(p: Vector3) -> void:
-	sbuffo(&"stelle", p + Vector3(0, 0.03, 0))
+	if fatto < 0.999:
+		sbuffo(&"stelle", p + Vector3(0, 0.03, 0))
 
 
 ## Il testo del passo, per scegliere ortaggio o liquido (non si inventa niente: si legge)
@@ -180,6 +183,19 @@ func porta_mano(lato: int, posa: StringName, nome: StringName, dove: Vector3, ba
 			base = v.attorno(base, manico)
 	var meta := Transform3D(base, dove - base * ManiNonna.punto(m, nome))
 	m.transform = m.transform.interpolate_with(meta, 1.0 if calmo else 1.0 - exp(-delta * svelta))
+
+
+## La mano dalla parte del pezzo (-1 sinistra, +1 destra), così il braccio non passa sopra gli altri; nel mezzo resta `era`
+func dalla_parte(x: float, era: int) -> int:
+	return -1 if x < -0.015 else (1 if x > 0.015 else era)
+
+
+## Una mano che non serve se ne va fuori dal lavoro, di lato
+func scosta(lato: int, delta: float) -> void:
+	var m: MeshInstance3D = _mani.get(lato)
+	if m:
+		porta_mano(lato, m.get_meta(&"posa"), &"palmo", Vector3((raggio + 0.24) * lato, piano + 0.08, 0.14),
+			ManiNonna.base_mano(lato, 82.0, 4.0), delta, 9.0, 0.0)
 
 
 ## La mano chiusa attorno a un manico: `dove` sta dentro il pugno, `asse` va dal mignolo al pollice lungo il manico,

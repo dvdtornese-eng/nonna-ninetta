@@ -6,7 +6,8 @@ const R := 0.15
 const COLORI := [Color(1.12, 1.14, 1.22), Color(1.02, 0.98, 0.9), Color(0.82, 0.68, 0.5)]
 ## la tria parte color pasta e finisce color oro (la sua maglia è già dorata)
 const COLORI_TRIA := [Color(1.1, 1.36, 2.3), Color(1.13, 1.26, 1.85), Color(0.93, 0.76, 0.6)]
-const RIPOSO_SCHIUMA := Vector3(0.07, 0.1, 0.09)
+const RIPOSO_SCHIUMA := Vector3(0.06, 0.014, 0.215)  ## posata davanti al tegame: quello che cuoce resta in vista
+const GIRO_SCHIUMA := 68.0  ## il manico esce di lato, verso la mano destra (gradi)
 
 var PEZZI := 7
 var quale: StringName = &"pittula"
@@ -19,6 +20,7 @@ var _posti: Array[Vector3] = []
 var _giri := PackedInt32Array()
 var _salto := PackedFloat32Array()  ## secondi che restano alla capriola
 var _sopra := -1  ## il pezzo sotto la schiumarola
+var _lato := 1  ## la mano che cala
 var _tinte: Array = COLORI
 var _olio := ShaderMaterial.new()
 var _gocce := Color("ffcf52")  ## di che colore sono gli schizzi (lessa.gd li vuole d'acqua)
@@ -80,7 +82,7 @@ func prepara() -> void:
 	var impugnatura := Forme.pezzo(_schiumarola, Forme.lastra(0.02, 0.078, 0.018, 0.009, 0.006), Forme.legno(false), Vector3(0, 0.063, 0.153))
 	impugnatura.rotation.x = deg_to_rad(-27.0)
 	_schiumarola.position = RIPOSO_SCHIUMA
-	_schiumarola.rotation.y = deg_to_rad(42.0)  # il manico esce verso la mano destra
+	_schiumarola.rotation.y = deg_to_rad(GIRO_SCHIUMA)
 	_in_mano = Forme.pezzo(self, _mm.mesh, Cibo.materiale(0.6))
 	_in_mano.visible = false
 	_bolle = Forme.nuvola(self, 24, 0.45, 0.006, Color(1.0, 0.9, 0.55, 0.8), Vector3.ZERO, 0.02, 60.0)
@@ -91,19 +93,23 @@ func prepara() -> void:
 	_mani_al_lavoro(1.0)
 
 
-## La destra cala i pezzi uno alla volta; quando son tutti dentro, prende la schiumarola
+## La mano dalla parte del dito cala i pezzi uno alla volta; quando son tutti dentro la destra prende la schiumarola
 func _mani_al_lavoro(delta: float) -> void:
 	_in_mano.visible = _posti.size() < PEZZI
 	if _in_mano.visible:
-		var su := Vector3(dito.x, 0.115, dito.z) if premuto else Vector3(0.11, 0.14, 0.085)
-		porta_mano(1, &"pizzico", &"pizzico", su, ManiNonna.base_mano(1, 46.0, 24.0, -12.0), delta, 18.0)
-		var m: MeshInstance3D = _mani.get(1)
+		_lato = dalla_parte(dito.x, _lato) if premuto else 1
+		# fra un pezzo e l'altro la mano aspetta fuori dal tegame
+		var su := Vector3(dito.x + 0.012 * _lato, 0.115, dito.z) if premuto else Vector3(0.23, 0.12, 0.08)
+		porta_mano(_lato, &"pizzico", &"pizzico", su, ManiNonna.base_mano(_lato, DI_LATO, 14.0, -12.0), delta, 18.0)
+		scosta(-_lato, delta)
+		var m: MeshInstance3D = _mani.get(_lato)
 		if m:
 			_in_mano.transform = Transform3D(Basis(Vector3.UP, _posti.size() * 2.4).scaled(_forma), m.transform * ManiNonna.punto(m, &"pizzico") - Vector3(0, 0.012, 0))
 			(_in_mano.material_override as StandardMaterial3D).albedo_color = _tinte[0]
 		return
+	scosta(-1, delta)
 	var b := _schiumarola.basis
-	impugna(1, _schiumarola.position + b * Vector3(0, 0.064, 0.154), b * -Vector3(0, 0.454, 0.891), Vector3(-0.85, -0.35, -0.4), delta, 22.0)
+	impugna(1, _schiumarola.position + b * Vector3(0, 0.064, 0.154), b * -Vector3(0, 0.454, 0.891), Vector3(-1.0, -0.35, -0.15), delta, 22.0)
 
 
 ## Il cucchiaio (cucchiaio.gd) ne vuole un numero suo
