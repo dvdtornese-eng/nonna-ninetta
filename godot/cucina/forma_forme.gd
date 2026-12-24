@@ -99,8 +99,7 @@ static func _cappelletto(k: float, seme: int, c: Color) -> ArrayMesh:
 				var raggio := 1.0 / curva
 				var giro := p.x * curva
 				p = Vector3(sin(giro) * (raggio + p.z), p.y, cos(giro) * (raggio + p.z) - raggio)
-			var ripieno := u < 0.34 and k < 0.2
-			st.set_color(Color("9a5a3c") if ripieno else c.darkened(0.12 * float(i == ANELLI - 1) + 0.05 * float((i + j + seme) % 6 == 0)))
+			st.set_color(c.darkened(0.12 * float(i == ANELLI - 1) + 0.05 * float((i + j + seme) % 6 == 0)))
 			st.add_vertex(p)
 	for i in ANELLI - 1:
 		for j in SPICCHI:
@@ -109,7 +108,21 @@ static func _cappelletto(k: float, seme: int, c: Color) -> ArrayMesh:
 			for v: int in [q, r, q + SPICCHI, r, r + SPICCHI, q + SPICCHI]:
 				st.add_index(v)
 	st.generate_normals()
-	return st.commit()
+	if k >= 0.2:
+		return st.commit()
+	# il ripieno: un mucchietto a briciole, verde di prezzemolo qua e là (dipinto liscio sul disco pareva un tuorlo)
+	var tutto := SurfaceTool.new()
+	tutto.append_from(st.commit(), 0, Transform3D.IDENTITY)
+	var briciola := Cibo._palla(Vector3(0.0052, 0.0042, 0.0048), Color("6e4226"), Color("b3825a"), 0.5, 73 + seme % 3, 7)
+	var verde := Cibo._palla(Vector3(0.0028, 0.0024, 0.0028), Color("4f641f"), Color("7f9438"), 0.4, 74, 6)
+	for n in 7:
+		var a := n * 2.4 + seme
+		var r := 0.0062 * sqrt(n / 6.0)
+		tutto.append_from(briciola, 0, Transform3D(Basis(Vector3.UP, a * 3.0), Vector3(cos(a) * r, 0.0092 - r * 0.3, sin(a) * r)))
+	for n in 3:
+		var a := n * 2.1 + seme * 0.7
+		tutto.append_from(verde, 0, Transform3D(Basis.IDENTITY, Vector3(cos(a) * 0.006, 0.0118, sin(a) * 0.0055)))
+	return tutto.commit()
 
 
 ## Una forchetta vera: quattro rebbi appuntiti che curvano in su, il collo stretto e il manico che si allarga.

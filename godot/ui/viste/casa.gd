@@ -7,6 +7,8 @@ const CUCINA := "nn-cucina-"
 const SCADE := 2 * 24 * 3600  ## secondi: una cucina lasciata a metà si ricorda due giorni
 const MOSTRATE := 6
 
+var _in_corso: Array = []  ## per ogni timer avviato: [tasto, TimerCucina, «ricetta, passo n»]
+
 
 func mostra(_argomento: String) -> void:
 	svuota()
@@ -14,6 +16,7 @@ func mostra(_argomento: String) -> void:
 	_oggi()
 	if Ricettario.rete == &"errore":
 		_rete()
+	_timer_accesi()
 	_riprendi()
 	_strade()
 	_festa()  # sotto i tasti: sopra, su un telefono basso spingeva «Nonna, cosa preparo?» fuori dallo schermo
@@ -22,6 +25,43 @@ func mostra(_argomento: String) -> void:
 	if Ricettario.rete == &"cache":
 		_rete()
 	_entra()
+
+
+## I timer che stanno correndo si vedono anche da qui, col tempo che scorre: toccati portano alla loro ricetta
+func _timer_accesi() -> void:
+	if not Ricettario.timer.cambiati.is_connected(_timer_cambiati):
+		Ricettario.timer.cambiati.connect(_timer_cambiati)
+	_in_corso.clear()
+	for v: Dictionary in Ricettario.timer.tutti():
+		var slug := str(v.slug)
+		var b := Pezzi.bottone("", func() -> void: Gioco.interfaccia.apri(&"cucina", slug), &"Velato", &"orologio")
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		add_child(b)
+		_in_corso.append([b, v.t, "%s, passo %d" % [str(Ricettario.ricetta(slug).get("titolo", "La cucina")), v.passo + 1]])
+	_scrivi_tempi()
+	set_process(_in_corso.any(func(x: Array) -> bool: return x[1].stato == &"corre"))
+
+
+func _timer_cambiati() -> void:
+	if is_visible_in_tree():
+		mostra("")
+
+
+func _scrivi_tempi() -> void:
+	for x: Array in _in_corso:
+		var t: TimerCucina = x[1]
+		var testo := "%s · %s" % ["Tempo!" if t.stato == &"finito" else Formati.orologio(t.resta()), x[2]]
+		if is_instance_valid(x[0]) and (x[0] as Button).text != testo:
+			(x[0] as Button).text = testo
+
+
+func _process(_delta: float) -> void:
+	_scrivi_tempi()
+
+
+func _exit_tree() -> void:
+	if Ricettario.timer.cambiati.is_connected(_timer_cambiati):
+		Ricettario.timer.cambiati.disconnect(_timer_cambiati)
 
 
 static func saluto_per(ora_del_giorno: float) -> String:

@@ -678,6 +678,12 @@ func test_il_timer_continua_cambiando_passo_e_si_ritrova() -> void:
 	assert_eq(ripresi.size(), 1)
 	assert_eq(ripresi[0].t.stato, &"corre")
 	assert_almost_eq(ripresi[0].t.resta(), 3600.0, 5.0)
+	# anche in Casa si vede che sta correndo
+	var casa := _vista("casa", "")
+	var accesi: Array = casa.get("_in_corso")
+	assert_eq(accesi.size(), 1)
+	assert_string_contains((accesi[0][0] as Button).text, ", passo 1")
+	assert_true(casa.is_processing(), "il tempo scorre anche lì")
 
 
 func test_il_timer_suona_anche_fuori_dalla_cucina() -> void:
