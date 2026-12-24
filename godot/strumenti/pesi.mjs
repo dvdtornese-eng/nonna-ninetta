@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* La tabella dei pesi dell'esportazione e i tetti di ARCHITETTURA.md §4: ciò che si scarica prima di vedere la
-   masseria (motore ridotto compreso) sta in 16 MB con la qualità piena e 15 MB con la leggera; col motore ufficiale sono 3,7 MB in più. MB = 1.000.000 di byte.
+   masseria (motore ridotto compreso) sta in 15 MB con la qualità piena e 14 MB con la leggera; col motore ufficiale sono circa 2,5 MB in più. MB = 1.000.000 di byte.
    Motore e base contati in Brotli (web/spedisci.php): chi ha un browser che non lo capisce scarica 1,6 MB in più.
    I .pck non si comprimono per la rete: le immagini e le scene dentro lo sono già.
    Uso: node strumenti/pesi.mjs <cartella esportata> [1 = fallisci sopra i tetti] */
@@ -9,7 +9,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const [DIR, TETTI = '1'] = process.argv.slice(2);
-const LIMITI = {piena: 16e6, leggera: 15e6};
+const LIMITI = {piena: 15e6, leggera: 14e6};
 const PRIMA = ['fuori', 'nonna']; // come PRIMA_DEL_MONDO in nucleo/pacchi.gd
 const PAGINA = ['index.html', 'stile.css', 'ponte.js', 'avvio.js', 'scarichi.js', 'battito.js', 'index.js', 'index.audio.worklet.js', 'index.audio.position.worklet.js',
   'font/gloock-latin-400-normal.woff2', 'font/figtree-latin-600-normal.woff2'];
