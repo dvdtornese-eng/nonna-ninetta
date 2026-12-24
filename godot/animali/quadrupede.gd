@@ -30,7 +30,15 @@ var voglio := {
 	"testa_inclina": 0.0,  ## la testa piegata di lato (curiosità, fusa)
 	"scrolla": 0.0,  ## scrollata di testa (mosche, piacere)
 	"zampa": 0.0,  ## la zampa davanti sinistra alzata che saluta
+	"lecca": 0.0,  ## la stessa zampa portata al muso
+	"inchino": 0.0,  ## la stiracchiata: zampe davanti lunghe, petto giù, groppa su
+	"rollio": 0.0,  ## il corpo sul fianco (lo scrollone)
 }
+## il vezzo del momento: voci che si sovrappongono alla posa voluta, quanto dice «vezzo_peso»
+var vezzo := {}
+var vezzo_peso := 0.0
+## colpetti svelti (leccate, scrollate) da sommare alla posa: passati per la dolcezza sparivano
+var scosse := {}
 var morbido := 4.0  ## quanto in fretta si raggiunge la posa
 var alzata := 0.0  ## m: di quanto il corpo è in aria (il saltino di chi è toccato), zampe comprese
 
@@ -115,6 +123,8 @@ func prepara(modello: Node3D, ricetta: Dictionary) -> void:
 			"l1": _rp[ossa[0]].distance_to(_rp[ossa[1]]), "l2": _rp[ossa[1]].distance_to(_rp[ossa[2]] if ossa.size() > 2 else fine)}
 		if ossa.size() == 2:
 			gamba.l2 = _rp[ossa[1]].distance_to(fine)
+		# quanto è lunga a riposo dall'anca a dove arriva la cinematica inversa
+		gamba.riposo = _rp[ossa[0]].distance_to(_rp[ossa[2]] if ossa.size() > 2 else fine)
 		gambe.append(andatura.aggiungi(fine, float(g.fase), gamba))
 	_adesso = voglio.duplicate()
 	for m: MeshInstance3D in modello.find_children("*", "MeshInstance3D", true, false):
@@ -176,9 +186,17 @@ func aggiorna(dt: float) -> void:
 	_abbassa_passo = lerpf(_abbassa_passo, serve, 1.0 - exp(-(40.0 if serve > _abbassa_passo else 8.0) * dt))
 	for k: String in voglio:
 		var r := morbido * (3.0 if k == "occhi" else 1.0)
-		_adesso[k] = lerpf(_adesso[k], voglio[k], 1.0 - exp(-r * dt))
+		var meta: float = voglio[k]
+		if vezzo_peso > 0.0 and vezzo.has(k):
+			meta = lerpf(meta, vezzo[k], vezzo_peso)
+			r = maxf(r, 6.0)  # un vezzo è una cosa decisa: con la flemma della posa non si vedeva
+		_adesso[k] = lerpf(_adesso[k], meta, 1.0 - exp(-r * dt))
 	_modello.position.y = _base_y + alzata
+	for k: String in scosse:
+		_adesso[k] += scosse[k]
 	_posa()
+	for k: String in scosse:
+		_adesso[k] -= scosse[k]
 
 
 ## Il corpo scende quanto basta perché le gambe (a riposo quasi tese) arrivino agli zoccoli piantati: camminando,
@@ -191,7 +209,7 @@ func _quanto_scendere() -> float:
 	for g in gambe:
 		var anca: Vector3 = _rp[g.ossa[0]]
 		var fine: Vector3 = g.fine
-		var lungo: float = float(g.l1) + float(g.l2)
+		var lungo: float = (float(g.l1) + float(g.l2)) * (1.0 + float(_cfg.get("elastiche", 0.0)) * 0.6)
 		if g.tre:
 			lungo += (fine - _rp[g.ossa[2]]).length() * 0.8
 		var piede := dentro * (g.pianta as Vector3)
@@ -201,7 +219,7 @@ func _quanto_scendere() -> float:
 	var h := float(_cfg.get("corpo_h", 0.5))
 	if velocita > 0.01:
 		giu += h * 0.012  # il corpo nel passo dondola in su di altrettanto
-	return clampf(giu, 0.0, h * 0.2)
+	return clampf(giu, 0.0, float(_cfg.get("giu_max", h * 0.2)))
 
 
 func _posa() -> void:
@@ -215,9 +233,11 @@ func _posa() -> void:
 	if velocita > 0.01:
 		dondolio = sin(andatura.fase * TAU * 2.0) * corpo_h * 0.012
 	var giu: float = _adesso.abbassa + _abbassa_passo + sdr * corpo_h * _cfg.get("sdraio", 0.55) - dondolio - respiro * corpo_h * 0.004
-	var beccheggio: float = _adesso.beccheggio + sed * _cfg.get("seduta", 0.55)
+	var inchino: float = _adesso.inchino
+	giu += inchino * corpo_h * float((_cfg.get("inchino", Vector2.ZERO) as Vector2).x)
+	var beccheggio: float = _adesso.beccheggio + sed * _cfg.get("seduta", 0.55) - inchino * 0.4
 	var perno := Vector3(0, centro.y, _cfg.get("perno_z", 0.1))
-	var corpo := Basis(Vector3.RIGHT, -beccheggio - sdr * float(_cfg.get("sdraio_becco", 0.0)))
+	var corpo := Basis(Vector3.BACK, _adesso.rollio) * Basis(Vector3.RIGHT, -beccheggio - sdr * float(_cfg.get("sdraio_becco", 0.0)))
 	var giu_vero: float = giu + sed * corpo_h * _cfg.get("seduta_giu", 0.12)
 	var curva: float = _adesso.curva * float(_cfg.get("curva", 0.0))
 	for i in _rp.size():
@@ -304,6 +324,20 @@ func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
 	if sed > 0.001:
 		var posto: Vector3 = _cfg.seduto_davanti if davanti else _cfg.seduto_dietro
 		piede = piede.lerp(Vector3(fine.x * posto.x, posto.y, fine.z + posto.z), sed)
+	# nella stiracchiata le zampe davanti vanno avanti a passettini (sollevate: non strisciano)
+	var inchino: float = _adesso.inchino if davanti else 0.0
+	if inchino > 0.001:
+		var avanti: float = (_cfg.get("inchino", Vector2.ZERO) as Vector2).y
+		piede += Vector3(0, sin(PI * clampf(inchino, 0.0, 1.0)) * lun * 0.12, inchino * lun * avanti)
+		if _cfg.has("polso_a_terra"):
+			piede.y = lerpf(piede.y, piede.y - fine.y + float((_cfg.sdraiato_davanti as Vector3).y), inchino)
+	# la zampa sinistra al muso, per lavarsi
+	var lecca: float = _adesso.lecca if davanti and fine.x > 0.0 else 0.0
+	if lecca > 0.001:
+		var t_i := _nomi[StringName(_cfg.testa)]
+		# poco sotto il muso, dove arriva la lingua
+		var muso: Vector3 = _p[t_i] + _delta[t_i] * (_cfg.get("muso", Vector3.ZERO) as Vector3)
+		piede = piede.lerp(muso + Vector3(fine.x * 0.4, -float(_cfg.get("corpo_h", 0.3)) * 0.12, 0.0), lecca)
 	# a ciambella le zampe davanti girano col petto, sennò restano dritte e il corpo gli passa sopra
 	if davanti and absf(_adesso.curva) > 0.001 and _cfg.has("curva"):
 		var perno: Vector3 = _rp[_nomi[StringName(_cfg.schiena[0])]]
@@ -333,10 +367,18 @@ func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
 		cannone = Basis(Vector3.RIGHT, piega) * riposo
 		meta = piede - cannone
 	var d := meta - anca
-	# zampa tirata al limite: al prossimo fotogramma fa un passetto invece di strisciare
-	g.urgente = sdr < 0.02 and sed < 0.02 and gratta < 0.02 and zampa < 0.02 and not g.in_volo and d.length() > float(g.l1) + float(g.l2) + 0.004
 	var l1: float = g.l1
 	var l2: float = g.l2
+	# chi ha le gambe dritte come pali (l'asino) le allunga e accorcia di un niente: sennò tre centimetri di pendio gli
+	# piegavano le ginocchia di trenta gradi e pareva accovacciato. In volo torna la gamba di sempre
+	var molla: float = _cfg.get("elastiche", 0.0)
+	if molla > 0.0:
+		var s := clampf(d.length() / float(g.riposo), 1.0 - molla, 1.0 + molla * 0.6)
+		s = lerpf(s, 1.0, sin(PI * float(g.s)) if g.in_volo else 0.0)
+		l1 *= s
+		l2 *= s
+	# zampa tirata al limite: al prossimo fotogramma fa un passetto invece di strisciare
+	g.urgente = sdr < 0.02 and sed < 0.02 and gratta < 0.02 and zampa < 0.02 and lecca < 0.02 and inchino < 0.02 and not g.in_volo and d.length() > l1 + l2 + 0.004
 	var dist := clampf(d.length(), absf(l1 - l2) + 0.001, l1 + l2 - 0.001)
 	var verso := d.normalized()
 	var polo := Vector3(0, 0, g.polo)
@@ -362,11 +404,15 @@ func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
 		_punta(ca, riposo, cannone)
 		if ossa.size() == 4:
 			_p[ossa[3]] = estremo + cannone
-			_delta[ossa[3]] = Basis(Vector3.RIGHT, 0.5 if g.in_volo else 0.0)
+			# il piede si piega e si ridistende nel volo, senza scatti allo stacco e all'appoggio
+			_delta[ossa[3]] = Basis(Vector3.RIGHT, 0.7 * sin(PI * float(g.s)) if g.in_volo else 0.0)
 	elif ossa.size() == 3:
 		# lo zoccolo resta piano (un po' piegato mentre è in aria)
 		_p[ossa[2]] = estremo
-		_delta[ossa[2]] = Basis(Vector3.RIGHT, maxf(0.55 if g.in_volo else 0.0, zampa * 0.9))
+		var volo: float = 0.7 * sin(PI * float(g.s)) if g.in_volo else 0.0
+		# da sfinge o stiracchiandosi l'avambraccio va a terra e il piede si distende in avanti
+		var steso: float = maxf(sdr, float(_adesso.inchino)) * float(_cfg.get("polso_a_terra", 0.0)) if davanti else 0.0
+		_delta[ossa[2]] = Basis(Vector3.RIGHT, maxf(volo, zampa * 0.9) - lecca * 1.4 - steso)
 
 
 ## Ruota un osso perché il suo segmento di riposo «da» guardi verso «a»

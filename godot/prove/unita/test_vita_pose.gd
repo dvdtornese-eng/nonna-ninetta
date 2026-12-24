@@ -135,3 +135,29 @@ func test_la_coda_non_passa_sotto_terra() -> void:
 					peggio = minf(peggio, _coda(b))
 			gut.p("%s %s: coda a %.3f m da terra" % [specie, stato, peggio])
 			assert_gt(peggio, -0.008, "%s %s: la coda resta sopra il pavimento" % [specie, stato])
+
+
+## Sul prato in pendenza del belvedere: stava e camminava accovacciato (ginocchia a 43-49° di media)
+func test_l_asino_sul_pendio_non_si_accovaccia() -> void:
+	var nuovi := (load("res://animali/animali.tscn") as PackedScene).instantiate() as Node3D
+	add_child_autofree(nuovi)
+	nuovi.set_process(false)
+	seed(11)
+	var a: Asino = nuovi.bestie.filter(func(b: Bestia) -> bool: return b.specie == &"asino")[0]
+	var c := a.corpo
+	var somma := {false: 0.0, true: 0.0}
+	var quante := {false: 0, true: 0}
+	for k in int(120.0 / PASSO):
+		nuovi.passo(PASSO)
+		var va := a.velocita > 0.02
+		for l in 2:  # le gambe davanti sono la prima e la terza della ricetta
+			if c.andatura.piedi[l * 2].in_volo or a.vezzi.nome == &"zampa":
+				continue
+			somma[va] += rad_to_deg(_ginocchio(c, "L" if l == 0 else "R"))
+			quante[va] += 1
+	var fermo: float = somma[false] / maxi(quante[false], 1)
+	var cammina: float = somma[true] / maxi(quante[true], 1)
+	gut.p("asino sul pendio: ginocchio appoggiato %.0f° da fermo, %.0f° camminando" % [fermo, cammina])
+	assert_gt(int(quante[true]), 100, "ha camminato")
+	assert_lt(fermo, 15.0, "da fermo le gambe davanti sono dritte")
+	assert_lt(cammina, 22.0, "e camminando quelle che reggono anche")
