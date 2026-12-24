@@ -75,6 +75,21 @@ func _prepara() -> void:
 	pannelli.set_shader_parameter("ricca", not _leggera)
 	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
 	_togli("piatto_pizza-margherita")
+	_cerchi_botti()
+
+
+## Nelle botti ritte della cantina i cerchi stavano a filo delle doghe, che li bucavano a chiazze: si allargano
+func _cerchi_botti() -> void:
+	var fatte := {}
+	for nome: String in ["botte_1", "botte_2"]:
+		var botte := radice.find_child(nome, true, false) as Node3D
+		if botte == null:
+			continue
+		for n: MeshInstance3D in botte.find_children("*", "MeshInstance3D", true, false):
+			if not fatte.has(n.mesh):
+				var t := _verso_radice(n)
+				fatte[n.mesh] = RifattiCasa.cerchi(n.mesh, t, _verso_radice(botte).origin)
+			n.mesh = fatte[n.mesh]
 
 
 ## Il forno, la ciotola e i ricordi, che hanno un modello loro
