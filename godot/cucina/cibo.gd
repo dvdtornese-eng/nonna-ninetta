@@ -346,7 +346,7 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 		&"fave":
 			return _palla(Vector3(0.015, 0.0065, 0.011), Color("cdbb6e"), Color("e9dd9e"), 0.12, 2, 12)
 		&"ceci":
-			return _palla(Vector3(0.0095, 0.0085, 0.009), Color("c79a54"), Color("e6c27c"), 0.3, 3, 10)
+			return _palla(Vector3(0.0095, 0.0085, 0.009), Color("bd8432"), Color("f0cd82"), 0.34, 3, 12)
 		&"grano":
 			return _palla(Vector3(0.0068, 0.004, 0.0045), Color("b98a43"), Color("dcb66e"), 0.1, 4, 7)
 		&"pomodoro":
@@ -418,10 +418,11 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 		&"tria_fritta":
 			return _ricciolo(variante)
 		&"tria":
-			var c := Color("ecd595")
-			var asse := func(t: float) -> Vector3: return Vector3((t - 0.5) * 0.058, 0.002 + sin(t * 9.0) * 0.0025, sin(t * 4.0) * 0.007)
-			var traverso := func(t: float) -> Vector3: return Vector3(0, 0, 0.0065)
-			return nastro(12, asse, traverso, c.lightened(0.1), c.darkened(0.12), 0.25)
+			var c := Color("e6c479")
+			# la fettuccia corta e larga, ondulata: l'orlo scuro la stacca dal brodo
+			var asse := func(t: float) -> Vector3: return Vector3((t - 0.5) * 0.064, 0.003 + sin(t * 9.0) * 0.003, sin(t * 4.0) * 0.009)
+			var traverso := func(t: float) -> Vector3: return Vector3(0, sin(t * 12.0) * 0.0014, 0.0078)
+			return nastro(14, asse, traverso, c.lightened(0.28), c.darkened(0.14), 0.3)
 		&"sagne":
 			return sagna(2.5)
 		&"gnocchi":
