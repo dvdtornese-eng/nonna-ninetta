@@ -6,6 +6,8 @@ extends RefCounted
 
 const TUTTE: Array[StringName] = [&"PausaGrembiule", &"PausaCiocca", &"PausaReni", &"PausaFianco", &"PausaMento"]
 const AI_FUOCHI: Array[StringName] = [&"PausaAnnusa", &"PausaGrembiule", &"PausaMento", &"PausaFianco"]
+## seduta sul sedile: niente che chieda di stare in piedi
+const DA_SEDUTA: Array[StringName] = [&"PausaGrembiule", &"PausaCiocca", &"PausaMento", &"PausaAnnusa"]
 ## mentre chi gioca cucina: cose piccole, che non distraggono
 const GUARDANDO: Array[StringName] = [&"PausaMento", &"PausaGrembiule", &"PausaCiocca"]
 ## a riposo i gesti del belvedere non girano in tondo: finito un giro, due piccole cose e poi ricomincia
@@ -64,8 +66,8 @@ func avanza(dt: float) -> void:
 	elif base in CONTEMPLA and not _n.giro_acceso() and not Gioco.in_cucina:
 		var v := _n.voce_clip()
 		if v.get("nome", &"") == base and v.cicli >= 1:
-			var prima := _scegli(TUTTE)
-			var poi := _scegli(TUTTE)
+			var prima := _scegli(_quali())
+			var poi := _scegli(_quali())
 			_coda = [[prima, _n._anim.durata(prima)], [&"Idle", _caso.randf_range(1.5, 3.0)], [poi, _n._anim.durata(poi)]]
 			_n.gesti.pausa = prima
 	else:
@@ -81,6 +83,8 @@ func _ferma_davvero() -> bool:
 func _quali() -> Array[StringName]:
 	if _n.gesti.osserva:
 		return GUARDANDO
+	if _n._seduta.k > 0.0:
+		return DA_SEDUTA
 	return AI_FUOCHI if _n.luogo in [&"forno", &"focolare"] else TUTTE
 
 

@@ -49,6 +49,7 @@ var comparsa: Callable = func() -> void: pass
 
 ## ferma fuori postazione (accanto a chi cucina), girata così; NAN = quella della postazione
 var faccia_fine := NAN
+var rientro := Vector2.INF  ## da dove si è accostata torna sulla strada passando di qui (il fianco del sedile)
 var porta_attiva := false
 var _gira_v := 0.0  ## rad/s: voltandosi da ferma parte e si ferma piano
 var _attesa_casa := 0.0  ## secondi passati davanti alla porta ad aspettare gli interni
@@ -114,6 +115,8 @@ func vai(nome: StringName, a: StringName, subito: bool = false) -> void:
 		in_moto = false
 		v = 0.0
 	faccia_fine = NAN
+	if not _fuori_strada:
+		rientro = Vector2.INF
 	if luogo != nome:
 		prima = luogo
 	var partiva := not in_moto
@@ -184,6 +187,7 @@ func _ricompari() -> void:
 	q = q.move_toward(avanti, maxf(0.0, lungo - INGRESSO_M))
 	nodo = punti[i]
 	faccia_fine = NAN
+	rientro = Vector2.INF
 	_fuori_strada = false
 	_entra(nodi[nome].dentro)
 	pos = q
@@ -222,6 +226,7 @@ func salta(nome: StringName, a: StringName) -> void:
 	pezzi = []
 	voluto = {}
 	faccia_fine = NAN
+	rientro = Vector2.INF
 	v = 0.0
 	in_moto = false
 	_entra(n.dentro)
@@ -265,6 +270,9 @@ func _ripianifica() -> void:
 	var p := pezzo()
 	var nodi := Luoghi.nodi()
 	if not in_moto or p.is_empty() or p.tipo != &"via":
+		if _fuori_strada and rientro.is_finite():
+			_rientra(meta)
+			return
 		var strada: Array = [meta] if nodo == meta else Luoghi.percorso(nodo, meta)
 		if _fuori_strada and nodo != meta and Vector2(nodi[nodo].p.x - pos.x, nodi[nodo].p.z - pos.z).length() > 0.25:
 			strada.push_front(nodo)
@@ -292,6 +300,19 @@ func _ripianifica() -> void:
 			if verso != meta:
 				strada.append_array(Luoghi.percorso(verso, meta))
 			pezzi = piano.pianifica({"x": pos.x, "z": pos.z, "h": faccia, "v": v, "dentro": dentro, "da": nodo}, strada, meta)
+	in_moto = not pezzi.is_empty()
+	if in_moto:
+		_avvia()
+
+
+func _rientra(meta: StringName) -> void:
+	var n: Vector3 = Luoghi.nodi()[nodo].p
+	pezzi = []
+	var h: float = piano._via(pezzi, [[pos.x, pos.z, &""], [rientro.x, rientro.y, &""], [n.x, n.z, nodo]], faccia, 0.0, dentro, false)
+	if nodo != meta:
+		pezzi.append_array(piano.pianifica({"x": n.x, "z": n.z, "h": h, "v": 0.0, "dentro": dentro, "da": nodo}, Luoghi.percorso(nodo, meta), meta))
+	rientro = Vector2.INF
+	_fuori_strada = false
 	in_moto = not pezzi.is_empty()
 	if in_moto:
 		_avvia()

@@ -15,6 +15,7 @@ const Saluto := preload("res://nonna/saluto.gd")
 const Sguardo := preload("res://nonna/sguardo.gd")
 const Piedi := preload("res://nonna/piedi.gd")
 const Respiro := preload("res://nonna/respiro.gd")
+const Seduta := preload("res://nonna/seduta.gd")
 const Oggetti := preload("res://nonna/oggetti.gd")
 const Parlato := preload("res://nonna/parlato.gd")
 const Velo := preload("res://nonna/velo.gd")
@@ -36,6 +37,9 @@ const CURIOSA_ANGOLO := 1.6  ## rad: anche di fianco, la vista di partenza al po
 const OCCHIATA: Array[StringName] = [&"Pozzo"]
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
 const RIPOSO_DURA := 75.0  ## s al belvedere: «un minuto», poi riprende il giro (prima ci restava per sempre)
+## al belvedere si siede: un passo davanti al sedile di pietra, voltata al mare, arrivandoci di fianco
+const SEDILE := Vector2(2.75, 33.19)
+const SEDILE_FIANCO := Vector2(4.2, 33.6)
 const SECONDO_TOCCO := 40.0  ## s entro cui un altro tocco vale «vai da un'altra parte»
 const LASCIA_S := 0.8  ## s di dissolvenza, almeno, dal lavoro alla strada (dal binocolo la mano scendeva di scatto)
 
@@ -63,6 +67,7 @@ var _saluto := Saluto.new()
 var _sguardo := Sguardo.new()
 var _piedi := Piedi.new()
 var _respiro := Respiro.new()
+var _seduta := Seduta.new()
 var _oggetti := Oggetti.new()
 var _parlato := Parlato.new()
 var gesti := Gesti.new()
@@ -150,6 +155,7 @@ func _monta_modello() -> void:
 	_sguardo.prepara(_scheletro)
 	_piedi.prepara(_scheletro, SCALA)
 	_respiro.prepara(_scheletro)
+	_seduta.prepara(_scheletro, SCALA)
 	_oggetti.prepara(_modello, SCALA)
 	_piatto.prepara(self, _scheletro, _anim, _oggetti)
 	_richiamo.prepara(_scheletro, _modello, _anim, _saluto)
@@ -248,6 +254,7 @@ func _servire() -> void:
 func salta(dove: StringName, che_cosa: StringName = &"") -> void:
 	if not Luoghi.stazioni().has(dove):
 		return
+	_seduta.azzera()
 	gesti.osserva = false
 	_posa_piatto(true)
 	_oggetti.scorda()
@@ -578,7 +585,9 @@ func passo_mondo(dt: float) -> void:
 	_saluto.avanza(dt, _anim)
 	_richiamo.avanza(dt)
 	_feste.avanza()
-	_cammino.avanza(dt)
+	if _seduta.k < 0.02:  # prima si alza, poi cammina
+		_cammino.avanza(dt)
+	_siediti()
 	_servire()
 	_piatto.strato(dt)
 	# le parole vanno con le mani quando non ha niente da fare con loro: non lavora, non saluta, non porta il piatto
@@ -621,6 +630,9 @@ func _posa(dt: float) -> void:
 		var cala := 0.015 if not _cammino.occupata() and gesti.qui() != &"" else 0.12
 		_piedi.fermi_sul_posto = not _cammino.occupata()
 		_piedi.applica(maxf(dt, 0.001), position, not _cammino.dentro, cala, _passo, Vector3(sin(rotation.y), 0, cos(rotation.y)))
+		if Vector2(position.x, position.z).distance_to(SEDILE) > 0.6:
+			_seduta.azzera()  # ricomparsa altrove: non ci arriva a metà seduta
+		_seduta.applica(dt, _riposa_fuori() and _al_sedile())
 		# gli occhi su chi gioca; mentre guarda le mani di chi cucina, sulle mani
 		viso.segui(_scheletro, _testa, _mani_punto if gesti.osserva and not sta_parlando() and not _saluto.attivo() else _occhio())
 	_oggetti.ritendi_corda()
@@ -699,6 +711,22 @@ func _guarda(dt: float) -> void:
 
 func _su_battuta(_testo: String, _indice: int, _totale: int) -> void:
 	mani.pagina()
+
+
+## a riposo sotto il cielo: al belvedere, con chi gioca che non ha chiesto meno movimento
+func _riposa_fuori() -> bool:
+	return _parlato.stato == &"Riposo" and _cammino.luogo == &"belvedere" and not _cammino.occupata() and not Preferenze.calmo()
+
+
+func _al_sedile() -> bool:
+	return Vector2(position.x, position.z).distance_to(SEDILE) < 0.12 and absf(angle_difference(rotation.y, 0.0)) < 0.12
+
+
+## arrivata al belvedere per riposare, fa i due passi fino al sedile; di lì torna sulla strada passando di fianco
+func _siediti() -> void:
+	if _riposa_fuori() and not _cammino.in_moto and Vector2(position.x, position.z).distance_to(SEDILE) >= 0.12:
+		_cammino.accosta(SEDILE, 0.0, SEDILE_FIANCO)
+		_cammino.rientro = SEDILE_FIANCO
 
 
 ## riposato il suo minuto, si rimette in moto (e fra tre minuti si riposa di nuovo)
