@@ -4,6 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 node strumenti/proprieta.mjs || exit 1
+node strumenti/prova-spedisci.mjs || exit 1
 G="${GODOT:-godot}"
 L="$(mktemp /tmp/controlla-XXXXXX)"; trap 'rm -f "$L"*' EXIT
 timeout 280 "$G" --headless --path . --import > "$L" 2>&1
