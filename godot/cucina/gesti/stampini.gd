@@ -7,6 +7,7 @@ const CORSA := 0.2  ## metri di dito per chiuderne uno (circa due giri sul bordo
 var _fatti := PackedFloat32Array()
 var _coperchi: Array[MeshInstance3D] = []
 var _bordi: Array[MeshInstance3D] = []
+var _disco: MeshInstance3D
 var _sotto := -1
 
 
@@ -15,19 +16,30 @@ func prepara() -> void:
 	raggio = 0.235
 	alto = 0.16
 	piano = 0.03
-	elevazione = 60.0
+	elevazione = 58.0
 	spianatoia(0.56, 0.42)
-	var latta := Forme.materiale(Color("b9b4a8"), 0.35, 0.8)
-	var crema := Forme.materiale(Color("f2cf6a"), 0.3)
+	var latta := Forme.materiale(Color("aca79c"), 0.32, 0.85)
+	latta.vertex_color_use_as_albedo = true
+	var crema := Forme.materiale(Color.WHITE, 0.26)
+	crema.vertex_color_use_as_albedo = true
+	crema.vertex_color_is_srgb = true
 	var frolla := Forme.materiale(Color("e8c57a"), 0.75)
 	frolla.albedo_texture = Forme.grana("frolla")
 	frolla.uv1_triplanar = true
 	frolla.uv1_scale = Vector3.ONE * 8.0
-	var forma := Forme.tornio([Vector2(0.001, 0.0), Vector2(0.034, 0.0), Vector2(0.047, 0.026), Vector2(0.051, 0.028), Vector2(0.046, 0.029), Vector2(0.041, 0.026), Vector2(0.031, 0.007), Vector2(0.001, 0.007)], 30)
-	var ripieno := Forme.tornio([Vector2(0.043, 0.022), Vector2(0.03, 0.028), Vector2(0.015, 0.031), Vector2(0.001, 0.032)], 26)
+	# latta a coste: chiaro e scuro alternati attorno fanno la plissettatura
+	var forma := Forme.tornio([Vector2(0.001, 0.0), Vector2(0.034, 0.0), Vector2(0.048, 0.026), Vector2(0.053, 0.029), Vector2(0.047, 0.03), Vector2(0.041, 0.026), Vector2(0.031, 0.007), Vector2(0.001, 0.007)], 48,
+		func(i: int, a: float) -> Color:
+			var v := 1.0 + 0.3 * cos(a * 16.0) if i in [1, 2, 3] else 1.0
+			return Color(v, v, v))
+	# la fodera di frolla che spunta attorno alla crema, e la crema a cupoletta
+	var fodera := Forme.tornio([Vector2(0.0465, 0.025), Vector2(0.045, 0.0325), Vector2(0.041, 0.0325), Vector2(0.037, 0.025)], 30)
+	var gialli := [Color("d99a1e"), Color("eeb52e"), Color("fcd052"), Color("ffdd70"), Color("ffe27e")]
+	var ripieno := Forme.tornio([Vector2(0.0395, 0.022), Vector2(0.035, 0.031), Vector2(0.025, 0.038), Vector2(0.013, 0.042), Vector2(0.001, 0.043)], 26,
+		func(i: int, _a: float) -> Color: return gialli[i])
 	# chiara in cima, più scura nel solco attorno al bordo: la cupola si vede anche dall'alto
 	var tinte := [Color(0.9, 0.84, 0.74), Color(0.74, 0.62, 0.48), Color(0.92, 0.86, 0.76), Color(1, 1, 1), Color(1.15, 1.14, 1.1), Color(1.15, 1.14, 1.1)]
-	var cupola := Forme.tornio([Vector2(0.046, 0.0), Vector2(0.04, 0.007), Vector2(0.035, 0.022), Vector2(0.026, 0.031), Vector2(0.013, 0.036), Vector2(0.001, 0.038)], 30,
+	var cupola := Forme.tornio([Vector2(0.048, 0.0), Vector2(0.043, 0.008), Vector2(0.039, 0.025), Vector2(0.03, 0.039), Vector2(0.016, 0.048), Vector2(0.001, 0.051)], 30,
 		func(i: int, _a: float) -> Color: return tinte[i])
 	var chiusa := frolla.duplicate() as StandardMaterial3D
 	chiusa.vertex_color_use_as_albedo = true
@@ -36,17 +48,36 @@ func prepara() -> void:
 	for i in PEZZI:
 		var stampo := Node3D.new()
 		stampo.position = posto(i)
-		stampo.scale = Vector3(1.28, 1.0, 0.86)  # il pasticciotto è ovale, e si deve vedere
+		stampo.scale = Vector3(1.34, 1.12, 0.96)  # il pasticciotto è ovale, e si deve vedere
 		add_child(stampo)
 		Forme.ombra(stampo, 0.13, 0.13, Vector3(0, 0.001, 0), 0.55)
 		Forme.pezzo(stampo, forma, latta)
 		Forme.pezzo(stampo, ripieno, crema)
+		Forme.pezzo(stampo, fodera, frolla)
 		var c := Forme.pezzo(stampo, cupola, chiusa, Vector3(0, 0.027, 0))
 		c.visible = false
 		_coperchi.append(c)
-		var b := Forme.pezzo(stampo, orlo, frolla, Vector3(0, 0.028, 0))
+		var b := Forme.pezzo(stampo, orlo, frolla, Vector3(0, 0.031, 0))
 		b.visible = false
 		_bordi.append(b)
+	# il disco del prossimo, fra le dita
+	_disco = Forme.pezzo(self, Forme.tornio([Vector2(0.044, 0.0), Vector2(0.043, 0.004), Vector2(0.02, 0.006), Vector2(0.001, 0.006)], 30), frolla)
+	_mani_al_lavoro(1.0)
+
+
+## La destra porta il disco di frolla, poi pizzica il bordo seguendo il giro del dito
+func _mani_al_lavoro(delta: float) -> void:
+	var resta := _primo() >= 0
+	_disco.visible = resta and not premuto
+	var su := Vector3(dito.x, 0.058, dito.z) if premuto else (Vector3(0.11, 0.07, 0.19) if resta else Vector3(0.17, 0.05, 0.21))
+	porta_mano(1, &"pizzico", &"pizzico", su, ManiNonna.base_mano(1, 44.0, 28.0, -14.0), delta, 20.0)
+	var m: MeshInstance3D = _mani.get(1)
+	if m:
+		_disco.position = m.transform * ManiNonna.punto(m, &"pizzico") + Vector3(-0.026, -0.008, -0.01)
+
+
+func _process(delta: float) -> void:
+	_mani_al_lavoro(delta)
 
 
 ## L'orlo pizzicato: un cordoncino a dentini, come lo lasciano le dita
@@ -55,12 +86,12 @@ func _pizzicato() -> ArrayMesh:
 	var dente := Forme.tornio(Forme.sagoma_palla(0.0065, 0.005, 6), 10)
 	for k in 18:
 		var a := TAU * k / 18.0
-		st.append_from(dente, 0, Transform3D(Basis(Vector3.UP, -a).scaled_local(Vector3(1.25, 1.0, 0.85)), Vector3(cos(a) * 0.043, 0.0, sin(a) * 0.043)))
+		st.append_from(dente, 0, Transform3D(Basis(Vector3.UP, -a).scaled_local(Vector3(1.25, 1.0, 0.85)), Vector3(cos(a) * 0.045, 0.0, sin(a) * 0.045)))
 	return st.commit()
 
 
 func posto(i: int) -> Vector3:
-	return Vector3((i % 3 - 1) * 0.135, 0.0, (i / 3 - 0.5) * 0.12)
+	return Vector3((i % 3 - 1) * 0.147, 0.0, (i / 3 - 0.5) * 0.135)
 
 
 func _primo() -> int:
@@ -119,7 +150,7 @@ func _mostra(i: int) -> void:
 	var c := _coperchi[i]
 	c.visible = true
 	c.position.y = 0.027 + 0.03 * maxf(0.0, 1.0 - k * 4.0)
-	c.scale = Vector3(1.0, 1.15 - 0.35 * k, 1.0)
+	c.scale = Vector3(1.0, 1.12 - 0.26 * k, 1.0)
 	_bordi[i].visible = k > 0.35
 	_bordi[i].scale = Vector3(1.0, clampf(k, 0.35, 1.0) * 0.8, 1.0)
 
