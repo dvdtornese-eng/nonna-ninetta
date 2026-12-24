@@ -243,6 +243,11 @@ func _contatto(x: Transform3D, raggio: float) -> Transform3D:
 
 ## Le piante che non cambiano livello, unite per materiale
 func _monta_fissi() -> void:
+	# per primo il legno: montando a pezzi, all'arrivo i rametti non restano per aria
+	# corteccia grigio-bruna chiara, la stessa per fico, mandorlo, melograno e viti
+	_unita("ceppi", ["vite0_tronco", "vite1_tronco", "vite2_tronco", "fico_tronco", "mandorlo_tronco", "melograno_tronco_0",
+		"fico_branche", "mandorlo_branche", "melograno_branche"],
+		_materiale("ulivo_corteccia", CORTECCIA_CHIARA), false)
 	# verde oliva chiaro anche dentro la chioma, e niente carte di taglio
 	var albero := {"chioma": 0.03, "ramo": 0.012, "foglia": 0.008, "unite": true, "argento": 0.0, "cielo": 0.22, "tinta": Color(1.1, 1.05, 1.1), "di_taglio": 0.36}
 	_unita("chiome", ["fico_foglie", "mandorlo_fiori", "mandorlo_foglie", "melograno_foglie_0", "fico_rami", "mandorlo_rami", "melograno_rami", "macchia0", "macchia1"], _materiale("foglie", albero), true, true)
@@ -258,10 +263,6 @@ func _monta_fissi() -> void:
 	_maglie["agave"][0] = Basse.agave(_leggera)
 	_unita("sodo", ["orto_{s}_terra", "agave", "geranio_vaso", "secche"], _materiale("frutti"), false)
 	_unita("viti", ["vite0_foglie", "vite1_foglie", "vite2_foglie", "vite0_uva", "vite1_uva", "vite2_uva"], _materiale("foglie_vite", {"unite": true}), false)
-	# corteccia grigio-bruna chiara, la stessa per fico, mandorlo, melograno e viti
-	_unita("ceppi", ["vite0_tronco", "vite1_tronco", "vite2_tronco", "fico_tronco", "mandorlo_tronco", "melograno_tronco_0",
-		"fico_branche", "mandorlo_branche", "melograno_branche"],
-		_materiale("ulivo_corteccia", CORTECCIA_CHIARA), false)
 
 
 ## «{s}» in un nome è la stagione di adesso
