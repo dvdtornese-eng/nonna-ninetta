@@ -148,10 +148,12 @@ static func _caciocavallo(o: F, dove: Vector3, seme: int) -> void:
 	var fase := seme * 1.7
 	var paglia := Color(0.95, 0.79, 0.45).darkened(0.05 * (seme % 3))
 	o.rivoluzione(Transform3D(Basis(Vector3.UP, fase), dove), quote, F.angoli(12),
-		func(q: float, a: float) -> float: return F.curva(q, profilo) * (1.0 + 0.045 * sin(a * 2.0 + fase) * float(q < 0.02) + 0.05 * sin(a * 9.0) * float(q > 0.04 and q < 0.1)),
+		func(q: float, a: float) -> float: return F.curva(q, profilo) * (1.0 + 0.06 * sin(a * 2.0 + fase) * float(q < 0.02) + 0.05 * sin(a * 9.0) * float(q > 0.04 and q < 0.1)),
 		func(q: float, a: float) -> Color:
-			var c := paglia.lerp(Color(0.7, 0.45, 0.17), smoothstep(-0.02, 0.09, q) * 0.7)
-			return c.darkened(0.16 * RifattiCasa.caso(a * 3.0, q * 30.0, fase) + (0.1 if q < -0.1 else 0.0)),
+			# crosta stagionata a chiazze, più scura in cima e dove ha toccato la stuoia
+			var c := paglia.lerp(Color(0.56, 0.33, 0.11), smoothstep(-0.04, 0.09, q) * 0.85)
+			c = c.lerp(Color(0.66, 0.44, 0.18), 0.7 * smoothstep(0.55, 0.9, RifattiCasa.caso(a * 1.7, q * 22.0, fase)))
+			return c.darkened(0.14 * RifattiCasa.caso(a * 3.0, q * 45.0, fase) + (0.18 if q < -0.1 else 0.0)),
 		F.COTTO)
 	var nodo := PackedVector3Array()
 	for k in 9:
