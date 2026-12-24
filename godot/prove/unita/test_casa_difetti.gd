@@ -60,9 +60,14 @@ func test_i_fasci_sono_tre_disegni_e_solo_delle_stanze_viste() -> void:
 	var aria := AriaCasa.new(true)
 	add_child_autofree(aria)
 	assert_eq(aria.get_child_count(), 3, "fasci, macchie, polvere")
-	aria.aggiorna(Color.WHITE, 1.0, [StanzeCasa.SALA] as Array[StringName])
-	var sala := aria._fasci.mesh.get_aabb()
-	assert_gt(sala.position.x, 5.0, "della cucina e della cantina non resta niente")
+	# a tutte le ore: col sole basso i fasci si allungano (con l'ora vera la prova passava o no secondo quando girava)
+	var ora := Ambiente.ora
+	for k in 24:
+		Ambiente.imposta_ora(k / 24.0)
+		aria.aggiorna(Color.WHITE, 1.0, [StanzeCasa.SALA] as Array[StringName])
+		assert_gt(aria._fasci.mesh.get_aabb().position.x, StanzeCasa.MISURE[StanzeCasa.CUCINA].x1,
+			"alle %d della cucina e della cantina non resta niente" % k)
+	Ambiente.imposta_ora(ora)
 	assert_eq(aria._polvere.multimesh.visible_instance_count, 40)
 	aria.aggiorna(Color.WHITE, 1.0, [StanzeCasa.CUCINA, StanzeCasa.CANTINA] as Array[StringName])
 	assert_lt(aria._fasci.mesh.get_aabb().position.x, -6.0)
