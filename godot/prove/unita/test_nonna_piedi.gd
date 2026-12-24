@@ -4,10 +4,24 @@ extends GutTest
 
 const DT := 1.0 / 60.0
 
+var _voce: Object
+var _tempo: StringName
 
-func test_il_passetto_finisce_anche_se_si_mette_a_camminare() -> void:
+
+## Senza voce e col sereno, ma poi si rimette tutto com'era: le prove dopo (test_suono) la voce la vogliono
+func before_all() -> void:
+	_voce = Suoni.voce
+	_tempo = Ambiente.tempo
 	Suoni.voce = null
 	Ambiente.tempo = &"sereno"
+
+
+func after_all() -> void:
+	Suoni.voce = _voce
+	Ambiente.tempo = _tempo
+
+
+func test_il_passetto_finisce_anche_se_si_mette_a_camminare() -> void:
 	var nonna: Nonna = (load("res://nonna/nonna.tscn") as PackedScene).instantiate()
 	add_child_autofree(nonna)
 	nonna.set_process(false)

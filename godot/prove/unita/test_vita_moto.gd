@@ -56,9 +56,8 @@ func _scivolo_quadrupede(b: Bestia, secondi: float, evento := Callable()) -> flo
 			evento.call(k * PASSO)
 		b.aggiorna(PASSO)
 		for i in q.gambe.size():
-			# sdraiato, seduto, stiracchiandosi, con la zampa alzata o leccandola il piede si muove apposta
-			var apposta: float = q._adesso.sdraiato + q._adesso.seduto + q._adesso.gratta + q._adesso.inchino \
-				+ (q._adesso.zampa + q._adesso.lecca if i == 0 else 0.0)
+			# sdraiato, seduto, stiracchiandosi (allunga le zampe davanti) o con la zampa alzata il piede si muove apposta
+			var apposta: float = q._adesso.sdraiato + q._adesso.seduto + q._adesso.gratta + q._adesso.inchino + (q._adesso.zampa + q._adesso.lecca if i == 0 else 0.0)
 			if q.gambe[i].in_volo or apposta > 0.02:
 				atterrato[i] = Vector3.INF
 				continue
