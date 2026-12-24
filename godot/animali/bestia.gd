@@ -284,7 +284,7 @@ func scansata(lei: Vector2, dt: float) -> Vector2:
 	elif via.length() < 0.001:
 		via = Vector2.RIGHT
 	# se ce l'ha già addosso salta via: il cane, che si toglie piano quanto lei cammina, altrimenti le restava dentro
-	return via.normalized() * minf(manca, (maxf(vel_scanso, SALTO_VIA) if addosso(lei) or in_arrivo(lei) else vel_scanso) * dt)
+	return via.normalized() * minf(manca, (maxf(vel_scanso, SALTO_VIA) if addosso(lei) else vel_scanso) * dt)
 
 
 ## La gonna lo tocca già
