@@ -14,20 +14,30 @@ const OTTONE := Color(0.78, 0.58, 0.22)
 
 
 static func costruisci(o: F, l: F) -> void:
-	_tappeto(o)
-	_crocifisso(o, Vector3(4.9, 1.65, 2.8))
-	_orologio(o, l)
-	_lampada(o, l, LAMPADA)
-	_cesto_pomodori(o, l, Vector3(8.0, 0.0, 1.9))
-	_friselle(o, l, Vector3(7.19, 0.768, -0.1))
-	_tegame(o, l, Vector3(6.199, 0.766, -0.117))
-	_cornice_mappa(o, Vector3(9.121, 0.849, 0.888))
-	# due quadri sul muro dell'arco: la masseria a sud, la natura morta a nord (la faccia guarda +x)
-	C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.66, 1.65)), 0.66, 0.48, F.PAESAGGIO)
-	C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.62, -1.65)), 0.4, 0.46, F.NATURA)
-	_pianta(o, Vector3(9.0, 0.2, 2.3))
-	Brocca.costruisci(l)
-	Pareti.costruisci(o, l)
+	for passo in passi(o, l):
+		passo.call()
+
+
+## La stessa cosa a gruppi, uno per fotogramma: ciascuno sta sotto i 15 ms e l'ordine non cambia
+static func passi(o: F, l: F) -> Array[Callable]:
+	return [
+		func() -> void:
+			_tappeto(o)
+			_crocifisso(o, Vector3(4.9, 1.65, 2.8))
+			_orologio(o, l)
+			_lampada(o, l, LAMPADA)
+			_cesto_pomodori(o, l, Vector3(8.0, 0.0, 1.9)),
+		func() -> void:
+			_friselle(o, l, Vector3(7.19, 0.768, -0.1))
+			_tegame(o, l, Vector3(6.199, 0.766, -0.117))
+			_cornice_mappa(o, Vector3(9.121, 0.849, 0.888))
+			# due quadri sul muro dell'arco: la masseria a sud, la natura morta a nord (la faccia guarda +x)
+			C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.66, 1.65)), 0.66, 0.48, F.PAESAGGIO)
+			C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.62, -1.65)), 0.4, 0.46, F.NATURA)
+			_pianta(o, Vector3(9.0, 0.2, 2.3)),
+		func() -> void: Brocca.costruisci(l),
+		func() -> void: Pareti.costruisci(o, l),
+	]
 
 
 ## Il tappeto di pezzuole sotto il tavolo, con le frange ai capi

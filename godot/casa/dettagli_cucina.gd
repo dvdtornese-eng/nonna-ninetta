@@ -11,29 +11,42 @@ const Porta := preload("res://casa/dettagli_porta.gd")
 
 
 static func costruisci(o: F, l: F) -> void:
-	_erbe(o, Vector3(-0.9, 2.62, 0.25))
-	_mensola(o, l)
-	Porta.battenti(o, l)
-	_soglia(o)
-	_scopa(o, Vector3(-1.3, 0.012, 2.5))
-	_catasta(o)
-	Legna.cesta(o, Vector3(2.6, 0.0, -1.9))
-	Legna.ceppi_fuoco(o)
-	Legna.legnaia(o)
-	Ponente.formaggio(o, Vector3(-3.19, 1.182, 0.94))
-	Ponente.lavello(o, l)
-	_secchio(o, l, Vector3(1.45, 0.0, 2.42 * -1.0))
-	_soffietto(o)
-	_mestoli(o)
-	_sacco(o, Vector3(-3.33, 0.0, 2.55))
-	o.appoggia(0.0, 0.2)
-	C.orcio(o, l, Vector3(-3.38, 0.0, 2.1), 0.17, 0.42, C.SMALTO)
-	C.orcio(o, l, Vector3(3.18, 0.0, 2.42), 0.27, 0.74, C.SMALTO)
-	C.capasa(o, l, Vector3(-1.45, 0.0, -2.42), 0.95, C.SMALTO)
-	_ripiani(o, l)
-	o.appoggia(-1000.0)
-	C.quadretto(o, Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(3.592, 1.36, 2.5)), 0.36, 0.3, F.PAESAGGIO)
-	_collane(o, l)
+	for passo in passi(o, l):
+		passo.call()
+
+
+## La stessa cosa a gruppi, uno per fotogramma: ciascuno sta sotto i 15 ms e l'ordine non cambia
+static func passi(o: F, l: F) -> Array[Callable]:
+	return [
+		func() -> void:
+			_erbe(o, Vector3(-0.9, 2.62, 0.25))
+			_mensola(o, l)
+			Porta.battenti(o, l)
+			_soglia(o)
+			_scopa(o, Vector3(-1.3, 0.012, 2.5)),
+		func() -> void:
+			_catasta(o)
+			Legna.cesta(o, Vector3(2.6, 0.0, -1.9))
+			Legna.ceppi_fuoco(o)
+			Legna.legnaia(o),
+		func() -> void:
+			Ponente.formaggio(o, Vector3(-3.19, 1.182, 0.94))
+			Ponente.lavello(o, l),
+		func() -> void:
+			_secchio(o, l, Vector3(1.45, 0.0, 2.42 * -1.0))
+			_soffietto(o)
+			_mestoli(o)
+			_sacco(o, Vector3(-3.33, 0.0, 2.55))
+			o.appoggia(0.0, 0.2)
+			C.orcio(o, l, Vector3(-3.38, 0.0, 2.1), 0.17, 0.42, C.SMALTO)
+			C.orcio(o, l, Vector3(3.18, 0.0, 2.42), 0.27, 0.74, C.SMALTO)
+			C.capasa(o, l, Vector3(-1.45, 0.0, -2.42), 0.95, C.SMALTO),
+		func() -> void:
+			_ripiani(o, l)
+			o.appoggia(-1000.0)
+			C.quadretto(o, Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(3.592, 1.36, 2.5)), 0.36, 0.3, F.PAESAGGIO)
+			_collane(o, l),
+	]
 
 
 ## Il mazzo di origano, alloro e lavanda appeso alla volta: gambi legati in cima, foglioline e spighe
