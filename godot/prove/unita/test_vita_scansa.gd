@@ -223,7 +223,12 @@ func _giro_dell_aia(giorno: int) -> void:
 				var q := Geometry2D.get_closest_point_to_segment(lei, e[0], e[1])
 				if va.length() < 0.005:
 					continue
-				peggio_dentro = maxf(peggio_dentro, GONNA + Ingombro.raggio(b) - q.distance_to(lei))
+				var sopra := GONNA + Ingombro.raggio(b) - q.distance_to(lei)
+				if sopra > peggio_dentro:
+					peggio_dentro = sopra
+					if sopra > 0.06:  # capita di rado e non si ripete: si scrive dove, per trovarne la causa
+						gut.p("  addosso a %s (%s) di %.0f cm fra %s e %s dopo %.1f s: lei %s, lui %s" % [b.specie, b.stato, sopra * 100.0,
+							tratti[k - 1], tratti[k], i * PASSO, lei, b.piano()])
 				# davanti ai suoi piedi e mosso nella sua stessa direzione
 				var av := va.normalized()
 				if q.distance_to(lei) < 0.8 and (q - lei).dot(av) > 0.3 and absf((q - lei).dot(av.orthogonal())) < 0.35:
