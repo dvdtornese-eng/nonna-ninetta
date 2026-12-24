@@ -217,6 +217,10 @@ void fragment() {
 			liscia = max(liscia, ciglia);
 		}
 	}
+	// i capelli (quasi neri) dall'alto erano una macchia piatta, come un buco: un filo di colore fa leggere la forma
+	if (m.b <= 0.99) {
+		albedo += vec3(0.05, 0.038, 0.033) * (1.0 - smoothstep(0.05, 0.13, max(albedo.r, max(albedo.g, albedo.b))));
+	}
 	ALBEDO = albedo;
 	NORMAL_MAP = mix(texture(normali, UV).rgb, vec3(0.5, 0.5, 1.0), liscia);
 	NORMAL_MAP_DEPTH = forza_normali;
@@ -250,4 +254,7 @@ void light() {
 	float f90 = clamp(dot(f0, vec3(50.0 * 0.33)), METALLIC, 1.0);
 	vec3 f = f0 + (f90 - f0) * pow(1.0 - lh, 5.0);
 	SPECULAR_LIGHT += LIGHT_COLOR * cnl_netto * d * g * f * smoothstep(0.0, 0.6, cnl_netto) * ATTENUATION * SPECULAR_AMOUNT;
+	// e un riflesso largo e morbido sulle cose quasi nere (i capelli)
+	float nero = 1.0 - smoothstep(0.1, 0.22, max(ALBEDO.r, max(ALBEDO.g, ALBEDO.b)));
+	SPECULAR_LIGHT += LIGHT_COLOR * vec3(1.0, 0.9, 0.82) * 0.07 * nero * pow(nh, 9.0) * cnl_netto * ATTENUATION;
 }
