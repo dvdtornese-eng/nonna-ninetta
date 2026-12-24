@@ -345,11 +345,10 @@ func _process(_delta: float) -> void:
 ## I tasti vanno a capo quando non ci stanno: in fila fissa allargavano il pannello oltre lo schermo
 func _naviga(ultimo: bool) -> void:
 	var riga := Pezzi.riga()
-	# con «Lo faccio io» in mezzo, Indietro resta una freccia: sul telefono tre scritte non ci stanno
-	var prima := Pezzi.bottone_icona(&"indietro", "Indietro", indietro, &"Velato") if _mani_tasto else Pezzi.bottone("Indietro", indietro)
+	# Indietro è sempre la freccia a sinistra: con la scritta nei passi senza «Lo faccio io» i tasti cambiavano posto
+	# da un passo all'altro, sotto il dito di chi tocca «Avanti» di fila
+	var prima := Pezzi.bottone_icona(&"indietro", "Indietro", indietro, &"Velato")
 	prima.disabled = _passo == 0
-	if not _mani_tasto:
-		prima.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var dopo := Pezzi.bottone("Servi in tavola" if ultimo else "Avanti", avanti, &"Pieno")
 	dopo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	riga.add_child(prima)
