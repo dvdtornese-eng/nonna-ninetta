@@ -116,3 +116,17 @@ func test_la_pasta_verde_e_verde() -> void:
 	c = tinte.call(&"tinte_pasta", gialla)[1]
 	assert_lt(c.g, c.r)
 	_mani.lascia()
+
+
+func test_con_tutti_gli_ingredienti_la_fontana_li_prende_dalla_lista() -> void:
+	var g := _comincia("knead", "Fai un mucchio di farina. Metti dentro tutti gli ingredienti, tranne il latte.", "biscotti da famiglia")
+	g.ingredienti = "farina, burro, zucchero a velo, latte tiepido"
+	var detto := str(g.call(&"_nella_fontana"))
+	assert_string_contains(detto, "burro")
+	assert_false(detto.contains("latte"), "il latte si aggiunge dopo")
+
+
+func test_la_lunetta_al_posto_del_coltello_quando_il_passo_la_dice() -> void:
+	var g := _comincia("cut", "Spella le mandorle e tritale finissime con la lunetta.", "amaretti")
+	assert_true(g.get(&"_lunetta"))
+	assert_string_contains(g.istruzione, "lunetta")

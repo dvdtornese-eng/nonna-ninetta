@@ -27,7 +27,7 @@ func prepara() -> void:
 	_ombra = Forme.ombra(self, 0.29, 0.25, Vector3(0, 0.0016, 0.004), 0.55)
 	_fontana = Fontana.new()
 	add_child(_fontana)
-	_fontana.call(&"prepara", testo_passo() + " " + ricetta_nome)
+	_fontana.call(&"prepara", _nella_fontana())
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://cucina/pasta.gdshader")
 	_mat.set_shader_parameter(&"raggio", RAGGIO)
@@ -50,6 +50,18 @@ func prepara() -> void:
 	_farina.one_shot = true
 	_farina.explosiveness = 0.9
 	_mani_a_posto(1.0)
+
+
+## Che cosa dire alla fontana: il passo e il titolo; con «tutti gli ingredienti» anche la lista (meno ciò che si tiene fuori)
+func _nella_fontana() -> String:
+	var testo := testo_passo() + " " + ricetta_nome
+	if "tutti gli ingredienti" in testo:
+		var lista := ingredienti
+		if "tranne il latte" in testo:
+			testo = testo.replace("tranne il latte", "")
+			lista = lista.replace("latte tiepido", "").replace("latte", "")
+		testo += " " + lista
+	return testo
 
 
 ## Che pasta è: la frolla è chiara di burro e uova, quella di patate quasi bianca, di semola color grano.

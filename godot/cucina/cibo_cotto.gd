@@ -45,21 +45,26 @@ static func carne(cotta: bool) -> ArrayMesh:
 
 ## La cozza sul mezzo guscio: scura fuori, col bordo di madreperla e il frutto arancio
 static func cozza() -> ArrayMesh:
+	var mezza := func(t: float) -> float:  # a punta dalla cerniera, larga e tonda in fondo
+		return 0.0125 * pow(maxf(0.0, sin(PI * pow(clampf(t * 0.98 + 0.01, 0.0, 1.0), 1.35))), 0.7) + 0.0004
 	var punto := func(i: int, a: float) -> Vector3:
-		var t := i / 12.0
-		var r := 0.0135 * sin(PI * clampf(t * 0.96 + 0.02, 0.0, 1.0)) * (0.45 + 0.75 * sin(PI * t * 0.75)) + 0.0004
+		var t := i / 16.0
+		var r: float = mezza.call(t)
 		var su := sin(a) * r * 0.62
-		if su > 0.0:  # la faccia aperta: piatta, col frutto che si gonfia in mezzo
-			su = 0.0005 + maxf(0.0, 1.0 - pow(cos(a) * 1.7, 2.0)) * r * 0.3
-		return Vector3((t - 0.5) * 0.052, su, cos(a) * r)
+		if su > 0.0:  # la faccia aperta: il guscio è un piatto, il frutto si gonfia in mezzo
+			var dentro := 1.0 - Vector2(((t - 0.5) * 0.058 - 0.007) / 0.016, (cos(a) * r - 0.001) / 0.0068).length_squared()
+			su = 0.0004 + 0.0048 * sqrt(maxf(0.0, dentro))
+		return Vector3((t - 0.5) * 0.058, su, cos(a) * r)
 	var tinta := func(p: Vector3) -> Color:
 		if p.y < 0.0:
-			return Color("14182a").lerp(Color("3c4664"), clampf(absf(p.z) * 60.0 - 0.3, 0.0, 0.6))
-		var orlo := absf(p.z) / (0.0135 * maxf(0.3, sin(PI * clampf(p.x / 0.052 + 0.5, 0.05, 0.95))))
-		if orlo > 0.78:
-			return Color("8b90a8")
-		return Color("f2a63e").lerp(Color("a85a1a"), clampf(orlo * 1.8 - 0.6 + sin(p.x * 420.0) * 0.12, 0.0, 1.0))
-	return Cibo._solido(13, 18, punto, tinta)
+			return Color("10131f").lerp(Color("333c5c"), clampf(absf(p.z) * 70.0 - 0.3, 0.0, 0.5))
+		var d := Vector2((p.x - 0.007) / 0.016, (p.z - 0.001) / 0.0068).length()
+		if d > 1.0:  # l'interno del guscio, blu madreperla scuro
+			return Color("1a1f33").lerp(Color("4d567a"), clampf(1.5 - d, 0.0, 1.0))
+		var frutto := Color("f0a040").lerp(Color("c9701e"), clampf(d * 1.6 - 0.6, 0.0, 1.0))
+		# la piega scura in mezzo: senza, il frutto tondo nel guscio pareva un'iride
+		return frutto.lerp(Color("6e3410"), clampf(1.0 - absf(p.z - 0.001 - sin(p.x * 260.0) * 0.0012) / 0.0016, 0.0, 0.8))
+	return Cibo._solido(17, 20, punto, tinta)
 
 
 ## La fetta di patata sottile, cruda: chiara in mezzo, con l'orlo più giallo
