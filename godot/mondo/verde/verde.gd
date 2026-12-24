@@ -14,15 +14,16 @@ const Frutteto := preload("res://mondo/verde/frutteto.gd")
 const FicoIndia := preload("res://mondo/verde/fico_india.gd")
 const Orto := preload("res://mondo/verde/orto.gd")
 const Macchia := preload("res://mondo/verde/macchia.gd")
+const Olive := preload("res://mondo/verde/olive.gd")
 const MATERIALI := "res://materiali/vegetazione/"
 const FIATO_US := 22000
 const CORTECCIA_CHIARA := {"tinta": Color(0.76, 0.68, 0.58), "cielo": 0.2, "forza_rilievo": 0.5}
 const STAGIONI := { # quando si vede; chi non c'è si vede sempre
 	"vite0_foglie": ["primavera", "estate", "autunno"], "vite1_foglie": ["primavera", "estate", "autunno"], "vite2_foglie": ["primavera", "estate", "autunno"],
 	"vite0_uva": ["estate", "autunno"], "vite1_uva": ["estate", "autunno"], "vite2_uva": ["estate", "autunno"],
-	"fico_foglie": ["primavera", "estate", "autunno"], "fico_rami": ["inverno"], "fico_frutti": ["estate"],
-	"mandorlo_foglie": ["primavera", "estate", "autunno"], "mandorlo_fiori": ["primavera"], "mandorlo_rami": ["inverno"], "mandorlo_frutti": ["estate"],
-	"melograno_foglie_0": ["primavera", "estate", "autunno"], "melograno_fiori": ["primavera"], "melograno_rami": ["inverno"], "melograno_frutti_0": ["autunno"],
+	"fico_foglie": ["primavera", "estate", "autunno"], "fico_rami": ["inverno"], "fico_branche": ["inverno"], "fico_frutti": ["estate"],
+	"mandorlo_foglie": ["primavera", "estate", "autunno"], "mandorlo_fiori": ["primavera"], "mandorlo_rami": ["inverno"], "mandorlo_branche": ["inverno"], "mandorlo_frutti": ["estate"],
+	"melograno_foglie_0": ["primavera", "estate", "autunno"], "melograno_fiori": ["primavera"], "melograno_rami": ["inverno"], "melograno_branche": ["inverno"], "melograno_frutti_0": ["autunno"],
 	"ficoindia0_frutti": ["estate", "autunno"], "ficoindia1_frutti": ["estate", "autunno"],
 	"ficoindia0_fiori": ["primavera"], "ficoindia1_fiori": ["primavera"],
 }
@@ -44,6 +45,9 @@ func _ready() -> void:
 	# per mezzo secondo, così va un passo alla volta
 	_a_rate = get_parent() == Gioco.fuori
 	_da = Time.get_ticks_usec()
+	# il ramo che la nonna raccoglie è del suo modello: di solito lei è già in scena, sennò a mondo finito
+	if not Olive.sistema(get_tree().root):
+		Eventi.tutto_pronto.connect(_olive, CONNECT_ONE_SHOT)
 	_leggi_modello()
 	await _respiro()
 	_olivi_nuovi()
@@ -51,6 +55,7 @@ func _ready() -> void:
 	Basse.aggiungi(_maglie, _leggera)
 	Spogli.viti(_maglie)
 	_frutti_appesi()
+	_chiome_nude()
 	_fichi_india()
 	if _leggera: # in leggera i tronchi degli alberi da frutto con meno triangoli
 		for nome: String in ["fico_tronco", "mandorlo_tronco", "melograno_tronco_0"]:
@@ -76,6 +81,10 @@ func _ready() -> void:
 	Eventi.ambiente_cambiato.connect(_stagione)
 	Preferenze.cambiate.connect(_stagione)
 	_stagione()
+
+
+func _olive() -> void:
+	Olive.sistema(get_tree().root)
 
 
 ## Prende dal modello le maglie e i posti; il modello in sé non resta in scena
@@ -117,6 +126,18 @@ func _frutti_appesi() -> void:
 	for nome: String in Frutteto.QUANTI:
 		var chioma := {"fico_frutti": "fico_foglie", "mandorlo_frutti": "mandorlo_foglie", "melograno_fiori": "melograno_foglie_0"}[nome] as String
 		_maglie[nome] = [Frutteto.appesi(nome, _maglie[chioma][0]), _maglie[chioma][1]]
+
+
+## La chioma d'inverno degli alberi da frutto (spogli.gd): il legno va con i tronchi, i rametti con le chiome
+func _chiome_nude() -> void:
+	var seme := 41
+	for nome: String in ["fico", "mandorlo", "melograno"]:
+		var coda := "_0" if nome == "melograno" else ""
+		var tronco: Array = _maglie[nome + "_tronco" + coda]
+		var parti := Spogli.nuda(tronco[0], _ritocca(nome + "_foglie" + coda), seme, 4 if _leggera else 2)
+		_maglie[nome + "_branche"] = [parti[0], tronco[1]]
+		_maglie[nome + "_rami"] = [parti[1], _maglie[nome + "_foglie" + coda][1]]
+		seme += 1
 
 
 ## Una forma sola per tutti i fichi d'India (ognuno è girato a modo suo): due chiamate in meno
@@ -238,7 +259,8 @@ func _monta_fissi() -> void:
 	_unita("sodo", ["orto_{s}_terra", "agave", "geranio_vaso", "secche"], _materiale("frutti"), false)
 	_unita("viti", ["vite0_foglie", "vite1_foglie", "vite2_foglie", "vite0_uva", "vite1_uva", "vite2_uva"], _materiale("foglie_vite", {"unite": true}), false)
 	# corteccia grigio-bruna chiara, la stessa per fico, mandorlo, melograno e viti
-	_unita("ceppi", ["vite0_tronco", "vite1_tronco", "vite2_tronco", "fico_tronco", "mandorlo_tronco", "melograno_tronco_0"],
+	_unita("ceppi", ["vite0_tronco", "vite1_tronco", "vite2_tronco", "fico_tronco", "mandorlo_tronco", "melograno_tronco_0",
+		"fico_branche", "mandorlo_branche", "melograno_branche"],
 		_materiale("ulivo_corteccia", CORTECCIA_CHIARA), false)
 
 
@@ -261,16 +283,9 @@ func _prepara_orto(stagione: String) -> void:
 		_maglie["orto_%s_%s" % [stagione, parte]] = [parti[parte], uno]
 
 
-## Via le carte isolate dagli alberi da frutto (il mandorlo, rado, va anche stretto e allargato); i rametti
-## d'inverno prendono il posto delle stesse carte
+## Via le carte isolate dagli alberi da frutto (il mandorlo, rado, va anche stretto e allargato)
 func _ritocca(nome: String) -> Mesh:
 	match nome:
-		"fico_rami": # il fico ha rami grossi: pochi rametti
-			return Spogli.rametti(_ritocca("fico_foglie"), 3, 1.45)
-		"mandorlo_rami":
-			return Spogli.rametti(_ritocca("mandorlo_foglie"), 2, 1.25)
-		"melograno_rami":
-			return Spogli.rametti(_ritocca("melograno_foglie_0"), 2, 1.35)
 		"mandorlo_foglie":
 			return G.sfoltisci(G.raduna(_maglie[nome][0], 0.55, 2), 1, 1.45, 0.82)
 		"fico_foglie", "melograno_foglie_0", "mandorlo_fiori":
