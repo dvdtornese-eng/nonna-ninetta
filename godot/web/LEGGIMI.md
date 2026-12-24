@@ -18,7 +18,10 @@ in linea va in `apps/nonna-ninetta/godot/`, dietro lo stesso accesso.
   Dati da `../ricettario.php?azione=tutte` (copia `ninetta-cache` senza rete), anche dal link pubblico; «Segna come preparata»
   solo con l'accesso. Pagina, stile, script e i due caratteri: 58 KB (senza foto né dati). Senza JavaScript non mostra le ricette.
   Ci portano: il collegamento prima del canvas, la schermata d'attesa, gli avvisi (niente WebGL2, motore che non parte), `<noscript>`.
-- Rete 2g/3g o risparmio dati: `scarichi.js` aggiunge `?qualita=leggera&rete=lenta` (una qualità scelta a mano vince).
+- Rete 2g/3g o risparmio dati: `scarichi.js` aggiunge `?qualita=leggera&rete=lenta` (una qualità scelta a mano vince);
+  alla ricarica li toglie e decide di nuovo.
+- Scarico appeso (né byte né errore, visto su un iPhone vero): dopo 6 s di silenzio da tutti i file `scarichi.js` stacca e
+  richiede, poi con più pazienza (12, 24 s). Nel diario: «ripreso N volte». Prova: `strumenti/prova-appesa.mjs`.
   «Riduci movimento» lo legge già il gioco (`Preferenze.calmo()`).
 - Link pubblico: a masseria pronta un velo «Tocca per giocare a schermo intero» (dove il browser lo permette).
 - `PASSAGGIO.md` — come il gioco Godot prenderà il posto di quello di oggi (non attivo).

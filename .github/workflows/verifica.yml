@@ -113,6 +113,7 @@ jobs:
         run: |
           godot/strumenti/ci-browser.sh "$RUNNER_TEMP/pw"
           PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" node godot/strumenti/prova-web.mjs --breve --vista telefono --foto "$RUNNER_TEMP/foto" --attesa 600
+          PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" node godot/strumenti/prova-appesa.mjs
 
       - name: Tieni le foto della prova
         if: always()
