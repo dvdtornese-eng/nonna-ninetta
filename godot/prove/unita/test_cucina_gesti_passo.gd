@@ -101,3 +101,16 @@ func test_ogni_forma_si_finisce() -> void:
 		_gioca(g)
 		assert_eq(g.fatto, 1.0, c[0])
 		_mani.lascia()
+
+
+## La pasta con gli spinaci nell'impasto resta verde, anche tirata; la semola resta del suo colore
+func test_la_pasta_verde_e_verde() -> void:
+	var tinte := load("res://cucina/gesti/impasta.gd") as GDScript
+	var verde := _comincia("roll", "Tira a sfoglia la pasta impastata con gli spinaci.")
+	var c: Color = tinte.call(&"tinte_pasta", verde)[1]
+	assert_gt(c.g, c.r)
+	_mani.lascia()
+	var gialla := _comincia("roll", "Stendi la sfoglia sottile.")
+	c = tinte.call(&"tinte_pasta", gialla)[1]
+	assert_lt(c.g, c.r)
+	_mani.lascia()
