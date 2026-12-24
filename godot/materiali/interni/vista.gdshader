@@ -101,6 +101,7 @@ vec4 ulivi(vec2 p, float passo, float caso, float grande, vec3 luce, float m) {
 	vec3 legno = vec3(0.0);
 	float contorto = (n2(q * vec2(2.0, 2.6) + cella) - 0.5) * 0.22;
 	for (int i = 0; i < 5; i++) {
+		if (abs(q.x) > 1.6) break;
 		float k = float(i);
 		float fase = h(vec2(cella, 30.0 + k)) * 6.28;
 		float x0, mezzo, da = 0.0, fino = 2.5;
@@ -132,7 +133,8 @@ vec4 ulivi(vec2 p, float passo, float caso, float grande, vec3 luce, float m) {
 	float ruvido = n2(q * 4.3 + cella) * 0.55 + n2(q * 10.0) * 0.45;
 	float copre = 0.0;
 	float chiaro = 0.0;
-	for (int i = 0; i < 11; i++) {
+	int ciuffi = q.y < 1.4 ? 0 : (ricca ? 11 : 8);   // sotto la chioma non si cerca
+	for (int i = 0; i < ciuffi; i++) {
 		float k = float(i);
 		float t = fract(k * 0.618 + h(vec2(cella, 5.0)));
 		vec2 centro = vec2((t - 0.5) * 3.3 + (h(vec2(cella + k, 1.0)) - 0.5) * 0.5,
@@ -149,7 +151,7 @@ vec4 ulivi(vec2 p, float passo, float caso, float grande, vec3 luce, float m) {
 	float foglia_k = 0.0;
 	if (copre > 0.0) {
 		vec2 f1 = foglioline(q, 13.0, caso, mq);
-		vec2 f2 = foglioline(q, 19.0, caso + 2.0, mq);
+		vec2 f2 = ricca ? foglioline(q, 19.0, caso + 2.0, mq) : vec2(0.0);   // sui telefoni deboli uno strato solo
 		vec3 ombra = vec3(0.035, 0.055, 0.04);
 		vec3 verde = mix(ombra, vec3(0.24, 0.31, 0.17), chiaro);
 		col = verde * (0.75 + 0.5 * n2(q * 7.0));
