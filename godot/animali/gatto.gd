@@ -257,7 +257,7 @@ func _schiva(dt: float) -> void:
 	var p := (piano() + passo).clamp(FUGA_CASA.position, FUGA_CASA.end)
 	if p.distance_to(piano()) < passo.length() * 0.5:  # è nell'angolo: passa dall'altra parte
 		p = (piano() - passo).clamp(FUGA_CASA.position, FUGA_CASA.end)
-	volta_scansando(p - piano(), dt)
+	volta_scansando(p - piano(), dt, qui)
 	position.x = p.x
 	position.z = p.y
 

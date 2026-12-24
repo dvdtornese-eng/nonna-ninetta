@@ -153,6 +153,18 @@ func test_il_gatto_non_la_insegue_mentre_cammina() -> void:
 ## Il caso peggiore: riparte a due passi e gli va dritta addosso, al cane seduto (che cammina quanto lei) come al
 ## gallo. Da così vicino un poco ci arriva, ma non ci passa attraverso (prima: 28 cm dentro il cane)
 func test_ripartendogli_addosso_non_lo_passa_da_parte_a_parte() -> void:
+	# più giorni e scelti (le bestie nascono secondo il giorno): così l'esito non cambia con la data
+	var oggi: Variant = Ambiente.data.get("day", 1)
+	for giorno: int in [5, 7, 8, 12, 18]:
+		animali.free()
+		nonna.free()
+		Ambiente.data["day"] = giorno
+		_nuovo()
+		_addosso(giorno)
+	Ambiente.data["day"] = oggi
+
+
+func _addosso(giorno: int) -> void:
 	for caso: Array in [[&"cane", &"gratta"], [&"cane", &"guardia"], [&"gallo", &"ferma"]]:
 		var peggio := 0.0
 		for giro in 4:
@@ -165,8 +177,8 @@ func test_ripartendogli_addosso_non_lo_passa_da_parte_a_parte() -> void:
 			var lui := b.piano()
 			var da := lui + Vector2(0.0, GONNA + Ingombro.raggio(b) + 0.2)
 			peggio = maxf(peggio, _passa(b, da, lui - Vector2(0.0, 1.5))[0])
-		gut.p("%s %s, ripartendogli addosso: %.0f cm" % [caso[0], caso[1], peggio * 100.0])
-		assert_lt(peggio, 0.15, "%s %s: lei non lo passa da parte a parte" % [caso[0], caso[1]])
+		gut.p("%s %s, ripartendogli addosso il %d: %.0f cm" % [caso[0], caso[1], giorno, peggio * 100.0])
+		assert_lt(peggio, 0.15, "%s %s il %d: lei non lo passa da parte a parte" % [caso[0], caso[1], giorno])
 
 
 ## La nonna vera, con le sue strade: in tutto il giro nessuno le resta davanti ai piedi a farsi portare.
