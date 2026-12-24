@@ -89,3 +89,19 @@ func test_lessando_bolle_acqua_e_non_olio() -> void:
 	assert_eq((pelo.material_override as ShaderMaterial).shader.resource_path, "res://cucina/bollore.gdshader")
 	assert_gt(pelo.mesh.surface_get_array_len(0), 800, "fitto quanto basta perché le bolle lo gonfino")
 	cucina.lascia()
+
+
+func test_le_mani_aspettano_che_la_camera_sia_arrivata() -> void:
+	var arrivo: RefCounted = (load("res://camera/mani.gd") as GDScript).new()
+	assert_true(arrivo.arrivata(), "ferma conta come arrivata")
+	arrivo.inizia(Transform3D.IDENTITY, Transform3D(Basis.IDENTITY, Vector3(0, 0, 1)), 40.0, 30.0, 0.7)
+	arrivo.passo(0.3)
+	assert_false(arrivo.arrivata(), "a mezza strada la manica riempiva lo schermo")
+	arrivo.passo(0.4)
+	assert_true(arrivo.arrivata())
+	var gesto: Node3D = autofree((load("res://cucina/gesto.gd") as GDScript).new())
+	gesto.mostra_mani(false)
+	gesto.mano(1, &"presa")
+	assert_false(gesto._braccia.visible)
+	gesto.mostra_mani(true)
+	assert_true(gesto._braccia.visible)

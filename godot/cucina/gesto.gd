@@ -29,6 +29,8 @@ var sola_andata := false  ## la mano che fa vedere va da qui a lì (freccia sola
 var _suonato: Dictionary = {}
 var _sbuffi: Dictionary = {}  ## i soffi (farina, gocce, stelle): uno per tipo e colore, riacceso dove serve
 var _mani: Dictionary = {}  ## le mani della nonna in scena, per lato (+1 destra, -1 sinistra)
+var _braccia: Node3D  ## il nodo delle due mani
+var _braccia_viste := true
 var _vive: Dictionary = {}  ## per lato: le molle di dita e polso
 
 
@@ -145,13 +147,24 @@ func continuo(nome: StringName, quanto: float) -> void:
 	Suoni.continuo(nome, quanto, global_position if in_casa else null)
 
 
+## Finché la camera si avvicina le mani non si vedono: a mezza strada la manica riempiva lo schermo, tutta a punte
+func mostra_mani(si: bool) -> void:
+	_braccia_viste = si
+	if _braccia:
+		_braccia.visible = si
+
+
 ## La mano della nonna di quel lato, nella posa chiesta. Nasce fuori campo, dalla parte di chi guarda, e di lì arriva
 func mano(lato: int, posa: StringName) -> MeshInstance3D:
 	var m: MeshInstance3D = _mani.get(lato)
 	if m == null:
 		m = ManiNonna.nuova(lato, posa)
 		m.set_meta(&"posa", posa)
-		add_child(m)
+		if _braccia == null:
+			_braccia = Node3D.new()
+			_braccia.visible = _braccia_viste
+			add_child(_braccia)
+		_braccia.add_child(m)
 		m.transform = Transform3D(ManiNonna.base_mano(lato, 25.0, 4.0), Vector3(0.22 * lato, piano + 0.04, 0.55))
 		_mani[lato] = m
 	elif m.get_meta(&"posa") != posa:

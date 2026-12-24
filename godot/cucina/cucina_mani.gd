@@ -444,6 +444,7 @@ func _riinquadra(durata: float) -> void:
 func _inquadra(nel_mondo: bool) -> void:
 	var t := _sguardo()
 	if nel_mondo and Gioco.camera:
+		gesto.mostra_mani(gesto.calmo)
 		Gioco.camera.mani(t, _campo, 0.0 if gesto.calmo else 0.7)
 		return
 	_prima = get_viewport().get_camera_3d()
@@ -729,6 +730,7 @@ func tasto(giu: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	gesto.mostra_mani(_camera != null or Gioco.camera == null or Gioco.camera.mani_arrivate())
 	_disponi()
 	# pannello riaperto, telefono girato o il gesto che passa a un'altra parte del lavoro: si rifà l'inquadratura
 	if _inquadrato != [_libero, gesto.centro, gesto.raggio]:

@@ -139,6 +139,10 @@ func _chiudi_entrata() -> void:
 
 ## Porta la camera su un'inquadratura ravvicinata (le mani di chi cucina) in «durata» secondi e ferma l'orbita col
 ## dito. «trasformazione» è nel mondo; «campo» in gradi (0 = quello normale). Si torna con lascia_mani().
+func mani_arrivate() -> bool:
+	return _mani.arrivata()
+
+
 func mani(trasformazione: Transform3D, campo: float, durata: float) -> void:
 	var da := _campo_ora if _campo_ora > 0.0 else _campo
 	_mani.rimetti()

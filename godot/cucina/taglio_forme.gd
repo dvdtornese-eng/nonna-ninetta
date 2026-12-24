@@ -307,7 +307,7 @@ static func _colore_fuori(nome: StringName, j: int, x: float, a: float, buccia: 
 		&"polpo":  # sotto, le ventose chiare
 			return Color("e3bfc0") if sopra < -0.55 and posmod(floori(x * 110.0), 2) == 0 else tinta
 		&"sfoglia", &"sfoglia_verde":  # il velo di farina
-			return buccia.lightened(0.28 * float(posmod(j * 3 + floori(x * 130.0), 5) == 0))
+			return buccia.lightened(0.08 + 0.08 * sin(j * 2.9))  # per il lungo: a tasselli pareva a quadretti
 	return tinta
 
 
