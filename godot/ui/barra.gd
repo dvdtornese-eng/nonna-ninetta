@@ -52,7 +52,6 @@ func _ready() -> void:
 	luoghi = _pillola(&"luoghi", "Dove va la nonna", _menu)
 	audio = _pillola(&"suono", "Suoni e voce", func() -> void: audio_chiesto.emit())
 	schermo = _pillola(&"espandi", "Schermo intero (F)", func() -> void: Ponte.schermo_intero())
-	schermo.visible = si_puo_intero()  # su iPhone il browser non lo permette: niente tasto che non fa niente
 	Eventi.fase_cambiata.connect(func(_f: StringName) -> void: aggiorna())
 	Eventi.ambiente_cambiato.connect(aggiorna)
 	Eventi.mondo_pronto.connect(aggiorna)
@@ -77,10 +76,7 @@ func disponi(dimensioni: Vector2, sicuri: Vector4, pannello_chiuso: bool) -> voi
 
 
 static func si_puo_intero() -> bool:
-	if not OS.has_feature("web"):
-		return true
-	var d := JavaScriptBridge.get_interface("document")
-	return d != null and (d.fullscreenEnabled == true or d.webkitFullscreenEnabled == true)
+	return Ponte.si_puo_intero()
 
 
 ## Nel browser lo schermo intero è della pagina intera, non della tela: Godot non lo sa, si chiede al documento
@@ -158,13 +154,15 @@ func aggiorna() -> void:
 			accesi += 1
 	audio.icon = Pezzi.icona(&"suono" if accesi > 0 or Suoni.canali.effetti.on else &"muto")
 	audio.text = ("Suoni" if accesi > 0 else "Silenzio") if _schermo.x >= 900.0 else ""
+	var immersa := Ponte.immersa()
+	schermo.visible = si_puo_intero() and not immersa  # al suo posto c'è la ✕ del sito
 	var intero := a_tutto_schermo()
 	schermo.icon = Pezzi.icona(&"riduci" if intero else &"espandi")
 	for b: Button in [casa, ora, meteo, aiuto, nonna, luoghi, audio, schermo]:
 		b.custom_minimum_size.x = 44.0
 		# l'icona sta al centro solo quando è da sola, sennò copre la scritta
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if b.text == "" else HORIZONTAL_ALIGNMENT_LEFT
-	var posto := _schermo.x - 16.0 - _sicuri.x - _sicuri.z
+	var posto := _schermo.x - 16.0 - _sicuri.x - _sicuri.z - (44.0 + _riga.get_theme_constant(&"separation") if immersa else 0.0)
 	# con la tacca di lato o una riga piena il vento lascia il posto: l'ultimo tasto non deve uscire
 	if _schermo.x >= LARGO_VENTO and _occupato() > posto:
 		ora.text = fase_e_ora

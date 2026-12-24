@@ -389,7 +389,7 @@ func _applica(anima: bool) -> void:
 	_margini.add_theme_constant_override(&"margin_left", int(sinistra + (0.0 if colonna else _sicuri.x)))
 	_margini.add_theme_constant_override(&"margin_right", int(lati + (0.0 if colonna else _sicuri.z)))
 	var orlo := 6.0 if Misure.corto(_schermo) else 10.0  # girato, ogni punto va alla lista
-	_margini.add_theme_constant_override(&"margin_top", int(orlo if colonna else 2.0 + (_sicuri.y if pieno else 0.0)))
+	_margini.add_theme_constant_override(&"margin_top", int(orlo if colonna else 2.0 + (maxf(_sicuri.y, Misure.sotto_la_croce().y - _cima.custom_minimum_size.y) if pieno else 0.0)))
 	_margini.add_theme_constant_override(&"margin_bottom", int(orlo if colonna else 6.0 + _sicuri.w))
 	_posa_chiedi()
 	testata.visible = corpo and _serve_testata()

@@ -1148,3 +1148,26 @@ func test_filtri_dicono_quante_restano() -> void:
 	vista._mostra_tasto.pressed.emit()
 	assert_false(riquadro.visible, "il tasto li chiude")
 	assert_false(Ricettario.filtri_aperti)
+
+
+## Dentro il sito, sul telefono, in alto a destra c'è la ✕ del Portale: lì sotto non deve finire nessun tasto del gioco
+func test_posto_per_la_croce_del_sito() -> void:
+	Avvio._letti["immersa"] = "1"
+	for m: Vector2i in [Vector2i(390, 664), Vector2i(360, 640), Vector2i(320, 568), Vector2i(844, 390)]:
+		await _apri_a(m)
+		var croce := Rect2(m.x - 52, 8, 44, 44)
+		for stato: StringName in [&"ridotto", &"pieno"]:
+			_ui.pannello.metti_stato(stato, true)
+			await wait_process_frames(6)
+			for b: Node in _ui.find_children("*", "BaseButton", true, false):
+				if b.is_visible_in_tree():
+					assert_false(b.get_global_rect().intersects(croce), "%s %s: %s sotto la croce, %s" % [m, stato, b.accessibility_name if b.accessibility_name else b.name, b.get_global_rect()])
+		_ui.comandi()
+		await wait_process_frames(6)
+		for guida: Node in get_tree().get_nodes_in_group(&"sopra_tutto"):
+			for b: Node in guida.find_children("*", "BaseButton", true, false):
+				if b.is_visible_in_tree():
+					assert_false(b.get_global_rect().intersects(croce), "%s guida: %s" % [m, b.get_global_rect()])
+			guida.queue_free()
+		await wait_process_frames(2)
+	Avvio._letti.erase("immersa")

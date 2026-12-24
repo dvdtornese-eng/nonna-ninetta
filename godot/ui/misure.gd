@@ -64,3 +64,12 @@ static func sicuri() -> Vector4:
 	return Vector4(
 		maxf(0.0, area.position.x - finestra.position.x), maxf(0.0, area.position.y - finestra.position.y),
 		maxf(0.0, finestra.end.x - area.end.x), maxf(0.0, finestra.end.y - area.end.y)) / d
+
+
+## Come `sicuri()`, ma tutto sotto la ✕ del sito quando c'è (in alto a destra, a 8 punti dal bordo, 44 di lato):
+## per ciò che arriva in cima allo schermo coi suoi tasti
+static func sotto_la_croce() -> Vector4:
+	var s := sicuri()
+	if Ponte.immersa():
+		s.y = maxf(8.0, s.y) + 44.0 + 4.0
+	return s
