@@ -1,0 +1,30 @@
+# Temporaneo: registra con la voce C le sole frasi che mancano (quelle già fatte restano byte per byte).
+# Parte quando cambia godot/voci/registra.json sul ramo della voce. Si toglie dopo la consegna.
+name: Registra la voce
+on:
+  push:
+    branches: [claude/project-thread-9kdrtr]
+    paths: [godot/voci/registra.json]
+permissions:
+  contents: write
+jobs:
+  aggiunta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q voxcpm==2.0.3 torch==2.8.0 torchaudio==2.8.0 soundfile scipy numpy faster-whisper num2words
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: python godot/voci/genera.py --ricette godot/voci/ricette.json --solo-mancanti
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add godot/audio/voci_fisse.mp3 godot/audio/indice_voce.gd godot/voci/ricette
+          git commit -qm "feat(voci): le frasi che mancavano, con la voce C" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+          Claude-Session: https://claude.ai/code/session_01Ht7vadRpJU81THKRtdDWur"
+          git push

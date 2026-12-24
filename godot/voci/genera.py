@@ -165,17 +165,22 @@ def comprimi_frase(testo: str):
     return mp3.read_bytes(), x
 
 
-def impacca(frasi: list, destinazione: Path, nome: str) -> dict:
+def impacca(frasi: list, destinazione: Path, nome: str, prima: dict = None) -> dict:
     """Un file solo per gruppo: un MP3 per frase, uno dopo l'altro (il file intero si ascolta anche così).
     Il gioco taglia il pezzo che gli serve e decodifica solo quello. Torna
     {chiave: [nome, primo byte, byte, inizio s, fine s, bocca]}."""
     pezzi, voci, byte, t = [], {}, 0, 0.0
+    vecchio = destinazione.read_bytes() if prima and destinazione.exists() else b""
     for i, testo in enumerate(frasi):
-        dati, x = comprimi_frase(testo)
+        k = testi.chiave(testo)
+        # con --solo-mancanti le frasi già registrate si riprendono dal file di prima, byte per byte (senza cache/)
+        v = next((prima[c] for c in (k, f"{k}@{nome}") if c in prima and prima[c][0] == nome
+                  and prima[c][1] + prima[c][2] <= len(vecchio)), None) if prima else None
+        dati, x = (vecchio[v[1]:v[1] + v[2]], None) if v else comprimi_frase(testo)
         durata = len(dati) * 8 / (int(KBPS[:-1]) * 1000)      # durata vera del pezzo, riempimento del codificatore compreso
         ritardo = 1105 / T.FREQ                                # silenzio che il codificatore mette in testa
         voci[testi.chiave(testo)] = [nome, byte, len(dati), round(t, 3), round(t + durata, 3),
-                                     "0" * round(ritardo / 0.05) + T.inviluppo_bocca(x)]
+                                     v[5] if v else "0" * round(ritardo / 0.05) + T.inviluppo_bocca(x)]
         pezzi.append(dati)
         byte += len(dati)
         t += durata
@@ -247,7 +252,7 @@ def main():
     prima = leggi_indice() if arg.solo_mancanti else {}
     voci = gia_registrate(prima, fisse, AUDIO / "voci_fisse.mp3", "")
     if voci is None:
-        voci = impacca(fisse, AUDIO / "voci_fisse.mp3", "")
+        voci = impacca(fisse, AUDIO / "voci_fisse.mp3", "", prima)
     chiavi_fisse = set(voci)
     versioni = {"": hashlib.md5((AUDIO / "voci_fisse.mp3").read_bytes()).hexdigest()[:8]}
     saltate = 0
@@ -262,7 +267,7 @@ def main():
                     (CACHE / (impronta(t) + ".flac")).exists() for t in frasi):
                 saltate += 1
                 continue
-            nuove = impacca(frasi, uscita, r["slug"])
+            nuove = impacca(frasi, uscita, r["slug"], prima)
         # una frase uguale in due ricette resta registrata in tutte e due; l'indice ne tiene una per chiave
         for k, v in nuove.items():
             voci.setdefault(k if k not in voci else f"{k}@{r['slug']}", v)
