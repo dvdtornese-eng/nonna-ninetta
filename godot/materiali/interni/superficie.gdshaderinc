@@ -231,10 +231,40 @@ void fragment() {
 	}
 
 	if (brace) {
-		float b = rumore3(mondo * 26.0 + vec3(0.0, tempo * 0.5, tempo * 0.3)) * 0.65 + rumore3(mondo * 61.0 - vec3(tempo * 0.9, 0.0, 0.0)) * 0.35;
-		float acceso = smoothstep(0.32, 0.72, b);
-		emis = vec3(1.0, 0.22, 0.03) * (0.12 + 2.6 * acceso * acceso) * fuoco_k;
-		col = vec3(0.04, 0.02, 0.015);
+		// carboni uno per uno (celle di un paio di centimetri): neri o di cenere, alcuni accesi, il rosso fra l'uno e
+		// l'altro; l'orlo è sfrangiato e spento, sennò era un disco piatto che abbagliava
+		float fuori = length(mondo.xz - fuoco_pos.xz) + (rumore3(mondo * 31.0) - 0.5) * 0.09;
+		if (fuori > 0.2) discard;
+		vec2 q = mondo.xz * 34.0 + (rumore3(mondo * 57.0) - 0.5) * 0.5;
+		vec2 cella = floor(q);
+		float d1 = 8.0;
+		float d2 = 8.0;
+		float quale = 0.0;
+		vec2 verso = vec2(0.0);
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				vec2 c_k = cella + vec2(float(x), float(y));
+				vec2 da = q - c_k - vec2(h3(vec3(c_k, 1.0)), h3(vec3(c_k, 2.0)));
+				float d = length(da);
+				if (d < d1) {
+					d2 = d1;
+					d1 = d;
+					quale = h3(vec3(c_k, 3.0));
+					verso = da;
+				} else if (d < d2) {
+					d2 = d;
+				}
+			}
+		}
+		float fessura = 1.0 - smoothstep(0.03, 0.24, d2 - d1);
+		float fiato = 0.65 + 0.35 * sin(tempo * (1.3 + quale * 2.0) + quale * 40.0);
+		float grana = rumore3(mondo * 130.0);
+		float orlo = smoothstep(0.11, 0.19, fuori);
+		col = mix(vec3(0.03, 0.017, 0.012), vec3(0.3, 0.26, 0.23), smoothstep(0.55, 0.95, quale) * grana);
+		col = mix(col, vec3(0.2, 0.18, 0.16) * (0.5 + grana), orlo);
+		float acceso = (1.0 - smoothstep(0.25, 0.42, quale)) * (1.0 - d1 * 0.7) * (0.55 + 0.9 * grana);
+		emis = (vec3(1.0, 0.29, 0.03) * fessura * 2.1 + vec3(1.0, 0.4, 0.05) * acceso * 1.9) * fiato * (1.0 - orlo) * fuoco_k;
+		piega += vec3(verso.x, 0.0, verso.y) * 0.6;
 	}
 	if (bagliore > 0.0) emis += COLOR.rgb * vec3(1.0, 0.75, 0.5) * bagliore * fuoco_k;
 
