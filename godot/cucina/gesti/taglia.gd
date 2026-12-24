@@ -10,6 +10,7 @@ var quale: StringName = &"ortaggio"
 var _forma := 0
 var _fette: Array[MeshInstance3D] = []
 var _coltello := Node3D.new()
+var _lunetta := false  ## il passo vuole la mezzaluna: due pomoli, una mano per parte
 var _succo: CPUParticles3D
 var _ombra: MeshInstance3D
 var _lato := 0.0  ## da che parte del filo stava il dito
@@ -48,6 +49,9 @@ func prepara() -> void:
 	_fondo = Cose.fondo(quale)
 	if _forma == Cose.MUCCHIO:
 		istruzione = ("Spezza" if quale == &"biscotti_secchi" else "Trita") + ": coltello avanti e indietro"
+		_lunetta = Cibo.dice(testo_passo(), "(lunetta|mezzaluna)")
+		if _lunetta:
+			istruzione = "Trita con la lunetta: avanti e indietro"
 	elif _forma == Cose.RICCI:
 		istruzione = "Apri i ricci: coltello avanti e indietro"
 	# la vista sta su quello che succede: la cosa intera e le fette che si coricano alla sua destra (fino a x = 0,19)
@@ -82,12 +86,38 @@ func prepara() -> void:
 
 func _fai_coltello() -> void:
 	add_child(_coltello)
+	if _lunetta:
+		_fai_lunetta()
+		return
 	var lama := Forme.pezzo(_coltello, Forme.lastra(0.19, 0.05, 0.0035, 0.018, 0.0012), Forme.acciaio(), Vector3(0, 0.025, -0.015))
 	lama.rotation = Vector3(deg_to_rad(90.0), deg_to_rad(90.0), 0)
 	Forme.pezzo(_coltello, Forme.lastra(0.026, 0.11, 0.022, 0.011), Forme.legno(false), Vector3(0, 0.035, 0.13))
 	_coltello.position = Vector3(_lungo / 2.0, _alto * 1.1, 0.03)
 	# un filo inclinato, così si vede il piatto della lama
 	_coltello.rotation.z = -0.5
+
+
+## La mezzaluna: una lama curva con un pomolo di legno a ciascun capo
+func _fai_lunetta() -> void:
+	const MEZZA := 0.085
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var filo := func(k: float) -> Vector3: return Vector3(0, 0.004 + 0.03 * k * k, -0.015 + k * MEZZA)
+	var dorso := func(k: float) -> Vector3: return Vector3(0, 0.032 + 0.018 * k * k, -0.015 + k * MEZZA)
+	for i in 16:
+		var a := -1.0 + i / 8.0
+		var b := a + 0.125
+		var q: Array[Vector3] = [filo.call(a), filo.call(b), dorso.call(b), dorso.call(a)]
+		for giro: Array in [[0, 1, 2, 0, 2, 3], [0, 2, 1, 0, 3, 2]]:  # le due facce
+			for v: int in giro:
+				st.set_normal(Vector3.RIGHT if giro[1] == 1 else Vector3.LEFT)
+				st.add_vertex(q[v])
+	Forme.pezzo(_coltello, st.commit(), Forme.acciaio())
+	var pomolo := Forme.tornio([Vector2(0.001, -0.026), Vector2(0.01, -0.024), Vector2(0.012, 0.0), Vector2(0.015, 0.02), Vector2(0.001, 0.028)], 16)
+	for capo: float in [-1.0, 1.0]:
+		Forme.pezzo(_coltello, pomolo, Forme.legno(false), Vector3(0, 0.07, -0.015 + capo * MEZZA))
+	_coltello.position = Vector3(_lungo / 2.0, _alto * 1.1, 0.03)
+	_coltello.rotation.z = -0.45
 
 
 ## Il picciolo con le sue foglioline, in punta: è quello che fa di una palla rossa un pomodoro
@@ -117,9 +147,13 @@ func _mani_al_lavoro(delta: float) -> void:
 	var x := maxf(_taglio_x() - 0.03, -_lungo / 2.0) if _forma == Cose.RICCI else lerpf(-_lungo / 2.0, _taglio_x(), 0.2)
 	if fatto >= 1.0:
 		scosta(-1, delta)
-	else:
+	elif not _lunetta:
 		porta_mano(-1, &"artiglio", &"punta", Vector3(x, maxf(0.018, _alto * 0.86), -_fondo * 0.3), ManiNonna.base_mano(-1, 84.0, 14.0, 6.0), delta, 12.0)
 	var b := _coltello.basis
+	if _lunetta:
+		impugna(1, _coltello.position + b * Vector3(0, 0.068, 0.07), b * Vector3.UP, Vector3(-0.8, -0.55, -0.4), delta, 30.0)
+		impugna(-1, _coltello.position + b * Vector3(0, 0.068, -0.1), b * Vector3.UP, Vector3(0.8, -0.55, 0.4), delta, 30.0)
+		return
 	impugna(1, _coltello.position + b * Vector3(0, 0.035, 0.138), b * Vector3.FORWARD, Vector3(-0.8, -0.35, -0.5), delta, 30.0)
 
 
