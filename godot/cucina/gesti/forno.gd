@@ -1,6 +1,8 @@
 extends GestoMani
 ## Infornare: la pala porta la teglia dentro il forno acceso, esce vuota e il chiusino si chiude.
 
+const Stampini := preload("res://cucina/gesti/stampini.gd")
+
 const DENTRO := -0.14  ## dove sparisce la teglia (dietro la bocca)
 const FUORI := 0.3
 const PARTENZA_CHIUSINO := 0.34  ## più in là, sugli schermi in piedi, usciva a metà
@@ -79,22 +81,35 @@ func _carica() -> void:
 		forme.material_override = Forme.materiale(Color("d6a45c"), 0.7)
 		_teglia.add_child(forme)
 		return
+	if cosa == &"pasticciotto":
+		_stampini()
+		return
 	var n := Cibo.mucchio(_teglia, cosa, quanti)
 	for i in quanti:
 		var t := Transform3D(Basis.IDENTITY, Vector3((i % 3 - 1) * 0.078, 0.033, (i / 3 - 0.5) * 0.09))
 		if cosa == &"melanzana":
 			t = Transform3D(Basis(Vector3.UP, PI / 2.0 + (i - 1) * 0.12), Vector3((i - 1) * 0.074, 0.046, 0))
 		n.multimesh.set_instance_transform(i, t)
-	if cosa == &"pasticciotto":
-		# crudi e lucidi d'uovo, ognuno nel suo stampino ovale
-		n.multimesh.mesh = Cibo.maglia(&"pasticciotto", 1)
-		var latta := Forme.materiale(Color("b9b4a8"), 0.35, 0.8)
-		var stampo := Forme.tornio([Vector2(0.001, 0.0), Vector2(0.027, 0.0), Vector2(0.0385, 0.016), Vector2(0.042, 0.017), Vector2(0.0355, 0.008), Vector2(0.001, 0.006)], 28)
-		for i in quanti:
-			var dove := Vector3((i % 3 - 1) * 0.082, 0.019, (i / 3 - 0.5) * 0.092)
-			Forme.pezzo(_teglia, stampo, latta, dove).scale = Vector3(1.0, 1.0, 0.74)
-			n.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(1.02, 1.0, 1.02)), dove + Vector3(0, 0.003, 0)))
-			n.multimesh.set_instance_color(i, Cibo.tinta(i, 0.3))
+
+
+## I pasticciotti crudi e lucidi d'uovo, ognuno nel suo stampino ovale come li si è appena chiusi
+func _stampini() -> void:
+	var latta := Stampini.metallo()
+	var forma := Stampini.latta_a_coste()
+	var cupola := Stampini.coperchio()
+	var orlo := Stampini.pizzicato()
+	var cruda := Stampini.pasta_frolla()
+	cruda.vertex_color_use_as_albedo = true
+	cruda.albedo_color = Color("f0bd58")  # spennellati: gialli d'uovo e lustri
+	cruda.roughness = 0.22
+	for i in 6:
+		var stampo := Node3D.new()
+		stampo.position = Vector3((i % 3 - 1) * 0.081, 0.019, (i / 3 - 0.5) * 0.092)
+		stampo.scale = Vector3(1.34, 1.12, 0.96) * 0.57
+		_teglia.add_child(stampo)
+		Forme.pezzo(stampo, forma, latta)
+		Forme.pezzo(stampo, cupola, cruda, Vector3(0, 0.027, 0)).scale.y = 0.9
+		Forme.pezzo(stampo, orlo, cruda, Vector3(0, 0.03, 0)).scale.y = 0.8
 
 
 ## Carne, cipolla e pomodorini stesi nella teglia; le patate solo quando il passo le ha aggiunte
@@ -169,8 +184,24 @@ func guida(t: float) -> Vector3:
 	return p
 
 
+## Le mani sul manico della pala, poi la destra sul pomello del chiusino
+func _mani_al_lavoro(delta: float) -> void:
+	if _fase < 2:
+		for lato: int in [1, -1]:
+			var dove := _pala.position + Vector3(0.0, 0.016, 0.31 if lato > 0 else 0.19)
+			impugna(lato, dove, Vector3(0, 0, -1), Vector3(-0.9 * lato, -0.42, -0.1), delta, 30.0)
+		return
+	if _mani.has(-1):
+		porta_mano(-1, &"presa", &"presa", Vector3(-0.3, 0.05, 0.36), ManiNonna.base_mano(-1, 40.0, 10.0, 0.0), delta, 9.0)
+	if fatto >= 1.0:  # chiuso: la mano se ne torna da dove è venuta
+		porta_mano(1, &"presa", &"presa", Vector3(0.62, 0.1, 0.2), ManiNonna.base_mano(1, 80.0, 4.0, 0.0), delta, 7.0)
+		return
+	impugna(1, _chiusino.position + Vector3(0.012, 0.022, 0.052), Vector3(-1, 0, 0), Vector3(-0.85, 0.25, -0.45), delta, 16.0)
+
+
 ## Il chiusino, spinto, ha un piccolo dondolio di ferro
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_mani_al_lavoro(delta)
 	_chiusino.rotation.z = sin(Time.get_ticks_msec() * 0.02) * 0.02 if premuto and _fase == 2 and not calmo else 0.0
 
 

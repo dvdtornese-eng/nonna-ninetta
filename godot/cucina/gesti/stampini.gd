@@ -18,32 +18,21 @@ func prepara() -> void:
 	piano = 0.03
 	elevazione = 58.0
 	spianatoia(0.56, 0.42)
-	var latta := Forme.materiale(Color("aca79c"), 0.32, 0.85)
-	latta.vertex_color_use_as_albedo = true
+	var latta := metallo()
 	var crema := Forme.materiale(Color.WHITE, 0.26)
 	crema.vertex_color_use_as_albedo = true
 	crema.vertex_color_is_srgb = true
-	var frolla := Forme.materiale(Color("e8c57a"), 0.75)
-	frolla.albedo_texture = Forme.grana("frolla")
-	frolla.uv1_triplanar = true
-	frolla.uv1_scale = Vector3.ONE * 8.0
-	# latta a coste: chiaro e scuro alternati attorno fanno la plissettatura
-	var forma := Forme.tornio([Vector2(0.001, 0.0), Vector2(0.034, 0.0), Vector2(0.048, 0.026), Vector2(0.053, 0.029), Vector2(0.047, 0.03), Vector2(0.041, 0.026), Vector2(0.031, 0.007), Vector2(0.001, 0.007)], 48,
-		func(i: int, a: float) -> Color:
-			var v := 1.0 + 0.3 * cos(a * 16.0) if i in [1, 2, 3] else 1.0
-			return Color(v, v, v))
+	var frolla := pasta_frolla()
+	var forma := latta_a_coste()
 	# la fodera di frolla che spunta attorno alla crema, e la crema a cupoletta
 	var fodera := Forme.tornio([Vector2(0.0465, 0.025), Vector2(0.045, 0.0325), Vector2(0.041, 0.0325), Vector2(0.037, 0.025)], 30)
 	var gialli := [Color("d99a1e"), Color("eeb52e"), Color("fcd052"), Color("ffdd70"), Color("ffe27e")]
 	var ripieno := Forme.tornio([Vector2(0.0395, 0.022), Vector2(0.035, 0.031), Vector2(0.025, 0.038), Vector2(0.013, 0.042), Vector2(0.001, 0.043)], 26,
 		func(i: int, _a: float) -> Color: return gialli[i])
-	# chiara in cima, più scura nel solco attorno al bordo: la cupola si vede anche dall'alto
-	var tinte := [Color(0.9, 0.84, 0.74), Color(0.74, 0.62, 0.48), Color(0.92, 0.86, 0.76), Color(1, 1, 1), Color(1.15, 1.14, 1.1), Color(1.15, 1.14, 1.1)]
-	var cupola := Forme.tornio([Vector2(0.048, 0.0), Vector2(0.043, 0.008), Vector2(0.039, 0.025), Vector2(0.03, 0.039), Vector2(0.016, 0.048), Vector2(0.001, 0.051)], 30,
-		func(i: int, _a: float) -> Color: return tinte[i])
+	var cupola := coperchio()
 	var chiusa := frolla.duplicate() as StandardMaterial3D
 	chiusa.vertex_color_use_as_albedo = true
-	var orlo := _pizzicato()
+	var orlo := pizzicato()
 	_fatti.resize(PEZZI)
 	for i in PEZZI:
 		var stampo := Node3D.new()
@@ -80,8 +69,38 @@ func _process(delta: float) -> void:
 	_mani_al_lavoro(delta)
 
 
+## Lo stampino di latta: serve anche al forno (forno.gd)
+static func metallo() -> StandardMaterial3D:
+	var m := Forme.materiale(Color("aca79c"), 0.32, 0.85)
+	m.vertex_color_use_as_albedo = true
+	return m
+
+
+static func pasta_frolla() -> StandardMaterial3D:
+	var m := Forme.materiale(Color("e8c57a"), 0.75)
+	m.albedo_texture = Forme.grana("frolla")
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * 8.0
+	return m
+
+
+## Latta a coste: chiaro e scuro alternati attorno fanno la plissettatura
+static func latta_a_coste() -> ArrayMesh:
+	return Forme.tornio([Vector2(0.001, 0.0), Vector2(0.034, 0.0), Vector2(0.048, 0.026), Vector2(0.053, 0.029), Vector2(0.047, 0.03), Vector2(0.041, 0.026), Vector2(0.031, 0.007), Vector2(0.001, 0.007)], 48,
+		func(i: int, a: float) -> Color:
+			var v := 1.0 + 0.3 * cos(a * 16.0) if i in [1, 2, 3] else 1.0
+			return Color(v, v, v))
+
+
+## La cupola di frolla: chiara in cima, più scura nel solco attorno al bordo, così si vede anche dall'alto
+static func coperchio() -> ArrayMesh:
+	var tinte := [Color(0.9, 0.84, 0.74), Color(0.74, 0.62, 0.48), Color(0.92, 0.86, 0.76), Color(1, 1, 1), Color(1.15, 1.14, 1.1), Color(1.15, 1.14, 1.1)]
+	return Forme.tornio([Vector2(0.048, 0.0), Vector2(0.043, 0.008), Vector2(0.039, 0.025), Vector2(0.03, 0.039), Vector2(0.016, 0.048), Vector2(0.001, 0.051)], 30,
+		func(i: int, _a: float) -> Color: return tinte[i])
+
+
 ## L'orlo pizzicato: un cordoncino a dentini, come lo lasciano le dita
-func _pizzicato() -> ArrayMesh:
+static func pizzicato() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	var dente := Forme.tornio(Forme.sagoma_palla(0.0065, 0.005, 6), 10)
 	for k in 18:
