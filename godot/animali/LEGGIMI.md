@@ -41,7 +41,16 @@ gallo, pulcini; in aria rondini, gabbiani, farfalle e lucciole (`volanti.gd`, un
   lontano, entro 0,3 s, anche di notte (salto con `Bestia.balzo` e `Quadrupede.alzata`, testa su, giro del pulcino);
   poi il cane dà la zampa e abbaia, il gatto si inarca, si stira e si lava, l'asino raglia e si scrolla, la gallina
   arruffa le piume, il gallo canta. Misura in cm: `prove/unita/test_vita_tocco.gd`.
-- L'asino che bruca arriva a terra con la voce `allunga` del quadrupede (collo disteso), gambe davanti piegate.
+- L'asino che bruca arriva a terra col collo teso in avanti, quasi tutto piegato dalle spalle (`collo_pesi` nella
+  ricetta: a parti uguali si arrotolava), e le gambe davanti dritte. Le ha «elastiche» (`elastiche`, `giu_max`): sul
+  prato in pendenza stava accovacciato. Misura: `prove/unita/test_vita_pose.gd`.
+- Mai statue (`vezzi.gd`): chi sta fermo annusa, si gratta, si lecca, si stiracchia, si scrolla, guarda in giro; il
+  gatto si lava davvero (`lecca`: la zampa al muso). Ogni bestia ha il suo elenco (`SEDUTO`, `TOELETTA`…) e il suo
+  orologio, così non vanno a tempo. Un vezzo si sovrappone alla posa voluta (`Quadrupede.vezzo`, `scosse`). Quanto
+  stanno fermi di giorno lo misura `prove/unita/test_vita_ozio.gd`.
+- La coda non scende sotto il pavimento (`coda_min`): seduti, la punta pareva staccata. Il cane ha l'osso del piede
+  davanti (`FrontPaw`), resta piatto al suolo e si piega in volo; di notte va a dormire alla cuccia (`Cane.CUCCIA`),
+  sennò steso in mezzo all'aia non lasciava passare le galline verso il riparo.
 - Lucciole (notti d'estate): 48, 28 in `leggera`, lontane dall'aia (orto, ulivi, costa).
 - `griglia.gd` è generata dagli ostacoli (muri, case, pozzo, piante grosse, arredi di `mondo/terra/arredi.gd`, Ape,
   bici, mare): se si spostano, `godot --headless --path . -s res://animali/strumenti/ostacoli.gd`. La conca del
