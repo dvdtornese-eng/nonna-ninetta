@@ -121,12 +121,18 @@ func _popola() -> void:
 	_fuori.add_child(volanti)
 
 
-## Chi apre il gioco di notte li trova già a dormire: le galline al riparo, il cane accucciato, l'asino fermo
+## Chi apre il gioco di notte, o esce di casa a notte fatta, li trova già a dormire: le galline al riparo, il cane alla
+## cuccia (se ci andava adesso passava in mezzo alle galline addormentate e le spingeva), l'asino fermo
 func _subito_notte() -> void:
 	for b in bestie:
+		if b.fermo_per > 0.0:
+			continue
 		if b is Pennuto:
 			_a_dormire(b)
 		elif b is Cane or b is Asino:
+			if b is Cane:
+				b.metti(Cane.CUCCIA.x, Cane.CUCCIA.y, 0.3)
+				b.velocita = 0.0
 			b.scegli()
 			for i in 50:
 				b.anima(0.1)
@@ -137,6 +143,7 @@ func _a_dormire(p: Pennuto) -> void:
 	var dove := p.riparo if p.chioccia == null else p.chioccia.piano() + p.posto.rotated(-p.chioccia.rotation.y) * 0.35
 	# tutti col becco verso l'aia: di fianco l'uno all'altro non si toccano e nessuno deve spostarsi
 	p.metti(dove.x, dove.y, 0.0 if p.chioccia == null else p.chioccia.rotation.y)
+	p.velocita = 0.0  # se stava camminando muoveva ancora i passi, da ferma
 	p.cambia(&"dorme", randf_range(15.0, 30.0))
 	p.accovaccia()
 
@@ -206,9 +213,7 @@ func _dentro_fuori(dentro: bool) -> void:
 	# mentre è in casa fuori sono tutti fermi: se intanto è scesa la notte, uscendo li trova già a dormire
 	# (sennò li vedeva rientrare alle due, partendo da dove li aveva lasciati di giorno)
 	if not dentro and Ambiente.notte_k > 0.5:
-		for b in bestie:
-			if b is Pennuto and b.fermo_per <= 0.0:
-				_a_dormire(b)
+		_subito_notte()
 
 
 func _fase(fase: StringName) -> void:
