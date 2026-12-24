@@ -13,7 +13,7 @@ const PIATTI := [
 	["(ciceri|tria\\b)", "a66a1a", [[&"tria", 15, 1.15], [&"ceci", 30, 1.35], [&"tria_fritta", 9, 1.3], [&"alloro", 1, 0.7]], "olio", &"coccio"],
 	["fav.*pane", "d8c46c", [[&"pane", 1, 1.0], [&"cicoria", 6, 0.62]], "olio", &"coccio"],
 	["fav", "d8c46c", [[&"cicoria", 8, 0.62]], "olio", &"coccio"],
-	["sagn", "a8341a", [[&"sagne", 14, 0.75]], "formaggio", &"piatto"],
+	["sagn", "a8341a", [[&"sagne", 13, 0.92]], "formaggio", &"piatto"],
 	["gnocch", "a8341a", [[&"gnocchi", 20, 0.95]], "formaggio", &"piatto"],
 	["orecchiett", "a8341a", [[&"orecchietta", 26, 0.95]], "formaggio", &"piatto"],
 	["grano", "", [[&"grano", 170, 1.0], [&"ceci", 16, 1.0], [&"peperone", 10, 0.8]], "prezzemolo", &"coccio"],
