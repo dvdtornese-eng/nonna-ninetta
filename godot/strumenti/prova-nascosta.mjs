@@ -21,7 +21,7 @@ const MAC = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const CHROME = process.env.CHROME || (fs.existsSync(MAC) ? MAC : '/opt/pw-browsers/chromium');
 const aspetta = ms => new Promise(si => setTimeout(si, ms));
 
-const server = await apri(DIR, {extra(q, r, u) {
+const server = await apri(DIR, {svelto: false, extra(q, r, u) {
   if (!u.startsWith(BASE)) return false;
   const nome = u.slice(BASE.length);
   if (SENZA && nome === 'battito.js') { r.writeHead(404); r.end(); return true; }
