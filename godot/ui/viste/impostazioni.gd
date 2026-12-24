@@ -25,6 +25,9 @@ static var _di_avvio: StringName = Preferenze.qualita()
 
 var _brano: Label  ## che cosa sta suonando
 
+## l'elenco dei brani è lungo: sta chiuso finché non lo si vuole (e resta aperto ridisegnando)
+static var _brani_aperti := false
+
 
 func _ready() -> void:
 	Suoni.cambiati.connect(_scrivi_brano)
@@ -95,9 +98,25 @@ func _canale(chiave: String, nome: String, nota: String) -> void:
 		_brano = Pezzi.testo("", &"Forte")
 		c.add_child(_brano)
 		_scrivi_brano()
-		c.add_child(brani)
-		_tua_canzone(c, brani, gruppo)
+		var elenco := VBoxContainer.new()
+		elenco.add_child(brani)
+		_tua_canzone(elenco, brani, gruppo)
+		c.add_child(_tasto_brani(elenco, str(stato.get("modo", "auto"))))
+		c.add_child(elenco)
 	add_child(q)
+
+
+## «Brano: …» apre e chiude l'elenco: undici nomi in vista spingevano gli altri suoni fuori dallo schermo
+func _tasto_brani(elenco: Control, modo: String) -> Button:
+	elenco.visible = _brani_aperti
+	var scelti := BRANI.filter(func(b: Array) -> bool: return b[0] == modo)
+	var nome := "La tua canzone" if scelti.is_empty() else str(scelti[0][1])
+	var tasto := Pezzi.largo(Pezzi.bottone("Brano: " + nome, func() -> void:
+		_brani_aperti = not _brani_aperti
+		elenco.visible = _brani_aperti, &"Velato", &"suono"))
+	tasto.accessibility_name = "Scegli il brano"
+	tasto.tooltip_text = "Scegli il brano"
+	return tasto
 
 
 ## La canzone presa dal dispositivo: si sceglie dal file, si ripete o no; il volume è quello della musica
@@ -120,12 +139,12 @@ func _tua_canzone(c: VBoxContainer, brani: Control, gruppo: ButtonGroup) -> void
 		c.add_child(Pezzi.testo("Scegli un file audio: resta solo su questo dispositivo e si dimentica chiudendo il gioco.", &"Muto"))
 
 
-## Scegliere un brano è volerlo sentire: la musica si accende, se era spenta
+## Scegliere un brano è volerlo sentire: la musica si accende, se era spenta. La pagina si rifà col nome nuovo sul tasto
 func _suona(modo: String) -> void:
 	Suoni.imposta("musica", "modo", modo)
 	if not bool(Suoni.canali.musica.on):
 		Suoni.imposta("musica", "on", true)
-		ridisegna.call_deferred()
+	ridisegna.call_deferred()
 
 
 ## Rifà la pagina lasciandola dov'era, col fuoco sullo stesso comando
@@ -157,7 +176,10 @@ static func _nome_di(c: Control) -> String:
 func _testo_grande() -> void:
 	add_child(Pezzi.sezione("Grandezza del testo"))
 	_scelte("testo", Grandezza.SCELTE, "normale", func() -> void: ridisegna.call_deferred())  # i nomi lunghi vanno a capo da sé
-	add_child(Pezzi.largo(Pezzi.versione_da_leggere()))
+	var leggi := Pezzi.versione_da_leggere()
+	leggi.theme_type_variation = &"Link"  # un tasto a tutta larghezza fra le scelte e i suoni pareva il comando principale
+	leggi.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	add_child(leggi)
 	add_child(Pezzi.testo("Le ricette in una pagina semplice, senza la masseria: si ingrandisce, si copia e si stampa.", &"Muto"))
 
 
