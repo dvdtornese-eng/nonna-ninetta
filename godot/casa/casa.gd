@@ -82,9 +82,6 @@ func _monta() -> void:
 	_passi.append_array([_sistema_arredi, _disegna_contatto])
 	_passi.append_array(_modello.passi_unisci())
 	_passi.append(_nuovi_dettagli)
-	for stanza: StringName in DettagliCasa.STANZE:
-		_passi.append(func() -> void: _dettagli.costruisci_stanza(_modello.radice, stanza))
-	_passi.append_array([_accendi_luci, _accendi_lampade, _accendi])
 	while not _passi.is_empty():
 		if a_rate and not _dentro:
 			await get_tree().process_frame
@@ -104,8 +101,11 @@ func _disegna_contatto() -> void:
 	_contatto = ContattoCasa.disegna(_modello.radice)
 
 
+## I passi dei dettagli si conoscono solo quando ci sono: si mettono in coda qui, seguiti dagli ultimi
 func _nuovi_dettagli() -> void:
 	_dettagli = DettagliCasa.new()
+	_passi.append_array(_dettagli.passi(_modello.radice))
+	_passi.append_array([_accendi_luci, _accendi_lampade, _accendi])
 
 
 ## Gli ultimi passi: dettagli in scena, luci, fuoco e aria; poi le lampade; poi i valori dei materiali

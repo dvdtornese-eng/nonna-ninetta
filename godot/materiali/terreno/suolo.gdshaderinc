@@ -3,14 +3,13 @@
 // né seconda lettura contro la ripetizione.
 #include "res://materiali/comune-terra/terra_comune.gdshaderinc"
 
-// quattro suoli: colore in RGB, altezza in A (dove due si incontrano vince il più alto)
+// tre suoli: colore in RGB, altezza in A (dove due si incontrano vince il più alto); le chianche sono disegnate qui
 uniform sampler2D s_terra : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D s_prato : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D s_chianche : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D s_sterrato : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 #ifndef LEGGERA
 uniform sampler2D n_01 : filter_linear_mipmap_anisotropic, repeat_enable;  // normali terra (rg) e prato (ba)
-uniform sampler2D n_23 : filter_linear_mipmap_anisotropic, repeat_enable;  // normali chianche (rg) e sterrato (ba)
+uniform sampler2D n_23 : filter_linear_mipmap_anisotropic, repeat_enable;  // normali sterrato (ba)
 #endif
 uniform sampler2D miscela : filter_linear_mipmap, repeat_disable;           // R terra, G prato, B chianche
 uniform sampler2D colore_alto : source_color, filter_linear_mipmap, repeat_disable;
@@ -56,8 +55,53 @@ vec4 suolo_vario(sampler2D s, vec2 uv, float scelta) {
 #endif
 }
 
+// un numero fisso per ogni cella
+float caso(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+// Le chianche dell'aia, calcolate e non lette da un'immagine (ripetuta ogni 4 m si vedeva la griglia e le lastre erano
+// tutte uguali): filari di 45-70 cm, lastre di mezzo metro o un metro con gli angoli smussati. Ritorna quanto il punto
+// è dentro la sua lastra (m); `verso` è il lato più vicino, `id` il numero della lastra
+float chianca(vec2 q, out vec2 verso, out float id) {
+	float pz = q.y / 1.4;
+	float coppia = floor(pz);
+	float fz = pz - coppia;
+	float taglio = 0.39 + 0.22 * caso(vec2(coppia, 7.0));
+	float su = step(taglio, fz);
+	float riga = coppia * 2.0 + su;
+	float px = q.x / 0.95 + caso(vec2(riga, 3.0)) * 5.0;
+	float k = floor(px);
+	float a = k + (caso(vec2(k, riga)) - 0.5) * 0.66;
+	float b = k + 1.0 + (caso(vec2(k + 1.0, riga)) - 0.5) * 0.66;
+	if (px < a) {
+		k -= 1.0;
+		b = a;
+		a = k + (caso(vec2(k, riga)) - 0.5) * 0.66;
+	} else if (px > b) {
+		k += 1.0;
+		a = b;
+		b = k + 1.0 + (caso(vec2(k + 1.0, riga)) - 0.5) * 0.66;
+	}
+	id = caso(vec2(k + 17.0, riga + 5.0));
+	float giu = fz - su * taglio;
+	float sopra = mix(taglio, 1.0, su) - fz;
+	vec2 lati = vec2(min(px - a, b - px) * 0.95, min(giu, sopra) * 1.4);
+	vec2 s = vec2(px - a < b - px ? -1.0 : 1.0, giu < sopra ? -1.0 : 1.0);
+	vec2 g = max(vec2(0.055) - lati, vec2(0.0));
+	if (g.x > 0.0 && g.y > 0.0) {
+		verso = normalize(g) * s;
+		return 0.055 - length(g);
+	}
+	verso = lati.x < lati.y ? vec2(s.x, 0.0) : vec2(0.0, s.y);
+	return min(lati.x, lati.y);
+}
+
 void fragment() {
 	vec2 xz = v_mondo.xz;
+	float fw_m = max(fwidth(xz.x), fwidth(xz.y));  // metri per punto dello schermo
 	float dist = length(CAMERA_POSITION_WORLD - v_mondo);
 	// rumori: larghi (decine di metri), medi (metri), fini (decine di centimetri)
 	float n_largo = texture(rumore, xz / 190.0).r;
@@ -140,35 +184,39 @@ void fragment() {
 
 	vec2 uv0 = xz / 2.5;
 	vec2 uv1 = xz / 2.2;
-	vec2 uv2 = xz / 4.0;  // un giro di chianche: lastre fra mezzo metro e un metro e mezzo
 	vec2 uv3 = xz / 2.2;
-#ifndef LEGGERA
-	// chianche in rilievo: il raggio della vista scende nell'altezza delle lastre, così le fughe stanno più in basso
-	{
-		vec3 vd = (CAMERA_POSITION_WORLD - v_mondo) / dist;
-		float k = (1.0 - smoothstep(6.0, 13.0, dist)) * smoothstep(0.05, 0.2, w.z);
-		if (k > 0.001) {
-			vec2 g1 = dFdx(uv2), g2 = dFdy(uv2);
-			float passo = 1.0 / floor(mix(12.0, 6.0, clamp(vd.y, 0.0, 1.0)));
-			vec2 dp = -vd.xz / max(vd.y, 0.4) * (0.022 / 4.0 * k * passo);
-			vec2 u = uv2, ua = uv2;
-			float h_l = 1.0, h = textureGrad(s_chianche, u, g1, g2).a, ha = h, la = 1.0;
-			for (int i = 0; i < 12; i++) {
-				if (h >= h_l) break;
-				ua = u; ha = h; la = h_l;
-				h_l -= passo;
-				u += dp;
-				h = textureGrad(s_chianche, u, g1, g2).a;
-			}
-			float d1 = h - h_l, d0 = ha - la;
-			uv2 = mix(u, ua, clamp(d1 / (d1 - d0 + 0.0001), 0.0, 1.0));
-		}
-	}
-#endif
 	float scelta = texture(rumore, xz / 23.0 + 0.3).a;
 	vec4 c0 = suolo_vario(s_terra, uv0, scelta);
 	vec4 c1 = suolo_vario(s_prato, uv1, 1.0 - scelta);
-	vec4 c2 = texture(s_chianche, uv2);
+	// le chianche: ognuna col suo tono, l'orlo consumato e tondo, nelle fughe terra e d'inverno muschio
+	vec4 c2;
+	vec2 n_lastra = vec2(0.0);
+	{
+		vec4 storto = texture(rumore, xz / 1.9);
+		vec2 verso;
+		float id;
+		float d = chianca(xz + (storto.ga - 0.5) * 0.06 + (storto.b - 0.5) * 0.014, verso, id);
+		float mezza = 0.005 + 0.011 * storto.a;
+		float fuga = (1.0 - smoothstep(mezza - fw_m, mezza + fw_m, d)) * min(1.0, 2.0 * mezza / fw_m);
+		// tre cave: crema, grigia, ocra
+		vec3 pietra = vec3(0.47, 0.41, 0.29) * (id < 0.45 ? vec3(1.04, 1.03, 1.0) : (id < 0.72 ? vec3(0.93, 0.95, 0.99) : vec3(1.03, 0.97, 0.86)));
+		pietra *= 0.9 + 0.2 * fract(id * 13.7);
+		// macchie larghe e pori del calcare: ogni lastra legge il rumore in un punto suo
+		vec4 grana = texture(rumore, xz / 1.45 + vec2(id * 7.3, id * 3.1));
+		pietra *= 0.9 + 0.2 * grana.g;
+		pietra = mix(pietra, pietra * vec3(0.78, 0.74, 0.65), smoothstep(0.68, 0.95, grana.r) * 0.45);
+		pietra *= 1.0 - 0.18 * smoothstep(0.86, 0.97, texture(rumore, xz / 0.8 + id).b);
+		pietra *= 1.0 - 0.24 * (1.0 - smoothstep(mezza, mezza + 0.07, d)) * (0.35 + storto.g);
+		vec3 nel_solco = vec3(0.16, 0.11, 0.063) * (0.6 + 0.9 * storto.b);
+		float muschio = smoothstep(0.5, 0.72, texture(rumore, xz / 6.1 + 0.37).g) * terra_umida;
+		vec3 verde = vec3(0.062, 0.105, 0.018) * (0.5 + 1.3 * storto.b);
+		c2.rgb = mix(pietra, nel_solco, fuga);
+		c2.rgb = mix(c2.rgb, verde, muschio * (1.0 - smoothstep(mezza, mezza + 0.012 + 0.04 * storto.b, d)) * min(1.0, 3.0 * mezza / fw_m));
+		c2.a = mix(0.72 + 0.2 * fract(id * 5.3), 0.2, fuga);
+		// il rilievo: l'orlo che scende nella fuga, ogni lastra un filo storta
+		n_lastra = verso * (1.0 - smoothstep(mezza, mezza + 0.05, d)) * (1.0 - fuga) * 0.62 * min(1.0, 0.025 / fw_m)
+			+ (vec2(fract(id * 31.7), fract(id * 57.1)) - 0.5) * 0.13;
+	}
 	vec4 c3 = suolo_vario(s_sterrato, uv3, scelta);
 
 	// l'erba secondo la stagione, a chiazze: secca e bionda d'estate, verde tenera in primavera
@@ -184,8 +232,6 @@ void fragment() {
 	// zolle: il colore gira dal bruno al rosso a chiazze di pochi metri
 	c0.rgb *= mix(vec3(0.85, 0.86, 0.89), vec3(1.1, 1.05, 0.98), smoothstep(0.2, 0.8, n_vicino * 0.55 + n_medio.g * 0.45));
 	c3.rgb = mix(c3.rgb, c3.rgb * vec3(1.12, 1.1, 1.0), riva);
-	// lastre di calcare: chiare e calde, non grigio ardesia
-	c2.rgb *= vec3(0.9, 0.855, 0.76);
 
 	vec4 a = w * (1.0 + 2.0 * vec4(c0.a, c1.a, c2.a, c3.a));
 	float ma = max(max(a.x, a.y), max(a.z, a.w)) - 0.28;
@@ -198,8 +244,8 @@ void fragment() {
 	if (b.z > 0.01) {
 		float fuga = 1.0 - smoothstep(0.3, 0.65, c2.a);
 		float portata = smoothstep(0.45, 0.8, texture(rumore, xz / 6.5 + 0.55).r * 0.7 + n_vicino * 0.3);
-		c *= mix(1.0, 0.82 + 0.36 * texture(rumore, xz / 5.7 + 0.21).g, b.z);
-		c = mix(c, vec3(0.23, 0.155, 0.09) * (0.7 + 0.6 * n2), b.z * clamp(fuga * 0.16 + portata * 0.22, 0.0, 0.34));
+		c *= mix(1.0, 0.9 + 0.2 * texture(rumore, xz / 5.7 + 0.21).g, b.z);
+		c = mix(c, vec3(0.23, 0.155, 0.09) * (0.7 + 0.6 * n2), b.z * clamp(fuga * 0.1 + portata * 0.2, 0.0, 0.3));
 		c *= mix(1.0, 0.82, polvere * b.z);
 	}
 
@@ -327,17 +373,60 @@ void fragment() {
 	float scoglio = riva * smoothstep(0.68, 0.9, texture(rumore, xz / 14.0).g + (n_vicino - 0.5) * 0.6);
 	c = mix(c, vec3(0.27, 0.23, 0.165) * (0.8 + 0.4 * texture(rumore, xz / 3.1).b), scoglio * 0.35);
 
-	// foglie d'autunno sotto gli alberi (e qualcuna portata dal vento)
-	if (foglie_cadute > 0.01) {
-		float quante = clamp(mappe.g * 1.25 + smoothstep(0.7, 0.9, n_medio.g) * 0.3 * kp, 0.0, 1.0) * foglie_cadute;
-		if (quante > 0.01) {
-			vec4 f1 = texture(rumore, xz / 2.9);
-			vec4 f2 = texture(rumore, xz.yx / 2.1 + 0.5);
-			float f = max(smoothstep(0.86 - quante * 0.2, 0.9 - quante * 0.2, f1.b), smoothstep(0.88 - quante * 0.18, 0.92 - quante * 0.18, f2.b));
-			// secche di ulivo, fico e vite: paglierine e brune (arancio vivo su terra bagnata parevano coriandoli)
-			vec3 cf_col = mix(vec3(0.21, 0.105, 0.03), vec3(0.3, 0.235, 0.085), smoothstep(0.3, 0.7, f1.g));
-			cf_col = mix(cf_col, vec3(0.13, 0.135, 0.06), smoothstep(0.6, 0.8, f2.g));
-			c = mix(c, cf_col, f * step(0.02, quante) * 0.8);
+	// sassolini e foglie secche vicino a chi guarda, uno per uno (una cella, al più un pezzo): la terra ha rilievo
+	float sopra_k = 0.0;          // quanto il punto è coperto da un sasso o da una foglia
+	vec2 sopra_n = vec2(0.0);     // e come è inclinato
+	float vicino = 1.0 - smoothstep(0.012, 0.028, fw_m);
+	float ghiaia = (b.w + b.x * 0.55) * vicino;
+	if (ghiaia > 0.02) {
+		vec2 g = xz / 0.11 + 7.3;
+		vec2 id = floor(g);
+		if (caso(id + 21.0) < 0.1 + 0.34 * smoothstep(0.5, 0.8, n_vicino) + 0.2 * riva) {
+			vec2 q = fract(g) - 0.5 - (vec2(caso(id + 2.2), caso(id + 4.4)) - 0.5) * 0.28;
+			float ang = caso(id + 6.1) * TAU;
+			mat2 giro = mat2(vec2(cos(ang), -sin(ang)), vec2(sin(ang), cos(ang)));
+			float r = 0.16 + 0.2 * caso(id + 8.3) * caso(id + 9.4);
+			vec2 misura = vec2(r, r * 0.68);
+			vec2 e = giro * q / misura;
+			float fc = fw_m / 0.11 / r;
+			float sasso = (1.0 - smoothstep(1.0 - fc, 1.0 + fc, length(e))) * step(0.02, ghiaia);
+			float piede = (1.0 - smoothstep(0.9, 1.7, length(giro * (q - vec2(0.035, 0.05)) / misura))) * (1.0 - sasso);
+			vec3 tinta = caso(id + 11.0) < 0.65 ? vec3(0.45, 0.39, 0.27) : vec3(0.3, 0.2, 0.11);
+			tinta *= (0.75 + 0.5 * caso(id + 13.0)) * (1.0 - 0.2 * dot(e, e));
+			c *= 1.0 - 0.3 * piede * min(ghiaia * 2.0, 1.0);
+			sopra_k = sasso * min(ghiaia * 2.0, 1.0);
+			c = mix(c, tinta, sopra_k);
+			sopra_n = transpose(giro) * e * 0.55;
+		}
+	}
+	// foglie d'ulivo, di fico e di vite: d'autunno sotto gli alberi, qualcuna portata dal vento; sull'aia nelle fughe
+	if (foglie_cadute > 0.01 && vicino > 0.01) {
+		float quante = clamp(mappe.g * 1.25 + smoothstep(0.62, 0.9, n_medio.g) * 0.35 * kp, 0.0, 1.0) * foglie_cadute;
+		vec2 g = xz / 0.15;
+		vec2 id = floor(g);
+		float prob = quante * (0.2 + 1.6 * smoothstep(0.4, 0.75, n_vicino));
+		if (b.z > 0.3) {
+			vec2 v_lato;
+			float v_id;
+			prob *= chianca((id + 0.5) * 0.15, v_lato, v_id) < 0.09 ? 1.5 : 0.25;
+		}
+		if (caso(id + 31.0) < prob) {
+			vec2 q = fract(g) - 0.5 - (vec2(caso(id + 3.1), caso(id + 8.7)) - 0.5) * 0.24;
+			float ang = caso(id + 5.3) * TAU;
+			mat2 giro = mat2(vec2(cos(ang), -sin(ang)), vec2(sin(ang), cos(ang)));
+			vec2 e = giro * q;
+			float lunga = 0.24 + 0.13 * caso(id + 1.7);
+			float t = e.x / lunga;
+			float fuori_f = max(abs(e.y) - 0.115 * (1.0 - t * t), (abs(t) - 1.0) * lunga);
+			float fc = fw_m / 0.15;
+			float foglia = (1.0 - smoothstep(-fc * 0.7, fc * 0.7, fuori_f)) * vicino;
+			float sorte = caso(id + 9.9);
+			vec3 tinta = sorte < 0.45 ? vec3(0.27, 0.18, 0.062) : (sorte < 0.75 ? vec3(0.15, 0.075, 0.028) : vec3(0.17, 0.18, 0.095));
+			tinta *= (e.y > 0.0 ? 1.13 : 0.85) * (1.0 + 0.4 * (1.0 - smoothstep(0.006, 0.012 + fc, abs(e.y))));
+			c *= 1.0 - 0.32 * (1.0 - smoothstep(-0.02, 0.09, fuori_f)) * (1.0 - foglia) * vicino;
+			c = mix(c, tinta, foglia);
+			sopra_k = max(sopra_k, foglia);
+			sopra_n = mix(sopra_n, transpose(giro) * vec2(0.0, e.y > 0.0 ? 0.28 : -0.2), foglia);
 		}
 	}
 
@@ -398,11 +487,12 @@ void fragment() {
 		vec2 nx = vec2(0.0);
 		nx += b.x * (texture(n_01, uv0).rg * 2.0 - 1.0);
 		nx += b.y * (texture(n_01, uv1).ba * 2.0 - 1.0);
-		nx += b.z * (texture(n_23, uv2).rg * 2.0 - 1.0);
+		nx += b.z * (n_lastra + (texture(n_23, xz / 1.3).ba * 2.0 - 1.0) * 0.55);
 		nx += b.w * (texture(n_23, uv3).ba * 2.0 - 1.0);
 		// solchi dell'arato anche nella luce
 		float onda_solco = cos(asse * passo_s + tipo * 40.0) * 0.22 * arato * (1.0 - smoothstep(0.4, 1.4, fq));
 		nx += onda_solco * vec2(traverso, 1.0 - traverso);
+		nx = mix(nx, sopra_n, sopra_k);
 		nx *= (1.0 - pozza) * (1.0 - scoglio * 0.5);
 		vec3 tg = normalize(vec3(1.0, 0.0, 0.0) - ng * ng.x);
 		vec3 bt = normalize(vec3(0.0, 0.0, 1.0) - ng * ng.z);

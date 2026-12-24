@@ -9,19 +9,29 @@ const C := preload("res://casa/cose.gd")
 
 
 static func costruisci(o: F, l: F) -> void:
-	_fiaschi(o, l)
-	_cassetta(o, l, Vector3(-4.55, 0.0, -0.8), 0)
-	_cassetta(o, l, Vector3(-4.55, 0.0, -1.55), 1)
-	_tino(o, l, Vector3(-7.9, 0.0, -0.85))
-	_aglio(o, Vector3(-4.4, 0.0, 1.15))
-	o.appoggia(0.0, 0.2)
-	C.capasa(o, l, Vector3(-6.05, 0.0, -2.3), 1.65, C.RAMINA)
-	C.capasa(o, l, Vector3(-4.55, 0.0, 2.33), 0.8, C.SMALTO)
-	C.damigiana(o, l, Vector3(-4.32, 0.0, -2.38))
-	o.appoggia(-1000.0)
-	_conserve(o, l)
-	_pertica(o, l)
-	_scaffale(o, l)
+	for passo in passi(o, l):
+		passo.call()
+
+
+## La stessa cosa a gruppi, uno per fotogramma: ciascuno sta sotto i 15 ms e l'ordine non cambia
+static func passi(o: F, l: F) -> Array[Callable]:
+	return [
+		func() -> void:
+			_fiaschi(o, l)
+			_cassetta(o, l, Vector3(-4.55, 0.0, -0.8), 0)
+			_cassetta(o, l, Vector3(-4.55, 0.0, -1.55), 1)
+			_tino(o, l, Vector3(-7.9, 0.0, -0.85))
+			_aglio(o, Vector3(-4.4, 0.0, 1.15))
+			o.appoggia(0.0, 0.2)
+			C.capasa(o, l, Vector3(-6.05, 0.0, -2.3), 1.65, C.RAMINA)
+			C.capasa(o, l, Vector3(-4.55, 0.0, 2.33), 0.8, C.SMALTO)
+			C.damigiana(o, l, Vector3(-4.32, 0.0, -2.38))
+			o.appoggia(-1000.0),
+		func() -> void:
+			_conserve(o, l)
+			_pertica(o, l)
+			_scaffale(o, l),
+	]
 
 
 static func _fiaschi(o: F, l: F) -> void:
@@ -138,10 +148,12 @@ static func _caciocavallo(o: F, dove: Vector3, seme: int) -> void:
 	var fase := seme * 1.7
 	var paglia := Color(0.95, 0.79, 0.45).darkened(0.05 * (seme % 3))
 	o.rivoluzione(Transform3D(Basis(Vector3.UP, fase), dove), quote, F.angoli(12),
-		func(q: float, a: float) -> float: return F.curva(q, profilo) * (1.0 + 0.045 * sin(a * 2.0 + fase) * float(q < 0.02) + 0.05 * sin(a * 9.0) * float(q > 0.04 and q < 0.1)),
+		func(q: float, a: float) -> float: return F.curva(q, profilo) * (1.0 + 0.06 * sin(a * 2.0 + fase) * float(q < 0.02) + 0.05 * sin(a * 9.0) * float(q > 0.04 and q < 0.1)),
 		func(q: float, a: float) -> Color:
-			var c := paglia.lerp(Color(0.7, 0.45, 0.17), smoothstep(-0.02, 0.09, q) * 0.7)
-			return c.darkened(0.16 * RifattiCasa.caso(a * 3.0, q * 30.0, fase) + (0.1 if q < -0.1 else 0.0)),
+			# crosta stagionata a chiazze, più scura in cima e dove ha toccato la stuoia
+			var c := paglia.lerp(Color(0.56, 0.33, 0.11), smoothstep(-0.04, 0.09, q) * 0.85)
+			c = c.lerp(Color(0.66, 0.44, 0.18), 0.7 * smoothstep(0.55, 0.9, RifattiCasa.caso(a * 1.7, q * 22.0, fase)))
+			return c.darkened(0.14 * RifattiCasa.caso(a * 3.0, q * 45.0, fase) + (0.18 if q < -0.1 else 0.0)),
 		F.COTTO)
 	var nodo := PackedVector3Array()
 	for k in 9:

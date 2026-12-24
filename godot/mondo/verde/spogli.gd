@@ -7,7 +7,7 @@ extends RefCounted
 const G := preload("res://mondo/verde/geometrie.gd")
 const C := preload("res://mondo/verde/costruttore.gd")
 const RAMETTI := Rect2(0.25, 0.75, 0.25, 0.25) ## la casella dei rametti in foglie.webp (atlante.py), piede in basso
-const BRUNO := Color(0.6, 0.57, 0.52) ## senza, i rametti controluce paiono una fioritura
+const BRUNO := Color(0.66, 0.66, 0.65) ## rametti grigi (il colore vivo lo toglie foglie.gdshader)
 
 
 ## Al posto dei ceppi del modello, sottili e storti, tre forme di alberello (una per fila di posti del modello)
@@ -46,7 +46,7 @@ static func _tratto(st: SurfaceTool, da: Vector3, a: Vector3, r0: float, r1: flo
 		var n0 := u * cos(i * TAU / lati) + v * sin(i * TAU / lati)
 		var n1 := u * cos((i + 1) * TAU / lati) + v * sin((i + 1) * TAU / lati)
 		var q := [[da + n0 * r0, n0, i, 0.0], [da + n1 * r0, n1, i + 1, 0.0], [a + n1 * r1, n1, i + 1, 1.0], [a + n0 * r1, n0, i, 1.0]]
-		for k: int in [0, 1, 2, 0, 2, 3]:
+		for k: int in [0, 2, 1, 0, 3, 2]:  # in senso orario da fuori: a rovescio erano illuminati da dentro
 			st.set_normal(q[k][1])
 			st.set_uv(Vector2(float(q[k][2]) / lati, q[k][3] * da.distance_to(a) * 2.0))
 			st.add_vertex(q[k][0])
