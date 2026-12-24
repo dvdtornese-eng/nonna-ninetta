@@ -19,13 +19,13 @@ const PIATTI := [
 	["grano", "", [[&"grano", 170, 1.0], [&"ceci", 16, 1.0], [&"peperone", 10, 0.8]], "prezzemolo", &"coccio"],
 	["zuppa", "b7843a", [[&"ceci", 46, 1.0], [&"pomodoro", 3, 0.7], [&"sedano", 3, 0.5]], "olio", &"coccio"],
 	["caviale", "8d7a45", [[&"pane", 1, 0.8], [&"pomodoro", 4, 0.6], [&"basilico", 2, 0.6]], "olio", &"piatto"],
-	["carciof", "", [[&"carciofo", 14, 1.0]], "zucchero", &"piatto"],
+	["carciof", "", [[&"carciofo", 12, 1.15]], "zucchero", &"piatto"],
 	# il coniglio «alla genovese» sta nel suo letto di cipolla al vino rosso
 	["coniglio", "6e2c14", [[&"carne", 5, 1.0], [&"cipolla_cotta", 16, 1.1], [&"patata_rosolata", 9, 0.95]], "", &"piatto"],
 	["agnello", "", [[&"carne", 5, 1.05], [&"patata_rosolata", 10, 1.0], [&"pomodoro", 5, 0.75]], "", &"piatto"],
 ]
 ## Quello che in tavola arriva sempre cotto: nel piatto e sulla paletta si usa la maglia di dopo il fuoco
-const COTTI := {&"carne": &"carne_cotta"}
+const COTTI := {&"carne": &"carne_cotta", &"carciofo": &"carciofo_cotto"}
 ## sopra → [istruzione, colore dei granelli, misura]
 const SOPRA := {
 	"olio": ["Ora un filo d'olio: disegna in tondo", Color(0.86, 0.7, 0.1), Vector3(0.0075, 0.003, 0.0075)],
@@ -232,6 +232,10 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 		mm.set_instance_transform(i, Transform3D(base.scaled_local(Cibo.misura(i, 0.8) * grandezza), dove))
 		if nome == &"pomodoro" and riga[0] == "agnello":
 			mm.set_instance_color(i, Color(0.72, 0.6, 0.55))  # appassiti in forno
+		elif nome == &"carciofo":
+			# metà col taglio in su: si vedono le foglie una dentro l'altra
+			var rovescio := PI if i % 3 == 0 else 0.0
+			mm.set_instance_transform(i, Transform3D((base * Basis(Vector3.BACK, rovescio)).scaled_local(Cibo.misura(i, 0.8) * grandezza), dove))
 		if nome in [&"pasticciotto", &"pasticciotto_aperto"]:
 			# la cottura sta già nei colori della frolla: fra uno e l'altro solo un filo
 			mm.set_instance_color(i, Cibo.tinta(i, 0.3))
@@ -241,7 +245,8 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 ## Il condimento già dato (per la tavola): olio a filo in una spirale larga, il resto a pioggia
 static func condisci(padre: Node3D, riga: Array) -> void:
 	var cosa := str(riga[3])
-	if not SOPRA.has(cosa):
+	# nell'agrodolce la punta di zucchero si è sciolta: in tavola i granelli bianchi parevano neve
+	if not SOPRA.has(cosa) or riga[0] == "carciof":
 		return
 	if cosa == "olio":
 		_filo_olio(padre, riga)

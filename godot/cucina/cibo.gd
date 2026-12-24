@@ -117,7 +117,7 @@ static func veste(nome: StringName) -> StandardMaterial3D:
 static func ruvido(nome: StringName) -> float:
 	if nome in [&"carne", &"carne_cotta"]:  # umida e lucida di sugo, non laccata
 		return 0.45
-	if nome in [&"pomodoro", &"peperone", &"melanzana", &"alloro", &"cipolla_cotta"]:
+	if nome in [&"pomodoro", &"peperone", &"melanzana", &"alloro", &"carciofo_cotto", &"cipolla_cotta"]:
 		return 0.32
 	return 0.72 if nome in [&"tria", &"sagne", &"gnocchi", &"orecchietta", &"frisa", &"pane", &"lievito"] else 0.5
 
@@ -396,8 +396,10 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 			return nastro(8, asse, traverso, Color("d5391f"), Color("a81c12"), 0.5)
 		&"carne", &"carne_cotta":
 			return (load("res://cucina/cibo_cotto.gd") as GDScript).call(&"carne", nome == &"carne_cotta")
-		&"patata_rosolata", &"cipolla_cotta":
+		&"patata_rosolata", &"cipolla_cotta", &"spicchio_cotto":
 			return (load("res://cucina/cibo_cotto.gd") as GDScript).call(nome)
+		&"carciofo_cotto":
+			return maglia(&"spicchio_cotto", variante)
 		&"patata":
 			return _palla(Vector3(0.022, 0.015, 0.017), Color("d9ae45"), Color("f4da85"), 0.38, 13, 9)
 		&"carciofo":
@@ -623,19 +625,8 @@ static func crosta() -> StandardMaterial3D:
 
 ## Il carciofo intero: il cuore e tre giri di foglie
 static func carciofo_intero() -> ArrayMesh:
-	if _maglie.has(&"carciofo_intero"):
-		return _maglie[&"carciofo_intero"]
-	var st := SurfaceTool.new()
-	st.append_from(_palla(Vector3(0.022, 0.026, 0.022), Color("56692f"), Color("8b9a52"), 0.1, 43), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.002, 0)))
-	var spicchio := maglia(&"carciofo")
-	for giro in 3:
-		for i in 7:
-			var a := TAU * (i + giro * 0.5) / 7.0
-			var base := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, deg_to_rad(58.0 + giro * 12.0))
-			var r := 0.022 - giro * 0.006
-			st.append_from(spicchio, 0, Transform3D(base.scaled_local(Vector3.ONE * (0.95 - giro * 0.08)), Vector3(sin(a) * r, -0.002 + giro * 0.011, cos(a) * r)))
-	st.append_from(_palla(Vector3(0.007, 0.018, 0.007), Color("5f7436"), Color("98a85c"), 0.05, 44, 8), 0, Transform3D(Basis.IDENTITY, Vector3(0, -0.034, 0)))
-	_maglie[&"carciofo_intero"] = st.commit()
+	if not _maglie.has(&"carciofo_intero"):
+		_maglie[&"carciofo_intero"] = (load("res://cucina/cibo_cotto.gd") as GDScript).call(&"carciofo_intero")
 	return _maglie[&"carciofo_intero"]
 
 
