@@ -25,10 +25,10 @@ const TESTA_IN_AL := {&"pozzo": 0.37}
 const POSTO_AL := {&"pozzo": Vector3(3.0, 2.3, 0.45), &"dispensa": Vector3(-0.4, 1.7, -1.8)}
 ## la camera del luogo scelta qui al posto di quella di luoghi.gd, su ogni schermo: al focolare lo stipite del camino
 ## copriva la pentola e un terzo della vista. Di fianco: da dietro di lei si vedeva solo la schiena (né viso né mani).
-## All'orto la camera stava dentro le porche guardando il muro: dell'orto non si vedeva niente. Da sud: lei di profilo,
-## le porche a sinistra e la casa a destra
+## All'orto la camera stava dentro le porche guardando il muro: dell'orto non si vedeva niente. Da sud-ovest: lei di
+## tre quarti e il cesto di fianco (da sud lo copriva lei e la cicoria colta spariva nel niente)
 ## Al forno da più indietro: da vicino lei riempiva la vista e la bocca del forno restava tagliata
-const POSTO := {&"focolare": Vector3(1.9, 1.75, 0.55), &"orto": Vector3(0.45, 2.05, 2.9), &"tagliere": Vector3(0.45, 2.15, -1.6),
+const POSTO := {&"focolare": Vector3(1.9, 1.75, 0.55), &"orto": Vector3(-1.8, 2.05, 2.4), &"tagliere": Vector3(0.45, 2.15, -1.6),
 	&"forno": Vector3(2.3, 1.8, -0.55)}
 ## di quanto lo sguardo va oltre la testa, verso il mobile del gesto (m, nel mondo): al forno verso la bocca
 const VERSO := {&"forno": Vector3(-0.1, 0, -0.35)}
