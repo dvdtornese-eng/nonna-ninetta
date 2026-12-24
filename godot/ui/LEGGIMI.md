@@ -7,7 +7,7 @@ Tutto parte da `interfaccia.tscn` (la carica `nucleo/principale.gd`). Il tema è
 |---|---|
 | `interfaccia.gd` | mette insieme le parti; `apri(vista, slug)`, indirizzo, Indietro, Esc, F, scena libera |
 | `barra.gd`, `menu_luoghi.gd`, `luoghi.gd` | barra in alto (vento da 600; il tasto audio scrive il brano se ci sta, sennò scritta breve al cambio) e «Dove va la nonna» (l’invito alla voce aspetta che il menu si chiuda) |
-| `fumetto.gd` | fumetto a pagine (36 lettere al secondo, sparisce dopo 7 s di silenzio) |
+| `fumetto.gd` | fumetto a pagine (36 lettere al secondo, sparisce dopo 7 s di silenzio, quando la nonna cambia luogo o se la pagina resta ferma troppo) |
 | `pannello.gd`, `maniglia.gd`, `bordo.gd`, `testata.gd`, `scorri.gd` | foglio a tre altezze / colonna; lista con inerzia |
 | `comandi.gd` | «Come si gioca»: dito, oppure mouse e tastiera, e i tasti in alto. «?» in barra (sul telefono sotto, a sinistra), tasti «?» e F1 |
 | `ingresso.gd`, `sfumatura.gd` | titolo d'ingresso sopra la masseria; il foglio che svanisce in fondo alla lista |
@@ -15,7 +15,7 @@ Tutto parte da `interfaccia.tscn` (la carica `nucleo/principale.gd`). Il tema è
 | `pezzi/disegno_piatto.gd`, `disegno_cose.gd`, `disegno_forno.gd`, `disegno_tratti.gd` | il piatto disegnato: forma da categoria e nome, ingredienti veri dentro e accanto; una maglia sola, con la scritta «DISEGNO». Un ingrediente nuovo: una riga in `DisegnoCose.PAROLE` e il suo ramo in `disegna` |
 | `atlante.gd`, `stile_atlante.gd` | l'immagine comune di icone e forme piatte, e il riquadro del tema che ci pesca |
 | `moto.gd`, `schede.gd` | i piccoli movimenti (tasto, pagina, carte) e l'indicatore che scorre fra le schede |
-| `avvisi.gd`, `misure.gd` | scritte brevi (mai su barra e schede: di lato in cima alla scena, sul telefono in fondo); soglie (colonna da 600, girato sotto 500 di altezza) e tacca |
+| `avvisi.gd`, `misure.gd` | scritte brevi (mai su barra e schede: di lato in cima alla scena, sul telefono in fondo); soglie (colonna da 600, ma foglio sul tablet in piedi; girato sotto 500 di altezza) e tacca |
 | `pezzi/` | i mattoni per chi scrive viste (`pezzi.gd`) |
 | `viste/casa, mappa, impostazioni` | le viste di questo reparto |
 | `icone/` | SVG propri, tratto bianco (il tema li colora) |
@@ -65,7 +65,7 @@ spazio è poco, toglie schede e titolo. Il fuoco da tastiera lo insegue `scorri.
 Il titolo della vista (`titolo`) lo mostra il pannello, con il tasto Indietro: non ripeterlo dentro.
 
 ## Numeri
-La colonna parte larga il 42% dello schermo (400…680) finché non la si trascina. Foglio: chiuso = solo le schede, metà = 55% (almeno 340), pieno = tutto. Colonna 320 … 65% dello schermo (max 960), ricordata in
+La colonna parte larga il 42% dello schermo (400…680) finché non la si trascina. Foglio: chiuso = solo le schede, metà = 55% (42% sul tablet in piedi; almeno 340), pieno = tutto. Colonna 320 … 65% dello schermo (max 960), ricordata in
 `nn-larghezza`; stato in `nn-pannello`. A foglio pieno il foglio arriva fin sopra la tacca e il disegno 3D si ferma (`disable_3d`).
 La chat, se esiste `ui/chat/chat.tscn`, sta in fondo al pannello (telefono: solo a foglio pieno; girato: dietro il tasto);
 se ha `apri_campo()` il tasto «Chiedi alla nonna» la chiama.

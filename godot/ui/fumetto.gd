@@ -2,6 +2,7 @@ class_name Fumetto
 extends VBoxContainer
 ## Il fumetto della nonna: sopra la testa, a pagine n/N, con le lettere che compaiono, «Avanti» e «Fammi pensare».
 ## La nonna decide le pagine (Eventi.battuta); qui si disegnano. Non esce dallo schermo e non va sotto il pannello.
+## Un discorso vale dove è stato detto: cambiato luogo non la segue, e ogni pagina ha una scadenza.
 
 const LETTERE := 36.0  ## al secondo, come nel gioco di prima
 const SILENZIO := 7.0  ## secondi dopo cui sparisce se la nonna non parla
@@ -31,6 +32,8 @@ var _lettere := 0.0
 var _scrive := false
 var _pensa := false
 var _muto := 0.0  ## da quanto non parla
+var _luogo_detto: StringName  ## dove stava (o andava) la nonna quando ha cominciato il discorso
+var _scade := 0  ## ms dell'orologio vero: la pagina se ne va anche se la nonna non la chiude
 var _limiti := Rect2(0, 0, 390, 400)
 var _dentro := false  ## sta dentro il foglio a schermo pieno
 var _punti := 0.0
@@ -123,10 +126,16 @@ static func gia_scritta(testo: String) -> bool:
 
 
 func _battuta(testo: String, indice: int, totale: int) -> void:
-	if gia_scritta(testo) or (is_inside_tree() and get_tree().has_group(&"invito_voce")):
+	if indice <= 1:
+		_luogo_detto = _meta()
+	# in cucina è già scritta, l'invito ha la precedenza, o è il resto di un discorso fatto altrove
+	if gia_scritta(testo) or (is_inside_tree() and get_tree().has_group(&"invito_voce")) or _meta() != _luogo_detto:
 		nascondi()
 		return
 	_pensa = false
+	# il tempo per scriverla e leggerla, più il silenzio: sull'orologio vero, perché quello del gioco rallenta
+	# insieme ai fotogrammi e il saluto restava lì per minuti
+	_scade = Time.get_ticks_msec() + int((testo.length() / LETTERE + 1.3 + testo.length() * 0.04 + SILENZIO) * 1000.0)
 	_testo.text = testo
 	_pagina.text = "%d/%d" % [indice, totale] if totale > 1 else ""  # la nonna conta le pagine da 1
 	_lettere = testo.length() if Preferenze.calmo() else 0.0
@@ -186,6 +195,20 @@ func _mostra() -> void:
 func nascondi() -> void:
 	visible = false
 	set_process(false)
+
+
+## Dove la nonna sta andando (o sta). Con le mani occupate la meta aspetta da parte, e ciò che dice intanto vale
+## già per quella: sennò partendo la frase sparirebbe
+static func _meta() -> StringName:
+	if Gioco.nonna == null:
+		return &""
+	var cammino: Variant = Gioco.nonna.get(&"_cammino")
+	if cammino is Object:
+		for attesa: StringName in [&"voluto", &"_salto_dopo"]:
+			var v: Variant = (cammino as Object).get(attesa)
+			if v is Dictionary and v.has("luogo"):
+				return StringName(v.luogo)
+	return Gioco.nonna.luogo
 
 
 ## «Avanti»: prima finisce la riga, poi la nonna passa alla pagina dopo
@@ -416,6 +439,9 @@ static func posizione(limiti_scena: Rect2, misura: Vector2, testa: Vector2, mani
 
 
 func _process(delta: float) -> void:
+	if not _pensa and (_meta() != _luogo_detto or (not _dentro and not _avanti.has_focus() and Time.get_ticks_msec() > _scade)):
+		nascondi()
+		return
 	if _scrive:
 		_lettere += delta * LETTERE
 		_testo.visible_characters = int(_lettere)

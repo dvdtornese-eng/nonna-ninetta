@@ -4,6 +4,7 @@ extends RefCounted
 
 const FOTO_PROPORZIONE := 0.66
 const FOTO_QUOTA_SCHERMO := 0.45  ## col telefono girato la foto non si mangia tutto il pannello
+const FOTO_QUOTA_TABLET := 0.24  ## sul foglio del tablet in piedi, sennò sotto la foto non si vedeva altro
 
 
 static func foto_di(r: Dictionary) -> Dictionary:
@@ -151,7 +152,9 @@ static func _immagine(url: String, r: Dictionary, alt: String) -> FotoRete:
 	f.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	f.raggio_basso = 16.0
 	f.resized.connect(func() -> void:
-		f.custom_minimum_size.y = floorf(minf(f.size.x * FOTO_PROPORZIONE, f.get_viewport_rect().size.y * FOTO_QUOTA_SCHERMO)))
+		var schermo := f.get_viewport_rect().size
+		var quota := FOTO_QUOTA_TABLET if Misure.foglio_largo(schermo) else FOTO_QUOTA_SCHERMO
+		f.custom_minimum_size.y = floorf(minf(f.size.x * FOTO_PROPORZIONE, schermo.y * quota)))
 	return f
 
 
