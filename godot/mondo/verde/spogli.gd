@@ -90,9 +90,8 @@ static func nuda(tronco: Mesh, foglie: Mesh, seme: int, passo: int) -> Array:
 				if branca[i].distance_squared_to(fine) < da.distance_squared_to(fine):
 					da = branca[i]
 			var punta := da.lerp(fine, 0.8)
-			var curva := da.lerp(punta, 0.5) + Vector3(r.randf_range(-0.05, 0.05), r.randf_range(0.0, 0.1), r.randf_range(-0.05, 0.05))
-			legno.tubo(PackedVector3Array([da, curva, punta]), 0.03, 0.011, 3, Color.WHITE)
-			var su := ((punta - curva).normalized() + Vector3.UP * 0.4).normalized()
+			legno.tubo(PackedVector3Array([da, punta]), 0.03, 0.011, 3, Color.WHITE)
+			var su := ((punta - da).normalized() + Vector3.UP * 0.4).normalized()
 			var lato := su.cross(Vector3(r.randf_range(-1, 1), 0.2, r.randf_range(-1, 1))).normalized()
 			var mezza := r.randf_range(0.18, 0.25)
 			# due carte in croce col piede sulla punta del ramo, così di taglio non resta un moncone
