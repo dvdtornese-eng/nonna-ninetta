@@ -1,7 +1,7 @@
 shader_type spatial;
 // Fumo e vapore continui: ogni istanza sta sulla bocca da cui esce, il resto è tutto calcolato qui (nessun lavoro
 // in GDScript). INSTANCE_CUSTOM = (fase 0…1, seme, forza, -).
-render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
 
 global uniform float tempo_mondo;
 global uniform vec3 vento;
@@ -58,6 +58,7 @@ void fragment() {
 	if (a < 0.004) {
 		discard;
 	}
-	ALBEDO = t.rgb * tinta.rgb * a;
+	// non premoltiplicato: la curva dei toni, applicata a un colore già moltiplicato per l'alfa, lo faceva nero
+	ALBEDO = t.rgb * tinta.rgb;
 	ALPHA = a;
 }
