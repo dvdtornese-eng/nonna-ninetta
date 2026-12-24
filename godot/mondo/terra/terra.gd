@@ -63,15 +63,14 @@ func _ready() -> void:
 	var arredi := preload("res://mondo/terra/arredi.gd").new()
 	arredi.name = "Arredi"
 	if not Preferenze.leggera():
-		_appoggia("ape-camper-arancione", APE)
-		_appoggia("bici-vintage", BICI)
-		# della bici, fatta di tubi, l'ombra vera non si vede: basta quella di contatto (e sono triangoli in meno)
-		_ombre(get_node("bici-vintage"), false)
 		# le loro ombre di contatto stanno nella maglia di quelle degli arredi: una chiamata sola
 		const Ombre := preload("res://mondo/terra/ombre.gd")
 		arredi.altre_ombre = [_sul_pendio(Ombre.posa(APE[0], APE[1], APE[3] * 0.5, APE[3] * 0.27, APE[2]), APE),
 			_sul_pendio(Ombre.posa(BICI[0], BICI[1], BICI[3] * 0.48, 0.2, BICI[2]), BICI)]
 	add_child(arredi)
+	if not Preferenze.leggera():
+		arredi.mostra_altre_ombre(false)
+		Pacchi.appena(&"nitido", _mezzi.bind(arredi))
 
 	for nodo: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		_raccogli(nodo)
@@ -88,6 +87,15 @@ func _ready() -> void:
 	_stagione()
 	_bagnato = 1.0 if Ambiente.tempo == &"pioggia" else 0.0
 	_scrivi(&"bagnato", _bagnato)
+
+
+## Ape e bici pesano due megabyte: nella pagina arrivano dopo l'apertura, nell'editor e nelle prove ci sono subito
+func _mezzi(arredi: Node3D) -> void:
+	_appoggia("ape-camper-arancione", APE)
+	_appoggia("bici-vintage", BICI)
+	# della bici, fatta di tubi, l'ombra vera non si vede: basta quella di contatto (e sono triangoli in meno)
+	_ombre(get_node("bici-vintage"), false)
+	arredi.call(&"mostra_altre_ombre", true)
 
 
 func _process(delta: float) -> void:

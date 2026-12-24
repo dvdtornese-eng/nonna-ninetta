@@ -1,5 +1,5 @@
 extends Node
-## Il gioco arriva a pezzi: prima l'interfaccia con le ricette, poi la masseria, la casa, le piante, le voci.
+## Il gioco arriva a pezzi: prima l'interfaccia con le ricette, poi la masseria, la casa, le piante, le immagini grandi, le voci.
 ## Ogni pacco è uno o più file .pck (parte comune + parte della qualità scelta) elencati in res://pacchi.json,
 ## che scrive strumenti/pubblica.sh (la divisione sta in pacchi.cfg). Nell'editor e nelle prove native i pacchi
 ## non esistono: è già tutto dentro. Il pacco «base» è quello con cui parte il motore e non sta nell'elenco.
@@ -16,6 +16,7 @@ const TENTATIVI := 5  ## con pause di 1, 3, 5 e 7 secondi: un server che inciamp
 const FERMO_S := 20.0  ## se in questo tempo di gioco che gira non arriva neanche un byte, si ricomincia il file
 const PASSO_MAX_MS := 500  ## quanto di una pausa fra due fotogrammi entra nel conto qui sopra
 const PREPARA_MAX_S := 45.0  ## oltre, si apre lo stesso: ciò che manca compare man mano
+const PAUSA_NITIDA_S := 0.4  ## fra un'immagine grande e l'altra: rimetterle tutte insieme fermerebbe il gioco per un secondo
 
 var _elenco: Dictionary = {}
 var _aperti: Dictionary[String, bool] = {}  ## file .pck già caricati
@@ -23,6 +24,7 @@ var _in_arrivo: Dictionary[StringName, bool] = {}
 var _chiesti: Dictionary[StringName, bool] = {}  ## pacchi aperti almeno una volta
 var _mondo_visto := false
 var _qualita: StringName = &""
+var nitide := -1  ## quante immagini hanno preso la misura intera, a giro finito (lo guardano le prove)
 var _fermo := ""  ## perché non ha più senso scaricare: «scaduto», «nuova», «link»
 
 
@@ -36,7 +38,9 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	Preferenze.cambiate.connect(_cambiate)
-	Eventi.tutto_pronto.connect(_scalda, CONNECT_ONE_SHOT)
+	Eventi.tutto_pronto.connect(func() -> void:
+		await _scalda()
+		_nitide(), CONNECT_ONE_SHOT)
 	_qualita = Preferenze.qualita()
 
 
@@ -72,7 +76,8 @@ func apri(nome: StringName) -> bool:
 	if riuscito:
 		Eventi.pacco_pronto.emit(nome)
 	else:
-		if _fermo == "":
+		# senza le immagini grandi si gioca lo stesso: restano quelle a metà
+		if _fermo == "" and nome != &"nitido":
 			_avvisa("pacco")
 		if not _mondo_visto and nome in PRIMA_DEL_MONDO:
 			# senza la masseria si gioca comunque con le ricette: via la schermata d'attesa
@@ -80,6 +85,45 @@ func apri(nome: StringName) -> bool:
 			Ponte.attesa(1.0)
 			Ponte.aperto()
 	return riuscito
+
+
+## Chiama `poi` appena il pacco c'è: subito se è già aperto (nell'editor e nelle prove native sempre), sennò quando arriva
+func appena(nome: StringName, poi: Callable) -> void:
+	while not pronto(nome):
+		await Eventi.pacco_pronto
+	if poi.is_valid():
+		poi.call()
+
+
+## In qualità piena si apre con le immagini di fuori a metà misura; quelle intere arrivano per ultime e prendono il loro
+## posto una alla volta. I materiali non se ne accorgono: l'immagine è la stessa, cambia solo ciò che ha dentro.
+func _nitide() -> void:
+	if Preferenze.leggera() or not _elenco.has("nitido") or not await apri(&"nitido"):
+		return
+	var fatte := 0
+	for percorso: String in _elenco.nitido.get("immagini", []):
+		await get_tree().create_timer(PAUSA_NITIDA_S).timeout
+		if Preferenze.leggera():
+			return
+		if rinnova(percorso):
+			fatte += 1
+	nitide = fatte
+
+
+## Rilegge dal suo file un'immagine già in uso; false se nessuno la usa (chi la chiederà dopo avrà già quella intera)
+static func rinnova(percorso: String) -> bool:
+	if not ResourceLoader.has_cached(percorso):
+		return false
+	var figura := ResourceLoader.get_cached_ref(percorso)
+	if figura is CompressedTexture2D:
+		var compressa := figura as CompressedTexture2D
+		return compressa.load(compressa.load_path) == OK
+	if figura is ImageTexture:
+		var dentro := Image.new()
+		if dentro.load_ktx_from_buffer(FileAccess.get_file_as_bytes(percorso)) == OK:
+			(figura as ImageTexture).set_image(dentro)
+			return true
+	return false
 
 
 ## Cambiata la qualità: ciò che è già aperto va completato con l'altra metà. Le immagini e le forme già in memoria

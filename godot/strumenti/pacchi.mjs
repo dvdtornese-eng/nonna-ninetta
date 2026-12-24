@@ -14,7 +14,7 @@ import {fissa} from './numeri-fissi.mjs';
 const [PCK, DIP, LAVORO, USCITA] = process.argv.slice(2);
 const PROGETTO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const GODOT = process.env.GODOT || 'godot';
-const ORDINE = ['base', 'fuori', 'nonna', 'vita', 'casa', 'voci'];
+const ORDINE = ['base', 'fuori', 'nonna', 'vita', 'casa', 'nitido', 'voci'];
 const PARTI = ['comune', 'piena', 'leggera'];
 const errori = [], note = [];
 
@@ -58,7 +58,10 @@ const comeEspressione = g => new RegExp('^' + g.split(/(\*\*\/|\*\*|\*)/).map(x 
   x === '**/' ? '(?:.*/)?' : x === '**' ? '.*' : x === '*' ? '[^/]*' : x.replace(/[.+^${}()|[\]\\?]/g, '\\$&')).join('') + '$');
 const righe = fs.readFileSync(path.join(PROGETTO, 'pacchi.cfg'), 'utf8').split('\n').map(r => r.replace(/#.*/, '').trim()).filter(Boolean);
 // «@mezza <pacchi…>»: nella qualità leggera le loro immagini vanno a metà misura; «@intera <percorso>»: queste no
-const aMeta = new Set(righe.filter(r => r.startsWith('@mezza ')).flatMap(r => r.split(/\s+/).slice(1)));
+const pacchiDi = segno => new Set(righe.filter(r => r.startsWith(segno + ' ')).flatMap(r => r.split(/\s+/).slice(1)));
+const aMeta = pacchiDi('@mezza');
+// «@dopo <pacchi…>»: nella piena le loro immagini arrivano prima a metà misura, e intere nel pacco «nitido»
+const aDopo = pacchiDi('@dopo');
 const regole = righe.filter(r => !r.startsWith('@')).map(r => {
     const [pacco, percorso, parte] = r.split(/\s+/);
     if (!ORDINE.includes(pacco) || !percorso || (parte && !PARTI.includes(parte))) errori.push('pacchi.cfg, riga non valida: ' + r);
@@ -66,7 +69,7 @@ const regole = righe.filter(r => !r.startsWith('@')).map(r => {
   });
 
 const intere = righe.filter(r => r.startsWith('@intera ')).map(r => comeEspressione(r.split(/\s+/)[1]));
-if ([...aMeta].some(p => p === 'base' || !ORDINE.includes(p))) errori.push('pacchi.cfg, @mezza: «base» non può dipendere dalla qualità e i nomi devono essere di pacchi');
+if ([...aMeta, ...aDopo].some(p => p === 'base' || !ORDINE.includes(p))) errori.push('pacchi.cfg, @mezza e @dopo: «base» non può dipendere dalla qualità e i nomi devono essere di pacchi');
 
 const voci = leggiPck(PCK);
 const gruppi = raggruppa(voci);
@@ -186,6 +189,24 @@ for (const [nome, file] of gruppi) {
 }
 console.log(`  immagini a metà misura per la leggera: ${ridotte.size}`);
 
+/* ---- qualità piena: prima la metà misura, poi l'intera nel pacco «nitido» ---- */
+const GUADAGNO = 60e3; // sotto, non vale un secondo scarico
+const primaPiccole = new Map(), nitide = []; // file del pck → contenuto dell'apertura; res:// delle immagini da rinnovare
+for (const [nome, file] of gruppi) {
+  const p = posto.get(nome), chiave = p && p.pacco + '/piena';
+  if (!p || !aDopo.has(p.pacco) || p.parte === 'leggera' || intere.some(re => re.test(nome))) continue;
+  for (const f of file) {
+    if (!pacchi.get(chiave)?.includes(f)) continue;
+    const piccola = ridotte.get(f) || mezza(f, voci.get(f));
+    if (!piccola || voci.get(f).length - piccola.length < GUADAGNO) continue;
+    if (!pacchi.has('nitido/piena')) pacchi.set('nitido/piena', []);
+    pacchi.get('nitido/piena').push(f);
+    primaPiccole.set(f, piccola);
+    nitide.push('res://' + nome);
+  }
+}
+console.log(`  immagini che nella piena diventano intere dopo l'apertura: ${nitide.length}`);
+
 /* ---- scrittura ---- */
 const stanza = path.join(LAVORO, 'file');
 const sorgente = (f, ridotta) => {
@@ -199,7 +220,8 @@ function scrivi(elenco) {
   fs.writeFileSync(file, JSON.stringify(elenco));
   execFileSync(GODOT, ['--headless', '--path', PROGETTO, '-s', 'res://strumenti/impacchetta.gd', '--', file, USCITA], {stdio: ['ignore', 'ignore', 'inherit']});
 }
-const coppie = chiave => pacchi.get(chiave).sort().map(f => ['res://' + f, sorgente(f, chiave.endsWith('/leggera') ? ridotte.get(f) : null)]);
+const contenuto = (chiave, f) => chiave.endsWith('/leggera') ? ridotte.get(f) : chiave.startsWith('nitido/') ? null : primaPiccole.get(f);
+const coppie = chiave => pacchi.get(chiave).sort().map(f => ['res://' + f, sorgente(f, contenuto(chiave, f))]);
 /* i pacchi grossi si dividono in pezzi da circa 2,5 MB, che la pagina scarica insieme (web/scarichi.js). Si taglia in
    ordine di percorso: cambiato un file, di solito cambia un pezzo solo e gli altri restano nella memoria del browser */
 const PEZZO = 2.5e6;
@@ -227,6 +249,7 @@ for (const pacco of ORDINE.slice(1)) for (const parte of PARTI) for (const nome 
   const f = path.join(USCITA, nome);
   ((lista[pacco] ||= {})[parte] ||= []).push({nome, versione: impronta(f), peso: fs.statSync(f).size});
 }
+if (nitide.length) lista.nitido.immagini = nitide.sort();
 const elencoFile = path.join(LAVORO, 'pacchi.json');
 fs.writeFileSync(elencoFile, JSON.stringify(lista));
 fs.copyFileSync(elencoFile, path.join(USCITA, 'pacchi.json'));

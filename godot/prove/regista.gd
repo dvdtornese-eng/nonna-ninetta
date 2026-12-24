@@ -115,6 +115,11 @@ func _fai(p: Dictionary) -> void:
 		"misure":
 			print("PROVA misure ", v, " ", JSON.stringify({"chiamate": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), "triangoli": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), "immagini_mb": snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1), "video_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1), "fps": Engine.get_frames_per_second(), "nodi": Performance.get_monitor(Performance.OBJECT_NODE_COUNT)}))
 		"apri": print("PROVA pacco ", v, " ", await Pacchi.apri(StringName(v)))
+		"nitide":
+			# in qualità piena si aspetta che le immagini grandi, arrivate dopo l'apertura, siano tutte al loro posto
+			while not Preferenze.leggera() and Pacchi.nitide < 0:
+				await get_tree().process_frame
+			print("PROVA nitide ", Pacchi.nitide)
 		"mostra":
 			# «%q» diventa «-leggera» con la qualità leggera, se quel modello esiste
 			var percorso := str(v).replace("%q", "-leggera" if Preferenze.leggera() else "")

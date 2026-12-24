@@ -67,6 +67,13 @@ func prepara(scheletro: Skeleton3D) -> void:
 			_corpo = m
 
 
+## Cambia le immagini del corpo con altre dello stesso disegno (quelle grandi della qualità piena)
+func immagini(colore: Texture2D, normali: Texture2D) -> void:
+	for m: ShaderMaterial in _materiali:
+		m.set_shader_parameter(&"colore", colore)
+		m.set_shader_parameter(&"normali", normali)
+
+
 ## Ferma il viso (prove e foto); con un numero negativo per gli occhi torna a muoversi
 func forza(chiusi: float, labbra: float = 0.0, forma_labbra: float = 0.0, ride: float = 0.0, ciglia: float = 0.0,
 		spalanca: float = 0.0, iride: Vector2 = Vector2.ZERO) -> void:

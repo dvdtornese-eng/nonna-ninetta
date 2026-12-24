@@ -42,3 +42,17 @@ func test_una_pausa_non_conta_come_file_fermo() -> void:
 	for i in 1300:  # venti secondi e passa di fotogrammi senza un byte: il file si ricomincia
 		fermo = pacchi.conta_fermo(fermo, 16)
 	assert_gt(fermo, int(pacchi.FERMO_S * 1000.0))
+
+
+func test_un_immagine_si_rinnova_al_suo_posto() -> void:
+	# le immagini grandi arrivano a gioco aperto: chi le usa deve ritrovarsi la stessa immagine, con dentro quella nuova
+	var pacchi: GDScript = load("res://nucleo/pacchi.gd")
+	for percorso: String in ["res://materiali/vegetazione/foglie.webp", "res://modelli/tex/basamento-9250b9e8.ktx2"]:
+		var figura := load(percorso) as Texture2D
+		var prima := [figura.get_rid(), figura.get_size()]
+		if figura is ImageTexture:
+			(figura as ImageTexture).set_image(Image.create_empty(8, 8, false, Image.FORMAT_RGB8))
+			assert_eq(figura.get_size(), Vector2(8, 8))
+		assert_true(pacchi.rinnova(percorso), percorso)
+		assert_eq([figura.get_rid(), figura.get_size()], prima, percorso)
+	assert_false(pacchi.rinnova("res://modelli/tex/non-esiste.webp"), "ciò che nessuno usa si salta")

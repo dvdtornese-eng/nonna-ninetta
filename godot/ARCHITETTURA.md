@@ -60,7 +60,7 @@ o toccare il `.glb`). `materiali/comuni/` vale per tutti i modelli.
 - **Cucina**: la vista emette `Eventi.passo_ricetta(slug, i, passo)` e mette `Gioco.in_cucina`; la nonna va nel luogo del passo (`passo.stazione`).
 - **Gesti**: le clip della nonna emettono `Eventi.gesto(nome, posizione)`: effetti e suoni ascoltano. Nomi: `farina taglio secchio_giu secchio_su
   versa_acqua legna mescola vapore zappa semina soffia passo_ghiaia` (altri si aggiungono in `nonna/LEGGIMI.md`).
-- **Pacchi**: nomi `base fuori nonna vita casa voci`. In `nucleo/principale.gd` c'è chi arriva quando.
+- **Pacchi**: nomi `base fuori nonna vita casa nitido voci` (`nitido`: ciò che in piena può arrivare a gioco aperto; `Pacchi.appena(&"nitido", …)`). In `nucleo/principale.gd` c'è chi arriva quando.
 
 ## 4. Standard di qualità (vale per tutti)
 
@@ -79,7 +79,7 @@ qui dev'essere **almeno** pari e poi migliore. Un difetto visibile a occhio si c
   `get_node` lunghi (`%Nome`), niente lavoro inutile in `_process` (fermi quando `not is_visible_in_tree()`). Nessuna allocazione per fotogramma nei cicli caldi.
 - **Tetti** (misure con `misure`): `piena` ≤ 350.000 triangoli e ≤ 160 chiamate; `leggera` ≤ 200.000 e ≤ 110; immagini in memoria ≤ 96 MB piena, ≤ 56 MB leggera
   (si leggono con `{"memoria":25}`, voce «immagini in scena»: `immagini_mb` di `misure` ci somma i buffer di disegno, che crescono con la finestra).
-  Scaricato prima di vedere la masseria: ≤ 26 MB piena, ≤ 18 MB leggera (motore compreso).
+  Scaricato prima di vedere la masseria: ≤ 16 MB piena, ≤ 15 MB leggera (motore ridotto compreso).
 - **WebGL2**: niente compute, niente SDFGI/SSAO/decal/volumetrici; `GPUParticles3D` sì (senza trail e collisioni), `CPUParticles3D` per pochi pezzi; `texture` con
   alfa in WebP/PNG, non KTX2. Gli shader si compilano al primo uso: tutto ciò che compare dopo va fatto vedere una volta dietro la schermata d'attesa.
 - **Vincoli del sito**: niente CDN, CSP `script-src 'self' 'wasm-unsafe-eval'` (mai `JavaScriptBridge.eval`), i `.json/.md/.csv` fuori dal pck non si servono,
