@@ -75,7 +75,7 @@ jobs:
           path: godot/esporta
       - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends webkit2gtk-driver xvfb libgl1-mesa-dri
       - continue-on-error: true
-        run: node godot/strumenti/prova-iphone.mjs --attesa 240 --apri "xvfb-run -a /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser"
+        run: node godot/strumenti/prova-iphone.mjs --qualita piena --attesa 300 --apri "xvfb-run -a /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser"
 
   # il computer vero di chi gioca: Chrome e Safari su un Mac, dove gli shader passano da Metal e si compilano piano
   mac:
@@ -102,6 +102,7 @@ jobs:
             node godot/strumenti/prova-tempi.mjs --browser chromium --argomenti "--use-angle=metal" --qualita $q --attesa 240 || true
             node godot/strumenti/prova-tempi.mjs --browser webkit --qualita $q --attesa 240 || true
           done
+          node godot/strumenti/prova-tempi.mjs --browser webkit --telefono --attesa 240 || true
           node godot/strumenti/guasti-mac.mjs
 
   # chi ha la rete lenta e la finestra coperta: Chrome vero, memoria vuota (godot/strumenti/prova-lenta.mjs)

@@ -2,6 +2,7 @@ extends Vista
 ## La ricetta è in tavola: il piatto in 3D con la sua festa, la nonna lo dice, il quaderno la segna (una volta sola).
 
 const PiattoFinale := preload("res://cucina/piatto_finale.gd")
+const Portata := preload("res://cucina/portata.gd")
 
 var _slug := ""
 var _piede: Control  ## «Il quaderno» e «Un'altra ricetta», fermi in fondo: col piatto grande sotto la piega non si vedevano
@@ -33,7 +34,14 @@ func _disegna() -> void:
 	var frase := str(r.get("frase_fine", "")) if r.get("frase_fine") else ViaRicette.frase("fine")
 	var appena := str(Ricettario.da_registrare.get("slug", "")) == _slug
 	# prima il piatto, col saluto scritto sopra: col foglio a metà si vede tutto senza scorrere
-	add_child(PiattoFinale.new(r, appena))
+	var grande: Control = null if Portata.ha_il_suo_piatto(r) else ParteRicetta.foto_grande(r)
+	if grande:
+		var saluto := Pezzi.titolo("In tavola: %s!" % str(r.get("titolo", "")))
+		saluto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(saluto)
+		add_child(grande)
+	else:
+		add_child(PiattoFinale.new(r, appena))
 	add_child(Pezzi.fregio())
 	var box := Pezzi.riquadro(&"Festa")
 	var parole := Pezzi.testo(frase, &"Mano")
@@ -60,7 +68,7 @@ func _disegna() -> void:
 	ViaRicette.fissa(self, _piede)
 	# la fotografia vera, se c'è, col suo credito: sotto, per confrontare
 	var foto := ParteRicetta.foto_grande(r)
-	if foto:
+	if foto and not grande:  # se è già il piatto in cima, non due volte
 		add_child(foto)
 	if appena:
 		_registra()
