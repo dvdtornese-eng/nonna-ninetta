@@ -17,6 +17,10 @@ const SPORGE := 12.0  ## quanto i 44 punti della lineetta salgono sulla scena: d
 const CIMA := 62.0  ## sotto la barra in alto, nella colonna
 const DENTRO_TABLET := 640.0  ## punti: sul foglio del tablet le righe non si tirano da un bordo all'altro
 const QUOTA_TABLET := 0.42  ## il foglio a metà sul tablet in piedi: più basso che sul telefono, c'è posto lo stesso
+## Nelle pagine che si leggono (ricettario, ricetta, quaderno, proposte) il foglio a metà sul telefono sale: a 0,55 si vedevano
+## una riga e mezzo di ricette e nessun ingrediente
+const PAGINE_DA_LEGGERE: Array[StringName] = [&"archivio", &"ricetta", &"quaderno", &"proponi"]
+const QUOTA_LETTURA := 0.7
 const LISTA_MINIMA := 88.0  ## punti di lista che a metà foglio restano sempre (due righe col testo più grande)
 const SCIVOLA := 48.0  ## punti di cui la colonna scivola uscendo di scena
 
@@ -194,7 +198,10 @@ func segna_scheda(vista: StringName) -> void:
 	# «Cuciniamola» col foglio tirato in alto: a tutto schermo la cucina non si vedeva mai
 	if vista == &"cucina" and _vista_accesa != vista and stato == &"pieno" and not largo():
 		metti_stato(&"ridotto", false, false)
+	var cambia_altezza := (_vista_accesa in PAGINE_DA_LEGGERE) != (vista in PAGINE_DA_LEGGERE)
 	_vista_accesa = vista
+	if cambia_altezza and stato == &"ridotto" and not largo():
+		_applica(true)
 
 
 ## Cucinando sul telefono il foglio è tutto del passo, e alla fine del piatto in tavola (si esce con la freccia o coi
@@ -352,7 +359,7 @@ func altezza_di(quale: StringName) -> float:
 		&"ridotto":
 			# su uno schermo piccolo, col testo grande e il piede della cucina, il foglio si alza quanto serve alla lista
 			var serve := _margini.get_combined_minimum_size().y + LISTA_MINIMA if is_node_ready() else 0.0
-			var quota := QUOTA_TABLET if Misure.foglio_largo(_schermo) else 0.55
+			var quota := QUOTA_TABLET if Misure.foglio_largo(_schermo) else (QUOTA_LETTURA if _vista_accesa in PAGINE_DA_LEGGERE else 0.55)
 			return minf(maxf(maxf(340.0, serve), roundf(_schermo.y * quota)), _schermo.y - _tastiera)
 	return _schermo.y - _tastiera  # fin sopra la tacca: sennò resta una striscia grigia (il 3D è fermo)
 

@@ -115,7 +115,9 @@ static func veste(nome: StringName) -> StandardMaterial3D:
 
 
 static func ruvido(nome: StringName) -> float:
-	if nome in [&"pomodoro", &"peperone", &"melanzana", &"alloro", &"carne"]:
+	if nome in [&"carne", &"carne_cotta"]:  # umida e lucida di sugo, non laccata
+		return 0.45
+	if nome in [&"pomodoro", &"peperone", &"melanzana", &"alloro", &"carciofo_cotto", &"cipolla_cotta"]:
 		return 0.32
 	return 0.72 if nome in [&"tria", &"sagne", &"gnocchi", &"orecchietta", &"frisa", &"pane", &"lievito"] else 0.5
 
@@ -392,20 +394,12 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 			var asse := func(t: float) -> Vector3: return Vector3((t - 0.5) * 0.048, sin(PI * t) * 0.009, 0)
 			var traverso := func(t: float) -> Vector3: return Vector3(0, 0, 0.0075 * (0.6 + 0.4 * sin(PI * t)))
 			return nastro(8, asse, traverso, Color("d5391f"), Color("a81c12"), 0.5)
-		&"carne":
-			# un pezzo squadrato e irregolare, con le venature di grasso
-			var forma := _rumore(11, 34.0)
-			var grasso := _rumore(12, 70.0)
-			var punto := func(i: int, a: float) -> Vector3:
-				var t := -PI / 2.0 + PI * i / 11.0
-				var q := Vector3(cos(t) * cos(a), sin(t), cos(t) * sin(a))
-				q = Vector3(signf(q.x) * pow(absf(q.x), 0.6), signf(q.y) * pow(absf(q.y), 0.6), signf(q.z) * pow(absf(q.z), 0.6))
-				var p := q * Vector3(0.029, 0.017, 0.021)
-				return p * (1.0 + forma.get_noise_3dv(p) * 0.6)
-			var tinta := func(p: Vector3) -> Color:
-				var c := Color("7c3326").lerp(Color("c47462"), clampf(0.5 + forma.get_noise_3dv(p * 2.0) * 1.4, 0.0, 1.0))
-				return c.lerp(Color("eed9c4"), clampf(absf(grasso.get_noise_3dv(p)) * -9.0 + 1.1, 0.0, 0.85))
-			return _solido(12, 18, punto, tinta)
+		&"carne", &"carne_cotta":
+			return (load("res://cucina/cibo_cotto.gd") as GDScript).call(&"carne", nome == &"carne_cotta")
+		&"patata_rosolata", &"cipolla_cotta", &"spicchio_cotto":
+			return (load("res://cucina/cibo_cotto.gd") as GDScript).call(nome)
+		&"carciofo_cotto":
+			return maglia(&"spicchio_cotto", variante)
 		&"patata":
 			return _palla(Vector3(0.022, 0.015, 0.017), Color("d9ae45"), Color("f4da85"), 0.38, 13, 9)
 		&"carciofo":
@@ -631,19 +625,8 @@ static func crosta() -> StandardMaterial3D:
 
 ## Il carciofo intero: il cuore e tre giri di foglie
 static func carciofo_intero() -> ArrayMesh:
-	if _maglie.has(&"carciofo_intero"):
-		return _maglie[&"carciofo_intero"]
-	var st := SurfaceTool.new()
-	st.append_from(_palla(Vector3(0.022, 0.026, 0.022), Color("56692f"), Color("8b9a52"), 0.1, 43), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.002, 0)))
-	var spicchio := maglia(&"carciofo")
-	for giro in 3:
-		for i in 7:
-			var a := TAU * (i + giro * 0.5) / 7.0
-			var base := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, deg_to_rad(58.0 + giro * 12.0))
-			var r := 0.022 - giro * 0.006
-			st.append_from(spicchio, 0, Transform3D(base.scaled_local(Vector3.ONE * (0.95 - giro * 0.08)), Vector3(sin(a) * r, -0.002 + giro * 0.011, cos(a) * r)))
-	st.append_from(_palla(Vector3(0.007, 0.018, 0.007), Color("5f7436"), Color("98a85c"), 0.05, 44, 8), 0, Transform3D(Basis.IDENTITY, Vector3(0, -0.034, 0)))
-	_maglie[&"carciofo_intero"] = st.commit()
+	if not _maglie.has(&"carciofo_intero"):
+		_maglie[&"carciofo_intero"] = (load("res://cucina/cibo_cotto.gd") as GDScript).call(&"carciofo_intero")
 	return _maglie[&"carciofo_intero"]
 
 

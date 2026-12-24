@@ -1084,6 +1084,38 @@ func test_tablet_in_piedi_col_foglio_in_basso() -> void:
 		assert_true(Misure.colonna(Vector2(m)), "%s: di lato" % m)
 
 
+## Ricettario, ricetta e quaderno si leggono: sul telefono il foglio a metà sale, a casa torna giù
+func test_le_pagine_da_leggere_hanno_piu_foglio() -> void:
+	await _apri_a(Vector2i(390, 844))
+	var p: Pannello = _ui.pannello
+	for vista: StringName in Pannello.PAGINE_DA_LEGGERE:
+		_ui.apri(vista, str(_ricette[0].slug) if vista == &"ricetta" else "")
+		await wait_process_frames(6)
+		assert_eq(p.stato, &"ridotto", vista)
+		assert_almost_eq(p.size.y, roundf(844 * Pannello.QUOTA_LETTURA), 1.0, str(vista))
+	_ui.apri(&"casa")
+	await wait_process_frames(6)
+	assert_almost_eq(p.size.y, roundf(844 * 0.55), 1.0, "a casa la scena torna grande")
+
+
+## «Nonna, cosa preparo?» si usa anche senza scrivere: un tocco su un'idea la chiede
+func test_le_idee_di_proponi_si_toccano() -> void:
+	load("res://ui/viste/proponi.gd").set(&"_ultima", {})
+	await _apri_a(Vector2i(390, 844))
+	_ui.apri(&"proponi")
+	await wait_process_frames(6)
+	var idee: Array = _ui.pannello.contenuto.find_children("*", "Button", true, false).filter(
+		func(b: Button) -> bool: return b.theme_type_variation == &"Chip")
+	assert_eq(idee.size(), 5)
+	for b: Button in idee:
+		assert_gte(b.size.y, 44.0, b.text)
+	(idee[1] as Button).pressed.emit()
+	await wait_process_frames(3)
+	var campo: LineEdit = _ui.pannello.contenuto.find_children("*", "LineEdit", true, false)[0]
+	assert_eq(campo.text, "Un dolce")
+	assert_false((idee[1] as Button).is_visible_in_tree(), "con le proposte in arrivo le idee lasciano posto")
+
+
 ## I cinque tasti minori della scheda stanno in una riga, col dito da 44 punti: su due righe spingevano giù gli ingredienti
 func test_scheda_tasti_minori_in_una_riga() -> void:
 	for m: Vector2i in [Vector2i(320, 640), Vector2i(390, 844)]:

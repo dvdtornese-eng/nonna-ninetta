@@ -123,7 +123,7 @@ func _cala(p: Vector3) -> void:
 	if _posti.size() >= PEZZI or Vector2(q.x, q.z).length() > R * 0.85:
 		return
 	for altro in _posti:
-		if altro.distance_to(q) < (0.062 if PEZZI <= 7 else 0.048):
+		if altro.distance_to(q) < _spazio():
 			return
 	var i := _posti.size()
 	_posti.append(q)
@@ -199,8 +199,29 @@ func guida(t: float) -> Vector3:
 	return Vector3(0, piano, 0)
 
 
+## La mano che fa vedere dice quello che dice la scritta: finché si cala, «tocca qui» nel primo posto libero (un giro
+## in tondo pareva «mescola»); poi la passata sul primo pezzo da girare
 func accenno(t: float) -> Vector3:
-	return Vector3(cos(t * 3.5) * 0.09, piano, sin(t * 3.5) * 0.09)
+	if _posti.size() < PEZZI:
+		return _posto_libero()
+	for i in PEZZI:
+		if _giri[i] < 2:
+			return Vector3(_posti[i].x + lerpf(-0.055, 0.055, clampf(t / 1.5, 0.0, 1.0)), piano, _posti[i].z)
+	return Vector3(0, piano, 0)
+
+
+## Dove sta il prossimo pezzo senza toccare gli altri, dal mezzo del tegame in fuori
+func _posto_libero() -> Vector3:
+	for k in 40:
+		var q := Vector3(cos(k * 2.39996 + 1.2), 0, sin(k * 2.39996 + 1.2)) * R * 0.78 * sqrt((k + 0.5) / 40.0)
+		if _posti.all(func(a: Vector3) -> bool: return Vector2(a.x - q.x, a.z - q.z).length() >= _spazio()):
+			return Vector3(q.x, piano, q.z)
+	return Vector3(0, piano, 0)
+
+
+## Quanto stanno distanti due pezzi nell'olio: meno se sono tanti
+func _spazio() -> float:
+	return 0.062 if PEZZI <= 7 else 0.048
 
 
 func _process(delta: float) -> void:
