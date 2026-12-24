@@ -126,10 +126,13 @@ func entra() -> void:
 			v.raccolto = 1.0
 			v.curva = 1.0
 			v.occhi = 0.0
-			v.collo = 1.25
-			v.testa = 0.1
-			v.collo_gira = 0.6
-			v.testa_gira = 0.4
+			# la testa resta un po' alta e girata dalla parte di chi guarda: affondata, da lontano era un mucchio senza forma
+			var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+			var lato := -1.0 if camera and (camera.global_position - global_position).dot(global_basis.x) > 0.0 else 1.0
+			v.collo = 0.75
+			v.testa = 0.15
+			v.collo_gira = 0.6 * lato
+			v.testa_gira = 0.4 * lato
 			v.coda_gira = -0.75
 			v.coda_alza = -0.4
 		&"sveglio":
