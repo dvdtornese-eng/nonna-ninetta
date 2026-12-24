@@ -41,7 +41,8 @@ const passiDi = vista => {
   if (!c_e('breve')) p.push({ora: 0.73}, {salta: 'pozzo'}, {fotogrammi: 6}, {foto: vista + '-tramonto'}, {vista: ['archivio']}, {fotogrammi: 6},
     {foto: vista + '-ricette'}, {trascina: [[120, 300], [260, 330], 0.4]}, {fotogrammi: 3}, {misure: vista + '-dopo'},
     // ogni pacco si apre davvero e i suoi modelli, con le immagini, si vedono: vale anche con le scene ancora provvisorie
-    {ora: 0.45}, {apri: 'vita'}, {apri: 'casa'}, {mostra: 'res://modelli/masseria-edifici%q.glb'}, {mostra: 'res://modelli/muri%q.glb'},
+    {ora: 0.45}, {apri: 'vita'}, {apri: 'casa'}, {nitide: true}, {misure: vista + '-nitide'}, {foto: vista + '-nitide'},
+    {mostra: 'res://modelli/masseria-edifici%q.glb'}, {mostra: 'res://modelli/muri%q.glb'},
     {mostra: 'res://modelli/pozzo.glb'}, {mostra: 'res://modelli/vegetazione.glb'}, {camera: [[14, 7, 20], [0, 1, 0], 50]}, {fotogrammi: 4},
     {misure: vista + '-modelli'}, {foto: vista + '-modelli'});
   return p;
@@ -90,6 +91,7 @@ async function prova(browser, nome, indirizzo) {
       } else if (t === 'PROVA mondo') { tMondo = secondi(); byteAlMondo = arrivati; }
       else if (t.startsWith('PROVA misure ')) misure.push(t.slice(13));
       else if (t.startsWith('PROVA pacco ') && t.endsWith('false')) errori.push(t);
+      else if (t.startsWith('PROVA nitide ')) { if (Number(t.slice(13)) > 0) misure.push('immagini rimesse a misura intera: ' + t.slice(13)); else if (qualita === 'piena') errori.push('le immagini grandi non sono arrivate'); }
       else if (t.startsWith('PROVA campo ')) campi.push(JSON.parse(t.slice(12)));
       else if (t === 'PROVA fine') finito = true;
       return;

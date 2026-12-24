@@ -4,10 +4,12 @@ extends Control
 signal arrivata()  ## la foto è scaricata e si vede: allora si scrive anche di chi è
 
 ## La foto di un piatto presa dal sito, con gli angoli tondi e il ritaglio che riempie.
-## Finché non arriva (o se non c'è) si vede il piatto disegnato (disegno_piatto.gd).
+## Finché viaggia c'è un fondo color sabbia; se non c'è o non arriva si vede il piatto disegnato (disegno_piatto.gd),
+## che costa caro: disegnarlo per ogni foto in arrivo fermava il gioco a ogni pagina di ricette.
 ## Si scarica solo quando è in vista; le foto già viste restano in memoria.
 
 const MASSIME := 40  ## foto tenute in memoria
+const FONDO := Color("e9dcb9")
 static var _tenute: Dictionary = {}
 
 var indirizzo := ""
@@ -17,6 +19,7 @@ var raggio_alto := 16.0
 var raggio_basso := 0.0
 var _foto: Texture2D
 var _chiesta := false
+var _manca := false  ## non c'è o non è arrivata: si disegna il piatto
 
 
 func _init() -> void:
@@ -30,6 +33,7 @@ func imposta(url: String, r: Dictionary) -> void:
 	colori = r.get("colori", [])
 	_foto = _tenute.get(url)
 	_chiesta = _foto != null or url == ""
+	_manca = url == ""
 	queue_redraw()
 
 
@@ -52,13 +56,13 @@ func _scarica() -> void:
 	var cookie := Avvio.parametro("cookie")  # solo nelle prove native: sul web lo manda il browser
 	if http.request(indirizzo, PackedStringArray(["Cookie: " + cookie]) if cookie != "" else PackedStringArray()) != OK:
 		http.queue_free()
+		_disegna_piatto()
 		return
 	var r: Array = await http.request_completed
 	http.queue_free()
-	if r[0] != HTTPRequest.RESULT_SUCCESS or r[1] != 200:
-		return
-	var img := immagine(r[3])
+	var img := immagine(r[3]) if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200 else null
 	if img == null:
+		_disegna_piatto()
 		return
 	if img.get_width() > 640:
 		img.resize(640, int(640.0 * img.get_height() / img.get_width()), Image.INTERPOLATE_LANCZOS)
@@ -69,6 +73,11 @@ func _scarica() -> void:
 	_tenute[indirizzo] = _foto
 	queue_redraw()
 	arrivata.emit()
+
+
+func _disegna_piatto() -> void:
+	_manca = true
+	queue_redraw()
 
 
 ## Riconosce il formato dai primi byte
@@ -118,6 +127,9 @@ func _draw() -> void:
 		for v in bordo:
 			uv.append((v - origine) / (m * k))
 		draw_polygon(bordo, PackedColorArray([Color.WHITE]), uv, _foto)
+		return
+	if not _manca:
+		draw_colored_polygon(bordo, FONDO)
 		return
 	var d := DisegnoPiatto.new()
 	d.componi(size, bordo, ricetta, colori)

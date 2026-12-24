@@ -251,6 +251,13 @@ func _ombre_di_contatto(quali: Array) -> void:
 	add_child(m)
 
 
+## Le macchie di Ape e bici si vedono solo quando ci sono anche loro
+func mostra_altre_ombre(si: bool) -> void:
+	for i in altre_ombre.size():
+		var posa: Transform3D = altre_ombre[i]
+		_ombre.set_instance_transform(i, posa if si else Transform3D(Basis.from_scale(Vector3.ZERO), posa.origin))
+
+
 ## Le impronte a terra di tutto ciò che è arredo, in metri del mondo: le leggono la prova delle strade e chi rifà
 ## la griglia degli animali
 static func impronte() -> Array[Rect2]:

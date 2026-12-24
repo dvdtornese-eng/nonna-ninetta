@@ -23,10 +23,12 @@ in linea va in `apps/nonna-ninetta/godot/`, dietro lo stesso accesso.
 
 ## Come arriva il gioco
 
-`pacchi.cfg` dice che cosa va in quale pacco (`base fuori nonna vita casa voci`; parti `comune`, `piena`, `leggera`).
+`pacchi.cfg` dice che cosa va in quale pacco (`base fuori nonna vita casa nitido voci`; parti `comune`, `piena`, `leggera`).
 `strumenti/pacchi.mjs` divide l'esportazione, controlla che ogni file stia in un pacco solo e che nessun pacco usi ciò che arriva dopo,
-e scrive `pacchi.json` dentro `index.pck`. I pacchi oltre 2,5 MB si dividono in pezzi (`fuori-piena-1.pck`…). `nucleo/pacchi.gd` li chiede con
+e scrive `pacchi.json` dentro `index.pck` (che viaggia compresso: `index.pck.gz`). I pacchi oltre 2,5 MB si dividono in pezzi (`fuori-piena-1.pck`…). `nucleo/pacchi.gd` li chiede con
 `?v=<impronta>` (di solito `scarichi.js` li ha già presi), controlla il peso e riempie il resto della barra finché arriva `mondo_pronto`.
+In qualità piena la masseria si apre con le immagini di fuori a metà misura: quelle intere, Ape, bici e le immagini grandi della nonna
+stanno nel pacco `nitido`, scaricato per ultimo, e prendono il loro posto una alla volta (`Pacchi.rinnova`). Il passo `{"nitide":true}` le aspetta.
 Se manca la masseria il velo si toglie comunque, con un avviso: le ricette funzionano.
 
 Per chi aggiunge file: metterli nella propria cartella; se `pubblica.sh` dice «usa … che arriva dopo», caricare a richiesta

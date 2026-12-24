@@ -33,6 +33,7 @@ non va nel gioco). Dopo, si passa `quantizza.py` (fai.py esporta tutto in virgol
 | `gesti.py` | `Traccia` (un valore nel tempo con chiavi morbide), `TracciaMano` (dove sta la mano, come è girata, le dita), la cinematica inversa del braccio e `cuoci()`, che campiona una scena in chiavi. |
 | `scena.py` | `Scena`: bacino, schiena, testa, sguardo, mani e piedi di una scena, più gli aiuti `lungo_i_fianchi(lato)` e `sul_grembiule(lato)`. `M(x, y, z)` porta metri del mondo nelle misure del modello (che è scalato a 0,95). |
 | `pesi_collo.py` | I pesi della pelle del collo: il collo porta il collo, la testa comincia a metà collo. Prima la nuca seguiva la testa fin quasi alle spalle e, a capo chino, il collo pareva staccato. |
+| `pesi_gonna.py` | I pesi della gonna e del grembiule, solo per Godot (la chiama `aggiungi_godot.py`): il rig li divideva a metà fra le gambe e da china il grembiule si apriva a lembi. Prova: `test_nonna_gonna.gd`. |
 | `impacchetta.py` | Scrive clip e oggetti nel GLB (nodi `og_<luogo>`, con i loro dati negli `extras`). |
 | `scene_base.py` | Ferma (`Idle`), mentre parla (`Parla`), i saluti (`SalutoD`, `SalutoS`, `SalutoT`), il cenno del capo (`Cenno`) e i giri a piccoli passi (`GiraS45`, `GiraS90`, `GiraS135`, `GiraD45`, `GiraD90`, `GiraD135`, `Gira180`). |
 | `scene_pozzo.py` | Slega la corda, cala il secchio, lo riempie, quattro bracciate, versa nella conca, rilega. 20 s. |
