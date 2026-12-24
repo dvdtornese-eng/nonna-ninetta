@@ -10,7 +10,7 @@
   const vero = window.fetch.bind(window);
   const inizio = performance.now();
   const viaggi = new Map(), coda = [];
-  let attivi = 0, totale = 0, arrivati = 0, mancano = 0, mostrato = 0;
+  let attivi = 0, totale = 0, arrivati = 0, viaggiati = 0, mancano = 0, mostrato = 0;
 
   const fuori = window.NinettaScarichi = { partito: false, motore: [], base: "", prendi };
 
@@ -37,7 +37,11 @@
 
   /* ---- un file in viaggio: i byte si tengono da parte man mano, anche se nessuno li ha ancora chiesti ---- */
   function accoda(voce, prima) {
-    const v = { indirizzo: new URL(voce.nome + "?v=" + voce.versione, location.href).href, peso: voce.peso, prima, presi: 0, rubinetto: null };
+    const v = { indirizzo: new URL(voce.nome + "?v=" + voce.versione, location.href).href, peso: voce.peso, prima, presi: 0, rubinetto: null, aperto: false };
+    // la strada svelta (spedisci.php): il motore in Brotli, e tutto resta in memoria un anno
+    v.svelto = "spedisci.php?n=" + voce.nome + "&v=" + voce.versione + (voce.br ? "&b=" + voce.br.versione : "");
+    v.br = voce.br ? voce.br.peso : 0;
+    v.intero = voce.aperto; // da un file che arriva già aperto si contano i byte compressi, per la barra e per il diario
     v.risposta = new Promise((si, no) => { v.rispondi = si; v.rinuncia = no; });
     v.risposta.catch(() => {}); // se fallisce lo saprà chi lo chiede
     viaggi.set(v.indirizzo, v);
@@ -56,13 +60,25 @@
       });
     }
   }
+  /* la strada svelta; se non risponde come deve (pubblicazione a metà, sito di prova senza PHP) si torna a quella di sempre */
+  async function chiedi(v) {
+    if (v.svelto) {
+      const r = await vero(v.svelto);
+      if (r.ok && r.headers.get("x-ninetta") === "1") return r;
+      if (v.aperto) throw new Error("non è più lo stesso file"); // a metà di un file aperto non si continua con quello compresso
+      v.svelto = "";
+    }
+    return vero(v.indirizzo);
+  }
   async function porta(v) {
     for (let volta = 0; ; volta++) {
       try {
-        const r = await vero(v.indirizzo), lungo = Number(r.headers.get("content-length"));
+        const r = await chiedi(v), lungo = Number(r.headers.get("content-length"));
+        const aperto = /br/i.test(r.headers.get("content-encoding") || ""), atteso = aperto ? v.br : v.peso;
         // un errore, o al suo posto la pagina d'ingresso: si consegna com'è, e chi l'ha chiesto capisce perché
-        if (!r.ok || !r.body || (lungo && lungo !== v.peso)) { if (v.rubinetto) throw new Error("non è più lo stesso file"); v.rispondi(r); return; }
+        if (!r.ok || !r.body || (lungo && lungo !== atteso) || (v.rubinetto && aperto !== v.aperto)) { if (v.rubinetto) throw new Error("non è più lo stesso file"); v.rispondi(r); return; }
         if (!v.rubinetto) v.rispondi(new Response(new ReadableStream({ start(c) { v.rubinetto = c; } }), { status: r.status, headers: r.headers }));
+        v.aperto = aperto;
         let salta = v.presi; // ricominciato dopo un'interruzione: la parte già consegnata non si ripete
         for (const lettore = r.body.getReader(); ;) {
           const { done, value } = await lettore.read();
@@ -72,7 +88,10 @@
           if (!pezzo.length) continue;
           v.presi += pezzo.length;
           v.rubinetto.enqueue(pezzo);
-          if (v.prima) { arrivati += pezzo.length; mostra(); }
+          if (!v.prima) continue;
+          arrivati += aperto ? pezzo.length * v.peso / v.intero : pezzo.length;
+          viaggiati += aperto ? pezzo.length * v.br / v.intero : pezzo.length;
+          mostra();
         }
         v.rubinetto.close();
         return;
@@ -100,7 +119,7 @@
   }
   function arrivatiTutti() {
     mostra();
-    dispatchEvent(new CustomEvent("ninetta-scaricati", { detail: (arrivati / 1e6).toFixed(1) + " MB in " + ((performance.now() - inizio) / 1000).toFixed(1) + " s" }));
+    dispatchEvent(new CustomEvent("ninetta-scaricati", { detail: (viaggiati / 1e6).toFixed(1) + " MB in " + ((performance.now() - inizio) / 1000).toFixed(1) + " s" }));
     if (!lenta) for (const nome of ["vita", "casa", "nitido"]) gruppo(nome, false);
   }
 

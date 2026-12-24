@@ -177,6 +177,8 @@ async function pagine(browser, indirizzo, lanciaSenzaGl) {
   // il motore si fa aspettare: intanto si fotografa la schermata d'attesa
   let molla; const fermo = new Promise(si => { molla = si; });
   await pagina.route('**/index-1.wasm.gz*', async r => { await fermo; await r.continue(); });
+  // senza spedisci.php (sito a metà di una pubblicazione): si torna al motore in gzip
+  await pagina.route('**/spedisci.php*', r => r.fulfill({status: 404, body: ''}));
   // e si finge un iPhone vecchio, senza DecompressionStream: deve aprirlo fflate
   await pagina.addInitScript(() => { delete window.DecompressionStream; });
   let ripiego = false;
@@ -215,8 +217,8 @@ async function guasti(browser, indirizzo) {
     const pagina = await contesto.newPage();
     let chiesti = 0;
     const ingresso = r => r.fulfill({status: 200, contentType: 'text/html', body: '<!doctype html><title>Entra</title>'});
-    // il pacco può stare intero o a pezzi, secondo il peso
-    await pagina.route(/\/nonna-comune(-\d+)?\.pck/, r => { chiesti++; return caso === 'guasto' ? r.fulfill({status: 500, body: ''}) : ingresso(r); });
+    await pagina.route(/spedisci\.php\?n=nonna-comune(-1)?\.pck/, r => caso === 'guasto' ? r.fulfill({status: 500, body: ''}) : ingresso(r)); // poi prova la strada di sempre
+    await pagina.route(/\/nonna-comune(-1)?\.pck/, r => { chiesti++; return caso === 'guasto' ? r.fulfill({status: 500, body: ''}) : ingresso(r); });
     // la domanda «che cosa è successo?» (ponte.js) è una fetch della pagina: la navigazione resta quella vera
     await pagina.route(u => u.pathname.endsWith('/godot/'), async r => {
       if (r.request().resourceType() !== 'fetch' || caso === 'guasto') return r.continue();
@@ -302,6 +304,7 @@ if (vista === 'tutte' && !c_e('breve') && !c_e('tastiera') && !c_e('webkit') && 
 if (c_e('guasti') || (vista === 'tutte' && !c_e('breve') && !c_e('leggi') && !c_e('tastiera') && !c_e('webkit') && server)) bene = (await guasti(browser, indirizzo)) && bene;
 await browser.close();
 server?.close();
+if (server?.php && !servito.svelti) { console.log('  ✗ i file grossi non sono passati da spedisci.php'); bene = false; }
 if (server && servito.rifiutati.length) console.log('  rifiutati dal cancello: ' + [...new Set(servito.rifiutati)].join(' '));
 console.log(bene ? `\n✓ prova web riuscita (foto in ${FOTO})` : `\n✗ prova web non riuscita (foto in ${FOTO})`);
 process.exit(bene ? 0 : 1);

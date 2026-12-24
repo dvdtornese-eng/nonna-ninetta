@@ -95,7 +95,7 @@
   }
   async function apriPezzo(r) {
     if (!r.ok || !r.body) throw new Error("il motore non arriva: " + r.status);
-    if (/gzip/i.test(r.headers.get("content-encoding") || "")) return r.body; // già aperto dal browser: aprirlo due volte fallisce
+    if (/gzip|br/i.test(r.headers.get("content-encoding") || "")) return r.body; // già aperto dal browser: aprirlo due volte fallisce
     if (window.DecompressionStream) return r.body.pipeThrough(new DecompressionStream("gzip"));
     // browser senza DecompressionStream (iOS prima del 16.4): si scarica tutto e si apre con fflate
     if (!window.fflate) await caricaScript("terzi/fflate.js?v=" + dati.vRipiego);
