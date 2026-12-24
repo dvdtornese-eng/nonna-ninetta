@@ -24,6 +24,11 @@ func inizia(da: Transform3D, a: Transform3D, campo_da: float, campo_meta: float,
 	attive = true
 
 
+## Quasi arrivata sul lavoro (o non in cammino)
+func arrivata() -> bool:
+	return not attive or _t >= _durata * 0.85
+
+
 ## Un fotogramma: rende la trasformazione di adesso (nel mondo); il campo visivo sta in «campo»
 func passo(dt: float) -> Transform3D:
 	_t = minf(_durata, _t + dt)

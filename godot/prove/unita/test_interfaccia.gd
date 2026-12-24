@@ -956,7 +956,8 @@ func test_al_computer_la_rotella_sulle_categorie_fa_scendere_la_lista() -> void:
 	_ui.apri(&"archivio")
 	await wait_process_frames(8)
 	var lista: ScrollContainer = _ui.pannello.scorri
-	var righe := _tutti(lista, []).filter(func(c: Control) -> bool: return c is Scorri and c.orizzontale)
+	# a filtri chiusi: anche loro sono righe di lato
+	var righe := _tutti(lista, []).filter(func(c: Control) -> bool: return c is Scorri and c.orizzontale and c.is_visible_in_tree())
 	assert_eq(righe.size(), 1, "la riga delle categorie")
 	var riga: Scorri = righe[0]
 	var r := riga.get_global_rect()
@@ -1081,3 +1082,37 @@ func test_tablet_in_piedi_col_foglio_in_basso() -> void:
 		await wait_process_frames(2)
 	for m: Vector2i in [Vector2i(1180, 820), Vector2i(1280, 800), Vector2i(844, 390)]:
 		assert_true(Misure.colonna(Vector2(m)), "%s: di lato" % m)
+
+
+## I cinque tasti minori della scheda stanno in una riga, col dito da 44 punti: su due righe spingevano giù gli ingredienti
+func test_scheda_tasti_minori_in_una_riga() -> void:
+	for m: Vector2i in [Vector2i(320, 640), Vector2i(390, 844)]:
+		await _apri_a(m)
+		_ui.apri(&"ricetta", str(_ricette[0].slug))
+		_ui.pannello.metti_stato(&"pieno", true)
+		await wait_process_frames(4)
+		var tasti: Array = _ui.nodo_vista().find_children("*", "Button", true, false).filter(
+			func(b: Button) -> bool: return b.theme_type_variation == &"Tessera")
+		assert_eq(tasti.size(), 5)
+		for b: Button in tasti:
+			assert_eq(b.global_position.y, (tasti[0] as Button).global_position.y, "una riga sola a %s: %s" % [m, b.accessibility_name])
+			assert_gte(b.size.x, 44.0, b.accessibility_name)
+			assert_gte(b.size.y, 44.0, b.accessibility_name)
+			assert_ne(b.accessibility_name, "", "ha un nome per chi non vede la figura")
+
+
+## I filtri stanno in cinque righe basse e il tasto in fondo dice quante ricette restano: aperti, prima, non si vedeva
+func test_filtri_dicono_quante_restano() -> void:
+	await _apri_a(Vector2i(390, 844))
+	Ricettario.filtri = Ricerca.filtri_vuoti()
+	Ricettario.filtri_aperti = true
+	_ui.apri(&"archivio")
+	_ui.pannello.metti_stato(&"pieno", true)
+	await wait_process_frames(4)
+	var vista: Node = _ui.nodo_vista()
+	var riquadro: Control = vista._pannello_filtri
+	assert_lt(riquadro.size.y, 480.0, "con la ricerca e le categorie stanno in uno schermo di telefono")
+	assert_eq(vista._mostra_tasto.text, "Mostra %d ricette" % _ricette.size())
+	vista._mostra_tasto.pressed.emit()
+	assert_false(riquadro.visible, "il tasto li chiude")
+	assert_false(Ricettario.filtri_aperti)

@@ -59,10 +59,10 @@ func prepara() -> void:
 func _mani_sul_mattarello(delta: float) -> void:
 	for lato: int in [1, -1]:
 		if fatto >= 1.0:
-			porta_mano(lato, &"conca", &"palmo", Vector3(0.255 * lato, 0.026, 0.14), ManiNonna.base_mano(lato, 34.0, 0.0, -22.0), delta, 7.0)
+			scosta(lato, delta)
 		else:
-			var dove := _matterello.position + Vector3(0.184 * lato, 0.012, 0.004)
-			porta_mano(lato, &"conca", &"palmo", dove, ManiNonna.base_mano(lato, 14.0, 9.0, -10.0), delta, 24.0)
+			# il pugno chiuso sul pomello, il pollice verso il rullo, le nocche avanti
+			impugna(lato, _matterello.position + Vector3(0.188 * lato, 0.0, 0.0), Vector3(-lato, 0, 0), Vector3(-0.12 * lato, -0.5, -1.0), delta, 30.0)
 
 
 ## Quanto il bordo sta in fuori a quell'angolo: tirata a mano non è mai un cerchio

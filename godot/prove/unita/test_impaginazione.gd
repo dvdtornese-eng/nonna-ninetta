@@ -435,8 +435,11 @@ func test_cambiare_grandezza_col_fumetto_nel_pannello() -> void:
 	_ui.disponi()
 	_ui.nodo_vista().ridisegna()
 	await wait_process_frames(6)
+	_tasto_di("Scegli il brano").pressed.emit()  # l'elenco dei brani di solito è chiuso
+	await wait_process_frames(3)
 	assert_lt(_tasto_di("Segue l'ora").size.y, 50.0, "i tasti dei brani non restano stretti su più righe")
 	assert_lt(_tasto_di("Tarantella con zampogna (1917)").size.y, 50.0)
+	_tasto_di("Scegli il brano").pressed.emit()  # richiuso: lo stato resta per le prove dopo
 
 
 ## IM-I7, IP-I5, IM-I8, IP-I8: con la tacca di lato e la barra di casa, niente di ciò che galleggia ci finisce sotto

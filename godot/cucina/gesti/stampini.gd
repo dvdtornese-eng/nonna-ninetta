@@ -9,6 +9,7 @@ var _coperchi: Array[MeshInstance3D] = []
 var _bordi: Array[MeshInstance3D] = []
 var _disco: MeshInstance3D
 var _sotto := -1
+var _lato := 1  ## la mano al lavoro
 
 
 func prepara() -> void:
@@ -54,15 +55,23 @@ func prepara() -> void:
 	_mani_al_lavoro(1.0)
 
 
-## La destra porta il disco di frolla, poi pizzica il bordo seguendo il giro del dito
+## La mano dalla parte dello stampino porta il disco di frolla, poi pizzica il bordo seguendo il giro del dito
 func _mani_al_lavoro(delta: float) -> void:
 	var resta := _primo() >= 0
 	_disco.visible = resta and not premuto
-	var su := Vector3(dito.x, 0.058, dito.z) if premuto else (Vector3(0.11, 0.07, 0.19) if resta else Vector3(0.17, 0.05, 0.21))
-	porta_mano(1, &"pizzico", &"pizzico", su, ManiNonna.base_mano(1, 44.0, 28.0, -14.0), delta, 20.0)
-	var m: MeshInstance3D = _mani.get(1)
+	if not resta and not premuto:
+		scosta(1, delta)
+		scosta(-1, delta)
+		return
+	var qui := posto(maxi(0, _primo()))
+	_lato = dalla_parte(dito.x if premuto else qui.x, _lato)
+	# si pizzica l'orlo dalla parte del braccio: il mezzo del pasticciotto resta in vista
+	var su := Vector3(dito.x + 0.024 * _lato, 0.058, dito.z) if premuto else qui + Vector3(0.062 * _lato, 0.095, 0.02)
+	porta_mano(_lato, &"pizzico", &"pizzico", su, ManiNonna.base_mano(_lato, DI_LATO, 12.0, -10.0), delta, 20.0)
+	scosta(-_lato, delta)
+	var m: MeshInstance3D = _mani.get(_lato)
 	if m:
-		_disco.position = m.transform * ManiNonna.punto(m, &"pizzico") + Vector3(-0.026, -0.008, -0.01)
+		_disco.position = m.transform * ManiNonna.punto(m, &"pizzico") + Vector3(-0.026 * _lato, -0.008, -0.01)
 
 
 func _process(delta: float) -> void:
