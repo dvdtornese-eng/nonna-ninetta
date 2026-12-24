@@ -60,10 +60,6 @@ func guida(t: float) -> Vector3:
 	return Vector3(cos(t * 3.0), 0, sin(t * 3.0)) * (0.11 if fmod(t, 4.2) < 2.1 else 0.035) + Vector3(0, piano, 0)
 
 
-func accenno(t: float) -> Vector3:
-	return Vector3(cos(t * 3.5) * 0.09, piano, sin(t * 3.5) * 0.09)
-
-
 func _muovi_attrezzo(delta: float) -> void:
 	_china = maxf(0.0, _china - delta)
 	_impasto.visible = _china <= 0.0 and _posti.size() < PEZZI

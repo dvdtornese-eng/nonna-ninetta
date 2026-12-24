@@ -533,9 +533,43 @@ static func _sagoma(x0: float, x1: float, nome: StringName) -> ArrayMesh:
 		if not (vuoto.call(meta, s0) and vuoto.call(meta, s1)):
 			for u: float in [0.0, 1.0]:
 				st.set_smooth_group(0)
-				_quadro(st, fuori.darkened(0.08 * float(k % 3 == 0)), punto.call(x0, s0, u), punto.call(x1, s0, u), punto.call(x1, s1, u), punto.call(x0, s1, u))
+				var rigo := 0.08 * float(k % 3 == 0 and nome == &"fungo")  # sul carciofo le fasce parevano quadretti
+				_quadro(st, fuori.darkened(rigo), punto.call(x0, s0, u), punto.call(x1, s0, u), punto.call(x1, s1, u), punto.call(x0, s1, u))
 				st.set_smooth_group(-1)
+	if nome == &"carciofo":
+		_squame(st, punto, x0, x1, mezzo, r, pelle)
 	return _chiudi(st)
+
+
+## Le foglie del carciofo, a punta e una sopra l'altra, sul dorso della parte che sta fra x0 e x1; e il fondo del gambo
+static func _squame(st: SurfaceTool, punto: Callable, x0: float, x1: float, mezzo: float, r: float, pelle: Color) -> void:
+	const PASSO := 0.017
+	for riga in 6:
+		var s := 0.22 + riga * 0.115
+		var meta_larga := _raggio_sagoma(&"carciofo", s, r)
+		for i in range(-3, 4):
+			var x := mezzo + (i + 0.5 * (riga % 2)) * PASSO
+			if x < x0 or x >= x1 or absf(x - mezzo) > meta_larga - 0.003:
+				continue
+			# una foglia tonda in punta: cinque punti di bordo scuro attorno a un cuore chiaro, e la punta alzata
+			var orlo: Array[Vector3] = []
+			for q: Array in [[-0.6, 0.0, 0.001], [0.6, 0.0, 0.001], [0.56, 0.11, 0.0035], [0.0, 0.18, 0.0062], [-0.56, 0.11, 0.0035]]:
+				orlo.append(punto.call(x + float(q[0]) * PASSO, minf(0.99, s + float(q[1])), 1.0) + Vector3(0, float(q[2]), 0))
+			var cuore_foglia: Vector3 = punto.call(x, minf(0.99, s + 0.07), 1.0) + Vector3(0, 0.0048, 0)
+			var viola := clampf((riga - 1) * 0.22, 0.0, 0.8)
+			var chiaro := pelle.lightened(0.2 + 0.05 * sin(i * 2.1 + riga))
+			var scuro := pelle.darkened(0.3).lerp(Color("6a3a62"), viola)
+			for k in orlo.size():
+				var u: Vector3 = orlo[k]
+				var v: Vector3 = orlo[(k + 1) % orlo.size()]
+				for giro: Array in [[cuore_foglia, u, v], [cuore_foglia, v, u]]:  # da due versi: si vede comunque la si guardi
+					for h in 3:
+						st.set_color(chiaro if h == 0 else scuro)
+						st.add_vertex(giro[h])
+	if _raggio_sagoma(&"carciofo", 0.0, r) > absf(mezzo - (x0 + x1) / 2.0):
+		var c := pelle.lightened(0.45)
+		_quadro(st, c, punto.call(x0, 0.0, 0.0), punto.call(x1, 0.0, 0.0), punto.call(x1, 0.0, 1.0), punto.call(x0, 0.0, 1.0))
+		_quadro(st, c, punto.call(x0, 0.0, 1.0), punto.call(x1, 0.0, 1.0), punto.call(x1, 0.0, 0.0), punto.call(x0, 0.0, 0.0))
 
 
 # ------------------------------------------------------------------ mucchi di cose piccole

@@ -1,6 +1,6 @@
 extends GutTest
-## Difetto aperto (cucina): tagliando carne, pesce, frutta, pasta o biscotti si vede un ortaggio (o un aglio).
-## I testi sono quelli veri del ricettario; verde quando nessuno di questi passi mostra più un ortaggio.
+## Tagliando carne, pesce, frutta, pasta o biscotti non si deve vedere un ortaggio né un aglio (corretto il 24/12).
+## I testi sono quelli veri del ricettario.
 
 const ORTAGGI_VERI: Array[StringName] = [&"cipolla", &"pomodoro", &"zucchina", &"aglio", &"cicoria", &"carota", &"patata", &"peperone", &"melanzana", &"ortaggio"]
 
