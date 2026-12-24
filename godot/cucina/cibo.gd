@@ -324,6 +324,26 @@ static func gnocco(k: float, seme: int = 0) -> ArrayMesh:
 	return _solido(17, 16, punto, tinta)
 
 
+## La costa di sedano a doccia, con il ciuffo di foglie in cima: da sola la costa pareva un bastoncino
+static func _sedano() -> ArrayMesh:
+	var asse := func(t: float) -> Vector3: return Vector3(sin(t * PI) * 0.008, 0.004, (t - 0.5) * 0.1)
+	var traverso := func(t: float) -> Vector3: return Vector3(0.0095 * (1.0 - t * 0.4), 0, 0)
+	# il nastro non ha indici e le foglie sì: unendoli così com'erano la costa spariva
+	var costa := SurfaceTool.new()
+	costa.create_from(nastro(12, asse, traverso, Color("d6e3a0"), Color("8fb14c"), 0.9), 0)
+	costa.index()
+	var st := SurfaceTool.new()
+	st.append_from(costa.commit(), 0, Transform3D.IDENTITY)
+	for k in 5:
+		var giro := (k - 2) * 0.5
+		var lunga := 0.032 - 0.004 * absi(k - 2)
+		var f := foglia(lunga, lunga * 0.62, Color("4c7d20"), Color("9cc25a"), 0.3, k)
+		# le foglie nascono lungo x: la punta della costa guarda +z
+		var base := Basis(Vector3.UP, -PI / 2.0 + giro)
+		st.append_from(f, 0, Transform3D(base, Vector3(0, 0.006 + 0.0012 * k, 0.048) + base.x * lunga * 0.45))
+	return st.commit()
+
+
 ## La tria fritta: due fettucce arricciate una sull'altra, che si torcono mentre gonfiano
 static func _ricciolo(variante: int) -> ArrayMesh:
 	var oro := Color("d29a36")
@@ -407,9 +427,7 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 				return Color("56752a") if p.x < -0.044 else Color("2a0f30").lerp(Color("4a1f57"), clampf(p.y * 40.0, 0.0, 1.0))
 			return _solido(17, 18, punto, tinta)
 		&"sedano":
-			var asse := func(t: float) -> Vector3: return Vector3(sin(t * PI) * 0.008, 0.004, (t - 0.5) * 0.11)
-			var traverso := func(t: float) -> Vector3: return Vector3(0.008 * (1.0 - t * 0.45), 0, 0)
-			return nastro(12, asse, traverso, Color("d6e3a0"), Color("8fb14c"), 0.9)
+			return _sedano()
 		&"alloro":
 			return foglia(0.07, 0.03, Color("2f4a1e"), Color("71893f"), 0.02, variante)
 		&"basilico":
