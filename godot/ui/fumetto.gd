@@ -3,6 +3,7 @@ extends VBoxContainer
 ## Il fumetto della nonna: sopra la testa, a pagine n/N, con le lettere che compaiono, «Avanti» e «Fammi pensare».
 ## La nonna decide le pagine (Eventi.battuta); qui si disegnano. Non esce dallo schermo e non va sotto il pannello.
 ## Un discorso vale dove è stato detto: cambiato luogo non la segue, e ogni pagina ha una scadenza.
+## Sui telefoni piccoli, se il fumetto intero coprirebbe viso o busto, si fa stretto: due o tre righe e «avanti».
 
 const LETTERE := 36.0  ## al secondo, come nel gioco di prima
 const SILENZIO := 7.0  ## secondi dopo cui sparisce se la nonna non parla
@@ -14,6 +15,8 @@ const VISO_ALTO := 56.0  ## punti: il viso alla distanza di sempre
 const CIMA_CAPO := 0.2  ## m sopra l'osso del capo (che sta all'altezza del mento): l'attaccatura dei capelli
 const SOTTO_IL_MENTO := 0.02  ## m
 const FERMA := 22.0  ## punti: la testa che dondola meno di così non sposta il fumetto
+const AVANTI_STRETTO := 48.0  ## punti che nel fumetto stretto vanno al tasto «avanti» e al suo spazio
+const ARIA_IN_CIMA := 4.0  ## dei 6 punti lasciati sotto la barra, quanti ne può prendere il fumetto stretto
 const SEGNO_IA := "Risposta scritta dall'IA"  ## la stessa etichetta della chat (ui/chat)
 
 var _carta: PanelContainer
@@ -32,6 +35,11 @@ var _lettere := 0.0
 var _scrive := false
 var _pensa := false
 var _muto := 0.0  ## da quanto non parla
+var _intero := ""  ## la pagina come l'ha detta la nonna
+var _stretto := false  ## non c'è posto intorno a viso e busto: poche righe e «avanti»
+var _pezzi := PackedStringArray()  ## stretto, la pagina si legge a bocconi
+var _pezzo := 0
+var _sosta := 0.0  ## secondi prima del boccone dopo
 var _luogo_detto: StringName  ## dove stava (o andava) la nonna quando ha cominciato il discorso
 var _scade := 0  ## ms dell'orologio vero: la pagina se ne va anche se la nonna non la chiude
 var _limiti := Rect2(0, 0, 390, 400)
@@ -110,7 +118,7 @@ func attivo() -> bool:
 
 
 func testo_intero() -> String:
-	return _testo.text
+	return _intero
 
 
 ## In cucina la nota del passo è già scritta nel pannello aperto: la nonna la dice a voce, senza ripeterla qui
@@ -122,12 +130,18 @@ static func gia_scritta(testo: String) -> bool:
 	var i := Ricettario.passo_corrente
 	if i < 0 or i >= passi.size() or testo.strip_edges() == "":
 		return false
-	return str(passi[i].get("nota", "")).contains(testo.strip_edges())
+	return _piano(str(passi[i].get("nota", ""))).contains(_piano(testo))
+
+
+## Con gli spazi e gli a capo di chi l'ha scritta la frase della nonna (che li stringe) non si riconoscerebbe
+static func _piano(testo: String) -> String:
+	return " ".join(testo.replace("\n", " ").replace("\t", " ").split(" ", false))
 
 
 func _battuta(testo: String, indice: int, totale: int) -> void:
 	if indice <= 1:
 		_luogo_detto = _meta()
+		_stretto = false  # un discorso nuovo ricomincia dal fumetto intero
 	# in cucina è già scritta, l'invito ha la precedenza, o è il resto di un discorso fatto altrove
 	if gia_scritta(testo) or (is_inside_tree() and get_tree().has_group(&"invito_voce")) or _meta() != _luogo_detto:
 		nascondi()
@@ -136,7 +150,7 @@ func _battuta(testo: String, indice: int, totale: int) -> void:
 	# il tempo per scriverla e leggerla, più il silenzio: sull'orologio vero, perché quello del gioco rallenta
 	# insieme ai fotogrammi e il saluto restava lì per minuti
 	_scade = Time.get_ticks_msec() + int((testo.length() / LETTERE + 1.3 + testo.length() * 0.04 + SILENZIO) * 1000.0)
-	_testo.text = testo
+	_nuova_pagina(testo)
 	_pagina.text = "%d/%d" % [indice, totale] if totale > 1 else ""  # la nonna conta le pagine da 1
 	_lettere = testo.length() if Preferenze.calmo() else 0.0
 	_scrive = not Preferenze.calmo()
@@ -164,12 +178,20 @@ func _pensiero(testo: String) -> void:
 	_ia.visible = false
 	_pensa = true
 	_scrive = false
-	_testo.text = testo
+	_nuova_pagina(testo)
 	_testo.visible_characters = -1
 	_pagina.text = ""
 	_avanti.visible = false
 	_mostra()
 	Ponte.annuncia(testo)
+
+
+func _nuova_pagina(testo: String) -> void:
+	_intero = testo
+	_testo.text = testo
+	_pezzi = PackedStringArray()
+	_pezzo = 0
+	_sosta = 0.0
 
 
 func _mostra() -> void:
@@ -215,6 +237,14 @@ static func _meta() -> StringName:
 func avanti() -> void:
 	if _pensa:
 		return
+	if _stretto and _pezzo < _pezzi.size() - 1:  # prima si finisce di leggere la pagina
+		if _scrive:
+			_scrive = false
+			_testo.visible_characters = -1
+			_metti_sosta()
+		else:
+			_boccone(_pezzo + 1)
+		return
 	var scriveva := _scrive
 	if scriveva:
 		_scrive = false
@@ -233,6 +263,9 @@ func _tocco(evento: InputEvent) -> void:
 ## Lo spazio dove può stare sulla scena
 func limiti(rettangolo: Rect2) -> void:
 	_limiti = rettangolo
+	if visible and gia_scritta(_intero):  # il foglio si è aperto adesso: la nota si legge lì
+		nascondi()
+		return
 	if visible and not _dentro:
 		_misura()
 
@@ -242,6 +275,11 @@ func metti_dentro(si: bool, posto: Control, scena: Control) -> void:
 	if si == _dentro:
 		return
 	_dentro = si
+	_stretto = false
+	if not _pezzi.is_empty():  # la pagina torna tutta intera, già scritta
+		_nuova_pagina(_intero)
+		_scrive = false
+		_testo.visible_characters = -1
 	reparent(posto if si else scena, false)
 	_coda.visible = not si
 	_nome.visible = not si  # nel foglio lo spazio è prezioso: parla già da sola
@@ -256,6 +294,10 @@ func metti_dentro(si: bool, posto: Control, scena: Control) -> void:
 ## Frase corta: tutto su una riga, grande quanto serve. Frase lunga: in colonna, largo al più LARGO_MASSIMO
 func _misura() -> void:
 	_testo.remove_theme_font_size_override(&"font_size")
+	_carta.theme_type_variation = &"FumettoDentro" if _dentro else (&"FumettoStretto" if _stretto else &"Fumetto")
+	if _stretto:
+		_misura_stretta()
+		return
 	var f := _testo.get_theme_font(&"font")
 	var una := f.get_string_size(_testo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _testo.get_theme_font_size(&"font_size")).x
 	var basso := not _dentro and _limiti.size.y < STRISCIA
@@ -289,6 +331,71 @@ func _misura() -> void:
 	_carta.custom_minimum_size.x = w
 	custom_minimum_size.x = w
 	size = Vector2(w, 0)
+
+
+## Poco posto intorno alla nonna: senza nome, numero né punta, di fianco al «?», alto quanto il posto sopra il viso
+## (due o tre righe). La pagina che non ci sta si legge a bocconi
+func _misura_stretta() -> void:
+	var corpo := mini(_testo.get_theme_font_size(&"font_size"), roundi(CORPO_MINIMO * Grandezza.fattore()))
+	_testo.add_theme_font_size_override(&"font_size", corpo)
+	_nome.visible = false
+	_pagina.visible = false
+	_coda.visible = false
+	_corpo.vertical = false
+	_corpo.add_theme_constant_override(&"separation", 4)
+	_testo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_testo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_testo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_avanti.text = ""
+	_avanti.custom_minimum_size = Vector2(44, 44)
+	_piede.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var sinistra := _limiti.position.x
+	if not ingombri.is_empty() and ingombri[0].end.x < _limiti.get_center().x:
+		sinistra = ingombri[0].end.x + 2.0
+	var w := clampf(_limiti.end.x - sinistra, 160.0, LARGO_STRISCIA * Grandezza.fattore())
+	var f := _testo.get_theme_font(&"font")
+	var riga := maxf(1.0, f.get_height(corpo) + _testo.get_theme_constant(&"line_spacing"))
+	var cima := _volto().x
+	var righe := clampi(int((cima - _limiti.position.y) / riga), 2, 3) if is_finite(cima) else 3
+	var margini := _carta.get_theme_stylebox(&"panel").get_minimum_size().x
+	_pezzi = spezza(_intero, f, corpo, w - margini - AVANTI_STRETTO, righe)
+	_pezzo = mini(_pezzo, _pezzi.size() - 1)
+	_testo.text = _pezzi[_pezzo]
+	_carta.custom_minimum_size.x = w
+	custom_minimum_size.x = w
+	size = Vector2(w, 0)
+
+
+## La pagina a bocconi di al più «righe» righe larghe «largo»: si va a capo solo fra le parole
+static func spezza(testo: String, font: Font, corpo: int, largo: float, righe: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	var boccone := ""
+	var massimo := font.get_height(corpo) * (righe + 0.5)
+	for parola in testo.split(" ", false):
+		var prova := parola if boccone == "" else boccone + " " + parola
+		if boccone != "" and font.get_multiline_string_size(prova, HORIZONTAL_ALIGNMENT_LEFT, largo, corpo).y > massimo:
+			out.append(boccone)
+			boccone = parola
+		else:
+			boccone = prova
+	out.append(boccone)
+	return out
+
+
+## Scritto un boccone, dopo il tempo di leggerlo viene il seguente
+func _metti_sosta() -> void:
+	var segue := _stretto and _pezzo < _pezzi.size() - 1
+	_sosta = 0.6 + _testo.text.length() * 0.03 if segue else 0.0
+
+
+func _boccone(quale: int) -> void:
+	_pezzo = quale
+	_testo.text = _pezzi[quale]
+	_lettere = 0.0
+	_scrive = not Preferenze.calmo()
+	_testo.visible_characters = 0 if _scrive else -1
+	if not _scrive:
+		_metti_sosta()
 
 
 ## Il numero di pagina: di solito accanto ad «Avanti», sulla striscia in cima per lasciare la riga al testo
@@ -332,12 +439,28 @@ func _posa(peso: float) -> void:
 	var volto := _volto()
 	if _ancora.is_finite() and volto.x > -INF and volto.x < _ancora.y - 2.0:
 		_ancora.y = volto.x  # si è tirata su: il punto fermo di prima adesso le starebbe sulla fronte
-	var meta := posizione(_limiti, Vector2(w, h), _ancora, _mani(), ingombri, volto.x, volto.y)
+	var lavoro := _mani()
+	var busto := persona(_ancora, volto.x, volto.y) if _ancora.is_finite() else Rect2()
+	if _stretto and busto.has_area():  # stretto, c'è modo di scansare anche il busto
+		lavoro = busto.merge(lavoro) if lavoro.has_area() else busto
+	# stretto, anche i pochi punti d'aria sotto la barra in alto servono a stare sopra il viso
+	var dove := _limiti.grow_individual(0, ARIA_IN_CIMA, 0, 0) if _stretto else _limiti
+	var meta := posizione(dove, Vector2(w, h), _ancora, lavoro, ingombri, volto.x, volto.y)
+	# sulla scena bassa di un telefono piccolo il fumetto intero finisce sul viso, sul busto o sulle mani: si stringe
+	if not _stretto and _limiti.size.y < STRISCIA and busto.has_area():
+		var r := Rect2(meta, Vector2(w, h))
+		if r.intersects(busto) or r.intersects(lavoro):
+			_stretto = true
+			_misura()
+			if not _scrive:
+				_metti_sosta()
+			_posa(1.0)
+			return
 	# segue la testa con morbidezza; i salti grandi vanno subito
 	if peso < 1.0 and position.distance_to(meta) < 160.0 and not Preferenze.calmo():
 		meta = position.lerp(meta, peso * 0.5)
 	position = meta
-	_coda.visible = vista and meta.y + h <= _ancora.y + 2.0
+	_coda.visible = not _stretto and vista and meta.y + h <= _ancora.y + 2.0
 	_coda.punta = clampf(_ancora.x - meta.x, 24.0, maxf(24.0, w - 24.0)) if vista else w / 2.0
 	_coda.queue_redraw()
 
@@ -348,6 +471,12 @@ static func viso(testa: Vector2, cima: float = -INF, alto: float = VISO_ALTO) ->
 	var a := maxf(VISO_ALTO, alto)
 	var l := a * 52.0 / VISO_ALTO
 	return Rect2(testa.x - l / 2.0, cima if is_finite(cima) else testa.y + 6.0, l, a)
+
+
+## Viso e busto insieme, dai capelli a poco sotto il petto: il fumetto intero non ci deve stare sopra
+static func persona(testa: Vector2, cima: float = -INF, alto: float = VISO_ALTO) -> Rect2:
+	var a := maxf(24.0, alto)
+	return Rect2(testa.x - a * 0.6, cima if is_finite(cima) else testa.y, a * 1.2, a * 2.6)
 
 
 ## Dove comincia il viso sullo schermo e quanto è alto: guardandola da vicino il punto del fumetto sta ben più su dei
@@ -448,14 +577,19 @@ func _process(delta: float) -> void:
 		if _lettere >= _testo.text.length():
 			_scrive = false
 			_testo.visible_characters = -1
+			_metti_sosta()
 	elif _pensa:
 		_punti += delta
 		_testo.visible_characters = -1
 		_nome.text = "Nonna Ninetta " + ".".repeat(1 + int(_punti * 3.0) % 3)
 	else:
 		_nome.text = "Nonna Ninetta"
+		if _sosta > 0.0:
+			_sosta -= delta
+			if _sosta <= 0.0:
+				_boccone(_pezzo + 1)
 		var parla := Gioco.nonna != null and Gioco.nonna.sta_parlando()
-		_muto = 0.0 if parla or _avanti.has_focus() else _muto + delta
+		_muto = 0.0 if parla or _sosta > 0.0 or _avanti.has_focus() else _muto + delta
 		if _muto > SILENZIO and not _dentro:
 			nascondi()
 			return
