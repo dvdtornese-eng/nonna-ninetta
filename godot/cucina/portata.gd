@@ -66,6 +66,19 @@ static func riga_di(nome: String, testo: String, ingredienti: String) -> Array:
 	return ["", colore, cibi, "olio", &"piatto"]
 
 
+## Falso per le ricette di cui qui non si saprebbe fare che un disco di sugo (e per i dolci fuori elenco): lì in
+## tavola si porta la foto
+static func ha_il_suo_piatto(r: Dictionary) -> bool:
+	var nomi := PackedStringArray()
+	for i: Dictionary in r.get("ingredienti", []):
+		nomi.append(str(i.get("nome", "")))
+	var riga := riga_di(str(r.get("titolo", "")).to_lower(), "", ", ".join(nomi).to_lower())
+	if riga[0] != "":
+		return true
+	var veri := (riga[2] as Array).filter(func(c: Array) -> bool: return not c[0] in [&"basilico", &"alloro"])
+	return str(r.get("categoria", "")) != "dolci" and not veri.is_empty()
+
+
 # ---------------------------------------------------------------- le stoviglie
 
 

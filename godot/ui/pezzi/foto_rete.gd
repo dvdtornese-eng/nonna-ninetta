@@ -75,6 +75,16 @@ func _scarica() -> void:
 	arrivata.emit()
 
 
+## Il segno che la foto sta arrivando: sul riquadro grande lo dice a parole, sulle miniature tre puntini
+func _in_arrivo() -> void:
+	var colore := Color("7a6440")
+	if size.x >= 200.0:
+		draw_string(get_theme_default_font(), Vector2(0, size.y / 2.0 + 5.0), "Carico la foto…", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, colore)
+		return
+	for i: int in [-1, 0, 1]:
+		draw_circle(size / 2.0 + Vector2(i * 11.0, 0), 3.0, colore)
+
+
 func _disegna_piatto() -> void:
 	_manca = true
 	queue_redraw()
@@ -130,6 +140,7 @@ func _draw() -> void:
 		return
 	if not _manca:
 		draw_colored_polygon(bordo, FONDO)
+		_in_arrivo()
 		return
 	var d := DisegnoPiatto.new()
 	d.componi(size, bordo, ricetta, colori)
