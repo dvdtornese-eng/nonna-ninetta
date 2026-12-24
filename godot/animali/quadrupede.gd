@@ -253,11 +253,31 @@ func _posa() -> void:
 			_delta[i] = corpo * locale
 			_p[i] = perno + corpo * (_rp[i] - perno) - Vector3(0, giu_vero, 0)
 		else:
+			if _ruolo[p] == R_CODA:
+				_sopra_terra(p, _rp[i] - _rp[p])
 			_delta[i] = _delta[p] * locale
 			_p[i] = _p[p] + _delta[p] * (_rp[i] - _rp[p]) * (1.0 + _stira(i))
+	var coda: Array = _cfg.get("coda", [])
+	if coda.size() > 1:  # l'ultima vertebra non ha figlie: la punta continua come il pezzo prima
+		var punta: int = _nomi[StringName(coda[-1])]
+		_sopra_terra(punta, _rp[punta] - _rp[_padre[punta]])
 	for g in gambe:
 		_gamba(g, sdr, sed)
 	_scrivi()
+
+
+## La coda non passa sotto terra: seduti la groppa scende e l'attacco con lei, il pavimento ne mangiava un pezzo e la
+## punta pareva staccata. Il pezzo che finirebbe sotto si alza quanto basta, restando lungo uguale
+func _sopra_terra(osso: int, pezzo: Vector3) -> void:
+	var minimo: float = _cfg.get("coda_min", -INF)
+	var v := _delta[osso] * pezzo
+	if _p[osso].y + v.y >= minimo:
+		return
+	var lungo := v.length()
+	var su := minf(minimo - _p[osso].y, lungo * 0.95)
+	var lato := Vector2(v.x, v.z)
+	lato = (lato.normalized() if lato.length() > 0.001 else Vector2(0, -1)) * sqrt(lungo * lungo - su * su)
+	_delta[osso] = Basis(Quaternion(v.normalized(), Vector3(lato.x, su, lato.y).normalized())) * _delta[osso]
 
 
 ## Di quanto si distende il pezzo che porta a quest'osso: la testa e le vertebre del collo dopo la prima

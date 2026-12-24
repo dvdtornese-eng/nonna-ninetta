@@ -24,7 +24,7 @@ static func gatto() -> Dictionary:
 		gambe.append({"ossa": ["post_su_" + l, "post_giu_" + l, "post_cannone_" + l, "post_pie_" + l], "polo": 1.0, "fase": FASI["post_" + l], "davanti": false})
 	return {"bacino": "anca", "schiena": ["schiena", "petto"], "collo": ["collo1", "collo2"], "testa": "testa",
 		"coda": ["coda1", "coda2", "coda3", "coda4"], "orecchie": ["orecchio_L", "orecchio_R"],
-		"palpebre": ["palpebra_L", "palpebra_R"], "gambe": gambe,
+		"palpebre": ["palpebra_L", "palpebra_R"], "gambe": gambe, "coda_min": 0.035,
 		"centro": Vector3(0, 0.22, 0), "corpo_h": 0.22, "perno_z": 0.09, "sdraio": 0.57, "seduta": 0.7, "seduta_giu": 0.06,
 		# a pagnotta: piedi davanti che spuntano dal petto, dietro raccolti lungo i fianchi
 		"sdraiato_davanti": Vector3(0.9, 0.015, 0.045), "raccolto_davanti": Vector3(0.55, 0.012, 0.025),
@@ -40,7 +40,7 @@ static func cane() -> Dictionary:
 		gambe.append({"ossa": ["FrontUpperLeg." + l, "FrontLowerLeg." + l], "punta": Vector3(x, 0.03, 0.23), "polo": -1.0, "fase": FASI["ant_" + l], "davanti": true})
 		gambe.append({"ossa": ["BackLeg." + l, "BackUpperLeg." + l, "BackLowerLeg." + l], "tre": true, "punta": Vector3(x, 0.03, -0.25), "polo": 1.0, "fase": FASI["post_" + l], "davanti": false})
 	return {"bacino": "Back", "schiena": ["Torso", "Torso3"], "collo": ["Neck1", "Neck2", "Neck3"], "testa": "testa",
-		"coda": ["Tail1", "Tail2", "Tail3"], "orecchie": ["Ear1.L", "Ear1.R"], "gambe": gambe,
+		"coda": ["Tail1", "Tail2", "Tail3"], "orecchie": ["Ear1.L", "Ear1.R"], "gambe": gambe, "coda_min": 0.05,
 		"centro": Vector3(0, 0.38, 0), "corpo_h": 0.38, "perno_z": 0.22, "sdraio": 0.72, "sdraio_becco": 0.13,
 		"seduta": 0.82, "seduta_giu": 0.05,
 		# steso da sfinge: le zampe davanti lunghe sul selciato, quelle dietro ripiegate di fianco alle cosce.

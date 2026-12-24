@@ -107,3 +107,31 @@ func test_l_asino_bruca_col_collo_teso_davanti_alle_zampe() -> void:
 	assert_gt(muso.z - zoccolo.z, 0.15, "davanti agli zoccoli, non sotto la pancia")
 	assert_lt(rad_to_deg(collo.angle_to(poi)), 40.0, "il collo è una linea, non un ricciolo")
 	assert_lt(rad_to_deg(_ginocchio(c, "L")), 24.0, "le gambe davanti restano quasi dritte")
+
+
+## di quanto il punto più basso della coda sta sopra il pavimento (m)
+func _coda(b: Bestia) -> float:
+	var pelle := _pelle(b)
+	var basso := INF
+	for osso: String in (b.get("corpo") as Quadrupede)._cfg.coda:
+		for v: Vector3 in pelle.get(osso, []):
+			basso = minf(basso, v.y)
+	return basso
+
+
+func test_la_coda_non_passa_sotto_terra() -> void:
+	var casi := {&"gatto": [&"dorme", &"sveglio", &"stira", &"lava"], &"cane": [&"guardia", &"gratta", &"dorme", &"annusa"]}
+	for specie: StringName in casi:
+		var b := _prima(specie)
+		_spiana(b)
+		for stato: StringName in casi[specie]:
+			# dalla posa di prima a questa, guardando anche il passaggio
+			var peggio := INF
+			b.fermati()
+			b.cambia(stato, 100.0)
+			for i in int(4.0 / PASSO):
+				b.anima(PASSO)
+				if i % 5 == 0:
+					peggio = minf(peggio, _coda(b))
+			gut.p("%s %s: coda a %.3f m da terra" % [specie, stato, peggio])
+			assert_gt(peggio, -0.008, "%s %s: la coda resta sopra il pavimento" % [specie, stato])
