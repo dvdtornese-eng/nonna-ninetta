@@ -141,6 +141,19 @@ func test_lo_spargere_fa_vedere_il_giro() -> void:
 	_mani.lascia()
 
 
+## Friggendo la scritta dice «tocca»: la mano fa vedere un tocco (non un giro), ogni volta in un posto libero
+func test_friggendo_la_mano_fa_vedere_il_tocco() -> void:
+	for testo: String in ["Friggi le patate a tocchetti", "Con un cucchiaio prendi l'impasto delle pittule e lascialo cadere nell'olio caldo."]:
+		var g := _comincia("fry" if "patate" in testo else "shape", testo)
+		var primo := g.accenno(0.0)
+		assert_eq(g.accenno(1.0), primo, testo)
+		g.premi(primo)
+		g.rilascia()
+		assert_gt(g.accenno(0.0).distance_to(primo), 0.04, testo + ": il secondo accanto")
+		assert_gt(g.fatto, 0.0, testo)
+		_mani.lascia()
+
+
 func test_il_filo_non_e_un_cerchio() -> void:
 	_comincia("stir")
 	var filo: Control = _mani.get(&"_anello")
