@@ -99,7 +99,7 @@ const GIRO_ATTI := {
 const CLIP_ATTO := {
 	&"wait": &"Idle", &"water": &"Idle", &"pick": &"Prendi", &"cut": &"Tocca", &"plate": &"Tocca", &"pour": &"Idle",
 	&"stir": &"Tocca", &"knead": &"Tocca", &"roll": &"Tocca", &"shape": &"Tocca", &"fry": &"Tocca", &"taste": &"Tocca",
-	&"oven": &"Tocca", &"cheer": &"Idle", &"sprinkle": &"Tocca", &"touch": &"Tocca",
+	&"oven": &"Tocca", &"cheer": &"Idle", &"sprinkle": &"Tocca", &"touch": &"Tocca", &"sit": &"Idle",
 }
 ## con i gesti generici la testa sta un poco china sul lavoro (radianti)
 const TESTA_CHINA := {

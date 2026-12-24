@@ -20,7 +20,7 @@ const AL_RIPARO := {
 const MANDATA := ["Con quest'acqua mi copro bene la testa e faccio in fretta.", "Va bene, ma col fazzoletto in testa."]
 const FRASI := {
 	&"tocco": ["Che acqua! Meno male che ho il fazzoletto in testa.", "Vieni al riparo, che ti prende un malanno."],
-	&"riposo": ["Riposo gli occhi un minuto. Se mi tocchi, torno."],  # in sala resta in piedi: niente «mi siedo»
+	&"riposo": ["Riposo gli occhi un minuto. Se mi tocchi, torno."],
 	&"sveglia": ["Eccomi, eccomi! Mi ero incantata a sentire la pioggia."],
 }
 
@@ -49,9 +49,9 @@ static func scoperto(luogo: StringName) -> bool:
 	return not st.is_empty() and not st.dentro
 
 
-## dove va a riposare: al belvedere, o in sala se piove e la casa c'è
+## dove va a riposare: al belvedere, o sullo sgabello accanto al fuoco se piove e la casa c'è
 func dove_riposa() -> StringName:
-	return &"sala" if piove() and Pacchi.pronto(&"casa") else &"belvedere"
+	return &"focolare" if piove() and Pacchi.pronto(&"casa") else &"belvedere"
 
 
 ## le frasi adatte: quelle della pioggia se piove (al tocco solo se è fuori), se no quelle di sempre

@@ -41,6 +41,10 @@ const RIPOSO_DURA := 75.0  ## s al belvedere: «un minuto», poi riprende il gir
 ## al belvedere si siede: un passo davanti al sedile di pietra, voltata al mare, arrivandoci di fianco
 const SEDILE := Vector2(2.75, 33.19)
 const SEDILE_FIANCO := Vector2(4.2, 33.6)
+## lo sgabello accanto al focolare (quando piove riposa lì): il posto davanti, di tre quarti verso la stanza
+const SGABELLO := Vector2(1.19, -1.13)
+const SGABELLO_VERSO := 0.6
+const SGABELLO_FIANCO := Vector2(1.42, -0.79)
 const SECONDO_TOCCO := 40.0  ## s entro cui un altro tocco vale «vai da un'altra parte»
 const LASCIA_S := 0.8  ## s di dissolvenza, almeno, dal lavoro alla strada (dal binocolo la mano scendeva di scatto)
 
@@ -632,9 +636,10 @@ func _posa(dt: float) -> void:
 		var cala := 0.015 if not _cammino.occupata() and gesti.qui() != &"" else 0.12
 		_piedi.fermi_sul_posto = not _cammino.occupata()
 		_piedi.applica(maxf(dt, 0.001), position, not _cammino.dentro, cala, _passo, Vector3(sin(rotation.y), 0, cos(rotation.y)))
-		if Vector2(position.x, position.z).distance_to(SEDILE) > 0.6:
+		var qui := Vector2(position.x, position.z)
+		if qui.distance_to(SEDILE) > 0.6 and qui.distance_to(SGABELLO) > 0.6:
 			_seduta.azzera()  # ricomparsa altrove: non ci arriva a metà seduta
-		_seduta.applica(dt, _riposa_fuori() and _al_sedile())
+		_seduta.applica(dt, _al_posto_di(_sedile()))
 		# gli occhi su chi gioca; mentre guarda le mani di chi cucina, sulle mani
 		viso.segui(_scheletro, _testa, _mani_punto if gesti.osserva and not sta_parlando() and not _saluto.attivo() else _occhio())
 	_oggetti.ritendi_corda()
@@ -715,20 +720,28 @@ func _su_battuta(_testo: String, _indice: int, _totale: int) -> void:
 	mani.pagina()
 
 
-## a riposo sotto il cielo: al belvedere, con chi gioca che non ha chiesto meno movimento
-func _riposa_fuori() -> bool:
-	return _parlato.stato == &"Riposo" and _cammino.luogo == &"belvedere" and not _cammino.occupata() and not Preferenze.calmo()
+## dove si siede a riposare: [posto davanti al sedile, direzione, passo di fianco], [] se non è il momento o il posto.
+## Al belvedere sul sedile; quando piove sullo sgabello accanto al fuoco. Non con chi ha chiesto meno movimento
+func _sedile() -> Array:
+	if _parlato.stato != &"Riposo" or _cammino.occupata() or Preferenze.calmo():
+		return []
+	if _cammino.luogo == &"belvedere":
+		return [SEDILE, 0.0, SEDILE_FIANCO]
+	if _cammino.luogo == &"focolare" and _cammino.atto == &"sit":
+		return [SGABELLO, SGABELLO_VERSO, SGABELLO_FIANCO]
+	return []
 
 
-func _al_sedile() -> bool:
-	return Vector2(position.x, position.z).distance_to(SEDILE) < 0.12 and absf(angle_difference(rotation.y, 0.0)) < 0.12
+func _al_posto_di(s: Array) -> bool:
+	return not s.is_empty() and Vector2(position.x, position.z).distance_to(s[0]) < 0.12 and absf(angle_difference(rotation.y, s[1])) < 0.12
 
 
-## arrivata al belvedere per riposare, fa i due passi fino al sedile; di lì torna sulla strada passando di fianco
+## arrivata a riposare, fa i due passi fino al sedile; di lì torna sulla strada passando di fianco
 func _siediti() -> void:
-	if _riposa_fuori() and not _cammino.in_moto and Vector2(position.x, position.z).distance_to(SEDILE) >= 0.12:
-		_cammino.accosta(SEDILE, 0.0, SEDILE_FIANCO)
-		_cammino.rientro = SEDILE_FIANCO
+	var s := _sedile()
+	if not s.is_empty() and not _cammino.in_moto and Vector2(position.x, position.z).distance_to(s[0]) >= 0.12:
+		_cammino.accosta(s[0], s[1], s[2])
+		_cammino.rientro = s[2]
 
 
 ## riposato il suo minuto, si rimette in moto (e fra tre minuti si riposa di nuovo)
@@ -749,7 +762,8 @@ func _su_stato(da: StringName, a: StringName) -> void:
 		giro(true)
 	elif a == &"Riposo":
 		giro(false)
-		vai_a(_giro.pioggia.dove_riposa(), &"wait")
+		var dove := _giro.pioggia.dove_riposa()
+		vai_a(dove, &"sit" if dove == &"focolare" else &"wait")
 	Eventi.stato_nonna.emit(da, a)
 
 
