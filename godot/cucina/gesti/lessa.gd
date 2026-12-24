@@ -55,7 +55,7 @@ func prepara() -> void:
 	raggio = 0.25
 	centro.x = 0.0 if schiuma else 0.035
 	var colori := {&"fondo": Vector3(0.045, 0.1, 0.125), &"orlo": Vector3(0.17, 0.27, 0.3), &"schiuma_colore": Vector3(0.9, 0.93, 0.92),
-		&"schiuma_luce": Vector3(0.12, 0.14, 0.14), &"bollore": 0.55}
+		&"schiuma_luce": Vector3(0.12, 0.14, 0.14), &"bollore": 0.35}
 	for k: StringName in colori:
 		_olio.set_shader_parameter(k, colori[k])
 	PEZZI = MISURE[cosa][0]
