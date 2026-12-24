@@ -257,6 +257,47 @@ static func _gancio(f: F, sotto: Vector3) -> void:
 		Vector3(x, 1.945, -2.65), Vector3(x, 1.945, -2.695), Vector3(x, 1.91, -2.71)]), PackedFloat32Array([0.0055]), F.LISCIO, FERRO, 6)
 
 
+# --- i cerchi delle botti ritte -----------------------------------------------------------------
+
+## La maglia con i pezzi ad anello (bassi e larghi quanto la botte) allargati del 3,5% attorno all'asse verticale che
+## passa per `asse`. `t` porta i vertici della maglia nelle stesse coordinate di `asse`.
+static func cerchi(maglia: Mesh, t: Transform3D, asse: Vector3) -> ArrayMesh:
+	var a := maglia.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ind: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var posti := {}
+	var di := PackedInt32Array()
+	for p in v:
+		var chiave := Vector3i((t * p * 1000.0).round())
+		if not posti.has(chiave):
+			posti[chiave] = posti.size()
+		di.append(posti[chiave])
+	var padre: Array = range(posti.size())
+	for i in range(0, ind.size(), 3):
+		var r := PuliziaCasa._radice(padre, di[ind[i]])
+		for k in [1, 2]:
+			var s := PuliziaCasa._radice(padre, di[ind[i + k]])
+			if s != r:
+				padre[s] = r
+	var bassi := {}  ## radice del pezzo → [quota minima, massima, raggio massimo]
+	for i in v.size():
+		var r := PuliziaCasa._radice(padre, di[i])
+		var p := t * v[i] - asse
+		var e: Array = bassi.get(r, [p.y, p.y, 0.0])
+		bassi[r] = [minf(e[0], p.y), maxf(e[1], p.y), maxf(e[2], Vector2(p.x, p.z).length())]
+	var indietro := t.affine_inverse()
+	for i in v.size():
+		var e: Array = bassi[PuliziaCasa._radice(padre, di[i])]
+		if e[1] - e[0] < 0.08 and e[2] > 0.25:
+			var p := t * v[i] - asse
+			v[i] = indietro * (asse + Vector3(p.x * 1.035, p.y, p.z * 1.035))
+	a[Mesh.ARRAY_VERTEX] = v
+	var nuova := ArrayMesh.new()
+	nuova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	nuova.surface_set_material(0, maglia.surface_get_material(0))
+	return nuova
+
+
 # --- la ciotola dei pomodori ----------------------------------------------------------------------
 
 ## Della ciotola del modello si tiene la terrina; dentro, pomodori a coste col picciolo, di due rossi

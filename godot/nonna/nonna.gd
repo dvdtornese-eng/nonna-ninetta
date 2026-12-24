@@ -336,6 +336,14 @@ func vai_stato(nuovo: StringName, _perche: String = "") -> bool:
 	return _parlato.vai(nuovo)
 
 
+## La frase della festa: «c'è» con una ricetta, «ci sono» con due (collaudo, giro 9). La registrazione: voci/testi.py
+static func frase_festa(oggi: String, titoli: Array) -> String:
+	if titoli.is_empty():
+		return oggi + "."
+	var verbo := "c'è" if titoli.size() == 1 else "ci sono"
+	return "%s. Nel ricettario %s %s, che le fonti legano a questa festa." % [oggi, verbo, " e ".join(titoli)]
+
+
 ## Il saluto dell'arrivo (ora, stagione, tempo, festa: vedi nonna.js saluto())
 func saluto_arrivo(contesto: Dictionary) -> void:
 	var ora: int = contesto.get("ora", int(Ambiente.ora * 24.0))
@@ -347,10 +355,7 @@ func saluto_arrivo(contesto: Dictionary) -> void:
 	var oggi := str(festa.get("oggi", ""))  # «Oggi è Natale», «Oggi è la vigilia di Natale», «Sono le feste di Natale»
 	if oggi != "":
 		var titoli: Array = (festa.get("ricette", []) as Array).map(func(r: Dictionary) -> String: return r.titolo)
-		if titoli.is_empty():
-			parti.append(oggi + ".")
-		else:
-			parti.append("%s. Nel ricettario c'è %s, che le fonti legano a questa festa." % [oggi, " e ".join(titoli)])
+		parti.append(frase_festa(oggi, titoli))
 	elif dialoghi.tempo.has(meteo):
 		parti.append(dialoghi.tempo[meteo])
 	elif dialoghi.stagioni.has(stagione):
