@@ -101,7 +101,7 @@
   function arrivatiTutti() {
     mostra();
     dispatchEvent(new CustomEvent("ninetta-scaricati", { detail: (arrivati / 1e6).toFixed(1) + " MB in " + ((performance.now() - inizio) / 1000).toFixed(1) + " s" }));
-    if (!lenta) { gruppo("vita", false); gruppo("casa", false); }
+    if (!lenta) for (const nome of ["vita", "casa", "nitido"]) gruppo(nome, false);
   }
 
   /* una risposta già in viaggio per questo indirizzo, una volta sola: chi riprova scarica davvero */
@@ -114,7 +114,8 @@
 
   const file = JSON.parse(document.querySelector('meta[name="ninetta-file"]').content), scelta = qualita();
   function gruppo(nome, prima) {
-    for (const voce of [...(file[nome].comune || []), ...(file[nome][scelta] || [])]) accoda(voce, prima);
+    const parti = file[nome] || {};
+    for (const voce of [...(parti.comune || []), ...(parti[scelta] || [])]) accoda(voce, prima);
   }
   fuori.motore = file.motore.map(voce => accoda(voce, true));
   fuori.base = accoda(file.base, true);

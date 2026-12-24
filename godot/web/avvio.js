@@ -119,9 +119,13 @@
       },
     }), { status: 200, headers: { "content-type": "application/wasm" } });
   }
+  async function baseIntera() {
+    const r = await (scarichi.prendi(scarichi.base) || scarica(scarichi.base));
+    return r.ok && r.body ? new Response(await apriPezzo(r), { status: 200 }) : r;
+  }
   window.fetch = function (risorsa, opzioni) {
     if (risorsa === "index.wasm") return motoreIntero();
-    if (risorsa === "index.pck") risorsa = scarichi.base;
+    if (risorsa === "index.pck") return baseIntera();
     return scarichi.prendi(risorsa) || scarica(risorsa, opzioni);
   };
 
