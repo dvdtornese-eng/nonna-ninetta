@@ -747,9 +747,25 @@ func test_telefono_girato_in_cucina_senza_schede() -> void:
 	assert_false(schede.visible, "in cucina il passo ha tutto il posto")
 	_ui.pannello.segna_scheda(&"archivio")
 	assert_true(schede.visible, "fuori dalla cucina tornano")
+	_ui.pannello.segna_scheda(&"casa")
+
+
+## Sul telefono in piedi il foglio della cucina è del passo: le schede tornano a foglio chiuso e fuori dalla cucina
+func test_telefono_in_piedi_in_cucina_senza_schede() -> void:
 	await _apri_a(Vector2i(390, 844))
+	var p: Pannello = _ui.pannello
+	var riga: Control = p.scheda(&"casa").get_parent().get_parent().get_parent()
+	p.segna_scheda(&"cucina")
+	assert_false(riga.visible, "cucinando, il posto va a timer e ingredienti")
+	p.metti_stato(&"linea", true, false)
+	assert_true(riga.visible, "a foglio chiuso ci sono le schede")
+	p.metti_stato(&"ridotto", true, false)
+	assert_false(riga.visible)
+	p.segna_scheda(&"casa")
+	assert_true(riga.visible, "fuori dalla cucina tornano")
+	await _apri_a(Vector2i(820, 1180))
 	_ui.pannello.segna_scheda(&"cucina")
-	assert_true(schede.visible, "in piedi restano")
+	assert_true((_ui.pannello.scheda(&"casa").get_parent().get_parent().get_parent() as Control).visible, "nella colonna c'è posto")
 	_ui.pannello.segna_scheda(&"casa")
 
 
