@@ -1,7 +1,11 @@
 extends GutTest
-## Il fumetto sui telefoni piccoli: stretto quando coprirebbe la nonna, a bocconi, con tutta la frase leggibile.
+## Il fumetto sui telefoni piccoli: stretto quando coprirebbe la nonna (a bocconi, tutta la frase leggibile) e mai a
+## ripetere la nota del passo che il foglio aperto ha già scritta.
 
 const FRASE := "Ecco la cucina, figlio mio: qui si impasta piano, con la pazienza che ci vuole. Siediti e guarda."
+const NOTA := "Non smettere mai di girare, sennò fa i grumi."
+const RICETTA := {"slug": "crema-di-prova", "titolo": "Crema di prova", "categoria": "dolci", "porzioni": 4, "ingredienti": [],
+	"passi": [{"testo": "Monta i tuorli."}, {"testo": "Gira sul fuoco.", "nota": NOTA}], "fonti": []}
 
 var _finestra: SubViewport
 var _ui: Control
@@ -11,15 +15,22 @@ var _movimento: String
 func before_all() -> void:
 	_movimento = str(Preferenze.scelte.movimento)
 	Preferenze.scelte.movimento = "ridotto"
+	Ricettario.usa({"ricette": [RICETTA.duplicate(true)]})
+	Ricettario.rete = &"ok"
 
 
 func after_all() -> void:
 	Preferenze.scelte.movimento = _movimento
-	Memoria.togli(Pannello.CHIAVE_STATO)
+	Ricettario.usa({})
+	Ricettario.rete = &"attesa"
+	Ricettario.aperta = ""
+	for k: String in [Pannello.CHIAVE_STATO, Pannello.CHIAVE_LARGHEZZA, "nn-cucina-crema-di-prova"]:
+		Memoria.togli(k)
 
 
 func _apri_a(misura: Vector2i) -> void:
 	Memoria.togli(Pannello.CHIAVE_STATO)
+	Memoria.togli("nn-cucina-crema-di-prova")
 	_finestra = SubViewport.new()
 	_finestra.size = misura
 	add_child_autofree(_finestra)
@@ -72,3 +83,19 @@ func test_stretto_basso_e_a_bocconi() -> void:
 		letti.append(f._testo.text)
 	assert_eq(" ".join(letti), FRASE, "con «avanti» si legge tutta")
 
+
+func test_nota_del_passo_non_ripetuta() -> void:
+	await _apri_a(Vector2i(390, 844))
+	_ui.apri(&"cucina", "crema-di-prova")
+	await wait_process_frames(4)
+	_ui.nodo_vista().vai_al_passo(1)
+	await wait_process_frames(4)
+	Eventi.battuta.emit(NOTA, 1, 1)
+	assert_false(_ui.fumetto.visible, "col foglio aperto la nota si legge lì")
+	_ui.pannello.metti_stato(&"linea", true)
+	await wait_process_frames(2)
+	Eventi.battuta.emit(NOTA, 1, 1)
+	assert_true(_ui.fumetto.visible, "a foglio chiuso la dice la nonna")
+	_ui.pannello.metti_stato(&"ridotto", true)
+	await wait_process_frames(2)
+	assert_false(_ui.fumetto.visible, "riaperto il foglio non si legge due volte")

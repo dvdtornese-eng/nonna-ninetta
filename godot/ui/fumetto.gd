@@ -130,7 +130,12 @@ static func gia_scritta(testo: String) -> bool:
 	var i := Ricettario.passo_corrente
 	if i < 0 or i >= passi.size() or testo.strip_edges() == "":
 		return false
-	return str(passi[i].get("nota", "")).contains(testo.strip_edges())
+	return _piano(str(passi[i].get("nota", ""))).contains(_piano(testo))
+
+
+## Con gli spazi e gli a capo di chi l'ha scritta la frase della nonna (che li stringe) non si riconoscerebbe
+static func _piano(testo: String) -> String:
+	return " ".join(testo.replace("\n", " ").replace("\t", " ").split(" ", false))
 
 
 func _battuta(testo: String, indice: int, totale: int) -> void:
@@ -258,6 +263,9 @@ func _tocco(evento: InputEvent) -> void:
 ## Lo spazio dove può stare sulla scena
 func limiti(rettangolo: Rect2) -> void:
 	_limiti = rettangolo
+	if visible and gia_scritta(_intero):  # il foglio si è aperto adesso: la nota si legge lì
+		nascondi()
+		return
 	if visible and not _dentro:
 		_misura()
 
