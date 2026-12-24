@@ -49,8 +49,11 @@ func _ready() -> void:
 	_campagna(suolo)
 	_scogliera(muri)
 	var fianchi := muri.get_node("muri") as MeshInstance3D
-	_raggruppa_coperture(muri, Muretti.teste(fianchi.mesh))
+	var teste := Muretti.teste(fianchi.mesh)
+	_raggruppa_coperture(muri, teste)
 	fianchi.mesh = Muretti.storto(fianchi.mesh)
+	if Preferenze.leggera():
+		fianchi.mesh = Muretti.con_pietre(fianchi.mesh, teste)
 	_spezza(fianchi, LATO_EDIFICI)
 
 	var pozzo := _modello("pozzo")
@@ -188,7 +191,7 @@ func _raggruppa_coperture(muri: Node3D, teste: Array[Transform3D]) -> void:
 			_posa_pietra(riquadri, dati, t, caso.randf())
 		mm.queue_free()
 	# le testate dei muri, con gli stessi sassi: stanno negli stessi pezzi, nessuna chiamata in più
-	for i in teste.size():
+	for i in teste.size() if not sassi.is_empty() else 0:  # in leggera i sassi non ci sono (vedi `con_pietre`)
 		_posa_pietra(riquadri, sassi[(i * 5 + 2) % sassi.size()], teste[i], caso.randf(), true)
 	for cella in riquadri:
 		var r: Array = riquadri[cella]

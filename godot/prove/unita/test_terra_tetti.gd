@@ -113,3 +113,11 @@ func test_le_testate_dei_muretti_hanno_le_pietre() -> void:
 		var pietre: Array[Transform3D] = muretti.teste(muri.mesh)
 		assert_between(pietre.size(), 26 * 5, 26 * 14, "pietre delle testate in muri%s" % suf)
 		scena.free()
+		if suf == "-leggera":
+			# senza sassi di copertura: le pietre entrano nella maglia del muro, una chiamata come prima
+			scena = (load("res://modelli/muri%s.glb" % suf) as PackedScene).instantiate()
+			var muro := (scena.find_child("muri", true, false) as MeshInstance3D).mesh
+			var con: ArrayMesh = muretti.con_pietre(muro, pietre)
+			assert_eq(con.get_surface_count(), 1)
+			assert_eq(_triangoli(con), _triangoli(muro) + pietre.size() * 20, "venti triangoli a pietra")
+			scena.free()

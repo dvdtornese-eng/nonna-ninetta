@@ -94,6 +94,67 @@ static func teste(intera: Mesh) -> Array[Transform3D]:
 	return pietre
 
 
+## In leggera i sassi di copertura non ci sono: le pietre delle testate si mettono nella maglia del muro, col suo
+## materiale (nessuna chiamata né immagine in più). Sono icosaedri storti, venti triangoli l'una.
+static func con_pietre(muro: Mesh, pietre: Array[Transform3D]) -> ArrayMesh:
+	var dati := muro.surface_get_arrays(0)
+	var punti: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
+	var normali: PackedVector3Array = dati[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = dati[Mesh.ARRAY_TEX_UV]
+	var colori: PackedColorArray = dati[Mesh.ARRAY_COLOR]
+	var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]
+	var tangenti := PackedFloat32Array()
+	if dati[Mesh.ARRAY_TANGENT] != null:
+		tangenti = dati[Mesh.ARRAY_TANGENT]
+	# i dodici vertici dell'icosaedro e le sue venti facce (le terne di vertici tutti vicini fra loro)
+	var f := (1.0 + sqrt(5.0)) * 0.5
+	var ico: Array[Vector3] = []
+	for a: float in [-1.0, 1.0]:
+		for b: float in [-f, f]:
+			ico.append_array([Vector3(0, a, b), Vector3(a, b, 0), Vector3(b, 0, a)])
+	var facce := PackedInt32Array()
+	for i in 12:
+		for j in range(i + 1, 12):
+			for k in range(j + 1, 12):
+				if ico[i].distance_to(ico[j]) < 2.1 and ico[j].distance_to(ico[k]) < 2.1 and ico[i].distance_to(ico[k]) < 2.1:
+					# davanti è il giro orario: il prodotto dei lati deve guardare in dentro
+					var dentro := (ico[j] - ico[i]).cross(ico[k] - ico[i]).dot(ico[i] + ico[j] + ico[k]) < 0.0
+					facce.append_array([i, j, k] if dentro else [i, k, j])
+	var caso := RandomNumberGenerator.new()
+	caso.seed = 12
+	for t in pietre:
+		var vertici: Array[Vector3] = []
+		for v in ico:  # le misure di un sasso di copertura, un po' più pieno: le trasformazioni sono fatte per quelli
+			vertici.append(t * (v.normalized() * caso.randf_range(0.92, 1.12) * Vector3(0.22, 0.065, 0.16)))
+		var tono := caso.randf_range(0.82, 1.0)
+		# ogni faccia i suoi tre punti: a facce nette è una pietra, a luce morbida era un ciottolo di mare
+		for k in range(0, facce.size(), 3):
+			var tre: Array[Vector3] = [vertici[facce[k]], vertici[facce[k + 1]], vertici[facce[k + 2]]]
+			var piatta := (tre[2] - tre[0]).cross(tre[1] - tre[0]).normalized()
+			for p in tre:
+				var n := (piatta + (p - t.origin).normalized() * 0.8).normalized()
+				indici.append(punti.size())
+				punti.append(p)
+				normali.append(n)
+				# tessitura tirata in un verso solo, come sulle testate: lo shader la proietta allora dal mondo
+				uv.append(Vector2(0.0, (p.x + p.y + p.z) * 0.5))
+				colori.append(Color(tono, tono, tono))
+				if not tangenti.is_empty():
+					var tg := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+					tangenti.append_array([tg.x, tg.y, tg.z, 1.0])
+	dati[Mesh.ARRAY_VERTEX] = punti
+	dati[Mesh.ARRAY_NORMAL] = normali
+	dati[Mesh.ARRAY_TEX_UV] = uv
+	dati[Mesh.ARRAY_COLOR] = colori
+	dati[Mesh.ARRAY_INDEX] = indici
+	if not tangenti.is_empty():
+		dati[Mesh.ARRAY_TANGENT] = tangenti
+	var nuova := ArrayMesh.new()
+	nuova.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, dati)
+	nuova.surface_set_material(0, muro.surface_get_material(0))
+	return nuova
+
+
 ## Le testate: le facce chiuse ai due capi di ogni muro (muri.py), quelle con tutta la tessitura sulla stessa riga.
 ## Torna [verso di uscita, mezzeria a terra, mezza larghezza, altezza] per ognuna.
 static func tagli(intera: Mesh) -> Array:
