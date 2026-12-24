@@ -380,14 +380,14 @@ func _togli_piede() -> void:
 func indietro() -> void:
 	if _passo > 0:
 		_passo -= 1
-		_cambiato()
+		_cambiato(-1.0)
 
 
 ## Avanti; dall'ultimo passo si serve in tavola solo col tasto (le frecce e il dito non finiscono la ricetta)
 func avanti() -> void:
 	if _passo < (_ricetta.passi as Array).size() - 1:
 		_passo += 1
-		_cambiato()
+		_cambiato(1.0)
 		return
 	Ricettario.da_registrare = {"slug": _slug, "porzioni": _porzioni}
 	if Gioco.nonna:
@@ -396,15 +396,18 @@ func avanti() -> void:
 
 
 func vai_al_passo(n: int) -> void:
+	var prima := _passo
 	_passo = clampi(n, 0, (_ricetta.passi as Array).size() - 1)
-	_cambiato.call_deferred()  # il tasto toccato sta nel piede che si ridisegna
+	_cambiato.call_deferred(signf(_passo - prima))  # il tasto toccato sta nel piede che si ridisegna
 
 
-func _cambiato() -> void:
+## Il passo nuovo entra di lato (da destra andando avanti), come le pagine; il piede coi tasti resta fermo sotto il dito
+func _cambiato(verso: float) -> void:
 	_disegna()
 	var s := ViaRicette.scorrimento(self)
 	if s:
 		s.scroll_vertical = 0
+	Moto.scivola(self, verso)
 
 
 func _fammi_vedere() -> void:
