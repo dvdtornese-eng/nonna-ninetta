@@ -274,6 +274,9 @@ func test_il_tocco_vero_il_dito_e_il_ritorno() -> void:
 	_avanti(0.5)
 	assert_gt(camera.global_position.distance_to(prima), 0.3, "il dito le gira intorno")
 	assert_eq(camera.imbardata, 0.0, "senza toccare la vista sulla nonna")
+	# «altrove» è dove non c'è nessuno: girando a caso, ogni tanto un'altra gallina passava proprio in quell'angolo
+	for b: Bestia in animali.bestie:
+		b.visible = b == gallina
 	_dito(0, Vector2(4, libero.position.y + 4), true)
 	_dito(0, Vector2(4, libero.position.y + 4), false)
 	assert_false(camera.guarda_animale(), "un tocco altrove richiude")
