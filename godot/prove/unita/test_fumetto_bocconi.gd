@@ -30,6 +30,8 @@ func test_meno_pagine_mentre_aspetta_il_boccone_dopo() -> void:
 	await wait_process_frames(2)
 	var f: Fumetto = ui.fumetto
 	f._stretto = true
+	f.ingombri.clear()
+	f.limiti(Rect2(54, 58, 258, 150))  # poco posto, qualunque siano foglio e barra
 	f._misura()
 	var prima := f._pezzi.size()
 	assert_gt(prima, 2, "serve una frase di almeno tre bocconi")

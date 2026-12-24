@@ -70,6 +70,23 @@ for (const [chi, userAgent, hasTouch, cadute, debole] of [['iPhone di oggi', SAF
   esito(visto === debole, `${chi}: qualità ${visto ? 'leggera' : 'piena'}`);
   await contesto.close();
 }
+
+/* nel riquadro del sito: sul telefono il gioco fa togliere le barre da solo, dal computer no; la ✕ le riporta */
+for (const [chi, opzioni, atteso] of [['telefono nel sito', {hasTouch: true, isMobile: true, viewport: {width: 390, height: 664}}, true], ['computer nel sito', {viewport: {width: 1280, height: 800}}, false]]) {
+  const contesto = await browser.newContext(opzioni);
+  const p = await contesto.newPage();
+  await p.route(/\.(pck|gz)(\?|$)|spedisci\.php/, r => r.abort());
+  await p.route('**/dashboard/', r => r.fulfill({contentType: 'text/html', body: `<!doctype html><script>addEventListener('message', e => {
+    if (e.origin === location.origin && e.data.app === 'nonna-ninetta' && e.data.tornil === 'immersa') document.documentElement.classList.toggle('app-immersa', e.data.si); });</script>
+    <iframe src="${new URL(indirizzo).pathname}" style="width:100%;height:400px"></iframe>`}));
+  await p.goto(new URL('/dashboard/', indirizzo).href);
+  await p.waitForTimeout(800);
+  const gioco = p.frames()[1], visto = await gioco.evaluate(() => window.NinettaPonte.immersa());
+  await p.evaluate(() => document.documentElement.classList.remove('app-immersa'));
+  await p.waitForTimeout(300);
+  esito(visto === atteso && !await gioco.evaluate(() => window.NinettaPonte.immersa()), `${chi}: ${visto ? 'barre tolte' : 'barre al loro posto'}`);
+  await contesto.close();
+}
 await browser.close();
 server.closeAllConnections?.();
 server.close();

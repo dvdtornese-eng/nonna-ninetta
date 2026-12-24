@@ -110,8 +110,20 @@
     return ios >= 17 ? false : n.hardwareConcurrency <= 4 || n.deviceMemory <= 4;
   }
 
+  /* ---- dentro il sito (il Portale apre il gioco in un riquadro) ----
+     Sul telefono, fra le barre del sito e quelle del browser, alla masseria restava un quarto dello schermo. Il Portale sa
+     togliere le sue a chi glielo chiede (messaggio «immersa») e mette una ✕ in alto a destra per riaverle. Si chiede una
+     volta, all'apertura: chi tocca la ✕ se le tiene. */
+  const portale = (() => { try { return parent !== window && parent.location.origin === location.origin ? parent : null; } catch (_) { return null; } })();
+  const immersa = () => { try { return !!portale && portale.document.documentElement.classList.contains("app-immersa"); } catch (_) { return false; } };
+  const immergi = si => { if (portale) portale.postMessage({ tornil: "immersa", app: "nonna-ninetta", si }, location.origin); };
+  if (Math.min(screen.width, screen.height) < 700 && matchMedia("(pointer: coarse)").matches) immergi(true);
+
   window.NinettaPonte = {
     debole,
+    immersa,
+    // su iPhone lo schermo intero del browser non c'è: vale quello del Portale, se si è lì
+    puoIntero: () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled || portale),
     // la grafica è caduta: per un giorno si riapre in leggera
     fragile() { ricorda("ninetta-fragile", String(Date.now())); },
     // come sta disegnando il gioco, per il diario
@@ -138,7 +150,7 @@
     schermoIntero() {
       const d = document, r = d.documentElement;
       if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
-      else { const f = r.requestFullscreen || r.webkitRequestFullscreen; if (f) Promise.resolve(f.call(r)).catch(() => {}); }
+      else { const f = r.requestFullscreen || r.webkitRequestFullscreen; if (f && (d.fullscreenEnabled || d.webkitFullscreenEnabled)) Promise.resolve(f.call(r)).catch(() => {}); else immergi(!immersa()); }
     },
     apri(url) { if (/^https?:\/\//.test(url)) window.open(url, "_blank", "noopener"); },
     ancora() { return ancoraOra(); },

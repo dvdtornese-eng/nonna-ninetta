@@ -182,7 +182,7 @@ func comandi() -> void:
 	var c := Comandi.new()
 	c.theme = pannello.theme  # col testo grande anche la guida
 	add_child(c)
-	c.apri(pannello.largo(), Misure.sicuri())
+	c.apri(pannello.largo(), Misure.sotto_la_croce())
 
 
 ## Il rettangolo dello schermo lasciato libero dal pannello, in punti dell'interfaccia
