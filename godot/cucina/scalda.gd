@@ -12,7 +12,7 @@ const RESPIRO := 8  ## fotogrammi liberi per ogni lavoro lungo: sedici script di
 const SHADER := ["acqua", "olio", "bollore", "liquido", "pasta", "fiamma_bassa"]
 ## tutti i gesti, anche quelli scelti dalle parole del passo
 const GESTI := ["impasta", "rigira", "taglia", "mescola", "versa", "stendi", "forma", "cucchiaio", "stampini", "impiatta",
-	"forno", "friggi", "monda", "assaggia", "lessa", "riscalda"]
+	"forno", "friggi", "monda", "assaggia", "lessa", "riscalda", "spalma"]
 
 static var _tenuti: Array[Resource] = []  ## gli script caricati: se nessuno li tiene si ricompilano
 

@@ -42,6 +42,24 @@ float bollicine(vec2 p, float passo, float t) {
 	return tutte;
 }
 
+// bollicine ferme qua e là: piene e tutte intere (ogni cella decide per la sua, non per il punto che si disegna)
+float puntini(vec2 p, float passo, float t) {
+	vec2 g = p / passo;
+	vec2 i = floor(g);
+	float tutti = 0.0;
+	for (int y = 0; y <= 1; y++) {
+		for (int x = 0; x <= 1; x++) {
+			vec2 c = i + vec2(float(x), float(y));
+			float caso = hash(c);
+			float eta = fract(t * (0.8 + caso * 1.4) + caso * 7.0);
+			vec2 centro = c - vec2(0.5) + vec2(hash(c + 3.1), hash(c + 8.7)) * 0.6;
+			float r = 0.05 + eta * 0.09;
+			tutti = max(tutti, (1.0 - smoothstep(r * 0.55, r, distance(g, centro))) * (1.0 - eta) * step(0.55, hash(c + 1.3)));
+		}
+	}
+	return tutti;
+}
+
 void vertex() {
 	q = VERTEX.xz;
 }
@@ -63,7 +81,7 @@ void fragment() {
 		schiuma = clamp(alone * (0.08 + b * 0.78), 0.0, 1.0);
 	} else {
 		// qualche bollicina sola anche dove non c'è niente
-		schiuma = bollicine(q, 0.028, t * 0.6) * 0.18 * step(0.72, hash(floor(q / 0.028)));
+		schiuma = puntini(q, 0.026, t * 0.6) * 0.45;
 	}
 	if (bollore > 0.0) {
 		schiuma = max(schiuma, max(bollicine(q, 0.03, t * 1.7), bollicine(q + vec2(0.21), 0.019, t * 2.6)) * bollore * (1.0 - r * 0.4));

@@ -54,6 +54,13 @@ func di(slug: String) -> Array:
 	return v
 
 
+## Quelli avviati di tutte le ricette, il più vicino a scadere per primo (per la Casa)
+func tutti() -> Array:
+	var v := _timer.values()
+	v.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.t.resta() < b.t.resta())
+	return v
+
+
 ## Rimette in piedi i timer salvati (dopo una ricarica)
 func riprendi(ricette: Array) -> void:
 	for r: Dictionary in ricette:

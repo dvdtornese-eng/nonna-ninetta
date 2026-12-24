@@ -39,7 +39,14 @@ func prepara() -> void:
 	disco.subdivide_depth = 30
 	Forme.pezzo(self, disco, _liquido, Vector3(0, 0.062, 0))
 	var pasta: StringName = cibo([&"sagne", &"orecchietta", &"gnocchi", &"tria"]) if in_acqua else &""
-	if pasta != &"":
+	if pasta == &"sagne":  # lunghe e attorcigliate: poche e distese, sennò parevano scaglie
+		var mm := Cibo.mucchio(self, pasta, 4).multimesh
+		for i in 4:
+			var a := TAU * i / 4.0 + 0.6
+			var giro := Basis(Vector3.UP, -a - PI / 2.0 + 0.15).scaled_local(Vector3(1.05, 1.3, 1.3))
+			mm.set_instance_transform(i, Transform3D(giro, Vector3(cos(a) * R * 0.56, 0.065, sin(a) * R * 0.56)))
+			mm.set_instance_color(i, Color(1.02, 0.86, 0.62))
+	elif pasta != &"":
 		Cibo.spargi(Cibo.mucchio(self, pasta, 9), R * 0.72, 0.064)
 	add_child(_cucchiaio)
 	var legno := Forme.legno()
