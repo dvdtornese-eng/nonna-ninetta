@@ -290,12 +290,12 @@ static func _colore_fuori(nome: StringName, j: int, x: float, a: float, buccia: 
 		&"zucca":  # scura nei solchi fra una costa e l'altra
 			return buccia.darkened(0.22 * (1.0 - absf(cos(a * 5.0))))
 		&"seppia":  # bianca, col dorso appena brunito
-			return polpa if sopra < 0.2 else buccia.darkened(0.1 * float(posmod(floori(x * 110.0) + j, 4) == 0))
-		&"baccala", &"pesce":  # la pelle col dorso scuro e le squame appena segnate, sotto la polpa
+			return polpa if sopra < 0.2 else buccia.darkened(0.05 + 0.05 * sin(j * 2.3))
+		&"baccala", &"pesce":  # la pelle col dorso scuro e rigata per il lungo, sotto la polpa: variando anche lungo x pareva a quadretti
 			if sopra < -0.15:
 				return polpa.darkened(0.05)
 			var dorso := buccia.darkened(0.26 * clampf(1.0 - absf(cos(a) + 0.35) * 2.2, 0.0, 1.0))
-			return dorso.darkened(0.07 * float(posmod(floori(x * 150.0) + j, 3) == 0))
+			return dorso.darkened(0.03 + 0.03 * sin(j * 2.3))
 		&"carne":  # il suo velo di grasso, di dietro, e una vena per il lungo
 			return Color("ecdcc4") if (cos(a) < -0.45 and sopra > 0.1) or j == 4 else tinta
 		&"salume":  # magro e grasso a strisce per il lungo
