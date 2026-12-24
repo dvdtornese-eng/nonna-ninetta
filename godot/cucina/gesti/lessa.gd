@@ -54,10 +54,7 @@ func prepara() -> void:
 	istruzione = "Tocca l'acqua: cala dentro"
 	raggio = 0.25
 	centro.x = 0.0 if schiuma else 0.035
-	var colori := {&"fondo": Vector3(0.045, 0.1, 0.125), &"orlo": Vector3(0.17, 0.27, 0.3), &"schiuma_colore": Vector3(0.9, 0.93, 0.92),
-		&"schiuma_luce": Vector3(0.12, 0.14, 0.14), &"bollore": 0.35}
-	for k: StringName in colori:
-		_olio.set_shader_parameter(k, colori[k])
+	_bolli()
 	PEZZI = MISURE[cosa][0]
 	_forma = Vector3.ONE * float(MISURE[cosa][1])
 	_giri.resize(PEZZI)
@@ -73,6 +70,18 @@ func prepara() -> void:
 		var coccio := Forme.coccio()
 		Forme.ombra(self, 0.19, 0.19, SCOLO + Vector3(0, -0.011, 0), 0.6)
 		Forme.pezzo(self, Forme.tornio([Vector2(0.001, -0.008), Vector2(0.055, -0.006), Vector2(0.078, 0.008), Vector2(0.074, 0.01), Vector2(0.052, 0.0), Vector2(0.001, 0.001)], 32), coccio, SCOLO)
+
+
+## Non è olio: acqua che bolle, col suo pelo fitto di giri (le bolle grosse lo gonfiano), gli spruzzi chiari e il
+## vapore fin da subito
+func _bolli() -> void:
+	_olio.shader = load("res://cucina/bollore.gdshader")
+	var giri: Array = []
+	for k in 21:
+		giri.append(Vector2(maxf(0.001, R * (1.0 - k / 20.0)), 0.039))
+	(get_node(^"Pelo") as MeshInstance3D).mesh = Forme.tornio(giri, 56)
+	((_bolle.mesh as QuadMesh).material as StandardMaterial3D).albedo_color = Color(0.93, 0.97, 1.0, 0.8)
+	_fumo.emitting = not calmo
 
 
 ## Le foglie di spinaci e le tagliatelle verdi hanno il loro colore
