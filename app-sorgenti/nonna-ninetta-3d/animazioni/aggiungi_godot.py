@@ -11,7 +11,7 @@ from nucleo import *
 from gesti import cuoci
 from impacchetta import Pacco, tolleranze
 import scene_nuove as N
-import maglie_atti, scene_focolare, scene_forno, scene_pentola, scene_sala, scene_cantina, scene_orto, scene_pozzo
+import maglie_atti, pesi_gonna, scene_focolare, scene_forno, scene_pentola, scene_sala, scene_cantina, scene_orto, scene_pozzo
 
 # gesti del gioco three.js da rifare anche qui: nel GLB di partenza l'avambraccio di Sala si rovescia (gesti.srotola);
 # in cantina si accovacciava a palla contro la botte, nell'orto la mano le spuntava da dentro il grembiule, al forno
@@ -265,6 +265,7 @@ def main():
     env = dict(os.environ, GLTF_LIB=os.environ.get("GLTF_LIB", "/home/claude/gltft"))
     aperto = os.path.join(lavoro, "aperto.glb")          # il GLB del gioco è compresso: prima si apre
     subprocess.run(["node", "--input-type=module", "-e", APRI, ORIGINE, aperto], check=True, env=env)
+    print("gonna: pesi ammorbiditi su", pesi_gonna.liscia(aperto), "vertici")
     rig = Scheletro(aperto); TOL = tolleranze(rig)
     p = Pacco(aperto); g = p.g
     esistenti = {m.get("name"): i for i, m in enumerate(g["meshes"])}
