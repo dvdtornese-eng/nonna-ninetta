@@ -90,21 +90,42 @@ vec3 cupola(vec3 col, vec3 l, float grana, inout float r, inout vec3 piega) {
 	if (u > 0.795 && u < 0.9 && arco > 0.165 && arco < 0.3 && l.y > 0.96) {
 		float concio = l.y > 1.1 ? floor(atan(l.y - 1.1, v) / 0.349) : floor(l.y / 0.075) + 20.0 * sign(v);
 		vec3 cotto = mix(vec3(0.36, 0.17, 0.08), vec3(0.55, 0.31, 0.15), h3(vec3(concio, 3.0, 1.0)));
+		// la malta fra un mattone e l'altro, coi bordi consumati
+		float passo = l.y > 1.1 ? fract(atan(l.y - 1.1, v) / 0.349) : fract(l.y / 0.075);
+		float bordo = min(passo, 1.0 - passo);
+		cotto = mix(vec3(0.42, 0.34, 0.23), cotto * (0.75 + 0.35 * smoothstep(0.06, 0.24, bordo)), smoothstep(0.035, 0.085, bordo + (minuto - 0.5) * 0.06));
+		cotto *= 1.0 - 0.3 * (1.0 - smoothstep(0.165, 0.19, arco));
 		return cotto * (0.78 + 0.3 * minuto + 0.2 * grana) * (1.0 - 0.45 * smoothstep(1.26, 1.36, l.y) * smoothstep(0.55, 0.8, rumore3(l * 17.0)));
 	}
 	if (!muretto && abs(guscio - 1.0) > 0.09) return col;
 	float grosso = rumore3(l * 4.3);
 	vec3 c = vec3(0.66, 0.6, 0.48) * (0.78 + 0.26 * grosso + 0.12 * minuto) * (0.72 + 0.56 * grana);
 	c *= 0.66 + 0.34 * smoothstep(0.93, 1.12, l.y);   // l'ombra al piede
-	// un paio di toppe dove si vedono i mattoni, a file sfalsate
+	// un paio di toppe dove si vedono i mattoni, a file sfalsate: incassati sotto lo spessore della calce
 	float fila = floor(l.y / 0.055);
 	float lungo = atan(q.y, q.x) * 6.0 + 0.5 * mod(fila, 2.0);
 	float dove = rumore3(l * 2.3 + 19.0) + 0.1 * minuto;
-	float caduta = smoothstep(0.83, 0.855, dove) * (muretto ? 0.0 : 1.0);
-	float fuga = step(0.16, fract(l.y / 0.055)) * step(0.08, fract(lungo));
-	vec3 mattone = mix(vec3(0.42, 0.35, 0.25), mix(vec3(0.36, 0.19, 0.1), vec3(0.5, 0.31, 0.16), h3(vec3(floor(lungo), fila, 2.0))), fuga);
-	c = mix(c, mattone * (0.8 + 0.4 * minuto), caduta);
-	c *= 1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.025, abs(dove - 0.83))) * (muretto ? 0.0 : 1.0 - caduta);
+	float caduta = smoothstep(0.835, 0.845, dove) * (muretto ? 0.0 : 1.0);
+	// dentro il mattone: 0 sul giunto, 1 sulla faccia; di là da quale lato sta lo spigolo
+	float fy = fract(l.y / 0.055), fx = fract(lungo);
+	float faccia = smoothstep(0.08, 0.26, fy) * smoothstep(0.0, 0.07, fx) * (1.0 - smoothstep(0.93, 1.0, fy)) * (1.0 - smoothstep(0.93, 1.0, fx));
+	float caso = h3(vec3(floor(lungo), fila, 2.0));
+	vec3 mattone = mix(vec3(0.36, 0.19, 0.1), vec3(0.55, 0.33, 0.16), caso);
+	mattone = mix(mattone, vec3(0.27, 0.13, 0.08), step(0.8, caso));
+	mattone *= 0.72 + 0.5 * minuto + 0.2 * rumore3(l * 47.0);
+	mattone = mix(vec3(0.46, 0.4, 0.29) * (0.8 + 0.4 * rumore3(l * 33.0)), mattone, faccia);
+	mattone *= 1.0 + 0.22 * smoothstep(0.62, 0.9, fy) * faccia - 0.28 * (1.0 - smoothstep(0.2, 0.42, fy)) * faccia;
+	// l'ombra del labbro di calce sopra la toppa, e il labbro di sotto che prende luce
+	float sopra = rumore3((l + vec3(0.0, 0.016, 0.0)) * 2.3 + 19.0) + 0.1 * minuto;
+	float ombra = caduta * (1.0 - smoothstep(0.835, 0.85, sopra));
+	c = mix(c, mattone * (1.0 - 0.55 * ombra), caduta);
+	float sotto = rumore3((l - vec3(0.0, 0.012, 0.0)) * 2.3 + 19.0) + 0.1 * minuto;
+	float orlo = muretto ? 0.0 : (1.0 - caduta) * smoothstep(0.8, 0.835, dove);
+	c *= 1.0 + orlo * (0.32 * (1.0 - step(0.835, sotto)) * step(0.835, sopra) - 0.2 * step(0.835, sotto));
+	// l'intonaco gonfio e screpolato
+	float crepa = (1.0 - smoothstep(0.0, 0.012, abs(rumore3(l * 5.0 + 7.0) + (rumore3(l * 31.0) - 0.5) * 0.12 - 0.5))) * smoothstep(0.55, 0.75, grosso);
+	c *= 1.0 - 0.3 * crepa * (1.0 - caduta);
+	piega.y += caduta * (smoothstep(0.62, 0.95, fy) - (1.0 - smoothstep(0.05, 0.35, fy))) * 0.45;
 	// il fumo: nero sopra la chiave dell'arco, poi bruno, poi niente, a lingue
 	float lingue = rumore3(l * vec3(13.0, 4.0, 13.0)) - 0.5;
 	float fumo = (1.0 - smoothstep(0.3, 1.25, length(vec2(v / 0.27, (l.y - 1.36) / 0.3)) + lingue * 0.9)) * smoothstep(0.2, 0.55, u);
@@ -179,6 +200,13 @@ void fragment() {
 		chiusa *= 1.0 - giu_k * 0.8;
 	}
 	if (calce_forno && alto > 0.96 && alto < 1.8 && l.x < -1.9) col = cupola(col, l, texture(albedo_tex, UV).b, r, piega);
+	if (calce_forno && alto <= 0.96 && l.x < -1.9) {
+		// i conci del basamento: a chiazze, coi fori, sporchi di cenere al piede
+		float nuvole = rumore3(l * 4.7);
+		col *= mix(vec3(0.74, 0.72, 0.68), vec3(1.16, 1.12, 1.04), nuvole) * (1.0 - 0.3 * smoothstep(0.68, 0.9, rumore3(l * 43.0)));
+		col *= mix(vec3(0.6, 0.53, 0.44), vec3(1.0), smoothstep(0.0, 0.24, alto + (rumore3(l * 11.0) - 0.5) * 0.14));
+		if (calce_rilievo) piega += (vec3(nuvole, rumore3(l * 4.7 + 5.0), rumore3(l * 4.7 + 11.0)) - 0.5) * 0.35;
+	}
 	col *= mix(1.0, chiusa, 0.85);
 
 	if (fuliggine) {
