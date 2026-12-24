@@ -10,6 +10,9 @@ var lampade: Dictionary = {}  ## stanza -> OmniLight3D
 var finestre: Dictionary = {}  ## stanza -> OmniLight3D
 var ambiente: Environment
 var viso: OmniLight3D  ## un chiarore davanti al volto della nonna, la sera
+const SOLO_LEI := 1 << 9  ## lo strato di disegno delle maglie della nonna, per il chiarore che è solo suo
+const TUTTI := 0xFFFFF
+var _vestita: Node3D  ## la nonna che ha già quello strato
 var aria := Color(0.4, 0.3, 0.22)  ## la luce diffusa, per gli shader
 var giorno_col := Color.WHITE  ## la luce che entra da porta e finestre
 var giorno_forza := 1.0
@@ -62,6 +65,15 @@ func viso_su(nonna: Node3D) -> void:
 	viso.light_color = Color(1.0, 0.82, 0.62).lerp(Color(0.96, 0.87, 0.8), accanto)
 	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.65 + accanto * 0.15
 	viso.omni_range = 1.7 + accanto * 0.5
+	# accanto al camino il chiarore vale solo per lei: sennò sbiancava lo stipite che ha a fianco
+	if accanto > 0.01:
+		if nonna != _vestita:
+			_vestita = nonna
+			for m: VisualInstance3D in nonna.find_children("*", "MeshInstance3D", true, false):
+				m.layers |= SOLO_LEI
+		viso.light_cull_mask = SOLO_LEI
+	else:
+		viso.light_cull_mask = TUTTI
 
 
 ## Quanto è lontana dal fuoco: 0 ai fornelli, 1 dal passo e mezzo in su
