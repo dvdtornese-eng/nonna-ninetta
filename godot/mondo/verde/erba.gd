@@ -233,7 +233,7 @@ static func nelle_cose(x: float, z: float) -> bool:
 		if d.length_squared() > 4.0:
 			continue
 		var cosa: StringName = c[1]
-		if cosa == &"appeso" or cosa == &"graticcio":
+		if cosa == &"appeso" or cosa == &"graticcio" or cosa == &"sassi":  # fra i sassi l'erba cresce
 			continue
 		if cosa == &"rete":
 			if d.length() < float(c[5].r) * 0.8:

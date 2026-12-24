@@ -108,17 +108,17 @@ static func panca_pietra(f: F, t: Transform3D, lunga := 1.5, spalliera := false)
 static func sassi(f: F, c: Vector2, raggio: float, quanti: int, seme: int, quota: Callable) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = seme
-	for i in quanti:
+	for i in roundi(quanti * f.grana):
 		var a := r.randf() * TAU
 		var d := sqrt(r.randf()) * raggio
 		var x := c.x + cos(a) * d
 		var z := c.y + sin(a) * d * 0.6
 		var p := Vector3(x, quota.call(x, z), z)
-		var g := 0.022 + 0.085 * pow(r.randf(), 2.6)
+		var g := 0.022 + 0.068 * pow(r.randf(), 2.6)
 		var colore := PIETRA.darkened(r.randf_range(0.0, 0.25)) if r.randf() < 0.75 else Color(0.6, 0.45, 0.31)
 		f.nuovo()
 		var giro := r.randf() * TAU
-		var cima := p + Vector3(r.randf_range(-0.3, 0.3) * g, g * 0.62, r.randf_range(-0.3, 0.3) * g)
+		var cima := p + Vector3(r.randf_range(-0.3, 0.3) * g, g * 0.5, r.randf_range(-0.3, 0.3) * g)
 		var orlo: Array[Vector3] = []
 		for k in 6:
 			var v := giro + k * TAU / 6.0

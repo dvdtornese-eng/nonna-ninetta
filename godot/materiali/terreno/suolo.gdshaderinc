@@ -66,13 +66,13 @@ float caso(vec2 p) {
 // tutte uguali): filari di 45-70 cm, lastre di mezzo metro o un metro con gli angoli smussati. Ritorna quanto il punto
 // è dentro la sua lastra (m); `verso` è il lato più vicino, `id` il numero della lastra
 float chianca(vec2 q, out vec2 verso, out float id) {
-	float pz = q.y / 1.16;
+	float pz = q.y / 1.4;
 	float coppia = floor(pz);
 	float fz = pz - coppia;
 	float taglio = 0.39 + 0.22 * caso(vec2(coppia, 7.0));
 	float su = step(taglio, fz);
 	float riga = coppia * 2.0 + su;
-	float px = q.x / 0.78 + caso(vec2(riga, 3.0)) * 5.0;
+	float px = q.x / 0.95 + caso(vec2(riga, 3.0)) * 5.0;
 	float k = floor(px);
 	float a = k + (caso(vec2(k, riga)) - 0.5) * 0.66;
 	float b = k + 1.0 + (caso(vec2(k + 1.0, riga)) - 0.5) * 0.66;
@@ -88,7 +88,7 @@ float chianca(vec2 q, out vec2 verso, out float id) {
 	id = caso(vec2(k + 17.0, riga + 5.0));
 	float giu = fz - su * taglio;
 	float sopra = mix(taglio, 1.0, su) - fz;
-	vec2 lati = vec2(min(px - a, b - px) * 0.78, min(giu, sopra) * 1.16);
+	vec2 lati = vec2(min(px - a, b - px) * 0.95, min(giu, sopra) * 1.4);
 	vec2 s = vec2(px - a < b - px ? -1.0 : 1.0, giu < sopra ? -1.0 : 1.0);
 	vec2 g = max(vec2(0.055) - lati, vec2(0.0));
 	if (g.x > 0.0 && g.y > 0.0) {
@@ -196,25 +196,25 @@ void fragment() {
 		vec2 verso;
 		float id;
 		float d = chianca(xz + (storto.ga - 0.5) * 0.06 + (storto.b - 0.5) * 0.014, verso, id);
-		float mezza = 0.006 + 0.014 * storto.a;
+		float mezza = 0.005 + 0.011 * storto.a;
 		float fuga = (1.0 - smoothstep(mezza - fw_m, mezza + fw_m, d)) * min(1.0, 2.0 * mezza / fw_m);
 		// tre cave: crema, grigia, ocra
-		vec3 pietra = vec3(0.345, 0.29, 0.19) * (id < 0.45 ? vec3(1.07, 1.05, 1.0) : (id < 0.72 ? vec3(0.88, 0.92, 0.99) : vec3(1.07, 0.94, 0.76)));
-		pietra *= 0.8 + 0.38 * fract(id * 13.7);
+		vec3 pietra = vec3(0.43, 0.37, 0.255) * (id < 0.45 ? vec3(1.04, 1.03, 1.0) : (id < 0.72 ? vec3(0.93, 0.95, 0.99) : vec3(1.03, 0.97, 0.86)));
+		pietra *= 0.9 + 0.2 * fract(id * 13.7);
 		// macchie larghe e pori del calcare: ogni lastra legge il rumore in un punto suo
 		vec4 grana = texture(rumore, xz / 1.45 + vec2(id * 7.3, id * 3.1));
-		pietra *= 0.84 + 0.32 * grana.g;
-		pietra = mix(pietra, pietra * vec3(0.7, 0.66, 0.58), smoothstep(0.6, 0.9, grana.r) * 0.6);
-		pietra *= 1.0 - 0.3 * smoothstep(0.76, 0.92, texture(rumore, xz / 0.8 + id).b);
-		pietra *= 1.0 - 0.36 * (1.0 - smoothstep(mezza, mezza + 0.075, d)) * (0.35 + storto.g);
-		vec3 nel_solco = vec3(0.082, 0.052, 0.028) * (0.6 + 0.9 * storto.b);
+		pietra *= 0.9 + 0.2 * grana.g;
+		pietra = mix(pietra, pietra * vec3(0.78, 0.74, 0.65), smoothstep(0.68, 0.95, grana.r) * 0.45);
+		pietra *= 1.0 - 0.18 * smoothstep(0.86, 0.97, texture(rumore, xz / 0.8 + id).b);
+		pietra *= 1.0 - 0.24 * (1.0 - smoothstep(mezza, mezza + 0.07, d)) * (0.35 + storto.g);
+		vec3 nel_solco = vec3(0.16, 0.11, 0.063) * (0.6 + 0.9 * storto.b);
 		float muschio = smoothstep(0.5, 0.72, texture(rumore, xz / 6.1 + 0.37).g) * terra_umida;
 		vec3 verde = vec3(0.062, 0.105, 0.018) * (0.5 + 1.3 * storto.b);
 		c2.rgb = mix(pietra, nel_solco, fuga);
 		c2.rgb = mix(c2.rgb, verde, muschio * (1.0 - smoothstep(mezza, mezza + 0.012 + 0.04 * storto.b, d)) * min(1.0, 3.0 * mezza / fw_m));
 		c2.a = mix(0.72 + 0.2 * fract(id * 5.3), 0.2, fuga);
 		// il rilievo: l'orlo che scende nella fuga, ogni lastra un filo storta
-		n_lastra = verso * (1.0 - smoothstep(mezza, mezza + 0.05, d)) * (1.0 - fuga) * 0.75 * min(1.0, 0.03 / fw_m)
+		n_lastra = verso * (1.0 - smoothstep(mezza, mezza + 0.05, d)) * (1.0 - fuga) * 0.62 * min(1.0, 0.025 / fw_m)
 			+ (vec2(fract(id * 31.7), fract(id * 57.1)) - 0.5) * 0.13;
 	}
 	vec4 c3 = suolo_vario(s_sterrato, uv3, scelta);
@@ -385,15 +385,15 @@ void fragment() {
 			vec2 q = fract(g) - 0.5 - (vec2(caso(id + 2.2), caso(id + 4.4)) - 0.5) * 0.28;
 			float ang = caso(id + 6.1) * TAU;
 			mat2 giro = mat2(vec2(cos(ang), -sin(ang)), vec2(sin(ang), cos(ang)));
-			float r = 0.11 + 0.24 * caso(id + 8.3) * caso(id + 9.4);
+			float r = 0.16 + 0.2 * caso(id + 8.3) * caso(id + 9.4);
 			vec2 misura = vec2(r, r * 0.68);
 			vec2 e = giro * q / misura;
 			float fc = fw_m / 0.11 / r;
 			float sasso = (1.0 - smoothstep(1.0 - fc, 1.0 + fc, length(e))) * step(0.02, ghiaia);
 			float piede = (1.0 - smoothstep(0.9, 1.7, length(giro * (q - vec2(0.035, 0.05)) / misura))) * (1.0 - sasso);
-			vec3 tinta = caso(id + 11.0) < 0.6 ? vec3(0.43, 0.37, 0.26) : vec3(0.23, 0.14, 0.075);
+			vec3 tinta = caso(id + 11.0) < 0.65 ? vec3(0.45, 0.39, 0.27) : vec3(0.3, 0.2, 0.11);
 			tinta *= (0.75 + 0.5 * caso(id + 13.0)) * (1.0 - 0.2 * dot(e, e));
-			c *= 1.0 - 0.45 * piede * min(ghiaia * 2.0, 1.0);
+			c *= 1.0 - 0.3 * piede * min(ghiaia * 2.0, 1.0);
 			sopra_k = sasso * min(ghiaia * 2.0, 1.0);
 			c = mix(c, tinta, sopra_k);
 			sopra_n = transpose(giro) * e * 0.55;
