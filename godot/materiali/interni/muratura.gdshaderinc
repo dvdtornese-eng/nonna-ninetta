@@ -132,7 +132,7 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 			vec2 lati;
 			float d = lastre(l.xz + vec2(0.0, 2.8), cantina ? vec2(0.74, 0.56) : vec2(0.66, 0.47), cantina ? 0.55 : 0.4, 0.0, tono, bordo, lati);
 			vec3 base = cantina ? mix(lin(vec3(0.64, 0.59, 0.50)), lin(vec3(0.72, 0.66, 0.56)), tono)
-				: mix(lin(vec3(0.80, 0.70, 0.56)), lin(vec3(0.88, 0.80, 0.66)), tono);
+				: mix(lin(vec3(0.78, 0.72, 0.63)), lin(vec3(0.86, 0.81, 0.72)), tono);
 			if (tono > 0.88) base *= vec3(1.0, 0.9, 0.82);
 			float chiazze = macchia(l.xz * 3.1 + tono * 17.0) * 0.6 + macchia(l.xz * 13.0) * 0.4;
 			base *= 0.87 + 0.26 * chiazze;
