@@ -1,6 +1,7 @@
 extends RefCounted
 ## I muretti del modello sono tirati a filo, come un estruso: qui prendono pance e rientranze di qualche
-## centimetro, come un muro fatto a mano. Si fa una volta al montaggio (non nello shader): così luce e ombra
+## centimetro, come un muro fatto a mano. Si fa una volta all'importazione del modello (banco_importa.gd; cambiato
+## questo file si cancella .godot/imported/muri*) e non nello shader: così luce e ombra
 ## vedono la stessa forma. Lo spostamento viene dal posto, quindi i vertici doppi restano uniti, senza fessure.
 
 const PANCIA := 0.06  ## metri: di quanto il fianco esce o rientra
@@ -48,6 +49,9 @@ static func storto(intera: Mesh) -> ArrayMesh:
 	for i in punti.size():
 		var n: Vector3 = somme.get(Vector3i((punti[i] * 500.0).round()), vecchie[i])
 		normali[i] = n.normalized() if n.dot(vecchie[i]) > 0.0 else vecchie[i]
+	# al mezzo millimetro: a occhio è lo stesso, e il muro già storto nel modello pesa meno da scaricare
+	for i in punti.size():
+		punti[i] = punti[i].snappedf(1.0 / 1024.0)
 	dati[Mesh.ARRAY_VERTEX] = punti
 	dati[Mesh.ARRAY_NORMAL] = normali
 	var nuova := ArrayMesh.new()
