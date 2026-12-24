@@ -21,7 +21,7 @@ var fondo := Color(0.86, 0.55, 0.24)
 var righe := Color(0.55, 0.27, 0.08)
 
 
-func prepara(mantello: Color, strisce: Color, chiaro: Color) -> void:
+func prepara(mantello: Color, strisce: Color, chiaro: Color, iride: Color = Color(0.74, 0.66, 0.2), acceso: float = 0.0) -> void:
 	specie = &"gatto"
 	recinto = null
 	corpo = Quadrupede.new()
@@ -45,6 +45,8 @@ func prepara(mantello: Color, strisce: Color, chiaro: Color) -> void:
 			mio.set_shader_parameter(&"fondo", mantello)
 			mio.set_shader_parameter(&"riga", strisce)
 			mio.set_shader_parameter(&"chiaro", chiaro)
+			mio.set_shader_parameter(&"iride", iride)
+			mio.set_shader_parameter(&"acceso", acceso)
 			maglia.set_surface_override_material(s, mio)
 	for k in corpo.voglio:
 		corpo.voglio[k] = 0.0 if k != "occhi" else 1.0

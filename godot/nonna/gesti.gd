@@ -30,6 +30,7 @@ const MOMENTI := {
 ## test_nonna_gesti.gd: se si rifà una scena, la prova dice dove non tornano.
 const TIENE := {
 	&"Pozzo": [[2.8, 17.8]], &"Orto": [[2.4, 6.2]], &"Focolare": [[2.2, 12.3]], &"Sala": [[2.0, 4.2], [5.7, 7.6]],
+	&"Semina": [[0.35, 7.3]],
 	&"Forno": [[2.0, 9.0]], &"Taglia": [[1.8, 8.9]], &"Cantina": [[1.9, 10.3]], &"Dispensa": [[2.8, 10.0]],
 	&"Uliveto": [[2.1, 10.6]], &"Legna": [[2.6, 4.8]], &"Stendi": [[1.6, 7.6]], &"Forma": [[0.8, 11.2]],
 	&"Spargi": [[1.4, 7.5]], &"Ciotola": [[0.7, 7.2]], &"Assaggia": [[1.6, 7.3]], &"Friggi": [[1.2, 10.5]],

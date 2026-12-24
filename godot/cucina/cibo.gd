@@ -110,6 +110,10 @@ static func materiale(ruvido: float = 0.6) -> StandardMaterial3D:
 	return _materiali[ruvido]
 
 
+static func veste(nome: StringName) -> StandardMaterial3D:
+	return crosta() if nome in [&"pasticciotto", &"pasticciotto_aperto"] else materiale(ruvido(nome))
+
+
 static func ruvido(nome: StringName) -> float:
 	if nome in [&"pomodoro", &"peperone", &"melanzana", &"alloro", &"pittula", &"carne"]:
 		return 0.32
@@ -127,7 +131,7 @@ static func mucchio(padre: Node3D, nome: StringName, quanti: int) -> MultiMeshIn
 		mm.set_instance_color(i, tinta(i))
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
-	n.material_override = materiale(ruvido(nome))
+	n.material_override = veste(nome)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.custom_aabb = AABB(Vector3(-0.4, -0.05, -0.4), Vector3(0.8, 0.3, 0.8))
 	n.name = String(nome)
@@ -199,7 +203,10 @@ static func nastro(passi: int, asse: Callable, traverso: Callable, costa: Color,
 			var p := func(t: float, k: float) -> Vector3:
 				var mezzo: Vector3 = traverso.call(t)
 				return (asse.call(t) as Vector3) + mezzo * k * segno + Vector3(0, absf(k) * mezzo.length() * barca, 0)
-			for v: Array in [[t0, 0.0, costa], [t0, 1.0, bordo], [t1, 0.0, costa], [t1, 0.0, costa], [t0, 1.0, bordo], [t1, 1.0, bordo]]:
+			var giro := [[t0, 0.0, costa], [t0, 1.0, bordo], [t1, 0.0, costa], [t1, 0.0, costa], [t0, 1.0, bordo], [t1, 1.0, bordo]]
+			# le due metà vanno girate nello stesso verso: sennò in mezzo le normali si annullano e resta una riga scura
+			for i_v: int in ([0, 2, 1, 3, 5, 4] if lato == 0 else [0, 1, 2, 3, 4, 5]):
+				var v: Array = giro[i_v]
 				st.set_color(v[2])
 				st.add_vertex(p.call(v[0], v[1]))
 	st.generate_normals()
@@ -244,18 +251,54 @@ static func foglia(lungo: float, largo: float, verde: Color, costa: Color, denti
 	return st.commit()
 
 
-## La sagna 'ncannulata: un nastro che si attorciglia su se stesso (`giri` 0 = ancora disteso). `seme`: tagliata a
-## mano, coi bordi che vanno e vengono e la sua sfumatura di semola
+## La sagna 'ncannulata: un nastro di semola spesso tre millimetri che si attorciglia su se stesso (`giri`: 0 =
+## ancora disteso, 3 = fatto, meno di due spire larghe). `seme`: tagliata a mano, coi bordi che vanno e vengono e la
+## sua sfumatura di semola
 static func sagna(giri: float, seme: int = 0) -> ArrayMesh:
-	var pasta := Color("e8cf8e").darkened(0.1 * absf(caso(seme, 27)))
-	var ricciolo := 0.0045 * minf(1.0, giri)
+	var pasta := Color("e6c77f").darkened(0.09 * absf(caso(seme, 27)))
+	var ricciolo := 0.0018 * minf(1.0, giri)  # l'asse quasi dritto: ondeggiando pareva uno zig-zag
+	var spire := giri * 0.55  # spire larghe: fitte e sfaccettate sembravano una molla
+	var grana := _rumore(23 + seme, 190.0)
 	var asse := func(t: float) -> Vector3:
-		var a := t * giri * TAU
-		return Vector3((t - 0.5) * 0.11 * (1.0 - giri * 0.035), 0.002 + 0.009 * minf(1.0, giri) + cos(a) * ricciolo, -sin(a) * ricciolo)
+		var a := (t + 0.025 * sin(t * 8.0 + seme)) * spire * TAU
+		return Vector3((t - 0.5) * 0.11 * (1.0 - giri * 0.035), 0.0024 + 0.0095 * minf(1.0, giri) + cos(a) * ricciolo, -sin(a) * ricciolo)
 	var traverso := func(t: float) -> Vector3:
-		var largo := 0.0135 * (1.0 + 0.16 * sin(t * 13.0 + seme * 2.1) + 0.09 * sin(t * 31.0 + seme))
-		return Vector3(0, sin(t * giri * TAU), cos(t * giri * TAU)) * largo
-	return nastro(44, asse, traverso, pasta.lightened(0.14), pasta.darkened(0.16))
+		var a := (t + 0.025 * sin(t * 8.0 + seme)) * spire * TAU
+		var largo := 0.0128 * (1.0 + 0.07 * sin(t * 11.0 + seme * 2.1) + 0.04 * sin(t * 23.0 + seme))
+		return Vector3(0, sin(a), cos(a)) * largo
+	var passi := 44
+	var lati := [-1.0, -0.62, 0.0, 0.62, 1.0]
+	var n := lati.size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for faccia in 2:  # sopra e sotto
+		var segno := 1.0 if faccia == 0 else -1.0
+		for i in passi + 1:
+			var t := float(i) / passi
+			var mezzo: Vector3 = traverso.call(t)
+			var avanti: Vector3 = (asse.call(minf(1.0, t + 0.01)) as Vector3) - (asse.call(maxf(0.0, t - 0.01)) as Vector3)
+			var su := mezzo.cross(avanti).normalized()
+			for k: float in lati:
+				# più spesso nel mezzo, sottile sul bordo, dove resta la semola chiara del taglio
+				var p: Vector3 = (asse.call(t) as Vector3) + mezzo * k + su * segno * 0.0017 * (1.0 - 0.45 * k * k)
+				var g := grana.get_noise_3dv(p)
+				var c := pasta.darkened(clampf(g * 0.45, 0.0, 0.17) + (0.17 if faccia == 1 else 0.0)).lightened(clampf(-g * 0.5, 0.0, 0.22))
+				st.set_color(c.lerp(Color("f6e8c2"), 0.45 if absf(k) > 0.9 else 0.0))
+				st.add_vertex(p)
+	for faccia in 2:
+		for i in passi:
+			for j in n - 1:
+				var a := faccia * (passi + 1) * n + i * n + j
+				for v: int in [a, a + 1, a + n, a + 1, a + n + 1, a + n]:
+					st.add_index(v)
+	for lato in [0, n - 1]:  # i due orli
+		for i in passi:
+			var a: int = i * n + lato
+			var b: int = a + (passi + 1) * n
+			for v: int in [a, b, a + n, b, b + n, a + n]:
+				st.add_index(v)
+	st.generate_normals()
+	return st.commit()
 
 
 ## Lo gnocco: un cilindretto; `k` 0 liscio, 1 rigato sulla forchetta e incavato sotto. `seme` lo fa più o meno
@@ -374,22 +417,9 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 		&"pittula":
 			return _palla(Vector3(0.029, 0.022, 0.026), Color("b4701f"), Color("edbb5c"), 0.34, 23, 20)
 		&"pasticciotto":
-			# l'ovale di frolla: cupola dorata, fianchi più chiari
-			var punto := func(i: int, a: float) -> Vector3:
-				var t := i / 12.0
-				var alto: float
-				var k: float
-				if t < 0.4:
-					alto = t / 0.4 * 0.017
-					k = 0.82 + 0.45 * t
-				else:
-					var u := (t - 0.4) / 0.6 * PI / 2.0
-					alto = 0.017 + sin(u) * 0.013
-					k = maxf(0.02, cos(u))
-				return Vector3(cos(a) * 0.036 * k, alto - 0.012, sin(a) * 0.027 * k)
-			var tinta := func(p: Vector3) -> Color:
-				return Color("efc56a").lerp(Color("c57f22"), clampf((p.y - 0.004) * 60.0, 0.0, 1.0))
-			return _solido(13, 24, punto, tinta)
+			return _pasticciotto(variante == 1)
+		&"pasticciotto_aperto":
+			return _pasticciotto_aperto()
 		&"frisa":
 			# la ciambella di pane duro: sopra è la mollica tagliata, sotto la crosta
 			var r := _rumore(29, 55.0)
@@ -423,6 +453,139 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 		&"lievito":
 			return _palla(Vector3(0.012, 0.007, 0.01), Color("c9ab78"), Color("e8d5a8"), 0.55, 37, 9)
 	return _palla(Vector3(0.014, 0.012, 0.014), Color("b98a43"), Color("dcb66e"), 0.2, 41, 10)
+
+
+## Il pasticciotto leccese: ovale di frolla col fianco dello stampo, l'orlo cotto più scuro che sborda e la
+## cupola lucida d'uovo, chiazzata dal forno. [quanto in fuori (1 = bordo dell'ovale), quota]
+const OVALE := Vector2(0.037, 0.026)  ## mezzi assi
+const SAGOMA_PASTICCIOTTO := [Vector2(0.02, 0.0), Vector2(0.72, 0.0), Vector2(0.81, 0.002), Vector2(0.87, 0.0065), Vector2(0.93, 0.0125),
+	Vector2(0.97, 0.0175), Vector2(1.06, 0.0198), Vector2(1.065, 0.0232), Vector2(0.97, 0.0238), Vector2(0.95, 0.026), Vector2(0.905, 0.0302),
+	Vector2(0.82, 0.0346), Vector2(0.69, 0.0382), Vector2(0.53, 0.041), Vector2(0.36, 0.0426), Vector2(0.19, 0.0434), Vector2(0.02, 0.0438)]
+
+
+## La sagoma campionata fitta a passi uguali: serve alle chiazze del colore
+static func _sagoma_pasticciotto(righe: int) -> Array[Vector2]:
+	var lunghe := PackedFloat32Array([0.0])
+	for i in range(1, SAGOMA_PASTICCIOTTO.size()):
+		var a: Vector2 = SAGOMA_PASTICCIOTTO[i - 1] * Vector2(0.032, 1.0)
+		var b: Vector2 = SAGOMA_PASTICCIOTTO[i] * Vector2(0.032, 1.0)
+		lunghe.append(lunghe[i - 1] + a.distance_to(b))
+	var s: Array[Vector2] = []
+	var k := 0
+	for r in righe:
+		var d := lunghe[lunghe.size() - 1] * r / (righe - 1)
+		while k < lunghe.size() - 2 and lunghe[k + 1] < d:
+			k += 1
+		var t := clampf((d - lunghe[k]) / maxf(0.000001, lunghe[k + 1] - lunghe[k]), 0.0, 1.0)
+		s.append((SAGOMA_PASTICCIOTTO[k] as Vector2).lerp(SAGOMA_PASTICCIOTTO[k + 1], t))
+	return s
+
+
+## Un punto della buccia all'angolo `a`: rigature leggere dello stampo, orlo che va e viene, cupola mai liscia
+static func _buccia(q: Vector2, a: float, bozzi: FastNoiseLite) -> Vector3:
+	var k := q.x
+	if q.y < 0.019:
+		k *= 1.0 + 0.014 * sin(a * 24.0) * clampf(q.y / 0.006, 0.0, 1.0)
+	var p := Vector3(cos(a) * OVALE.x * k, q.y, sin(a) * OVALE.y * k)
+	var orlo := clampf(1.0 - absf(q.y - 0.0216) / 0.0045, 0.0, 1.0) * clampf((q.x - 0.9) * 8.0, 0.0, 1.0)
+	var onda := 1.0 + orlo * (0.02 * sin(a * 11.0 + 1.3) + bozzi.get_noise_3dv(p * 1.6) * 0.07)
+	p.x *= onda
+	p.z *= onda
+	p.y += bozzi.get_noise_3dv(p) * 0.0028 * smoothstep(0.024, 0.033, q.y)
+	return p
+
+
+## Il colore della frolla in quel punto: cotta (uovo e forno) o cruda, ancora da infornare
+static func _cottura(p: Vector3, macchie: FastNoiseLite, crudo: bool) -> Color:
+	var k := Vector2(p.x / OVALE.x, p.z / OVALE.y).length()
+	var n := macchie.get_noise_3dv(p)
+	if crudo:
+		if p.y < 0.0215:
+			return Color("e8cd8e").darkened(clampf(n * 0.25, 0.0, 0.1))
+		return Color("f1d074").lerp(Color("e0ab44"), clampf(0.4 + n * 1.4, 0.0, 1.0))
+	if p.y < 0.0188:  # il fianco: dorato, più bruno verso l'orlo
+		var fianco := Color("e6b866").lerp(Color("bd7526"), clampf((p.y - 0.005) / 0.013, 0.0, 1.0))
+		return fianco.darkened(clampf(n * 0.4, 0.0, 0.16)).lightened(clampf(-n * 0.3, 0.0, 0.12))
+	if p.y < 0.026 and k > 0.93:  # l'orlo, cotto più di tutto
+		return Color("7a3a0c").lerp(Color("b36b20"), clampf(0.5 + n * 1.5, 0.0, 1.0))
+	# la cupola: dorata attorno, bruna in cima, con le bruciature e le zone dove l'uovo è più sottile
+	var centro := clampf(1.0 - k / 0.86, 0.0, 1.0)
+	var c := Color("e3a23a").lerp(Color("a3500f"), smoothstep(0.1, 0.72, centro))
+	c = c.lerp(Color("6e2d07"), clampf(n * 2.4 - 0.45, 0.0, 0.7))
+	return c.lerp(Color("efba52"), clampf(-n * 2.0 - 0.45, 0.0, 0.55))
+
+
+static func _pasticciotto(crudo: bool) -> ArrayMesh:
+	var sagoma := _sagoma_pasticciotto(34)
+	var bozzi := _rumore(67, 70.0)
+	var macchie := _rumore(71, 72.0)
+	var punto := func(i: int, a: float) -> Vector3: return _buccia(sagoma[i], a, bozzi)
+	var tinta := func(p: Vector3) -> Color: return _cottura(p, macchie, crudo)
+	return _solido(sagoma.size(), 52, punto, tinta)
+
+
+## Uno spezzato a metà per il lungo del lato corto: la crosta attorno, la frolla e la crema gialla dentro.
+## Il taglio guarda verso -x
+static func _pasticciotto_aperto() -> ArrayMesh:
+	var sagoma := _sagoma_pasticciotto(34)
+	var bozzi := _rumore(67, 70.0)
+	var macchie := _rumore(71, 72.0)
+	var spicchi := 26
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in sagoma.size():
+		for j in spicchi + 1:
+			var p := _buccia(sagoma[i], -PI / 2.0 + PI * j / spicchi, bozzi)
+			st.set_color(_cottura(p, macchie, false))
+			st.add_vertex(p)
+	for i in sagoma.size() - 1:
+		for j in spicchi:
+			var a := i * (spicchi + 1) + j
+			for k: int in [a, a + 1, a + spicchi + 1, a + 1, a + spicchi + 2, a + spicchi + 1]:
+				st.add_index(k)
+	st.generate_normals()
+	var tutto := st.commit()
+	# la faccia del taglio: l'orlo della buccia e, dentro, due anelli di frolla e la crema
+	var giro: Array[Vector3] = []
+	for i in sagoma.size():
+		giro.append(_buccia(sagoma[i], PI / 2.0, bozzi))
+	for i in range(sagoma.size() - 1, -1, -1):
+		giro.append(_buccia(sagoma[i], -PI / 2.0, bozzi))
+	var cuore := Vector3(0.0, 0.021, 0.0)
+	var verso := func(p: Vector3, fuori: float) -> Vector3:
+		return Vector3(0.0, cuore.y + (p.y - cuore.y) * fuori, clampf(p.z * fuori, -OVALE.y * fuori, OVALE.y * fuori))
+	# [quanto del giro, colore]; le righe doppie fanno uno stacco netto fra crosta, frolla e crema
+	var anelli := [[1.0, Color.TRANSPARENT], [0.92, Color("d69a44")], [0.86, Color("f2d291")], [0.72, Color("edc67a")],
+		[0.71, Color("fbe06a")], [0.45, Color("f7cc35")], [0.001, Color("eeb224")]]
+	var faccia := SurfaceTool.new()
+	faccia.begin(Mesh.PRIMITIVE_TRIANGLES)
+	faccia.set_normal(Vector3.LEFT)
+	var vertice := func(r: int, n: int) -> void:
+		var p: Vector3 = giro[n % giro.size()]
+		var fuori: float = anelli[r][0]
+		var q: Vector3 = p if r == 0 else verso.call(p, fuori)
+		if r >= 4:  # la crema fa un poco di pancia
+			q.x = -0.0022 * (1.0 - fuori) - 0.0006
+			q.y += bozzi.get_noise_3dv(p * 3.0) * 0.001
+		faccia.set_color(_cottura(p, macchie, false) if r == 0 else anelli[r][1])
+		faccia.add_vertex(q)
+	for r in anelli.size() - 1:
+		for n in giro.size():
+			for v: Array in [[r, n], [r + 1, n], [r, n + 1], [r, n + 1], [r + 1, n], [r + 1, n + 1]]:
+				vertice.call(v[0], v[1])
+	faccia.commit(tutto)
+	return tutto
+
+
+## La crosta lucida d'uovo: i colori stanno nei vertici, la grana della frolla in una tessitura
+static func crosta() -> StandardMaterial3D:
+	if not _materiali.has(&"crosta"):
+		var m := materiale(0.34).duplicate() as StandardMaterial3D
+		m.albedo_texture = Forme.grana("crosta")
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 11.0
+		_materiali[&"crosta"] = m
+	return _materiali[&"crosta"]
 
 
 ## Il carciofo intero: il cuore e tre giri di foglie

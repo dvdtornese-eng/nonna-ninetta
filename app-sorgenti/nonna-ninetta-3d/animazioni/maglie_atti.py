@@ -80,9 +80,13 @@ def ciotola(dentro_farina=True):
 def schiumarola(manico, lungo):
     """la paletta bucata nell'origine, orizzontale; il manico sale lungo «manico» (unità) per «lungo» metri"""
     d = unita(manico); testa = tornio([(0.0005, -0.004), (0.040, -0.002), (0.046, 0.006), (0.041, 0.007), (0.037, 0.0015), (0.0005, 0.0)], 14)
-    collo = bastone(d * 0.036, d * (lungo - 0.06), 0.0055, 6)
+    # il collo parte dall'orlo della paletta (con una linguetta che ci sta sopra): partendo lungo il manico nasceva
+    # due centimetri più in alto e la schiumarola pareva in due pezzi
+    piano = unita((d[0], 0.0, d[2])); orlo = piano * 0.040 + (0.0, 0.004, 0.0)
+    linguetta = bastone(piano * 0.022 + (0.0, 0.003, 0.0), orlo + d * 0.006, 0.0065, 6)
+    collo = bastone(orlo, d * (lungo - 0.06), 0.0055, 6)
     presa = bastone(d * (lungo - 0.06), d * (lungo + 0.075), 0.0085, 7)
-    return fondi(testa, collo, presa)
+    return fondi(testa, linguetta, collo, presa)
 
 def pittule():
     """tre frittelle insieme (un disegno solo)"""

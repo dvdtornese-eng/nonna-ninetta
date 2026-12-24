@@ -140,6 +140,9 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	set_process(false)
 	set_process_input(false)
+	var scalda: Node = (load("res://cucina/scalda.gd") as GDScript).new()
+	scalda.name = "Scalda"
+	add_child(scalda)
 	get_viewport().size_changed.connect(func() -> void: _girato.call_deferred())
 	Eventi.vista_cambiata.connect(func(v: StringName, _s: String) -> void:
 		if gesto and v != &"cucina":

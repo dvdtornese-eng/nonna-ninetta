@@ -4,6 +4,8 @@ extends Control
 const VISTE := "res://ui/viste/%s.tscn"
 const RADICI: Array[StringName] = [&"casa", &"archivio", &"quaderno", &"impostazioni"]
 const GENITORE := {&"ricetta": &"archivio", &"cucina": &"archivio", &"fine": &"archivio"}
+## Le viste da leggere all'avvio (la Casa si apre subito da sé)
+const DA_SCALDARE: Array[StringName] = [&"archivio", &"ricetta", &"cucina", &"fine", &"quaderno", &"impostazioni", &"mappa", &"proponi"]
 
 var pannello: Pannello
 var barra: Barra
@@ -25,6 +27,7 @@ var _invito: InvitoVoce
 var _da_invitare := false
 var _tastiera := 0.0  ## quanto dello schermo copre in basso la tastiera del telefono
 var _fuoco_tolto: Control  ## chi aveva il fuoco quando barra e pannello sono usciti di scena
+var _lette: Array[Resource] = []  ## le scene delle viste già lette: tenute qui, al primo tocco non si rileggono
 
 
 func _enter_tree() -> void:
@@ -85,6 +88,16 @@ func _ready() -> void:
 	if Ingresso.serve(Preferenze.calmo(), _vista, Avvio.parametro("prova"), Avvio.parametro("intro")):
 		_velo.call_deferred()
 	_da_invitare = InvitoVoce.serve(Avvio.parametro("prova"), Avvio.parametro("invito"))
+	_scalda_viste(DA_SCALDARE.duplicate())
+
+
+## Scena e script di ogni vista, una per fotogramma, mentre c'è ancora la schermata d'attesa: al primo tocco
+## restano da fare solo i comandi (leggerli lì costava da 10 a 90 ms in più). Stanno tutti nel pacco «base»
+func _scalda_viste(rimaste: Array[StringName]) -> void:
+	if rimaste.is_empty():
+		return
+	_lette.append(load(VISTE % rimaste.pop_front()))
+	get_tree().process_frame.connect(_scalda_viste.bind(rimaste), CONNECT_ONE_SHOT)
 
 
 ## L'ingresso col titolo (bordo e maniglia del pannello nascono un attimo dopo di lui)

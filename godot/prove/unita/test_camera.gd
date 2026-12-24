@@ -453,6 +453,124 @@ func test_al_focolare_la_pentola_si_vede() -> void:
 	get_tree().root.size = Vector2i(390, 844)
 
 
+## Finito un gesto al focolare lei torna al suo posto a passi: la camera non deve prenderlo per un cammino e
+## andarle davanti, cioè dietro lo stipite del camino (collaudo iphone2 P2)
+func test_dopo_il_gesto_al_focolare_non_finisce_dietro_il_camino() -> void:
+	var pentola := Vector3(0.1, Quote.INTERNI_Y + 0.85, -2.25)
+	libero = Rect2(0, 52, 390, 328)
+	camera.inquadra_libero(libero)
+	nonna.salta(&"focolare", &"stir")
+	camera.salta_dietro()
+	_avanti(1.0)
+	var mani := Vector3(0.1, Quote.INTERNI_Y + 0.9, -1.9)
+	camera.mani(Transform3D(Basis.IDENTITY, mani + Vector3(0, 0.6, 0.4)).looking_at(mani), 60.0, 0.0)
+	nonna.guarda_mani(mani)
+	_avanti(3.0)
+	camera.lascia_mani()
+	var passi := 0
+	var coperta := 0
+	for i in roundi(4.0 / DT):
+		nonna.passo_mondo(DT)
+		camera.passo_camera(DT)
+		passi += int(nonna.in_cammino)
+		if i * DT > 1.0:  # il primo secondo serve a venire via da sopra la pentola
+			coperta += int(camera.ostacoli.colpisce(camera.global_position, pentola, camera.ostacoli.maglie_casa()))
+	assert_gt(passi, 0, "la prova vale solo se lei torna al posto camminando")
+	assert_eq(coperta, 0, "fotogrammi col muro fra la camera e il focolare")
+
+
+## L'ulivo sotto cui raccoglie è un oggetto della nonna, non del verde: la camera deve contarlo come una chioma
+## (collaudo iphone2 P3: partendo dall'uliveto ci finiva dietro e lei spariva fra le foglie)
+func test_partendo_dall_uliveto_il_suo_ulivo_non_la_copre() -> void:
+	var albero := nonna.find_child("og_tronco", true, false) as MeshInstance3D
+	var ulivo := albero.global_transform * albero.mesh.get_aabb()
+	var centro := ulivo.get_center()
+	var raggi := ulivo.size * 0.5 * 0.7  # il cuore dell'albero: ai bordi fra le foglie si vede
+	libero = Rect2(0, 52, 390, 650)
+	camera.inquadra_libero(libero)
+	nonna.salta(&"uliveto")
+	camera.inquadra()
+	camera.salta_dietro()
+	_avanti(1.0)
+	nonna.vai_a(&"pozzo")
+	var coperta := 0
+	for i in 6 * 30:
+		nonna.passo_mondo(DT)
+		camera.passo_camera(DT)
+		var p := (nonna.testa() - centro) / raggi
+		var u := (camera.global_position - centro) / raggi - p
+		var t := clampf(-p.dot(u) / maxf(0.0001, u.length_squared()), 0.0, 1.0)
+		coperta += int((p + u * t).length_squared() < 1.0)
+	assert_eq(coperta, 0, "fotogrammi con l'ulivo fra la camera e il suo viso")
+
+
+## Telefono girato: la parte libera è bassa ma larga e lei ci sta dalla testa ai piedi (collaudo iphone2 P8)
+func test_col_telefono_girato_si_vede_intera() -> void:
+	get_tree().root.size = Vector2i(844, 390)
+	libero = Rect2(0, 52, 389, 338)
+	camera.inquadra_libero(libero)
+	for k: StringName in [&"orto", &"uliveto", &"belvedere", &"pozzo", &"focolare"]:
+		nonna.salta(k)
+		camera.salta_dietro()
+		_avanti(2.0)
+		var piedi := camera.unproject_position(nonna.global_position)
+		assert_true(libero.has_point(piedi), "%s: i piedi a %s" % [k, piedi.round()])
+		assert_true(libero.has_point(camera.unproject_position(nonna.testa() + Vector3.UP * 0.15)), "%s: la testa intera" % k)
+	get_tree().root.size = Vector2i(390, 844)
+
+
+## iPad in piedi, «In tavola»: in sala non c'è una sedia che riempie il primo piano (collaudo largo LG-05)
+func test_in_sala_accanto_alla_colonna_nessuna_sedia_enorme() -> void:
+	get_tree().root.size = Vector2i(820, 1180)
+	libero = Rect2(0, 52, 408, 1128)
+	camera.inquadra_libero(libero)
+	nonna.salta(&"sala", &"plate")
+	camera.salta_dietro()
+	_avanti(2.0)
+	camera.ostacoli.maglie_casa()
+	var sedie := 0
+	for m: Array in camera.ostacoli._arredo:
+		var b: AABB = m[0]
+		if b.size.y < 0.9 or b.size.y > 1.1 or maxf(b.size.x, b.size.z) > 0.7 or b.get_center().distance_to(nonna.global_position) > 3.0:
+			continue
+		sedie += 1
+		var r := Rect2(camera.unproject_position(b.get_endpoint(0)), Vector2.ZERO)
+		for i in 8:
+			r = r.expand(camera.unproject_position(b.get_endpoint(i)))
+		var parte := r.intersection(libero).get_area() / libero.get_area()
+		assert_lt(parte, 0.2, "la sedia a %s prende %.2f dello schermo libero" % [(b.get_center() - nonna.global_position).snappedf(0.1), parte])
+	assert_gt(sedie, 0, "in sala le sedie ci sono")
+	assert_true(_sta_in(nonna.testa(), libero.grow(-8.0)), "lei si vede")
+	get_tree().root.size = Vector2i(390, 844)
+
+
+## «In tavola» col telefono con la tacca: sopra la testa non c'è posto e il fumetto le finiva su fronte e occhi,
+## perché il riquadro del viso cominciava dagli occhi in giù (collaudo iphone2 P5)
+func test_il_fumetto_non_copre_fronte_e_occhi() -> void:
+	var fumetto := Fumetto.new()
+	fumetto.theme = load("res://ui/tema.tres")
+	add_child_autofree(fumetto)
+	libero = Rect2(0, 99, 390, 281)
+	camera.inquadra_libero(libero)
+	for k: StringName in [&"sala", &"pozzo", &"focolare"]:
+		nonna.salta(k)
+		camera.salta_dietro()
+		_avanti(1.0)
+		fumetto.limiti(Rect2(8, 106, 374, 268))
+		fumetto._battuta("Ciceri e tria è il piatto più salentino che c'è.", 1, 1)
+		await wait_process_frames(3)  # il testo va a capo quando ha la sua larghezza
+		# il posto sopra finisce proprio a mezza fronte: il fumetto lì arriverebbe sugli occhi
+		var fronte := camera.unproject_position(nonna.testa() + Vector3.UP * 0.14).y
+		var su := fronte - fumetto.get_combined_minimum_size().y
+		fumetto.limiti(Rect2(8, su, 374, 374.0 - su))
+		for i in 30:
+			fumetto._process(DT)
+		var carta := Rect2(fumetto.position, fumetto.size)
+		for alto: float in [0.11, 0.17]:  # occhi e fronte
+			var p := camera.unproject_position(nonna.testa() + Vector3.UP * alto)
+			assert_false(carta.has_point(p), "%s: il fumetto %s copre il viso a %s" % [k, carta, p.round()])
+
+
 ## La rotella sull'interfaccia scorre o non fa niente: lo zoom della scena lo muove solo sulla scena (MAC-04)
 func test_la_rotella_sull_interfaccia_non_ingrandisce() -> void:
 	get_tree().root.size = Vector2i(1280, 800)

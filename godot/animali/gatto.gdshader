@@ -10,6 +10,8 @@ uniform vec3 riga : source_color = vec3(0.55, 0.27, 0.08);
 uniform vec3 chiaro : source_color = vec3(0.93, 0.85, 0.72);
 uniform vec3 rosa : source_color = vec3(0.72, 0.42, 0.42);
 uniform vec3 iride : source_color = vec3(0.74, 0.66, 0.2);
+// quanto l'iride si vede di suo anche in ombra (il gatto nero: di sera restavano solo due buchi scuri)
+uniform float acceso = 0.0;
 uniform float bordo = 0.3;
 uniform float grana = 0.17;
 // al sole il rosso pieno si bruciava: il colore chiesto si scurisce un filo
@@ -27,7 +29,7 @@ void fragment() {
 		ALBEDO = occhio(UV, UV2.x, iride, NORMAL, luce);
 		ROUGHNESS = 0.12;
 		SPECULAR = 0.5;
-		EMISSION = vec3(luce * 0.75) + ALBEDO * 0.07;
+		EMISSION = vec3(luce * 0.75) + ALBEDO * (0.07 + acceso);
 	} else {
 		float n = liscio(riposo * 260.0);
 		vec3 c = mix(fondo, riga, clamp(COLOR.r + (n - 0.5) * 0.7 * COLOR.r, 0.0, 1.0));

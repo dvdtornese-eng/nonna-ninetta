@@ -85,8 +85,13 @@ partire i giri vanno 1,15 volte più svelti (`cammino.gd`). Le prove: `test_nonn
   batte le mani appena ricompare.
 - Gli `og_*` restano dove li ha lasciati se se ne va a mani libere (`oggetti.resta`); dietro un salto tornano al loro posto.
 - Gli oggetti ridotti a niente non si disegnano (`oggetti.sfoltisci`): in cucina piena 154 chiamate, leggera 145.
-- Il piatto cresce mentre alza le braccia, resta in tavola finché lei è vicina (4,5 m) e si sparecchia fuori vista. In
-  tavola sta 6 cm verso di lei e più grande (`piatto.SERVITO_*`): la brocca di fiori della sala lo copriva.
+- Il piatto cresce mentre alza le braccia (anche quando è già in sala), resta in tavola finché lei è vicina (4,5 m) e si
+  sparecchia fuori vista. In tavola sta 6 cm verso di lei e più grande (`piatto.SERVITO_*`): la brocca di fiori della
+  sala lo copriva. In mano poggia sulle dita sotto l'orlo e sta davanti al petto (`piatto._tra_le_mani`); intanto quello
+  apparecchiato si ritira: mai due piatti. Le braccia di «Porta» restano su finché «Serve» non le ha alzate.
+- Ciò che ha in mano c'è davvero (`prove/unita/test_nonna_cose.gd`): olive fra le dita e poi nella cesta sullo sgabello,
+  sacco dei semi sul palmo, ciocco che resta sul fuoco, cicorie dentro il cesto. Versare e attingere fuori dal loro luogo
+  non mimano niente: aspetta.
 - Braccia, busto e testa fuori da oggetti e mobili, viso libero, ai lavori: `test_nonna_penetrazioni_lavori.gd` (usa il
   conto di `penetrazioni.gd`, che resta lanciabile da solo).
 - Le prese si misurano in `prove/unita/test_nonna_mani.gd`: al più 4,2 cm dal centro di un'articolazione alla superficie.

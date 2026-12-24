@@ -73,7 +73,7 @@ class Cantina(Scena):
         stretta = dict(sp=None, dita=0.7, pollice=0.55, allarga=0.0)
         aperta = dict(sp=None, dita=0.2, pollice=0.15, allarga=0.15)
         pinza = dict(sp=None, dita=0.55, pollice=0.62, allarga=0.0)
-        polo_d = (-0.9, -0.3, -0.4); polo_dc = (-0.85, 0.25, -0.45); polo_sc = (0.8, 0.3, -0.5)
+        polo_d = (-0.9, -0.3, -0.4); polo_dc = (-0.85, 0.25, -0.45); polo_sc = (0.8, 0.2, 0.3)
 
         # ---- la brocca
         P0 = (SOPRA, Q_B)
@@ -121,6 +121,9 @@ class Cantina(Scena):
 
         # ---- la sinistra: la chiave, girata di un quarto e poi richiusa
         PK = dict(pos=T_CHIAVE + np.array([0.0, 0.052, -0.03]), f=unita((0.0, -1.0, 0.55)), n=unita((0.0, -0.4, -1.0)))
+        # la presa girata intorno alla traversa: con la mano dritta dall'alto il polso stava a 105 gradi
+        gp = qmul(qasse(Y, -30 * G), qmul(qasse(X, 30 * G), qasse(Z, -30 * G)))
+        PK = dict(pos=T_CHIAVE + qrot(gp, PK["pos"] - T_CHIAVE), f=qrot(gp, PK["f"]), n=qrot(gp, PK["n"]))
         k0 = (PERNO, q_chiave(0))
         gira = lambda gradi: mano_porta(PK, k0[0], k0[1], PERNO, q_chiave(gradi))
         sopra_k = dict(PK, pos=PK["pos"] + SU_ * 0.045 - ASSE * 0.0)

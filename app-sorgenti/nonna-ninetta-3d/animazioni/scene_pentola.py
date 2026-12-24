@@ -31,10 +31,12 @@ class Assaggia(Scena):
         presa, asse = giro(2.2)
         Dx.k(2.05, **impugna(presa + (0.01, 0.15, -0.03), unita(asse + (-0.25, 0, 0.05)), (0.3, 0.1, 0.95)), **pugno)
         di_traverso = unita((-0.95, -0.04, 0.31))
-        def alla_bocca(paletta, osso):
-            m = impugna(np.asarray(paletta, float) + LUNGO * di_traverso, di_traverso, (0.0, 1.0, 0.0))
+        def alla_bocca(paletta, osso, verso=di_traverso):
+            m = impugna(np.asarray(paletta, float) + LUNGO * verso, verso, (0.0, 1.0, 0.0))
             return dict(m, sp=osso, polo=(-0.6, -0.75, 0.1), dita=0.86, pollice=0.8, allarga=0.0)
-        soffia = alla_bocca((0.005, 1.45, 0.30), "Spine2"); beve = alla_bocca((0.0, 1.476, 0.146), "Head"); pensa = alla_bocca((-0.02, 1.33, 0.30), "Spine2")
+        soffia = alla_bocca((0.005, 1.45, 0.30), "Spine2"); beve = alla_bocca((0.0, 1.476, 0.146), "Head")
+        # mentre ci pensa il manico sale un poco: in piano il polso stava a 82 gradi
+        pensa = alla_bocca((-0.02, 1.33, 0.30), "Spine2", unita((-0.9, 0.42, 0.1)))
         Dx.k(2.75, arco=(-0.03, 0.02, 0.05), **soffia).k(4.0, **soffia).k(4.45, **beve).k(5.1, **beve).k(5.6, **pensa).k(6.3, **pensa)
         Dx.k(7.0, arco=(0, 0.03, 0.04), **impugna(presa + (0, 0.13, -0.02), asse, (0.3, 0.05, 0.95)), **pugno)
         Dx.k(7.45, **MANO0, **pugno).k(7.65, **MANO0, **pugno).k(7.8, **MANO0, **dict(aperta, dita=0.3))
@@ -98,10 +100,13 @@ class Friggi(Scena):
     def prepara(self):
         Sx, Dx = self.mano["Left"], self.mano["Right"]; gr = self.sul_grembiule
         # ---- la sinistra: prende il piatto dallo sgabello, lo porta di fianco alla pentola, lo riporta
-        verso = unita((-0.25, 0.0, -1.0))
+        # sotto l'orlo dalla sua parte, le dita in avanti, un filo in basso e verso il centro: sono la prosecuzione
+        # dell'avambraccio (con le dita dritte in avanti il polso stava a 100 gradi, 23/12)
+        verso = np.array((0.0, 0.0, -1.0))
+        dita_ = unita((-0.32, -0.34, 0.88)); palmo_ = unita(Y - dita_ * dita_[1])
         def orlo(c, **kw):
-            d = dict(sp=None, pos=np.asarray(c, float) + verso * 0.118 * K + (0, -0.004, 0), f=(0.25, 0.05, 0.97), n=(-0.1, 1.0, 0.0),
-                     polo=(0.85, -0.6, -0.3), dita=0.25, pollice=0.3, allarga=0.0)
+            d = dict(sp=None, pos=np.asarray(c, float) + verso * 0.118 * K + (0, -0.004, 0), f=dita_, n=palmo_,
+                     polo=(0.9, -0.3, -0.45), dita=0.25, pollice=0.3, allarga=0.0)
             d.update(kw); return d
         self.piatto = Oggetto("og_piatto_fritto", PIATTO0, scala=(K, K, K))
         self.piatto.prendi("Left", 1.0, 10.1, orlo(PIATTO0), (PIATTO0, QI))
@@ -109,27 +114,36 @@ class Friggi(Scena):
         Sx.k(1.9, arco=(0.03, 0.06, 0), **orlo(PIATTO_SU)).k(9.2, **orlo(PIATTO_SU)).k(9.95, arco=(0.03, 0.06, 0), **orlo(PIATTO0)).k(10.1, **orlo(PIATTO0))
         Sx.k(10.3, **orlo(PIATTO0 + (0, 0.05, 0), dita=0.1)).k(10.8, **gr("Left")).k(11, **gr("Left"))
         # ---- la destra: la schiumarola pesca, scola, scuote e rovescia nel piatto
-        def alla(testa, rovescia=0.0):
+        def alla(testa, rovescia=0.0, cala=0.0, gira=0.0):
             q = qasse(ASSE0, rovescia)                                        # ruota intorno al manico
-            perno = PRESA0
-            return dict(pos=perno + qrot(q, MANO0["pos"] - perno) + (np.asarray(testa, float) - PALETTA0), f=qrot(q, MANO0["f"]), n=qrot(q, MANO0["n"]))
+            if cala: q = qmul(qasse(unita(np.cross(qrot(q, ASSE0), Y)), -cala), q)      # il manico più coricato
+            q = qmul(qasse(Y, gira), q)                                       # e girato intorno alla paletta
+            # il perno è la paletta: coricando il manico scende la mano e la paletta resta dov'è
+            return dict(pos=np.asarray(testa, float) + qrot(q, MANO0["pos"] - PALETTA0), f=qrot(q, MANO0["f"]), n=qrot(q, MANO0["n"]))
         Dx.k(0, **gr("Right")).k(0.8, **gr("Right"))
-        Dx.k(1.45, arco=(-0.08, 0.03, 0.02), **dict(alla(PALETTA0), pos=VIA), **aperta)
+        # a metà strada le dita in basso e in avanti: passando dal grembiule al manico la mano non si piega indietro
+        passando = dict(pos=np.array((-0.25, 0.95, 0.27)), f=unita((0.2, -0.55, 0.8)), n=unita((0.95, 0.1, -0.2)))
+        Dx.k(1.12, **passando, **aperta)
+        Dx.k(1.45, **dict(alla(PALETTA0), pos=VIA), **aperta)
         Dx.k(1.75, **alla(PALETTA0), **dict(aperta, dita=0.3)).k(1.9, **alla(PALETTA0), **pugno)
         for c in CICLI:
             Dx.k(c, **alla(OLIO), **pugno).k(c + 0.3, **alla(OLIO + (0.02, 0, 0)), **pugno).k(c + 0.85, **alla(FUORI_), **pugno)
             for j in range(5):                                                # la scuote per scolare l'olio
                 Dx.k(c + 1.0 + 0.13 * j, **alla(FUORI_ + (0, 0.022 if j % 2 == 0 else -0.014, 0), 0.12 if j % 2 else -0.12), **pugno)
-            Dx.k(c + 2.05, arco=(0, 0.05, 0), **alla(SUL_PIATTO), **pugno).k(c + 2.45, **alla(SUL_PIATTO, -1.15), **pugno)
-            Dx.k(c + 2.65, **alla(SUL_PIATTO, -1.15), **pugno).k(c + 3.15, **alla(FUORI_ + (0, -0.04, 0)), **pugno)
+            # la rovescia ruotando il manico verso di sé (+): dall'altra parte (-) il polso si spezzava a 140 gradi
+            # sul piatto il manico esce di fianco e in avanti, coricato: la mano resta bassa e davanti al piatto, il polso
+            # dritto (con il manico all'indietro stava a 140 gradi e di lato pareva un bastone in faccia, 23/12)
+            sopra_ = alla(SUL_PIATTO, -0.25, 0.4, 0.9); versata = alla(SUL_PIATTO, -0.55, 0.52, 0.96)
+            Dx.k(c + 2.05, arco=(0, 0.04, 0), **sopra_, **pugno).k(c + 2.45, **versata, **pugno)
+            Dx.k(c + 2.65, **versata, **pugno).k(c + 3.15, **alla(FUORI_ + (0, -0.04, 0)), **pugno)
         Dx.k(9.1, **alla(PALETTA0), **pugno).k(9.3, **alla(PALETTA0), **pugno).k(9.45, **alla(PALETTA0), **dict(aperta, dita=0.3))
-        Dx.k(9.85, **dict(alla(PALETTA0), pos=VIA), **aperta).k(10.6, arco=(-0.05, 0, 0), **gr("Right")).k(11, **gr("Right"))
+        Dx.k(9.85, **dict(alla(PALETTA0), pos=VIA), **aperta).k(10.22, **passando, **aperta).k(10.65, **gr("Right")).k(11, **gr("Right"))
         posa(self, 0, 0); posa(self, 0.3, 0); posa(self, 0.85, 17, 0, 10, .035, -.02, .05, 11); posa(self, 1.05, 17, 0, 10, .035, -.02, .05, 11)
-        posa(self, 1.45, 29, -3, 2, .035, -.032, .012, 17); posa(self, 1.9, 27, -3, 0, .035, -.03, 0, 17)
+        posa(self, 1.45, 31, -4, 1, .037, -.036, .012, 18); posa(self, 1.9, 29, -4, 0, .037, -.033, 0, 18)
         for c in CICLI:
             posa(self, c, 31, -4, -1, .04, -.035, -.005, 18); posa(self, c + 0.9, 24, -3, 0, .03, -.025, 0, 15)
             posa(self, c + 2.3, 21, 6, 2, .025, -.02, .012, 13); posa(self, c + 3.1, 27, -2, 0, .033, -.03, 0, 16)
-        posa(self, 9.3, 27, -3, 0, .035, -.03, 0, 17); posa(self, 9.9, 26, -2, -1, .035, -.028, .01, 16); posa(self, 10.2, 22, -1, 6, .035, -.028, .03, 13); posa(self, 10.4, 17, 0, 10, .035, -.02, .05, 11); posa(self, 10.95, 0); posa(self, 11, 0)
+        posa(self, 9.3, 27, -3, 0, .035, -.03, 0, 17); posa(self, 9.95, 17, 0, 10, .035, -.02, .05, 11); posa(self, 10.1, 17, 0, 10, .035, -.02, .05, 11); posa(self, 10.95, 0); posa(self, 11, 0)
         pentola = OLIO + (0, 0.08, 0)
         g = self.guarda = Traccia(DAVANTI).k(0.2, DAVANTI).k(0.85, PIATTO0).k(1.7, pentola)
         for c in CICLI: g.k(c + 1.5, FUORI_).k(c + 2.2, SUL_PIATTO).k(c + 2.8, PIATTO_SU).k(c + 3.3, pentola)
@@ -256,7 +270,9 @@ class DiceS2(_Sinistra):
     def prepara(self):
         for i in range(9):
             su = 0.05 if i % 2 else 0.0
-            self.mano["Left"].k(0.4 * i, **self.davanti((0.21, 1.13 + su, 0.30), (-0.1, 0.92, 0.38), (-0.75, -0.2, 0.62), 0.62, 0.62, -0.1))
+            # le dita in su e un po' in avanti, il gomito sotto: ritte del tutto il polso stava a 85 gradi
+            self.mano["Left"].k(0.4 * i, **self.davanti((0.21, 1.13 + su, 0.30), (-0.22, 0.72, 0.66), (-0.75, -0.2, 0.62), 0.62, 0.62, -0.1,
+                                                        polo=(0.65, -0.77, -0.05)))
         self.destra(); self.fiato = 0.0
 
 

@@ -92,11 +92,15 @@ func prepara() -> void:
 	disco.subdivide_depth = 40
 	Forme.pezzo(self, disco, _liquido, Vector3(0, 0.062, 0)).name = "Sugo"
 	add_child(_mestolo)
-	# mestolo di legno: una conca ovale con l'orlo, piena di quello che sta girando
-	var conca := [Vector2(0.001, -0.012), Vector2(0.024, -0.009), Vector2(0.038, 0.007), Vector2(0.031, 0.009), Vector2(0.02, -0.002), Vector2(0.001, -0.004)]
-	var paletta := Forme.pezzo(_mestolo, Forme.tornio(conca, 24), Forme.legno(), Vector3(0, 0.069, 0))
+	# mestolo di legno: una conca ovale piena, col fondo sopra il pelo del sugo (se il sugo passava dentro, la testa
+	# sembrava un anello) e l'incavo più scuro, che si legga
+	var conca := [Vector2(0.001, -0.012), Vector2(0.024, -0.009), Vector2(0.038, 0.007), Vector2(0.032, 0.0095), Vector2(0.021, 0.0035), Vector2(0.001, 0.0022)]
+	var legno := Forme.legno().duplicate() as StandardMaterial3D
+	legno.vertex_color_use_as_albedo = true
+	legno.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var paletta := Forme.pezzo(_mestolo, Forme.tornio(conca, 24, func(i: int, _a: float) -> Color: return Color(0.72, 0.68, 0.62) if i >= 4 else Color.WHITE), legno, Vector3(0, 0.069, 0))
 	paletta.scale = Vector3(1.0, 1.0, 1.35)
-	paletta.rotation = Vector3(deg_to_rad(14.0), deg_to_rad(65.0), 0)
+	paletta.rotation = Vector3(deg_to_rad(6.0), deg_to_rad(65.0), 0)
 	var manico := CylinderMesh.new()
 	manico.top_radius = 0.011
 	manico.bottom_radius = 0.008

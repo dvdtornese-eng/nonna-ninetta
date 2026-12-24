@@ -76,7 +76,9 @@ func _testa() -> void:
 	if rete:
 		add_child(rete)
 	var foto := ParteRicetta.foto_grande(_ricetta)
-	if foto:
+	# col telefono girato la foto da sola riempiva il pannello: prima il nome e i dati, lei dopo i tasti
+	var foto_dopo := Misure.corto(get_viewport_rect().size)
+	if foto and not foto_dopo:
 		add_child(foto)
 	var nome := VBoxContainer.new()
 	nome.add_theme_constant_override(&"separation", 6)
@@ -94,6 +96,8 @@ func _testa() -> void:
 		add_child(ParteRicetta.riquadro_avviso(rischio, "Attenzione"))
 	add_child(Pezzi.testo(str(_ricetta.get("descrizione", ""))))
 	_azioni()
+	if foto and foto_dopo:
+		add_child(foto)
 
 
 ## Tempo, difficoltà e il resto, ognuno con la sua icona
