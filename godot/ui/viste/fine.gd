@@ -52,7 +52,11 @@ func _disegna() -> void:
 	add_child(riga)
 	var altra := Pezzi.bottone("Un'altra ricetta", func() -> void: _lascia(&"archivio"), &"Pieno", &"libro")
 	altra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_piede = Pezzi.riga([Pezzi.bottone("Il quaderno", func() -> void: _lascia(&"quaderno"), &"Velato", &"quaderno"), altra])
+	var vai_quaderno := func() -> void: _lascia(&"quaderno")
+	# sugli schermi stretti il quaderno è la sola icona, sennò i due tasti andavano su due righe e coprivano il piatto
+	var quaderno := Pezzi.bottone_icona(&"quaderno", "Il quaderno", vai_quaderno, &"Velato") if get_viewport_rect().size.x < 360.0 \
+		else Pezzi.bottone("Il quaderno", vai_quaderno, &"Velato", &"quaderno")
+	_piede = Pezzi.riga([quaderno, altra])
 	ViaRicette.fissa(self, _piede)
 	# la fotografia vera, se c'è, col suo credito: sotto, per confrontare
 	var foto := ParteRicetta.foto_grande(r)
