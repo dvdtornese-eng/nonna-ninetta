@@ -234,18 +234,20 @@ static func _corpo(x0: float, x1: float, nome: StringName) -> ArrayMesh:
 	var polpa := Color(str(d[4]))
 	var cuore := Color(str(d[5]))
 	var st := _inizia()
+	var pelle := SurfaceTool.new()
+	pelle.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var meta := (x0 + x1) / 2.0
 	for j in SPICCHI:
 		var a0 := TAU * j / SPICCHI
 		var a1 := TAU * (j + 1) / SPICCHI
-		var tinta := _colore_fuori(nome, j, meta, a0, buccia, polpa)
-		st.set_smooth_group(0)  # la buccia è tonda, non a facce
 		for s in 3:
 			var u := lerpf(x0, x1, s / 3.0)
 			var w := lerpf(x0, x1, (s + 1) / 3.0)
-			_tri(st, tinta, _orlo(nome, u, meta, a0, 1.0), _orlo(nome, u, meta, a1, 1.0), _orlo(nome, w, meta, a0, 1.0))
-			_tri(st, tinta, _orlo(nome, w, meta, a0, 1.0), _orlo(nome, u, meta, a1, 1.0), _orlo(nome, w, meta, a1, 1.0))
-		st.set_smooth_group(-1)  # il taglio è piatto
+			# il colore e la normale punto per punto: una tinta piatta per riquadro (mela, baccalà) pareva a quadretti
+			for p: Vector2 in [Vector2(u, a0), Vector2(u, a1), Vector2(w, a0), Vector2(w, a0), Vector2(u, a1), Vector2(w, a1)]:
+				pelle.set_color(_colore_fuori(nome, j, p.x, p.y, buccia, polpa))
+				pelle.set_normal(_normale(nome, p.x, meta, p.y))
+				pelle.add_vertex(_orlo(nome, p.x, meta, p.y, 1.0))
 		for x: float in [x0, x1]:
 			for n in ANELLI.size() - 1:
 				var c := colore_faccia(nome, n, j, polpa, cuore, buccia)
@@ -257,7 +259,20 @@ static func _corpo(x0: float, x1: float, nome: StringName) -> ArrayMesh:
 				_tri(st, c, _orlo(nome, x, meta, a0, k0), _orlo(nome, x, meta, a1, k1), _orlo(nome, x, meta, a1, k0))
 	if f == ROTOLO:
 		_spirale(st, nome, x0, x1, meta, cuore)
-	return _chiudi(st)
+	# la buccia porta le sue normali (continue da una fetta all'altra), il taglio le ha piatte: poi si uniscono
+	pelle.index()
+	var tutta := SurfaceTool.new()
+	tutta.append_from(pelle.commit(), 0, Transform3D.IDENTITY)
+	tutta.append_from(_chiudi(st), 0, Transform3D.IDENTITY)
+	return tutta.commit()
+
+
+## La normale della buccia nel punto (x, a), dalle due pendenze
+static func _normale(nome: StringName, x: float, meta: float, a: float) -> Vector3:
+	var lungo_x := _orlo(nome, x + 0.002, meta, a, 1.0) - _orlo(nome, x - 0.002, meta, a, 1.0)
+	var tondo := _orlo(nome, x, meta, a + 0.04, 1.0) - _orlo(nome, x, meta, a - 0.04, 1.0)
+	var n := lungo_x.cross(tondo).normalized()
+	return n if n.dot(_orlo(nome, x, meta, a, 1.0) - _orlo(nome, x, meta, a, 0.0)) >= 0.0 else -n
 
 
 ## La sfoglia arrotolata: sulle due facce il filo scuro che gira dal cuore all'orlo

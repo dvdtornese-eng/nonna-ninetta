@@ -102,8 +102,8 @@ func _fai_lunetta() -> void:
 	const MEZZA := 0.085
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var filo := func(k: float) -> Vector3: return Vector3(0, 0.004 + 0.03 * k * k, -0.015 + k * MEZZA)
-	var dorso := func(k: float) -> Vector3: return Vector3(0, 0.032 + 0.018 * k * k, -0.015 + k * MEZZA)
+	var filo := func(k: float) -> Vector3: return Vector3(0, 0.004 + 0.056 * k * k, -0.015 + k * MEZZA)
+	var dorso := func(k: float) -> Vector3: return Vector3(0, 0.046 + 0.022 * k * k, -0.015 + k * MEZZA)
 	for i in 16:
 		var a := -1.0 + i / 8.0
 		var b := a + 0.125
@@ -115,9 +115,9 @@ func _fai_lunetta() -> void:
 	Forme.pezzo(_coltello, st.commit(), Forme.acciaio())
 	var pomolo := Forme.tornio([Vector2(0.001, -0.026), Vector2(0.01, -0.024), Vector2(0.012, 0.0), Vector2(0.015, 0.02), Vector2(0.001, 0.028)], 16)
 	for capo: float in [-1.0, 1.0]:
-		Forme.pezzo(_coltello, pomolo, Forme.legno(false), Vector3(0, 0.07, -0.015 + capo * MEZZA))
+		Forme.pezzo(_coltello, pomolo, Forme.legno(false), Vector3(0, 0.085, -0.015 + capo * MEZZA))
 	_coltello.position = Vector3(_lungo / 2.0, _alto * 1.1, 0.03)
-	_coltello.rotation.z = -0.45
+	_coltello.rotation.z = -1.05  # coricata quasi di piatto: da sopra si vede la mezzaluna, non il dorso
 
 
 ## Il picciolo con le sue foglioline, in punta: è quello che fa di una palla rossa un pomodoro
@@ -151,8 +151,8 @@ func _mani_al_lavoro(delta: float) -> void:
 		porta_mano(-1, &"artiglio", &"punta", Vector3(x, maxf(0.018, _alto * 0.86), -_fondo * 0.3), ManiNonna.base_mano(-1, 84.0, 14.0, 6.0), delta, 12.0)
 	var b := _coltello.basis
 	if _lunetta:
-		impugna(1, _coltello.position + b * Vector3(0, 0.068, 0.07), b * Vector3.UP, Vector3(-0.8, -0.55, -0.4), delta, 30.0)
-		impugna(-1, _coltello.position + b * Vector3(0, 0.068, -0.1), b * Vector3.UP, Vector3(0.8, -0.55, 0.4), delta, 30.0)
+		impugna(1, _coltello.position + b * Vector3(0, 0.083, 0.07), b * Vector3.UP, Vector3(-0.8, -0.55, -0.4), delta, 30.0)
+		impugna(-1, _coltello.position + b * Vector3(0, 0.083, -0.1), b * Vector3.UP, Vector3(0.8, -0.55, 0.4), delta, 30.0)
 		return
 	impugna(1, _coltello.position + b * Vector3(0, 0.035, 0.138), b * Vector3.FORWARD, Vector3(-0.8, -0.35, -0.5), delta, 30.0)
 
