@@ -74,6 +74,9 @@ func apri(nome: StringName) -> bool:
 		arrivato += float(f.peso)
 	_in_arrivo[nome] = false
 	if riuscito:
+		if nome != &"nitido":  # le nitide si mettono a posto con calma, una alla volta (vedi sotto)
+			for percorso: String in _elenco[String(nome)].get("immagini", []):
+				rinnova(percorso)
 		Eventi.pacco_pronto.emit(nome)
 	else:
 		# senza le immagini grandi si gioca lo stesso: restano quelle a metà
