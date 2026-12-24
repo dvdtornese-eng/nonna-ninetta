@@ -1185,6 +1185,25 @@ func test_aiuti_del_passo_interi_sul_telefono_basso() -> void:
 		await wait_process_frames(2)
 
 
+## La mappa sul telefono si apre tutta; scoperta la scena o cambiata pagina, il foglio torna com'era
+func test_la_mappa_si_apre_alta() -> void:
+	await _apri_a(Vector2i(390, 664))
+	_ui.apri(&"mappa")
+	await wait_process_frames(6)
+	assert_eq(_ui.pannello.stato, &"pieno", "aperta tutta")
+	_ui.apri(&"casa")
+	await wait_process_frames(6)
+	assert_eq(_ui.pannello.stato, &"ridotto", "a casa torna basso")
+
+
+## Fuori elenco e senza cibi che si possano disegnare, in tavola si porta la foto e non un disco di sugo
+func test_in_tavola_la_foto_se_non_c_e_il_piatto() -> void:
+	var portata: GDScript = load("res://cucina/portata.gd")
+	assert_false(portata.call(&"ha_il_suo_piatto", {"titolo": "Puddhiche cu l'oe", "categoria": "pane", "ingredienti": [{"nome": "farina"}]}))
+	assert_false(portata.call(&"ha_il_suo_piatto", {"titolo": "Torta di mele", "categoria": "dolci", "ingredienti": [{"nome": "mele"}]}))
+	assert_true(portata.call(&"ha_il_suo_piatto", {"titolo": "Ciceri e tria", "ingredienti": []}))
+
+
 ## Dentro il sito, sul telefono, in alto a destra c'è la ✕ del Portale: lì sotto non deve finire nessun tasto del gioco
 func test_posto_per_la_croce_del_sito() -> void:
 	Avvio._letti["immersa"] = "1"

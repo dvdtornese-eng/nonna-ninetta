@@ -131,7 +131,7 @@ func _scritte(dentro: Control) -> void:
 	_aiuto.text = "Gira il piatto col dito" if Preferenze.tocco else "Trascina per girare"
 	_aiuto.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_aiuto.add_theme_color_override(&"font_color", CREMA)
-	_aiuto.add_theme_font_size_override(&"font_size", 12)
+	_aiuto.add_theme_font_size_override(&"font_size", 14)
 	dentro.add_child(_aiuto)
 
 

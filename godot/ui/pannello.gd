@@ -23,7 +23,7 @@ const PAGINE_DA_LEGGERE: Array[StringName] = [&"archivio", &"ricetta", &"quadern
 const QUOTA_LETTURA := 0.7
 ## In Casa (la schermata d'arrivo), sul telefono in piedi, il foglio sta basso: si arriva alla masseria, non a un menu
 const QUOTA_CASA := 0.38
-const MINIMO_CASA := 250.0  ## schede, saluto e «cosa preparo?»
+const MINIMO_CASA := 312.0  ## schede, saluto, «cosa preparo?» e la riga «Le ricette / La mappa», interi
 const LISTA_MINIMA := 88.0  ## punti di lista che a metà foglio restano sempre (due righe col testo più grande)
 const SCIVOLA := 48.0  ## punti di cui la colonna scivola uscendo di scena
 
@@ -58,6 +58,7 @@ var _cima: Control
 var _sfuma: Sfumatura
 var _dito := {"giu": false, "preso": false, "y": 0.0, "h": 0.0, "passi": []}
 var tolto := false  ## fuori scena: si cucina con le mani (interfaccia.gd)
+var _alzato_per_mappa := false
 var _sparito := false  ## finita la dissolvenza: niente disegno e niente tocchi
 var _via: Tween
 
@@ -201,6 +202,14 @@ func segna_scheda(vista: StringName) -> void:
 	# «Cuciniamola» col foglio tirato in alto: a tutto schermo la cucina non si vedeva mai
 	if vista == &"cucina" and _vista_accesa != vista and stato == &"pieno" and not largo():
 		metti_stato(&"ridotto", false, false)
+	# la mappa sul telefono si apre tutta; toccato un posto il foglio scende (scopri_scena) e si vede la nonna che va
+	if vista == &"mappa" and _vista_accesa != vista and not largo() and stato != &"pieno":
+		_alzato_per_mappa = true
+		metti_stato(&"pieno", false, false)
+	elif vista != &"mappa" and _alzato_per_mappa:
+		_alzato_per_mappa = false
+		if stato == &"pieno":
+			metti_stato(&"ridotto", false, false)
 	var cambia_altezza := _taglia(_vista_accesa) != _taglia(vista)
 	_vista_accesa = vista
 	if cambia_altezza and stato == &"ridotto" and not largo():
