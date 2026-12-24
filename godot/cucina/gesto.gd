@@ -6,6 +6,8 @@ extends Node3D
 
 const Cibo := preload("res://cucina/cibo.gd")
 const ManiNonna := preload("res://cucina/mani_nonna.gd")
+const ManoViva := preload("res://cucina/mano_viva.gd")
+const DI_LATO := 78.0  ## giro della mano il cui braccio esce di lato invece di attraversare il lavoro (gradi)
 
 var passo: Dictionary = {}
 var ricetta_nome := ""  ## il titolo della ricetta, in minuscolo (per i passi che non nominano il cibo)
@@ -27,6 +29,9 @@ var sola_andata := false  ## la mano che fa vedere va da qui a lì (freccia sola
 var _suonato: Dictionary = {}
 var _sbuffi: Dictionary = {}  ## i soffi (farina, gocce, stelle): uno per tipo e colore, riacceso dove serve
 var _mani: Dictionary = {}  ## le mani della nonna in scena, per lato (+1 destra, -1 sinistra)
+var _braccia: Node3D  ## il nodo delle due mani
+var _braccia_viste := true
+var _vive: Dictionary = {}  ## per lato: le molle di dita e polso
 
 
 ## Costruisce gli oggetti
@@ -105,9 +110,11 @@ func sbuffo(tipo: StringName, p: Vector3, colore: Color = Color(1.0, 0.8, 0.35))
 	n.restart()
 
 
-## Un pezzo è finito (un'orecchietta, uno stampino, una foglia nella ciotola): due scintille proprio lì
+## Un pezzo è finito (un'orecchietta, uno stampino, una foglia nella ciotola): due scintille proprio lì. All'ultimo
+## no: la riuscita fa le sue, tutt'attorno, e il piatto finito resta pulito
 func pezzo_fatto(p: Vector3) -> void:
-	sbuffo(&"stelle", p + Vector3(0, 0.03, 0))
+	if fatto < 0.999:
+		sbuffo(&"stelle", p + Vector3(0, 0.03, 0))
 
 
 ## Il testo del passo, per scegliere ortaggio o liquido (non si inventa niente: si legge)
@@ -140,13 +147,24 @@ func continuo(nome: StringName, quanto: float) -> void:
 	Suoni.continuo(nome, quanto, global_position if in_casa else null)
 
 
+## Finché la camera si avvicina le mani non si vedono: a mezza strada la manica riempiva lo schermo, tutta a punte
+func mostra_mani(si: bool) -> void:
+	_braccia_viste = si
+	if _braccia:
+		_braccia.visible = si
+
+
 ## La mano della nonna di quel lato, nella posa chiesta. Nasce fuori campo, dalla parte di chi guarda, e di lì arriva
 func mano(lato: int, posa: StringName) -> MeshInstance3D:
 	var m: MeshInstance3D = _mani.get(lato)
 	if m == null:
 		m = ManiNonna.nuova(lato, posa)
 		m.set_meta(&"posa", posa)
-		add_child(m)
+		if _braccia == null:
+			_braccia = Node3D.new()
+			_braccia.visible = _braccia_viste
+			add_child(_braccia)
+		_braccia.add_child(m)
 		m.transform = Transform3D(ManiNonna.base_mano(lato, 25.0, 4.0), Vector3(0.22 * lato, piano + 0.04, 0.55))
 		_mani[lato] = m
 	elif m.get_meta(&"posa") != posa:
@@ -155,18 +173,55 @@ func mano(lato: int, posa: StringName) -> MeshInstance3D:
 	return m
 
 
-## Porta la mano, morbida, finché il suo punto `nome` (&"presa", &"palmo", &"pizzico") arriva in `dove`
-func porta_mano(lato: int, posa: StringName, nome: StringName, dove: Vector3, base: Basis, delta: float, svelta: float = 14.0) -> void:
+## Porta la mano, morbida, finché il suo punto `nome` (&"presa", &"palmo", &"pizzico") arriva in `dove`.
+## Intanto vive: le dita stringono quanto `stringi` (0…1; lasciato a -1, stringono mentre si preme) e il polso segue
+## il movimento. `manico`: la mano tiene qualcosa lungo quell'asse, e può solo ruotarci attorno.
+func porta_mano(lato: int, posa: StringName, nome: StringName, dove: Vector3, base: Basis, delta: float, svelta: float = 14.0,
+		stringi: float = -1.0, manico: Vector3 = Vector3.ZERO) -> void:
 	if not ManiNonna.ci_sono():
 		return
 	var m := mano(lato, posa)
+	if not calmo:
+		var v: ManoViva = _vive.get(lato)
+		if v == null:
+			v = ManoViva.new()
+			_vive[lato] = v
+		var voglia := stringi if stringi >= 0.0 else (1.0 if premuto else 0.0)
+		v.passo(dove, voglia * (1.0 if manico == Vector3.ZERO else 0.6), delta)
+		ManiNonna.stringi(m, v.stretta)
+		if manico == Vector3.ZERO:
+			base = v.piegata(base)
+			dove.y -= 0.006 * maxf(0.0, v.stretta)  # stringendo, la mano preme giù
+		else:
+			base = v.attorno(base, manico)
 	var meta := Transform3D(base, dove - base * ManiNonna.punto(m, nome))
 	m.transform = m.transform.interpolate_with(meta, 1.0 if calmo else 1.0 - exp(-delta * svelta))
+
+
+## La mano dalla parte del pezzo (-1 sinistra, +1 destra), così il braccio non passa sopra gli altri; nel mezzo resta `era`
+func dalla_parte(x: float, era: int) -> int:
+	return -1 if x < -0.015 else (1 if x > 0.015 else era)
+
+
+## Una mano che non serve se ne va fuori dal lavoro, di lato
+func scosta(lato: int, delta: float) -> void:
+	var m: MeshInstance3D = _mani.get(lato)
+	if m:
+		porta_mano(lato, m.get_meta(&"posa"), &"palmo", Vector3((raggio + 0.24) * lato, piano + 0.08, 0.14),
+			ManiNonna.base_mano(lato, 82.0, 4.0), delta, 9.0, 0.0)
 
 
 ## La mano chiusa attorno a un manico: `dove` sta dentro il pugno, `asse` va dal mignolo al pollice lungo il manico,
 ## `dita` è da che parte girano le nocche (il braccio arriva dalla parte opposta)
 func impugna(lato: int, dove: Vector3, asse: Vector3, dita: Vector3, delta: float, svelta: float = 18.0) -> void:
-	var x := asse.normalized() * -lato
-	var z := -(dita - x * dita.dot(x)).normalized()
-	porta_mano(lato, &"presa", &"presa", dove, Basis(x, z.cross(x).normalized(), z), delta, svelta)
+	if not ManiNonna.ci_sono():
+		return
+	# il verso del pugno nella mano va sul verso del manico, le dita verso `dita`
+	var nel_pugno: Vector3 = ManiNonna.punto(mano(lato, &"presa"), &"asse")
+	var a := asse.normalized()
+	porta_mano(lato, &"presa", &"presa", dove, _terna(a, dita) * _terna(nel_pugno, Vector3.FORWARD).transposed(), delta, svelta, -1.0, a)
+
+
+static func _terna(asse: Vector3, dita: Vector3) -> Basis:
+	var d := (dita - asse * dita.dot(asse)).normalized()
+	return Basis(asse, d, asse.cross(d))

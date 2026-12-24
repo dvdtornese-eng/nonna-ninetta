@@ -31,7 +31,7 @@ func prepara() -> void:
 		giro.rings = 32
 		giro.ring_segments = 4
 		Forme.pezzo(_ventaglio, giro, scura, Vector3(0, 0.0048, 0))
-	Forme.pezzo(_ventaglio, Forme.lastra(0.016, 0.11, 0.012, 0.006), Forme.legno(false), Vector3(0, 0.004, 0.115))
+	Forme.pezzo(_ventaglio, Forme.lastra(0.02, 0.11, 0.017, 0.009, 0.006), Forme.legno(false), Vector3(0, 0.004, 0.115))
 	_ventaglio.position = RIPOSO
 	_ventaglio.rotation = Vector3(0.22, 0.6, 0.0)
 	_briciola = Forme.pezzo(self, Cibo.maglia(&"pittula"), Forme.materiale(Color("eadcae"), 0.7), Vector3(-0.03, 0.043, 0.02))

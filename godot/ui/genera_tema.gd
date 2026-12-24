@@ -166,6 +166,10 @@ func _bottoni() -> void:
 	_bottone(&"Link", [Color.TRANSPARENT, Color(MARE, 0.08), Color(MARE, 0.16)], [MARE, MARE], 12, Vector2(8, 8))
 	_bottone(&"Chip", [FOGLIO, Color("ffffff"), ULIVO], [INCHIOSTRO, FOGLIO], 22, Vector2(14, 8), 0, BORDO, 1)
 	t.set_font_size(&"font_size", &"Chip", 14)
+	# i tasti minori della scheda, in una riga sola: figura sopra e una parola sotto
+	_bottone(&"Tessera", [FOGLIO, Color("ffffff"), ULIVO], [INCHIOSTRO, FOGLIO], 14, Vector2(1, 5), 0, BORDO, 1)
+	t.set_font_size(&"font_size", &"Tessera", 12)
+	t.set_constant(&"h_separation", &"Tessera", 1)
 	_bottone(&"Icona", [Color.TRANSPARENT, Color(INCHIOSTRO, 0.07), Color(INCHIOSTRO, 0.14)], [INCHIOSTRO, TERRA], 22, Vector2(10, 10))
 	t.set_constant(&"icon_max_width", &"Icona", 22)
 	# barra in alto: pillole scure semitrasparenti sopra la scena
@@ -236,6 +240,7 @@ func _riquadri() -> void:
 		&"Fumetto": _scatola(FOGLIO, 20, Vector2(16, 10), BORDO, 1, 12, 5),
 		&"Foglio": _scatola(CARTA, 24, Vector2.ZERO, Color("fdf6e4"), 1, 20, 2),
 		&"FumettoDentro": _scatola(FOGLIO, 16, Vector2(12, 6), BORDO, 1, 4, 2),
+		&"FumettoStretto": _scatola(FOGLIO, 14, Vector2(10, 0), BORDO, 1, 8, 3),
 		&"Segmenti": _scatola(PIETRA, 16, Vector2(3, 3)),
 		&"Etichetta": _scatola(PIETRA, 12, Vector2(9, 3)),
 	}

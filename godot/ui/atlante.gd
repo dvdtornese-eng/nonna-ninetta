@@ -58,7 +58,9 @@ static func icona(nome: StringName) -> Texture2D:
 	var sorgente := load(percorso) as Texture2D
 	var img := sorgente.get_image()
 	var punti := PUNTI_LUOGO if String(nome).begins_with("luogo-") else PUNTI_ICONA
-	var lato := clampi(roundi(punti * Preferenze.densita), 20, 78)
+	# l'autoload si cerca per nome: genera_tema.gd si lancia con -s, dove il nome «Preferenze» non compila
+	var preferenze := (Engine.get_main_loop() as SceneTree).root.get_node_or_null(^"Preferenze")
+	var lato := clampi(roundi(punti * (float(preferenze.get(&"densita")) if preferenze else 1.0)), 20, 78)
 	var dove := Vector2i(-1, -1)
 	if img:
 		if img.is_compressed():

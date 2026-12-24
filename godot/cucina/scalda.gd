@@ -9,7 +9,7 @@ const ManiNonna := preload("res://cucina/mani_nonna.gd")
 const BILANCIO_US := 4000  ## quanto lavoro per fotogramma (uno script o una maglia vanno interi)
 const RESPIRO := 8  ## fotogrammi liberi per ogni lavoro lungo: sedici script di fila erano un secondo a scatti
 ## gli shader dei gesti
-const SHADER := ["acqua", "olio", "liquido", "pasta", "fiamma_bassa"]
+const SHADER := ["acqua", "olio", "bollore", "liquido", "pasta", "fiamma_bassa"]
 ## tutti i gesti, anche quelli scelti dalle parole del passo
 const GESTI := ["impasta", "rigira", "taglia", "mescola", "versa", "stendi", "forma", "cucchiaio", "stampini", "impiatta",
 	"forno", "friggi", "monda", "assaggia", "lessa", "riscalda"]
@@ -68,6 +68,14 @@ func _fai_vedere_shader() -> bool:
 		camera.add_child(n)
 		n.position = Vector3(0, 0, -camera.near - 0.05)
 		get_tree().create_timer(0.5).timeout.connect(n.queue_free)
+	if ManiNonna.ci_sono():
+		# anche le mani: la loro forma «stretta» ha un programma suo, da compilare prima del primo gesto
+		var mano := ManiNonna.nuova(1, &"presa")
+		ManiNonna.stringi(mano, 0.5)
+		mano.scale = Vector3.ONE * 0.001
+		camera.add_child(mano)
+		mano.position = Vector3(0, 0, -camera.near - 0.05)
+		get_tree().create_timer(0.5).timeout.connect(mano.queue_free)
 	return true
 
 

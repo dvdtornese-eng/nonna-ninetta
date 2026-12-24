@@ -114,7 +114,8 @@ func _mani_a_posto(delta: float) -> void:
 		elif premuto and lato == attiva:
 			var su := sin(_ballo * 42.0)
 			var dove := Vector3(clampf(dito.x, -0.1, 0.1) + 0.014 * lato, 0.084 * k - 0.024 * _premi + 0.006 * su, clampf(dito.z, -0.08, 0.09) + 0.038)
-			porta_mano(lato, &"piatta", &"palmo", dove, ManiNonna.base_mano(lato, 30.0, 4.0 + 7.0 * su, -6.0), delta, 20.0)
+			# le dita affondano quando il palmo scende, e si riaprono quando risale
+			porta_mano(lato, &"piatta", &"palmo", dove, ManiNonna.base_mano(lato, 30.0, 4.0 + 7.0 * su, -6.0), delta, 20.0, 0.55 - 0.55 * su)
 		elif premuto:
 			porta_mano(lato, &"conca", &"palmo", Vector3((0.115 * k + 0.012) * lato, 0.045, 0.035), ManiNonna.base_mano(lato, 40.0, 0.0, -48.0), delta, 9.0)
 		else:

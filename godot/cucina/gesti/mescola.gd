@@ -201,7 +201,7 @@ func muovi(p: Vector3) -> void:
 ## La destra gira il mestolo, la sinistra tiene fermo il tegame per l'ansa
 func _mani_al_lavoro(delta: float) -> void:
 	impugna(1, _mestolo.position + _manico_perno.basis * Vector3(0, 0.232, 0.106), _manico_perno.basis * Vector3(0, 0.848, 0.53),
-		Vector3(-0.8, -0.3, -0.52), delta, 24.0)
+		Vector3(-1.0, -0.3, -0.3), delta, 24.0)
 	impugna(-1, Vector3(-R * 1.16 - 0.03, 0.09, 0.008), Vector3(0, 0, -1), Vector3(0.7, -0.25, -0.68), delta)
 
 
