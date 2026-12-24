@@ -2,12 +2,16 @@ extends Vista
 ## «Nonna, cosa preparo?»: propone solo ricette del ricettario. Domanda e proposte restano quando si torna indietro
 ## da una ricetta (sul telefono riscriverle è una fatica).
 
+## Le richieste già pronte: sul telefono si tocca, non si scrive. Sono parole che si capiscono anche senza rete
+const IDEE: Array[String] = ["Qualcosa di veloce", "Un dolce", "Di stagione", "Per una festa", "Con i ceci"]
+
 static var _ultima := {}  ## {q, frase, slug: []} dell'ultima proposta
 
 var _campo: LineEdit
 var _risultati: VBoxContainer
 var _tasto: Button
 var _rete: Control
+var _idee: Control
 
 
 func mostra(_argomento: String) -> void:
@@ -26,12 +30,26 @@ func mostra(_argomento: String) -> void:
 	_tasto = Pezzi.bottone("Proponi", proponi, &"Pieno")
 	_tasto.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	add_child(_tasto)
+	_fai_idee()
 	_risultati = VBoxContainer.new()
 	_risultati.add_theme_constant_override(&"separation", 10)
 	add_child(_risultati)
 	if not Ricettario.caricato.is_connected(_arrivato):
 		Ricettario.caricato.connect(_arrivato)
 	_arrivato()
+
+
+func _fai_idee() -> void:
+	_idee = VBoxContainer.new()
+	_idee.add_child(Pezzi.testo("Oppure tocca un'idea:", &"Muto"))
+	var riga := Pezzi.riga()
+	for idea in IDEE:
+		riga.add_child(Pezzi.bottone(idea, func() -> void:
+			_campo.text = idea
+			proponi(), &"Chip"))
+	_idee.add_child(riga)
+	_idee.visible = _ultima.is_empty()  # tornando da una ricetta ci sono già le proposte
+	add_child(_idee)
 
 
 ## Il ricettario è arrivato (o no): l'avviso di rete e, se c'erano, le proposte di prima
@@ -56,6 +74,7 @@ func proponi() -> void:
 		return
 	_campo.release_focus()  # sul telefono chiude la tastiera: sotto ci sono le proposte
 	_tasto.disabled = true
+	_idee.visible = false
 	_pulisci()
 	_risultati.add_child(Pezzi.testo("Ci penso…", &"Muto"))
 	var d := await Ricettario.proponi(q)
@@ -68,6 +87,7 @@ func proponi() -> void:
 			titoli.append(str(Ricettario.ricetta(slug).titolo))
 	if titoli.is_empty():
 		_ultima = {}
+		_idee.visible = true
 		_pulisci()
 		_risultati.add_child(Pezzi.testo("Il ricettario adesso non è disponibile: riprova tra poco.", &"Muto"))
 		return

@@ -305,9 +305,33 @@ func _fai_penombra() -> void:
 	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	velo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_penombra.add_child(velo)
+	if _posto == &"SPIANATOIA" or _posto == &"TAGLIERE":
+		_sfuma_il_fondo(scuro)
 	if not gesto.calmo:
-		velo.modulate.a = 0.0
-		velo.create_tween().tween_property(velo, "modulate:a", 1.0, 0.6)
+		for v: Control in _penombra.get_children():
+			v.modulate.a = 0.0
+			v.create_tween().tween_property(v, "modulate:a", 1.0, 0.6)
+
+
+## Oltre il tavolo si vedevano pavimento e muro chiari, a quadri, che parevano quelli di un bagno e tiravano
+## l'occhio: in alto sfumano nel bruno della stanza, come in una foto col fuoco sul tavolo
+func _sfuma_il_fondo(scuro: Color) -> void:
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.24, 0.3, 0.4])
+	g.colors = PackedColorArray([Color(scuro, 0.97), Color(scuro, 0.9), Color(scuro, 0.55), Color(scuro, 0.0)])
+	var t := GradientTexture2D.new()
+	t.width = 4
+	t.height = 128
+	t.gradient = g
+	t.fill_from = Vector2(0.5, 0.0)
+	t.fill_to = Vector2(0.5, 1.0)
+	var velo := TextureRect.new()
+	velo.name = "Fondo"
+	velo.texture = t
+	velo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	velo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_penombra.add_child(velo)
 
 
 ## Per le prove col regista (che non sa passare una Callable)

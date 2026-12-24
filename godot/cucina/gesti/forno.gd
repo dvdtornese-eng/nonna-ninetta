@@ -114,9 +114,11 @@ func _stampini() -> void:
 
 ## Carne, cipolla e pomodorini stesi nella teglia; le patate solo quando il passo le ha aggiunte
 func _teglia_piena() -> void:
-	var cose: Array = [[&"carne", 6, 0.031]]
-	if ha_parola(["patat", "pangrattato"]):
-		cose.append([&"patata", 14, 0.033])
+	# con le patate la carne ha già fatto la sua mezz'ora; col pangrattato e il grill è dorato tutto
+	var gia := ha_parola(["patat", "pangrattato"])
+	var cose: Array = [[&"carne_cotta" if gia else &"carne", 6, 0.031]]
+	if gia:
+		cose.append([&"patata_rosolata" if ha_parola(["pangrattato", "grill"]) else &"patata", 14, 0.033])
 	else:
 		cose.append([&"cipolla", 10, 0.04])
 		cose.append([&"pomodoro", 6, 0.035])
@@ -126,7 +128,7 @@ func _teglia_piena() -> void:
 		for i in n.multimesh.instance_count:
 			k += 1
 			var dove := Vector3((fmod(k * 0.618, 1.0) - 0.5) * 0.2, c[2], (fmod(k * 0.414, 1.0) - 0.5) * 0.15)
-			if c[0] == &"carne":
+			if str(c[0]).begins_with("carne"):
 				dove = Vector3((i % 3 - 1) * 0.07, c[2], (i / 3 - 0.5) * 0.085)
 			n.multimesh.set_instance_transform(i, Transform3D(Basis(Vector3.UP, k * 2.2), dove))
 	if ha_parola(["pangrattato"]):
