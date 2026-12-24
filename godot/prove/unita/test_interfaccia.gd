@@ -643,7 +643,7 @@ func test_la_barra_con_torna_al_sito_sta_nello_schermo() -> void:
 
 func test_la_scritta_breve_non_copre_il_pannello() -> void:
 	var lunga := "Senza rete: uso il ricettario salvato su questo dispositivo."
-	await _apri_a(Vector2i(820, 1180))
+	await _apri_a(Vector2i(1180, 820))
 	Eventi.avviso.emit(lunga)
 	await wait_process_frames(4)
 	assert_false(_ui.avvisi.ingombro().intersects(_ui.pannello.get_global_rect()), "di lato: sta sopra la scena %s %s" % [_ui.avvisi.ingombro(), _ui.pannello.get_global_rect()])
@@ -763,7 +763,7 @@ func test_telefono_in_piedi_in_cucina_senza_schede() -> void:
 	assert_false(riga.visible)
 	p.segna_scheda(&"casa")
 	assert_true(riga.visible, "fuori dalla cucina tornano")
-	await _apri_a(Vector2i(820, 1180))
+	await _apri_a(Vector2i(1180, 820))
 	_ui.pannello.segna_scheda(&"cucina")
 	assert_true((_ui.pannello.scheda(&"casa").get_parent().get_parent().get_parent() as Control).visible, "nella colonna c'è posto")
 	_ui.pannello.segna_scheda(&"casa")
@@ -1065,3 +1065,19 @@ func test_cucinando_il_foglio_non_resta_a_tutto_schermo() -> void:
 	_ui.pannello.segna_scheda(&"cucina")
 	assert_eq(_ui.pannello.stato, &"pieno", "cucinando lo si può ancora aprire tutto")
 	CucinaSalvata.togli(str(_ricette[0].slug))
+
+
+## Collaudo M2: sul tablet in piedi il foglio sta in basso e lascia più di metà schermo alla scena; girato, è di lato
+func test_tablet_in_piedi_col_foglio_in_basso() -> void:
+	for m: Vector2i in [Vector2i(820, 1180), Vector2i(1024, 1366), Vector2i(744, 1133)]:
+		await _apri_a(m)
+		var p: Pannello = _ui.pannello
+		assert_false(p.largo(), "%s: foglio" % m)
+		assert_eq(p.size.x, float(m.x), "%s: largo quanto lo schermo" % m)
+		assert_between(p.position.y / m.y, 0.55, 0.62, "%s: la scena ha più di metà" % m)
+		assert_lte(p.contenuto.size.x, Pannello.DENTRO_TABLET, "%s: righe non tirate" % m)
+		_controlla("tablet in piedi")
+		_finestra.queue_free()
+		await wait_process_frames(2)
+	for m: Vector2i in [Vector2i(1180, 820), Vector2i(1280, 800), Vector2i(844, 390)]:
+		assert_true(Misure.colonna(Vector2(m)), "%s: di lato" % m)
