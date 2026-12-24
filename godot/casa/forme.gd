@@ -197,6 +197,113 @@ func scatola(centro: Vector3, misura: Vector3, casella: int, colore: Color, giro
 	quadro(p.call(-1, -1, -1), p.call(1, -1, -1), p.call(1, -1, 1), p.call(-1, -1, 1), casella, colore)
 
 
+## Un'asse o un concio con tutti gli spigoli smussati, lungo y di `giro`: `misura` = (larghezza, lunghezza, spessore).
+## `tinta(q: Vector3, faccia: int) -> Color` riceve il punto in -1..1 (x, y, z) e la faccia dell'ottagono (0 = davanti +z,
+## 1, 3, 5, 7 gli smussi). `tagli`: quanti tratti in lunghezza, per le sfumature dell'usura.
+func smussata(centro: Vector3, misura: Vector3, casella: int, tinta: Callable, giro := Basis.IDENTITY, smusso := 0.008, tagli := 1) -> void:
+	var h := misura / 2.0
+	var c := minf(smusso, minf(h.x, minf(h.y, h.z)) * 0.8)
+	var specchio := giro.determinant() < 0.0  # terna rovesciata: si gira il verso dei triangoli
+	var sez: Array[Vector2] = [Vector2(-h.x + c, h.z), Vector2(h.x - c, h.z), Vector2(h.x, h.z - c), Vector2(h.x, -h.z + c),
+		Vector2(h.x - c, -h.z), Vector2(-h.x + c, -h.z), Vector2(-h.x, -h.z + c), Vector2(-h.x, h.z - c)]
+	var righe: Array[Vector2] = [Vector2(-h.y, c)]  # quota e rientro
+	for k in tagli + 1:
+		righe.append(Vector2(lerpf(-h.y + c, h.y - c, float(k) / tagli), 0.0))
+	righe.append(Vector2(h.y, c))
+	var punto := func(k: int, riga: Vector2) -> Vector3:
+		var p: Vector2 = sez[k]
+		return Vector3(p.x - signf(p.x) * riga.y, riga.x, p.y - signf(p.y) * riga.y)
+	for k in 8:
+		var k1 := (k + 1) % 8
+		var lato: Vector2 = sez[k1] - sez[k]
+		var fuori := Vector3(-lato.y, 0.0, lato.x).normalized()
+		for j in righe.size() - 1:
+			var v: Array[Vector3] = [punto.call(k, righe[j]), punto.call(k1, righe[j]), punto.call(k1, righe[j + 1]), punto.call(k, righe[j + 1])]
+			var n := (v[2] - v[0]).cross(v[3] - v[1]).normalized()
+			if n.dot(fuori) < 0.0:
+				n = -n
+			var i := vertici.size()
+			for m in 4:
+				var q: Vector3 = v[m] / h
+				var uv_ := Vector2(1.0 if m == 1 or m == 2 else 0.0, 0.5 - q.y * 0.5)
+				_punto(centro + giro * v[m], (giro * n).normalized(), in_casella(casella, uv_), tinta.call(q, k))
+			_tri(i, i + 2 if specchio else i + 1, i + 1 if specchio else i + 2)
+			_tri(i, i + 3 if specchio else i + 2, i + 2 if specchio else i + 3)
+	for sg: float in [-1.0, 1.0]:
+		var riga: Vector2 = righe[0] if sg < 0.0 else righe[righe.size() - 1]
+		var n := (giro * Vector3(0, sg, 0)).normalized()
+		var base := vertici.size()
+		for k in 8:
+			var v: Vector3 = punto.call(k, riga)
+			_punto(centro + giro * v, n, in_casella(casella, Vector2(0.5 + v.x / h.x * 0.5, 0.5 + v.z / h.z * 0.5)), tinta.call(v / h, k))
+		for k in range(1, 7):
+			if (sg > 0.0) != specchio:
+				_tri(base, base + k, base + k + 1)
+			else:
+				_tri(base, base + k + 1, base + k)
+
+
+## Una lastrina convessa (ferro battuto, toppe di colore, disegni): contorno in (u, v) sul piano `t` (x, y del piano,
+## z la normale), alta `spessa` sopra il piano
+func lastra(t: Transform3D, contorno: PackedVector2Array, spessa: float, casella: int, colore: Color) -> void:
+	var n := t.basis.z.normalized()
+	var specchio := t.basis.determinant() < 0.0
+	var centro := Vector2.ZERO
+	for p in contorno:
+		centro += p / contorno.size()
+	var area := 0.0
+	for k in contorno.size():
+		area += contorno[k].cross(contorno[(k + 1) % contorno.size()])
+	if area < 0.0:
+		contorno = contorno.duplicate()
+		contorno.reverse()
+	var i := vertici.size()
+	_punto(t * Vector3(centro.x, centro.y, spessa), n, in_casella(casella, Vector2(0.5, 0.5)), colore)
+	for p in contorno:
+		_punto(t * Vector3(p.x, p.y, spessa), n, in_casella(casella, Vector2(0.5, 0.5) + (p - centro) * 4.0), colore)
+	for k in contorno.size():
+		var a := i + 1 + k
+		var b := i + 1 + (k + 1) % contorno.size()
+		_tri(i, b if specchio else a, a if specchio else b)
+	if spessa > 0.002:
+		for k in contorno.size():
+			var a := contorno[(k + 1) % contorno.size() if specchio else k]
+			var b := contorno[k if specchio else (k + 1) % contorno.size()]
+			quadro(t * Vector3(a.x, a.y, 0.0), t * Vector3(b.x, b.y, 0.0), t * Vector3(b.x, b.y, spessa), t * Vector3(a.x, a.y, spessa),
+				casella, colore.darkened(0.25))
+
+
+## Un telo (o una superficie libera) liscio: `punto(u, v)` e `colore(u, v)` con u, v in 0..1; la faccia guarda `fronte`
+func telo(nu: int, nv: int, punto: Callable, colore: Callable, casella: int, fronte: Vector3) -> void:
+	var base := vertici.size()
+	var p := PackedVector3Array()
+	for j in nv + 1:
+		for i in nu + 1:
+			p.append(punto.call(float(i) / nu, float(j) / nv))
+	var col := nu + 1
+	var diritto := true
+	for j in nv + 1:
+		for i in nu + 1:
+			var du := p[j * col + mini(i + 1, nu)] - p[j * col + maxi(i - 1, 0)]
+			var dv := p[mini(j + 1, nv) * col + i] - p[maxi(j - 1, 0) * col + i]
+			var n := du.cross(dv).normalized()
+			if i == 0 and j == 0:
+				diritto = n.dot(fronte) >= 0.0
+			if not diritto:
+				n = -n
+			_punto(p[j * col + i], n, in_casella(casella, Vector2(float(i) / nu, 1.0 - float(j) / nv)), colore.call(float(i) / nu, float(j) / nv))
+	for j in nv:
+		for i in nu:
+			var a := base + j * col + i
+			var b := a + col
+			if diritto:
+				_tri(a, a + 1, b + 1)
+				_tri(a, b + 1, b)
+			else:
+				_tri(a, b + 1, a + 1)
+				_tri(a, b, b + 1)
+
+
 ## Un tubo lungo i `punti` (manici, corde, gambi), con raggio per punto e le punte chiuse a cono piatto
 func tubo(punti: PackedVector3Array, raggi: PackedFloat32Array, casella: int, colore: Color, lati := 6) -> void:
 	var n := punti.size()
