@@ -81,8 +81,10 @@ func entra() -> void:
 		&"gratta":
 			v.seduto = 1.0
 			v.gratta = 1.0
-			v.collo = 0.35
-			v.collo_gira = 0.55
+			v.collo = 0.9  # la testa giù e di lato, verso la zampa che gratta
+			v.testa = 0.15
+			v.collo_gira = 1.9
+			v.testa_inclina = 0.6
 		&"annusa":
 			v.collo = 1.25
 			v.testa = -0.2
@@ -254,7 +256,7 @@ func _vezzo(dt: float) -> void:
 			var g := sin(k * 1.8) * lato
 			posa = {"collo_gira": g * 0.6, "testa_gira": g * 0.55, "testa": -0.1, "testa_inclina": 0.0}
 		&"gratta":
-			posa = {"gratta": 1.0, "collo": 0.75, "testa": 0.2, "collo_gira": 0.85, "testa_inclina": 0.55, "occhi": 0.2}
+			posa = {"gratta": 1.0, "collo": 0.9, "testa": 0.15, "collo_gira": 1.9, "testa_inclina": 0.6, "occhi": 0.2}
 		&"annusa_aria":
 			posa = {"collo": -0.4, "testa": -0.45, "collo_gira": 0.25 * lato}
 			colpi = {"testa": sin(k * 15.0) * 0.07}
