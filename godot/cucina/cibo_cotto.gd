@@ -76,6 +76,22 @@ static func fetta_patata() -> ArrayMesh:
 	return Cibo._solido(6, 18, punto, tinta)
 
 
+## La fetta di zucchina: tonda, con la buccia scura, la polpa chiara e i semi in mezzo
+static func fetta_zucchina() -> ArrayMesh:
+	var punto := func(i: int, a: float) -> Vector3:
+		var v: Vector2 = [Vector2(0.0004, -0.0012), Vector2(0.0185, -0.0012), Vector2(0.0198, 0.0), Vector2(0.0185, 0.0012),
+			Vector2(0.0115, 0.0013), Vector2(0.006, 0.0013), Vector2(0.0004, 0.0013)][i]
+		return Vector3(cos(a) * v.x, v.y, sin(a) * v.x)
+	var tinta := func(p: Vector3) -> Color:
+		var r := Vector2(p.x, p.z).length()
+		if r > 0.0182:
+			return Color("2f5a1e")
+		if r < 0.012 and absf(sin(atan2(p.z, p.x) * 4.0)) > 0.7:
+			return Color("cdbd72")  # i semi
+		return Color("e6edb8").lerp(Color("b4cf7c"), clampf(r * 140.0 - 1.6, 0.0, 1.0))
+	return Cibo._solido(7, 24, punto, tinta)
+
+
 ## La patata fritta o arrosto: spicchio dorato con le punte e le facce più brune
 static func patata_rosolata() -> ArrayMesh:
 	var bozzi := Cibo._rumore(13, 34.0)
