@@ -217,6 +217,9 @@ func _addosso(dt: float, piedi: Vector3) -> void:
 
 ## Le scintille e le braci che salgono dal focolare, a colpetti
 func _focolare(dt: float) -> void:
+	# durante un gesto si guarda la pentola da sopra: le braci che salgono parevano fiamme sull'olio
+	if CucinaMani.attiva != null and CucinaMani.attiva.gesto != null:
+		return
 	var p := _dentro.position + _brace
 	_acc_brace += dt * 3.0 * _q
 	while _acc_brace >= 1.0:

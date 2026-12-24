@@ -20,6 +20,14 @@ const PIATTI := [
 	["zuppa", "b7843a", [[&"ceci", 46, 1.0], [&"pomodoro", 3, 0.7], [&"sedano", 3, 0.5]], "olio", &"coccio"],
 	["caviale", "8d7a45", [[&"pane", 1, 0.8], [&"pomodoro", 4, 0.6], [&"basilico", 2, 0.6]], "olio", &"piatto"],
 	["carciof", "", [[&"carciofo", 12, 1.15]], "zucchero", &"piatto"],
+	# la carne macinata arriva in polpette, il brodo ripieno con le polpettine: senza queste righe cadevano
+	# nel «mucchio di quello che si nomina» e in tavola c'erano le cosce
+	["polpett", "a8341a", [[&"polpetta", 13, 1.0]], "formaggio", &"piatto"],
+	["brodo ripieno", "c99a3a", [[&"polpetta", 16, 0.55], [&"sedano", 4, 0.45]], "prezzemolo", &"coccio"],
+	["^brodo$", "c99a3a", [[&"sedano", 5, 0.55]], "prezzemolo", &"coccio"],
+	["sugo di carne", "7a2410", [[&"cipolla_cotta", 9, 0.8]], "", &"coccio"],
+	["(maccheron|pizzarieddh|pasticcio di macch)", "a8341a", [[&"gnocchi", 22, 0.9]], "formaggio", &"piatto"],
+	["spinaci", "466f22", [[&"cicoria", 11, 0.6]], "formaggio", &"piatto"],
 	# il coniglio «alla genovese» sta nel suo letto di cipolla al vino rosso
 	["coniglio", "6e2c14", [[&"carne", 5, 1.0], [&"cipolla_cotta", 16, 1.1], [&"patata_rosolata", 9, 0.95]], "", &"piatto"],
 	["agnello", "", [[&"carne", 5, 1.05], [&"patata_rosolata", 10, 1.0], [&"pomodoro", 5, 0.75]], "", &"piatto"],

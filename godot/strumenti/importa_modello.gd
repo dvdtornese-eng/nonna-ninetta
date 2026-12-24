@@ -5,6 +5,10 @@ extends EditorScenePostImport
 ## Un materiale scritto a mano in `res://materiali/<nome modello>/<nome materiale>.tres` (o in `materiali/comuni/`) vince.
 
 const TEX := "res://modelli/tex/"
+## Le chiavi delle animazioni si arrotondano prima di salvarle: tre centesimi di grado e un decimo di millimetro non si
+## vedono, ma così si comprimono molto di più (la nonna scarica 0,8 MB in meno prima della masseria).
+const PASSO_ROTAZIONE := 1.0 / 4096.0
+const PASSO_POSIZIONE := 1.0 / 8192.0
 
 var _info: Dictionary
 var _nome: String
@@ -17,7 +21,22 @@ func _post_import(scena: Node) -> Object:
 	_info = JSON.parse_string(testo) if testo != "" else {"materiali": {}, "istanze": {}, "extra": {}}
 	scena.name = _nome
 	_visita(scena, scena)
+	for ap: AnimationPlayer in scena.find_children("*", "AnimationPlayer", true, false):
+		for clip in ap.get_animation_list():
+			_arrotonda(ap.get_animation(clip))
 	return scena
+
+
+func _arrotonda(a: Animation) -> void:
+	for i in a.get_track_count():
+		var tipo := a.track_get_type(i)
+		for k in a.track_get_key_count(i):
+			var v: Variant = a.track_get_key_value(i, k)
+			if tipo == Animation.TYPE_ROTATION_3D:
+				var q := (Vector4(v.x, v.y, v.z, v.w) / PASSO_ROTAZIONE).round() * PASSO_ROTAZIONE
+				a.track_set_key_value(i, k, Quaternion(q.x, q.y, q.z, q.w))
+			elif tipo == Animation.TYPE_POSITION_3D or tipo == Animation.TYPE_SCALE_3D:
+				a.track_set_key_value(i, k, ((v as Vector3) / PASSO_POSIZIONE).round() * PASSO_POSIZIONE)
 
 
 func _visita(nodo: Node, radice: Node) -> void:

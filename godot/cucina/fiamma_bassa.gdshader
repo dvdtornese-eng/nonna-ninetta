@@ -35,7 +35,8 @@ void fragment() {
 	float x = abs((UV.x - 0.5) * 2.0 + (n - 0.5) * 0.9 * h);
 	// larga in basso, a punta in cima
 	float largo = 0.82 * pow(max(0.0, 1.0 - h), 0.8) * smoothstep(0.0, 0.16, h) + 0.04;
-	float cima = 1.0 - smoothstep(0.52, 0.98, h + (n - 0.5) * 0.5);
+	// col rumore forte le punte si staccavano e parevano fiammelle sull'olio
+	float cima = 1.0 - smoothstep(0.45, 0.9, h + (n - 0.5) * 0.22);
 	float corpo = (1.0 - smoothstep(largo * 0.55, largo, x)) * cima * smoothstep(0.0, 0.14, h);
 	float anima = (1.0 - smoothstep(0.0, largo * 0.55, x)) * (1.0 - smoothstep(0.12, 0.5, h)) * smoothstep(0.04, 0.2, h);
 	vec3 c = mix(vec3(0.62, 0.08, 0.01), vec3(1.0, 0.42, 0.04), smoothstep(0.75, 0.2, h));

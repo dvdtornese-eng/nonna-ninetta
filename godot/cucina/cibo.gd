@@ -396,10 +396,12 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 			return nastro(8, asse, traverso, Color("d5391f"), Color("a81c12"), 0.5)
 		&"carne", &"carne_cotta":
 			return (load("res://cucina/cibo_cotto.gd") as GDScript).call(&"carne", nome == &"carne_cotta")
-		&"patata_rosolata", &"cipolla_cotta", &"spicchio_cotto":
+		&"patata_rosolata", &"cipolla_cotta", &"spicchio_cotto", &"cozza", &"fetta_patata":
 			return (load("res://cucina/cibo_cotto.gd") as GDScript).call(nome)
 		&"carciofo_cotto":
 			return maglia(&"spicchio_cotto", variante)
+		&"polpetta":  # tonda, rosolata, macchiata di prezzemolo e velata di sugo
+			return _palla(Vector3(0.0185, 0.017, 0.0185), Color("5c230e"), Color("b05a24"), 0.22, 47, 14, 0.1)
 		&"patata":
 			return _palla(Vector3(0.022, 0.015, 0.017), Color("d9ae45"), Color("f4da85"), 0.38, 13, 9)
 		&"carciofo":

@@ -56,7 +56,7 @@ void fragment() {
 	// le mipmap di un ritaglio perdono copertura e la chioma lontana si sfoltisce: la alzo col livello
 	vec2 px = UV * vec2(textureSize(atlante, 0));
 	float lod = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
-	// i rametti nudi d'inverno (spogli.gd, casella di foglie.webp): legno grigio, niente luce che passa, e da lontano
+	// i rametti nudi d'inverno (spogli.gd, casella di foglie.webp): legno grigio-bruno, niente luce che passa, e da lontano
 	// restano radi (con la copertura alzata diventavano mazzi di foglie secche color ruggine)
 	bool nudo = !orto && !vigna && UV.y >= 0.75 && UV.x >= 0.25 && UV.x < 0.5;
 	ALPHA = t.a * (1.0 + lod * (nudo ? 0.08 : 0.28));
@@ -86,7 +86,7 @@ void fragment() {
 	// carte ora più gialle e chiare, ora più fredde e scure (l'ulivo resta d'argento, senza giallo)
 	c *= riga_ulivo ? mix(vec3(0.84, 0.88, 0.9), vec3(1.16, 1.13, 1.0), v_carta) : mix(vec3(0.84, 0.88, 0.92), vec3(1.18, 1.12, 0.9), v_carta);
 	if (nudo) {
-		c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.98, 1.0, 1.04), 0.8);
+		c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(1.55, 1.3, 1.05), 0.85);
 	}
 	ALBEDO = bagna_colore(c);
 	ROUGHNESS = mix(0.8, 0.55, bagnato);

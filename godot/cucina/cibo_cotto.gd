@@ -43,6 +43,39 @@ static func carne(cotta: bool) -> ArrayMesh:
 	return st.commit()
 
 
+## La cozza sul mezzo guscio: scura fuori, col bordo di madreperla e il frutto arancio
+static func cozza() -> ArrayMesh:
+	var punto := func(i: int, a: float) -> Vector3:
+		var t := i / 12.0
+		var r := 0.0135 * sin(PI * clampf(t * 0.96 + 0.02, 0.0, 1.0)) * (0.45 + 0.75 * sin(PI * t * 0.75)) + 0.0004
+		var su := sin(a) * r * 0.62
+		if su > 0.0:  # la faccia aperta: piatta, col frutto che si gonfia in mezzo
+			su = 0.0005 + maxf(0.0, 1.0 - pow(cos(a) * 1.7, 2.0)) * r * 0.3
+		return Vector3((t - 0.5) * 0.052, su, cos(a) * r)
+	var tinta := func(p: Vector3) -> Color:
+		if p.y < 0.0:
+			return Color("14182a").lerp(Color("3c4664"), clampf(absf(p.z) * 60.0 - 0.3, 0.0, 0.6))
+		var orlo := absf(p.z) / (0.0135 * maxf(0.3, sin(PI * clampf(p.x / 0.052 + 0.5, 0.05, 0.95))))
+		if orlo > 0.78:
+			return Color("8b90a8")
+		return Color("f2a63e").lerp(Color("a85a1a"), clampf(orlo * 1.8 - 0.6 + sin(p.x * 420.0) * 0.12, 0.0, 1.0))
+	return Cibo._solido(13, 18, punto, tinta)
+
+
+## La fetta di patata sottile, cruda: chiara in mezzo, con l'orlo più giallo
+static func fetta_patata() -> ArrayMesh:
+	var punto := func(i: int, a: float) -> Vector3:
+		var v: Vector2 = [Vector2(0.0004, -0.0011), Vector2(0.0232, -0.0011), Vector2(0.0245, 0.0), Vector2(0.0232, 0.0011),
+			Vector2(0.012, 0.0012), Vector2(0.0004, 0.0012)][i]
+		return Vector3(cos(a) * v.x * (1.0 + 0.07 * sin(a * 3.0)), v.y, sin(a) * v.x * 0.82)
+	var tinta := func(p: Vector3) -> Color:
+		var k := Vector2(p.x, p.z).length() / 0.022
+		if k > 1.02:
+			return Color("9a6f33")  # il filo di buccia: senza, parevano mezze uova
+		return Color("f0dc96").lerp(Color("d3a23c"), clampf(k * 1.6 - 0.7, 0.0, 1.0))
+	return Cibo._solido(6, 18, punto, tinta)
+
+
 ## La patata fritta o arrosto: spicchio dorato con le punte e le facce più brune
 static func patata_rosolata() -> ArrayMesh:
 	var bozzi := Cibo._rumore(13, 34.0)

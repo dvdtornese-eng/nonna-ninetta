@@ -156,6 +156,11 @@ func aggiorna(tremolio: float, intensita: float, visibili: Array[StringName]) ->
 		# accese, fanno una chiazza: raggio più corto e calo più ripido, gli angoli restano in penombra
 		l.omni_range = lerpf(6.5, 5.4, lk)
 		l.omni_attenuation = lerpf(1.1, 1.6, lk)
+	# la sala ha una finestra sola e il lato lontano restava buio: di giorno la lampada di mezzo fa da luce riflessa,
+	# chiara come il cielo
+	var sala: OmniLight3D = lampade[StanzeCasa.SALA]
+	sala.light_energy += 0.55 * g * coperto
+	sala.light_color = Color(1.0, 0.72, 0.42).lerp(Color(0.94, 0.93, 0.9), g)
 	# in cucina di sera l'arancio lo fa già il fuoco: la lampada è più chiara
 	lampade[StanzeCasa.CUCINA].light_color = Color(1.0, 0.76, 0.5).lerp(Color(0.95, 0.93, 0.88), g).lerp(Color(1.0, 0.83, 0.66), lk)
 	for stanza: StringName in finestre:

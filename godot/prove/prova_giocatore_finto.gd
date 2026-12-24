@@ -225,7 +225,7 @@ func _tappa_cucina() -> void:
 		return
 	# esci a metà e riprendi dalla Casa
 	await _raggiungi("il secondo passo", func() -> bool: return _vista() == &"cucina" and Ricettario.passo_corrente == 1, [_avanti_cucina, "Cuciniamola insieme", "Riprendi", carta, "Ricette", _e_apri_ricette], 900)
-	await _raggiungi("uscito dalla cucina", func() -> bool: return _vista() == &"ricetta", ["Esci", carta, "Ricette", _e_apri_ricette], 600)
+	await _raggiungi("uscito dalla cucina", func() -> bool: return _vista() == &"ricetta", ["Esci", _e_freccia_in_cima, carta, "Ricette", _e_apri_ricette], 600)
 	if not await _raggiungi("la cucina ripresa dalla Casa al passo 2", func() -> bool: return _vista() == &"cucina" and Ricettario.passo_corrente == 1, ["Riprendi", "Casa", _e_apri_ricette], 900):
 		return
 	if not await _cucina_fino_in_tavola(titolo):
@@ -233,6 +233,11 @@ func _tappa_cucina() -> void:
 	await _foto("in-tavola")
 	await _verifica_ritorno()
 	await _raggiungi("«%s» segnata nel quaderno" % titolo, func() -> bool: return _vista() == &"quaderno" and Gioco.interfaccia.nodo_vista().find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == titolo), ["Il quaderno", "Quaderno", _e_apri_ricette], 900)
+
+
+## Sul telefono la riga «Esci» non c'è: si esce con la freccia in cima (quella in basso torna solo di un passo)
+func _e_freccia_in_cima(c: Control) -> bool:
+	return c == Gioco.interfaccia.pannello.testata.tasto
 
 
 func _cucina_fino_in_tavola(titolo: String) -> bool:

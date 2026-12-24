@@ -5,6 +5,7 @@ extends Node
 ##   {"ora":0.42} {"ferma":true} {"salta":"pozzo"} {"vai":"orto"} {"clip":["Pozzo",4.2]} {"aspetta":1.5} {"fotogrammi":10}
 ##   {"camera":[[x,y,z],[mx,my,mz],fov]} {"camera":null} {"ambiente":["inverno","pioggia","natale"]}
 ##   {"vista":["ricetta","fave-e-cicorie"]} {"tocca":[x,y]} {"trascina":[[x,y],[x,y],durata]} {"scrivi":"testo"} {"tasto":"Escape"}
+##   {"primo_piano":["cane",1.4]} la camera guarda da vicino la nonna o un animale (specie), a quei metri
 ##   {"chiama":["Gioco.nonna","saluta",[]]} {"foto":"/tmp/a.png"} {"misure":"nome"} {"attendi":"mondo_pronto"} {"attendi":"tutto"} {"esci":0}
 ##   {"apri":"casa"} aspetta un pacco, {"mostra":"res://modelli/pozzo.glb"} aggiunge un modello alla scena (controllo dei pacchi)
 ##   {"scatto":"nome"} stampa il fotogramma più lungo dall'ultimo scatto (per gli intoppi)
@@ -76,6 +77,7 @@ func _fai(p: Dictionary) -> void:
 		"camera":
 			if Gioco.camera:
 				Gioco.camera.fissa(v != null, _v3(v[0]) if v else Vector3.ZERO, _v3(v[1]) if v else Vector3.ZERO, float(v[2]) if v and v.size() > 2 else 0.0)
+		"primo_piano": _primo_piano(str(v[0]), float(v[1]) if v.size() > 1 else 1.6)
 		"vista": Gioco.interfaccia.apri(StringName(v[0]), v[1] if v.size() > 1 else "")
 		"tocca": await _tocca(Vector2(v[0], v[1]))
 		"trascina": await _trascina(Vector2(v[0][0], v[0][1]), Vector2(v[1][0], v[1][1]), v[2] if v.size() > 2 else 0.4)
@@ -195,3 +197,25 @@ func _trascina(da: Vector2, a: Vector2, durata: float) -> void:
 		Input.parse_input_event(e)
 		await get_tree().process_frame
 	await _bottone(a, false)
+
+
+## La camera da vicino sulla nonna («nonna») o sul primo animale di quella specie, di tre quarti da davanti
+func _primo_piano(chi: String, metri: float) -> void:
+	var n: Node3D = null
+	var alto := 1.45
+	if chi == "nonna":
+		n = Gioco.nonna
+	else:
+		var a := get_tree().get_first_node_in_group(&"animali")
+		for b: Node3D in (a.bestie if a else []):
+			if str(b.specie) == chi:
+				n = b
+				alto = b.altezza_corpo()
+				break
+	if n == null or Gioco.camera == null:
+		print("PROVA primo piano: non trovo ", chi)
+		return
+	var mira := n.global_position + Vector3.UP * alto
+	var davanti := n.global_basis.z.normalized()
+	Gioco.camera.fissa(true, mira + (davanti + davanti.cross(Vector3.UP) * 0.5).normalized() * metri + Vector3.UP * metri * 0.15, mira, 40.0)
+	print("PROVA primo piano ", chi, " visibile=", n.is_visible_in_tree())

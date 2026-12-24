@@ -1,5 +1,6 @@
 extends GestoMani
-## Rigirare con le mani la carne nella teglia: a ogni passata i pezzi si voltano e si ungono di condimento.
+## Le mani nella teglia. La carne si rigira (a ogni passata i pezzi si voltano e si ungono), gli strati della
+## tajèddha si dispongono (prima le patate, poi le cozze), i carciofi si passano nell'uovo: dice il passo quale.
 
 const PEZZI := 8
 const VOLTE := 2
@@ -9,10 +10,18 @@ var _carne: MultiMesh
 var _giri := PackedInt32Array()
 var _salto := PackedFloat32Array()
 var _sotto := -1
+var modo := &"carne"  ## &"carne", &"strati" o &"carciofi"
+var _sopra: MultiMesh  ## negli strati, il secondo giro: le cozze sulle patate
 
 
 func prepara() -> void:
-	istruzione = "Passa le dita e rigira la carne"
+	var testo := testo_passo()
+	if Cibo.dice(testo, "strato"):
+		modo = &"strati"
+	elif Cibo.dice(testo, "carciof"):
+		modo = &"carciofi"
+	istruzione = {&"carne": "Passa le dita e rigira la carne", &"strati": "Passa le dita e disponi gli strati",
+		&"carciofi": "Passa le dita e rigira i carciofi nell'uovo"}[modo]
 	raggio = 0.24
 	alto = 0.17
 	piano = 0.035
@@ -23,15 +32,20 @@ func prepara() -> void:
 	for lato: float in [-1.0, 1.0]:
 		Forme.pezzo(self, Forme.lastra(0.014, LARGO.y * 2.0, 0.036, 0.006), ferro, Vector3(lato * LARGO.x, 0.018, 0))
 		Forme.pezzo(self, Forme.lastra(LARGO.x * 2.0, 0.014, 0.036, 0.006), ferro, Vector3(0, 0.018, lato * LARGO.y))
-	var carne := Cibo.mucchio(self, &"carne", PEZZI)
-	_carne = carne.multimesh
 	_giri.resize(PEZZI)
 	_salto.resize(PEZZI)
+	if modo == &"carciofi":  # l'uovo sbattuto sul fondo della teglia
+		Forme.pezzo(self, Forme.lastra(LARGO.x * 1.9, LARGO.y * 1.86, 0.006, 0.05), Forme.materiale(Color("e9a91c"), 0.12), Vector3(0, 0.008, 0))
+	_carne = Cibo.mucchio(self, {&"carne": &"carne", &"strati": &"fetta_patata", &"carciofi": &"spicchio_cotto"}[modo], PEZZI).multimesh
+	if modo == &"strati":
+		_sopra = Cibo.mucchio(self, &"cozza" if Cibo.dice(testo, "cozz") else &"pomodoro", PEZZI).multimesh
 	for i in PEZZI:
 		_metti(i)
-		_carne.set_instance_color(i, Color(1.2, 1.18, 1.18))
+		_carne.set_instance_color(i, _tinta(0))
 	# gli aromi che il passo nomina, sparsi fra i pezzi
-	var aromi := Cibo.quali(testo_passo(), [&"cipolla", &"aglio", &"pomodoro", &"patata"])
+	var aromi: Array[StringName] = []
+	if modo == &"carne":
+		aromi = Cibo.quali(testo, [&"cipolla", &"aglio", &"pomodoro", &"patata"])
 	var k := 0
 	for nome in aromi:
 		var n := Cibo.mucchio(self, nome, 11 if nome == &"cipolla" else 6)
@@ -47,8 +61,25 @@ func posto(i: int) -> Vector3:
 
 func _metti(i: int) -> void:
 	var u := clampf(_salto[i] / 0.35, 0.0, 1.0)
+	if modo == &"strati":  # i pezzi non ci sono finché non li posi: cadono al loro posto
+		for strato in 2:
+			var c_e := _giri[i] > strato
+			var cade := 0.05 * u if _giri[i] == strato + 1 else 0.0
+			var b := Basis(Vector3.UP, i * 2.4 + strato).scaled_local(Vector3.ONE * ((1.65 if strato == 0 else 1.3) if c_e else 0.001))
+			(_carne if strato == 0 else _sopra).set_instance_transform(i, Transform3D(b, posto(i) + Vector3(0, 0.012 + strato * 0.009 + cade, 0)))
+		return
 	var base := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, (_giri[i] - u) * PI)
+	if modo == &"carciofi":
+		base = base.scaled_local(Vector3.ONE * 1.25)
 	_carne.set_instance_transform(i, Transform3D(base, posto(i) + Vector3(0, 0.026 + sin(u * PI) * 0.04, 0)))
+
+
+## Il colore di un pezzo dopo tanti giri
+func _tinta(giri: int) -> Color:
+	if modo == &"strati":
+		return Color.WHITE
+	var prima := Color(1.2, 1.18, 1.18) if modo == &"carne" else Color.WHITE
+	return prima.lerp(Color(0.9, 0.82, 0.7) if modo == &"carne" else Color(1.35, 1.1, 0.5), float(giri) / VOLTE)
 
 
 func premi(p: Vector3) -> void:
@@ -71,10 +102,13 @@ func _volta(p: Vector3) -> void:
 	if sotto >= 0 and sotto != _sotto and _giri[sotto] < VOLTE and _salto[sotto] <= 0.0:
 		_giri[sotto] += 1
 		_salto[sotto] = 0.35
-		_carne.set_instance_color(sotto, Color(1.2, 1.18, 1.18).lerp(Color(0.9, 0.82, 0.7), float(_giri[sotto]) / VOLTE))
+		if modo == &"strati":
+			_metti(sotto)
+		else:
+			_carne.set_instance_color(sotto, _tinta(_giri[sotto]))
 		suono(&"impasto", 250)
 		vibra(12)
-		sbuffo(&"gocce", posto(sotto) + Vector3(0, 0.02, 0), Color("d9751f"))
+		sbuffo(&"gocce", posto(sotto) + Vector3(0, 0.02, 0), Color("d9751f" if modo == &"carne" else "f0c03a"))
 		if _giri[sotto] >= VOLTE:
 			pezzo_fatto(posto(sotto))
 		var tutti := 0
@@ -86,8 +120,12 @@ func _volta(p: Vector3) -> void:
 
 ## Il dito finto va sul primo pezzo da voltare e torna indietro
 func guida(t: float) -> Vector3:
+	# prima il giro più indietro: negli strati si finiscono le patate e poi si posano le cozze
+	var meno := VOLTE
+	for g in _giri:
+		meno = mini(meno, g)
 	for i in PEZZI:
-		if _giri[i] < VOLTE:
+		if _giri[i] < VOLTE and _giri[i] == meno:
 			return posto(i) + Vector3(0, piano, 0) if fmod(t, 0.6) < 0.3 else Vector3(0, piano, LARGO.y * 1.4)
 	return Vector3(0, piano, 0)
 

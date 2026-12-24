@@ -11,8 +11,9 @@ const RILASCIO_S := 0.14
 const RILASCIO_MAX := 1.0  ## m/s
 const ASSESTA_M := 0.025  ## m: fino a qui resta dov'è (sotto i 3 cm non si vede); oltre fa un passetto
 const ASSESTA_ATTESA := 0.2  ## s da ferma prima del primo passetto: la fusione fra le clip è quasi finita
-const PASSETTO_S := 0.26
+const PASSETTO_S := 0.3
 const PASSETTO_ALTO := 0.05  ## m
+const PASSETTO_ATTENDE := 0.4  ## m/s: se intanto la clip porta in giro quel piede, il passetto resta alzato e lo segue
 const ALLUNGO_MAX := 0.06  ## m: di tanto scende il bacino perché la gamba arrivi al piede fermo
 const TORSIONE_MAX := 0.6  ## rad: oltre, il piede fermo non resta girato dov'era, fa un passetto
 const AFFONDA := 0.01  ## m: di tanto il piede può entrare nel pavimento (rotola sul tallone)
@@ -40,7 +41,7 @@ func prepara(sk: Skeleton3D, scala: float) -> void:
 			"su": sk.find_bone("mixamorig_%sUpLeg" % lato), "giu": sk.find_bone("mixamorig_%sLeg" % lato),
 			"piede": sk.find_bone("mixamorig_%sFoot" % lato), "punta": sk.find_bone("mixamorig_%sToeBase" % lato),
 			"fermo": false, "blocco": Vector3.ZERO, "scarto": Vector3.ZERO, "terra": true, "ora": Vector3.ZERO,
-			"passo": -1.0, "da": Vector3.ZERO, "verso": 0.0, "torto": 0.0, "da_torto": 0.0,
+			"passo": -1.0, "da": Vector3.ZERO, "verso": 0.0, "torto": 0.0, "da_torto": 0.0, "posa": Vector3.ZERO, "via": 0.0,
 		}
 		g.riposo_piede = sk.get_bone_global_rest(g.piede).origin.y * scala
 		g.riposo_punta = sk.get_bone_global_rest(g.punta).origin.y * scala
@@ -84,8 +85,7 @@ func passetto() -> bool:
 ## stacca il piede e lo porta, con un piccolo arco, dove lo vuole la posa
 func _stacca(g: Dictionary) -> void:
 	g.passo = 0.0
-	g.da = g.scarto
-	g.da_torto = g.torto
+	g.via = 0.0
 	g.fermo = false
 
 
@@ -118,14 +118,23 @@ func applica(dt: float, radice: Vector3, terreno: bool, cala: float, passo: floa
 		punta += corto
 		var alzata := 0.0
 		var verso := atan2(punta.x - piede.x, punta.z - piede.z)  # dove punta il piede nella posa di adesso
+		var svelta := Vector2(punta.x - g.posa.x, punta.z - g.posa.z).length() > PASSETTO_ATTENDE * dt
+		g.posa = punta
 		if g.passo >= 0.0:
-			g.passo += dt / PASSETTO_S
-			var u := minf(1.0, g.passo)
-			# prima si alza, poi si sposta, poi si posa: basso e in movimento sembrerebbe strisciare
-			var via := smoothstep(0.15, 0.85, u)
-			g.scarto = (g.da as Vector3) * (1.0 - via)
-			g.torto = float(g.da_torto) * (1.0 - via)
-			alzata = sin(u * PI) * PASSETTO_ALTO
+			# posato mentre la clip lo sta spostando striscerebbe: torna su e aspetta
+			if svelta and g.passo >= 0.5:
+				g.passo = move_toward(g.passo, 0.5, 2.0 * dt / PASSETTO_S)
+			else:
+				g.passo = move_toward(g.passo, 1.0, dt / PASSETTO_S)
+			var u: float = g.passo
+			# prima si alza (e intanto resta sopra il punto dov'era), poi si sposta, poi si posa: basso e in movimento striscerebbe
+			if g.via <= 0.0:
+				g.da = Vector3(g.blocco.x - punta.x, 0.0, g.blocco.z - punta.z)
+				g.da_torto = angle_difference(verso, g.verso)
+			g.via = maxf(g.via, smoothstep(0.15, 0.85, u))
+			g.scarto = (g.da as Vector3) * (1.0 - g.via)
+			g.torto = float(g.da_torto) * (1.0 - g.via)
+			alzata = maxf(0.0, sin(u * PI) * PASSETTO_ALTO - maxf(0.0, alto))
 			g.terra = false
 			if u >= 1.0:
 				g.passo = -1.0

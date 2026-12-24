@@ -4,7 +4,7 @@ extends Node3D
 
 const LINGUE := 11
 
-var _spente: Array[MeshInstance3D] = []  ## le lingue di casa tolte dalla vista
+var _spente: Array[VisualInstance3D] = []  ## le lingue e le faville di casa tolte dalla vista
 var _lingue: Array[MeshInstance3D] = []
 
 
@@ -23,7 +23,7 @@ func prepara(raggio: float, calmo: bool) -> void:
 		# il davanti è verso chi guarda (+z): lì le lingue restano basse per non coprire la pentola
 		var a := TAU * (i + 0.5) / LINGUE + caso.randf_range(-0.12, 0.12)
 		var davanti := clampf(sin(a), -1.0, 1.0)
-		var alta := lerpf(0.19, 0.105, (davanti + 1.0) / 2.0) * caso.randf_range(0.85, 1.15)
+		var alta := lerpf(0.15, 0.105, (davanti + 1.0) / 2.0) * caso.randf_range(0.85, 1.15)
 		var q := QuadMesh.new()
 		q.size = Vector2(0.085, alta)
 		q.center_offset = Vector3(0, alta * 0.5, 0)
@@ -48,10 +48,13 @@ func spegni_casa(casa: Node, vicino: Vector3) -> void:
 	if fuoco == null:
 		return
 	for n: Node in fuoco.get_children():
-		var m := n as MeshInstance3D
-		if m == null or not m.material_override is ShaderMaterial:
+		var m := n as VisualInstance3D
+		if m == null or m.global_position.distance_to(vicino) >= 0.8:
 			continue
-		if (m.material_override as ShaderMaterial).shader == FuocoCasa.FIAMMA and m.global_position.distance_to(vicino) < 0.8:
+		# le lingue, e le faville che salivano davanti al tegame: parevano fiammelle sopra l'olio
+		var lingua := m is MeshInstance3D and (m as MeshInstance3D).material_override is ShaderMaterial \
+			and ((m as MeshInstance3D).material_override as ShaderMaterial).shader == FuocoCasa.FIAMMA
+		if lingua or m is CPUParticles3D:
 			m.layers = 0
 			_spente.append(m)
 
