@@ -260,8 +260,8 @@ void fragment() {
 		float righe = mix(smoothstep(-0.4, 0.4, sin(asse_r * TAU / passo_r)), 0.5, smoothstep(0.22, 0.55, fr / passo_r));
 		float secco = clamp(erba_secca * 1.2, 0.0, 1.0);
 		vec3 paglia = vec3(0.42, 0.29, 0.085);
-		vec3 grano = mix(vec3(0.11, 0.235, 0.028), paglia, secco);
-		vec3 erbetta = mix(vec3(0.19, 0.27, 0.042), paglia * 0.8, secco);
+		vec3 grano = mix(vec3(0.115, 0.2, 0.038), paglia, secco);
+		vec3 erbetta = mix(vec3(0.17, 0.23, 0.05), paglia * 0.8, secco);
 		vec3 rossa = vec3(0.28, 0.115, 0.036);
 		vec3 bruna = vec3(0.155, 0.085, 0.042);
 		vec3 coltura;
