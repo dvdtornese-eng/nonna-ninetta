@@ -21,6 +21,8 @@ const OLIVA := Color(0.36, 0.20, 0.28)  ## l'oliva matura, violacea
 const OLIVA_VERDE := Color(0.54, 0.56, 0.20)
 const ARANCIA := Color(0.92, 0.46, 0.04)
 const PANE := Color(0.72, 0.57, 0.38)
+## il raccolto nel cesto dell'orto: broccoletti, finocchi, foglie
+const VERDURE: Array[Color] = [Color(0.30, 0.46, 0.14), Color(0.90, 0.92, 0.80), Color(0.46, 0.64, 0.22), Color(0.22, 0.38, 0.12)]
 const FOGLIA := Color(0.20, 0.40, 0.14)
 
 
@@ -121,7 +123,7 @@ static func tavolo(f: F, t: Transform3D) -> void:
 		V.bicchiere(f, _t(t, p))
 
 
-## Il cesto di vimini: «dentro» = pane, arance, olive o niente
+## Il cesto di vimini: «dentro» = pane, arance, olive, verdure o niente
 static func cesto(f: F, t: Transform3D, r := 0.24, dentro := &"", lati := 12) -> void:
 	f.nuovo()
 	var h := r * 0.85
@@ -134,7 +136,7 @@ static func cesto(f: F, t: Transform3D, r := 0.24, dentro := &"", lati := 12) ->
 		return
 	var caso := RandomNumberGenerator.new()
 	caso.seed = int(t.origin.x * 57.0) + int(t.origin.z * 91.0)
-	var quanti := 7 if dentro == &"pane" else roundi(18 * f.grana)
+	var quanti := 7 if dentro == &"pane" else (8 if dentro == &"verdure" else roundi(18 * f.grana))
 	for i in quanti:
 		var a := i * 2.39996
 		var d := sqrt((i + 0.5) / quanti) * r * 0.72
@@ -143,7 +145,15 @@ static func cesto(f: F, t: Transform3D, r := 0.24, dentro := &"", lati := 12) ->
 		match dentro:
 			&"pane": _pagnotta(f, c, r * 0.3, a)
 			&"arance": f.pallina(c, r * 0.19, ARANCIA, F.VERDURA)
+			&"verdure": _ortaggio(f, c, r * (0.27 if i % 2 == 0 else 0.21), VERDURE[i % VERDURE.size()])
 			_: f.pallina(c, r * 0.11, OLIVA if i % 3 > 0 else OLIVA_VERDE, F.VERDURA, 1.25)
+
+
+## Un cespo nel cesto: tondo, chiaro in cima
+static func _ortaggio(f: F, dove: Vector3, r: float, colore: Color) -> void:
+	var t := Transform3D(Basis.IDENTITY, dove - Vector3(0, r * 0.8, 0))
+	f.tornio(t, PackedVector2Array([Vector2(0, 0), Vector2(r * 0.7, r * 0.2), Vector2(r, r * 0.9), Vector2(r * 0.75, r * 1.55), Vector2(0, r * 1.75)]),
+		7, colore, F.VERDURA, PackedColorArray([colore.darkened(0.35), colore.darkened(0.2), colore, colore.lightened(0.12), colore.lightened(0.25)]))
 
 
 ## Una pagnottella: cupola bassa dalla crosta più scura in cima, un po' allungata
