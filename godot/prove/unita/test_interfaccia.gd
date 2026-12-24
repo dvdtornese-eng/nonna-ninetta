@@ -1049,3 +1049,19 @@ func test_il_saluto_se_ne_va_cambiando_luogo_e_da_solo() -> void:
 	assert_false(f.attivo(), "scaduta se ne va")
 	Gioco.nonna = di_prima
 	nonna.free()
+
+
+## Collaudo M4: foglio tirato su e poi «Cuciniamola»: scende a metà e la cucina si vede
+func test_cucinando_il_foglio_non_resta_a_tutto_schermo() -> void:
+	await _apri_a(Vector2i(390, 844))
+	_ui.apri(&"ricetta", str(_ricette[0].slug))
+	_ui.pannello.metti_stato(&"pieno", true)
+	await wait_process_frames(3)
+	_ui.apri(&"cucina", str(_ricette[0].slug))
+	await wait_process_frames(6)
+	assert_eq(_ui.pannello.stato, &"ridotto")
+	assert_false(_finestra.disable_3d, "la scena si ridisegna")
+	_ui.pannello.metti_stato(&"pieno", true)
+	_ui.pannello.segna_scheda(&"cucina")
+	assert_eq(_ui.pannello.stato, &"pieno", "cucinando lo si può ancora aprire tutto")
+	CucinaSalvata.togli(str(_ricette[0].slug))

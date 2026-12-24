@@ -42,6 +42,7 @@ var _riga_schede: HBoxContainer
 var _schede: Dictionary = {}
 var _fila: Schede
 var _in_cucina := false  ## in cucina o col piatto appena servito
+var _vista_accesa: StringName  ## l'ultima vista segnata
 var _chiedi: Button
 var _chiede := false
 var _cima: Control
@@ -188,6 +189,10 @@ func segna_scheda(vista: StringName) -> void:
 	if _in_cucina != (vista in [&"cucina", &"fine"]):
 		_in_cucina = vista in [&"cucina", &"fine"]
 		_mostra_schede()
+	# «Cuciniamola» col foglio tirato in alto: a tutto schermo la cucina non si vedeva mai
+	if vista == &"cucina" and _vista_accesa != vista and stato == &"pieno" and not largo():
+		metti_stato(&"ridotto", false, false)
+	_vista_accesa = vista
 
 
 ## Cucinando sul telefono il foglio è tutto del passo, e alla fine del piatto in tavola (si esce con la freccia o coi
