@@ -6,6 +6,7 @@ extends Node3D
 
 const Cibo := preload("res://cucina/cibo.gd")
 const ManiNonna := preload("res://cucina/mani_nonna.gd")
+const ManoViva := preload("res://cucina/mano_viva.gd")
 
 var passo: Dictionary = {}
 var ricetta_nome := ""  ## il titolo della ricetta, in minuscolo (per i passi che non nominano il cibo)
@@ -27,6 +28,7 @@ var sola_andata := false  ## la mano che fa vedere va da qui a lì (freccia sola
 var _suonato: Dictionary = {}
 var _sbuffi: Dictionary = {}  ## i soffi (farina, gocce, stelle): uno per tipo e colore, riacceso dove serve
 var _mani: Dictionary = {}  ## le mani della nonna in scena, per lato (+1 destra, -1 sinistra)
+var _vive: Dictionary = {}  ## per lato: le molle di dita e polso
 
 
 ## Costruisce gli oggetti
@@ -155,11 +157,27 @@ func mano(lato: int, posa: StringName) -> MeshInstance3D:
 	return m
 
 
-## Porta la mano, morbida, finché il suo punto `nome` (&"presa", &"palmo", &"pizzico") arriva in `dove`
-func porta_mano(lato: int, posa: StringName, nome: StringName, dove: Vector3, base: Basis, delta: float, svelta: float = 14.0) -> void:
+## Porta la mano, morbida, finché il suo punto `nome` (&"presa", &"palmo", &"pizzico") arriva in `dove`.
+## Intanto vive: le dita stringono quanto `stringi` (0…1; lasciato a -1, stringono mentre si preme) e il polso segue
+## il movimento. `manico`: la mano tiene qualcosa lungo quell'asse, e può solo ruotarci attorno.
+func porta_mano(lato: int, posa: StringName, nome: StringName, dove: Vector3, base: Basis, delta: float, svelta: float = 14.0,
+		stringi: float = -1.0, manico: Vector3 = Vector3.ZERO) -> void:
 	if not ManiNonna.ci_sono():
 		return
 	var m := mano(lato, posa)
+	if not calmo:
+		var v: ManoViva = _vive.get(lato)
+		if v == null:
+			v = ManoViva.new()
+			_vive[lato] = v
+		var voglia := stringi if stringi >= 0.0 else (1.0 if premuto else 0.0)
+		v.passo(dove, voglia * (1.0 if manico == Vector3.ZERO else 0.6), delta)
+		ManiNonna.stringi(m, v.stretta)
+		if manico == Vector3.ZERO:
+			base = v.piegata(base)
+			dove.y -= 0.006 * maxf(0.0, v.stretta)  # stringendo, la mano preme giù
+		else:
+			base = v.attorno(base, manico)
 	var meta := Transform3D(base, dove - base * ManiNonna.punto(m, nome))
 	m.transform = m.transform.interpolate_with(meta, 1.0 if calmo else 1.0 - exp(-delta * svelta))
 
@@ -169,4 +187,4 @@ func porta_mano(lato: int, posa: StringName, nome: StringName, dove: Vector3, ba
 func impugna(lato: int, dove: Vector3, asse: Vector3, dita: Vector3, delta: float, svelta: float = 18.0) -> void:
 	var x := asse.normalized() * -lato
 	var z := -(dita - x * dita.dot(x)).normalized()
-	porta_mano(lato, &"presa", &"presa", dove, Basis(x, z.cross(x).normalized(), z), delta, svelta)
+	porta_mano(lato, &"presa", &"presa", dove, Basis(x, z.cross(x).normalized(), z), delta, svelta, -1.0, asse)

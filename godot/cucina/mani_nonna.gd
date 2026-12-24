@@ -5,12 +5,8 @@ extends RefCounted
 
 const MODELLO := "res://modelli/nonna-ninetta.glb"
 const SCALA := 0.979  ## quella della nonna nel mondo
-const MANICA := 0.15  ## metri di braccio tenuti oltre il gomito: il risvolto della manica
-const MARGINE := 0.06  ## i vertici fin qui oltre il taglio si riportano sul taglio
-const TRATTO_DA := 0.04  ## la stoffa da ripetere comincia qui, oltre il gomito
-const TRATTO := 0.072  ## ogni ripetizione si sposta di tanto verso la spalla
-const RIPETI := 5
 const DITA := ["Thumb", "Index", "Middle", "Ring", "Pinky"]
+const Ritaglio := preload("res://cucina/mani_ritaglio.gd")
 
 ## Le pose: per dito [piega alle tre nocche, apertura] in gradi; `pollice` in più lo porta davanti al palmo.
 const POSE := {
@@ -21,11 +17,16 @@ const POSE := {
 	&"artiglio": {"Index": [20, 78, 62, 0], "Middle": [24, 84, 66, 0], "Ring": [28, 82, 62, 0], "Pinky": [34, 76, 56, 2], "Thumb": [10, 36, 30, 0], "pollice": 20},
 }
 
+## Quanto si chiudono in più le dita quando stringono, per posa: [gradi a ogni nocca, gradi del pollice].
+## È la forma «stretta» della maglia: la mano in scena la sfuma da 0 (in posa) a 1 (stretta), e sotto zero si apre.
+const STRETTA := {&"piatta": [13.0, 6.0], &"conca": [13.0, 7.0], &"presa": [6.0, 4.0], &"pizzico": [9.0, 7.0], &"artiglio": [9.0, 5.0]}
+
 const FETTA := 1500  ## vertici guardati prima di controllare l'orologio
 
 static var _pezzi: Dictionary = {}  ## per lato: il ritaglio in posa di riposo
 static var _lavoro: Ritaglio
 static var _maglie: Dictionary = {}  ## "lato posa polso" → [maglia, punti]
+static var _mezze: Dictionary = {}  ## le maglie a metà: la posa è fatta, manca la stretta
 static var _materiale: Material
 
 
@@ -50,7 +51,16 @@ static func vesti(m: MeshInstance3D, lato: int, posa: StringName, polso: int = 8
 		return
 	m.mesh = fatta[0]
 	m.material_override = _materiale
+	m.set_blend_shape_value(0, float(m.get_meta(&"stretta", 0.0)))
 	m.set_meta(&"punti", fatta[1])
+
+
+## Quanto stringono le dita: 0 in posa, 1 strette, negativo un poco aperte. Si tocca la maglia solo se cambia
+static func stringi(m: MeshInstance3D, quanto: float) -> void:
+	if absf(quanto - float(m.get_meta(&"stretta", 0.0))) < 0.004:
+		return
+	m.set_meta(&"stretta", quanto)
+	m.set_blend_shape_value(0, quanto)
 
 
 ## Un punto notevole della mano (coordinate sue): &"presa" (dentro il pugno), &"pizzico" (fra pollice e indice),
@@ -72,8 +82,13 @@ static func base_mano(lato: int, giro: float, china: float = 0.0, rollio: float 
 	return b * Basis(Vector3.BACK, -deg_to_rad(rollio * lato))
 
 
-## Prepara in anticipo una posa (chiamato da `scalda`, dopo il ritaglio): vero quando è pronta
+## Prepara in anticipo una posa (chiamato da `scalda`, dopo il ritaglio), in due volte per non pesare su un
+## fotogramma solo: prima la mano in posa, poi la sua stretta. Vero quando è pronta
 static func scalda_posa(lato: int, posa: StringName, polso: int = 8) -> bool:
+	var chiave := "%d %s %d" % [lato, posa, polso]
+	if not _maglie.has(chiave) and not _mezze.has(chiave):
+		_mezze[chiave] = _mezza(lato, posa, polso)
+		return false
 	_fatta(lato, posa, polso)
 	return true
 
@@ -87,7 +102,7 @@ static func ritaglio_a_fette(tempo_us: int, da: Node = null) -> bool:
 	var inizio := Time.get_ticks_usec()
 	if _lavoro == null:
 		_lavoro = Ritaglio.new()
-		if not _lavoro.apri(da):
+		if not _lavoro.apri(da, MODELLO):
 			_lavoro = null
 			_pezzi = {1: {}, -1: {}}
 			return true
@@ -100,189 +115,6 @@ static func ritaglio_a_fette(tempo_us: int, da: Node = null) -> bool:
 	_materiale = _lavoro.pelle_mat
 	_lavoro = null
 	return true
-
-
-## Il lavoro del ritaglio, da riprendere dov'era
-class Ritaglio:
-	var a: Array
-	var vertici: PackedVector3Array
-	var pesi: PackedFloat32Array
-	var quali: PackedInt32Array
-	var per := 4
-	var legame: Array[Transform3D] = []
-	var legame_osso := PackedInt32Array()
-	var riposo := {}
-	var pelle_mat: Material
-	var lati := {}  ## per lato: ossa, vertici scelti, dove sono finiti
-	var v := 0
-
-	func apri(da: Node) -> bool:
-		# la nonna in scena ha già il modello in memoria; senza (scena di prova) lo si apre
-		var scena: Node = null
-		var k: Skeleton3D = null
-		if da != null:
-			var trovati := da.find_children("*", "Skeleton3D", true, false)
-			if not trovati.is_empty():
-				k = trovati[0]
-		if k == null:
-			scena = (load(MODELLO) as PackedScene).instantiate()
-			k = scena.find_children("*", "Skeleton3D", true, false)[0]
-		var maglia: MeshInstance3D = null
-		for n: MeshInstance3D in k.find_children("*", "MeshInstance3D", true, false):
-			if n.skin and (maglia == null or n.mesh.get_aabb().get_volume() > maglia.mesh.get_aabb().get_volume()):
-				maglia = n
-		var trovata := maglia != null
-		if trovata:
-			_leggi(k, maglia)
-		if scena != null:
-			scena.free()
-		return trovata
-
-	func _leggi(k: Skeleton3D, maglia: MeshInstance3D) -> void:
-		for i in k.get_bone_count():
-			riposo[i] = k.get_bone_global_rest(i)
-		# ogni legame della pelle → osso dello scheletro e trasformazione a riposo
-		var pelle := maglia.skin
-		for b in pelle.get_bind_count():
-			var i := pelle.get_bind_bone(b)
-			if i < 0:
-				i = k.find_bone(pelle.get_bind_name(b))
-			legame_osso.append(i)
-			legame.append((riposo[i] as Transform3D) * pelle.get_bind_pose(b))
-		a = maglia.mesh.surface_get_arrays(0)
-		pelle_mat = maglia.mesh.surface_get_material(0)
-		vertici = a[Mesh.ARRAY_VERTEX]
-		pesi = a[Mesh.ARRAY_WEIGHTS]
-		quali = a[Mesh.ARRAY_BONES]
-		per = pesi.size() / maxi(1, vertici.size())
-		for lato: int in [1, -1]:
-			var parte := "Right" if lato > 0 else "Left"
-			var osso := func(nome: String) -> int: return k.find_bone("mixamorig_%s%s" % [parte, nome])
-			var ossa := {"braccio": osso.call("Arm"), "avambraccio": osso.call("ForeArm"), "mano": osso.call("Hand")}
-			for dito: String in DITA:
-				for i in range(1, 5):
-					ossa[dito + str(i)] = osso.call("Hand%s%d" % [dito, i])
-			var tenute := {}
-			for nome: String in ossa:
-				tenute[ossa[nome]] = true
-			var gomito: Vector3 = (riposo[ossa.avambraccio] as Transform3D).origin
-			var nuovo := PackedInt32Array()
-			nuovo.resize(vertici.size())
-			nuovo.fill(-1)
-			lati[lato] = {"nomi": ossa, "tenute": tenute, "gomito": gomito, "nuovo": nuovo, "scelti": PackedInt32Array(),
-				"verso": (gomito - (riposo[ossa.braccio] as Transform3D).origin).normalized(), "tagliati": {}}
-
-	## Guarda i prossimi `quanti` vertici: falso quando sono finiti
-	func avanti(quanti: int) -> bool:
-		var fine := mini(vertici.size(), v + quanti)
-		while v < fine:
-			for lato: int in lati:
-				_guarda(lati[lato])
-			v += 1
-		return v < vertici.size()
-
-	func _guarda(l: Dictionary) -> void:
-		var tenute: Dictionary = l.tenute
-		var braccio: int = l.nomi.braccio
-		var somma := 0.0
-		var sul_braccio := 0.0
-		for j in per:
-			var p := pesi[v * per + j]
-			if p <= 0.0:
-				continue
-			var i := legame_osso[quali[v * per + j]]
-			if tenute.has(i):
-				somma += p
-				if i == braccio:
-					sul_braccio += p
-		if somma < 0.55:
-			return
-		# quanto il vertice sta oltre il taglio della manica (lungo il braccio, verso la spalla)
-		var oltre := 0.0
-		var q := vertici[v]
-		if sul_braccio > 0.3:
-			var m := legame[quali[v * per]]
-			oltre = -MANICA - ((m * q) - (l.gomito as Vector3)).dot(l.verso)
-			if oltre > MARGINE:
-				return
-			if oltre > 0.0:
-				# appena oltre: si riporta sul piano del taglio, e l'orlo viene dritto invece che a denti
-				l.tagliati[v] = q + (m.basis.inverse() * (l.verso as Vector3)) * oltre
-		var scelti: PackedInt32Array = l.scelti
-		l.nuovo[v] = scelti.size()
-		scelti.append(v)
-		l.scelti = scelti
-
-	func chiudi() -> Dictionary:
-		var normali: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		var tangenti: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
-		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-		var tutti: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-		var fatti := {}
-		for lato: int in lati:
-			var l: Dictionary = lati[lato]
-			var nuovo: PackedInt32Array = l.nuovo
-			var indici := PackedInt32Array()
-			for t in range(0, tutti.size(), 3):
-				var i0 := nuovo[tutti[t]]
-				if i0 < 0:
-					continue
-				var i1 := nuovo[tutti[t + 1]]
-				var i2 := nuovo[tutti[t + 2]]
-				if i1 >= 0 and i2 >= 0:
-					indici.append(i0)
-					indici.append(i1)
-					indici.append(i2)
-			var d := {"v": PackedVector3Array(), "n": PackedVector3Array(), "t": PackedFloat32Array(), "uv": PackedVector2Array(),
-				"ossa": PackedInt32Array(), "pesi": PackedFloat32Array(), "per": per, "indici": indici, "legame": legame,
-				"legame_osso": legame_osso, "riposo": riposo, "nomi": l.nomi}
-			for i: int in l.scelti:
-				_copia_vertice(d, l.tagliati.get(i, vertici[i]), i, normali, uv, tangenti)
-			_allunga(d, l)
-			fatti[lato] = d
-		return fatti
-
-	func _copia_vertice(d: Dictionary, dove: Vector3, i: int, normali: PackedVector3Array, uv: PackedVector2Array, tangenti: PackedFloat32Array) -> void:
-		d.v.append(dove)
-		d.n.append(normali[i])
-		d.uv.append(uv[i])
-		for j in 4:
-			d.t.append(tangenti[i * 4 + j])
-		for j in per:
-			d.ossa.append(quali[i * per + j])
-			d.pesi.append(pesi[i * per + j])
-
-	## La manica tagliata a metà braccio finiva in vista: il tratto di stoffa sopra il risvolto si ripete
-	## verso la spalla finché esce dallo schermo
-	func _allunga(d: Dictionary, l: Dictionary) -> void:
-		var verso: Vector3 = l.verso
-		var gomito: Vector3 = l.gomito
-		var scelti: PackedInt32Array = l.scelti
-		var indici: PackedInt32Array = d.indici
-		var lungo := PackedFloat32Array()  # quanto ogni vertice sta oltre il gomito, verso la spalla
-		for i in scelti.size():
-			var m := legame[quali[scelti[i] * per]]
-			lungo.append(-((m * (d.v[i] as Vector3)) - gomito).dot(verso))
-		var stoffa := PackedInt32Array()
-		for t in range(0, indici.size(), 3):
-			if minf(lungo[indici[t]], minf(lungo[indici[t + 1]], lungo[indici[t + 2]])) > TRATTO_DA:
-				stoffa.append_array([indici[t], indici[t + 1], indici[t + 2]])
-		for giro in range(1, RIPETI + 1):
-			var nuovo := {}
-			for i in stoffa:
-				if not nuovo.has(i):
-					nuovo[i] = d.v.size()
-					var m := legame[quali[scelti[i] * per]]
-					d.v.append((d.v[i] as Vector3) - (m.basis.inverse() * verso) * TRATTO * giro)
-					d.n.append(d.n[i])
-					d.uv.append(d.uv[i])
-					for j in 4:
-						d.t.append(d.t[i * 4 + j])
-					for j in per:
-						d.ossa.append(d.ossa[i * per + j])
-						d.pesi.append(d.pesi[i * per + j])
-				indici.append(nuovo[i])
-		d.indici = indici
 
 
 ## Il telaio della mano a riposo: polso in origine, dita verso -Z, dorso verso +Y
@@ -343,33 +175,93 @@ static func _fatta(lato: int, posa: StringName, polso: int) -> Array:
 	var chiave := "%d %s %d" % [lato, posa, polso]
 	if _maglie.has(chiave):
 		return _maglie[chiave]
+	var mezza: Dictionary = _mezze[chiave] if _mezze.has(chiave) else _mezza(lato, posa, polso)
+	_mezze.erase(chiave)
+	if mezza.is_empty():
+		return []
+	var d: Dictionary = _pezzi[lato]
+	# la stretta: le stesse dita piegate un poco di più; si rifanno solo i vertici delle dita
+	var piu: Array = STRETTA[posa]
+	var stretta: Dictionary = (POSE[posa] as Dictionary).duplicate(true)
+	for dito: String in DITA:
+		for i in 3:
+			stretta[dito][i] += float(piu[1 if dito == "Thumb" else 0])
+	var arr: Array = mezza.arr
+	var forma := _pelle(d, _finali(d, _piega(lato, d, stretta, polso), mezza.in_mano), _dita(d),
+		arr[Mesh.ARRAY_VERTEX], arr[Mesh.ARRAY_NORMAL], arr[Mesh.ARRAY_TANGENT])
+	var mesh := ArrayMesh.new()
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_blend_shape(&"stretta")
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [forma])
+	var fatta := [mesh, _punti(lato, d, mezza.mosse, mezza.in_mano, mesh)]
+	_maglie[chiave] = fatta
+	return fatta
+
+
+## La prima metà del lavoro: le ossa piegate e la maglia in posa (vuoto se il modello non c'è)
+static func _mezza(lato: int, posa: StringName, polso: int) -> Dictionary:
 	var scena := Engine.get_main_loop() as SceneTree
 	var gioco := scena.root.get_node_or_null(^"Gioco") if scena else null
 	ritaglio_a_fette(1 << 40, gioco.get(&"nonna") if gioco else null)
 	var d: Dictionary = _pezzi[lato]
 	if d.is_empty():
-		return []
+		return {}
 	var mosse := _piega(lato, d, POSE[posa], polso)
 	var t := _telaio(lato, d)
 	var in_mano := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * SCALA), Vector3.ZERO) * t.affine_inverse()
+	var v: PackedVector3Array = d.v
+	var vuoti := PackedVector3Array()
+	var vuote := PackedFloat32Array()
+	vuoti.resize(v.size())
+	vuote.resize(v.size() * 4)
+	var arr := _pelle(d, _finali(d, mosse, in_mano), PackedInt32Array(range(v.size())), vuoti, vuoti, vuote)
+	arr[Mesh.ARRAY_TEX_UV] = d.uv
+	arr[Mesh.ARRAY_INDEX] = d.indici
+	return {"arr": arr, "mosse": mosse, "in_mano": in_mano}
+
+
+static func _finali(d: Dictionary, mosse: Dictionary, in_mano: Transform3D) -> Array[Transform3D]:
 	var finali: Array[Transform3D] = []
 	for b in (d.legame as Array).size():
 		var osso: int = d.legame_osso[b]
 		var m: Transform3D = mosse.get(osso, Transform3D.IDENTITY)
 		finali.append(in_mano * m * (d.legame[b] as Transform3D))
+	return finali
+
+
+## I vertici mossi dalle dita (gli altri nella stretta non si spostano)
+static func _dita(d: Dictionary) -> PackedInt32Array:
+	if d.has("dita"):
+		return d.dita
+	var ossa_dita := {}
+	for dito: String in DITA:
+		for i in range(1, 5):
+			ossa_dita[d.nomi[dito + str(i)]] = true
+	var quali := PackedInt32Array()
+	var per: int = d.per
+	var ossa: PackedInt32Array = d.ossa
+	var pesi: PackedFloat32Array = d.pesi
+	for i in (d.v as PackedVector3Array).size():
+		for j in per:
+			if pesi[i * per + j] > 0.0 and ossa_dita.has(d.legame_osso[ossa[i * per + j]]):
+				quali.append(i)
+				break
+	d["dita"] = quali
+	return quali
+
+
+## La pelle sulle ossa (posizioni, normali, tangenti) per i vertici di `quali`; gli altri restano come arrivano
+static func _pelle(d: Dictionary, finali: Array[Transform3D], quali: PackedInt32Array, di_v: PackedVector3Array, di_n: PackedVector3Array, di_t: PackedFloat32Array) -> Array:
 	var v: PackedVector3Array = d.v
 	var n: PackedVector3Array = d.n
 	var tg: PackedFloat32Array = d.t
 	var ossa: PackedInt32Array = d.ossa
 	var pesi: PackedFloat32Array = d.pesi
 	var per: int = d.per
-	var nv := PackedVector3Array()
-	var nn := PackedVector3Array()
-	var nt := PackedFloat32Array()
-	nv.resize(v.size())
-	nn.resize(v.size())
-	nt.resize(v.size() * 4)
-	for i in v.size():
+	var nv := di_v.duplicate()
+	var nn := di_n.duplicate()
+	var nt := di_t.duplicate()
+	for i in quali:
 		var p := Vector3.ZERO
 		var q := Vector3.ZERO
 		var u := Vector3.ZERO
@@ -396,13 +288,7 @@ static func _fatta(lato: int, posa: StringName, polso: int) -> Array:
 	arr[Mesh.ARRAY_VERTEX] = nv
 	arr[Mesh.ARRAY_NORMAL] = nn
 	arr[Mesh.ARRAY_TANGENT] = nt
-	arr[Mesh.ARRAY_TEX_UV] = d.uv
-	arr[Mesh.ARRAY_INDEX] = d.indici
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var fatta := [mesh, _punti(lato, d, mosse, in_mano, mesh)]
-	_maglie[chiave] = fatta
-	return fatta
+	return arr
 
 
 static func _punti(lato: int, d: Dictionary, mosse: Dictionary, in_mano: Transform3D, mesh: ArrayMesh) -> Dictionary:

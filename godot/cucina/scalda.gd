@@ -66,6 +66,14 @@ func _fai_vedere_shader() -> bool:
 		camera.add_child(n)
 		n.position = Vector3(0, 0, -camera.near - 0.05)
 		get_tree().create_timer(0.5).timeout.connect(n.queue_free)
+	if ManiNonna.ci_sono():
+		# anche le mani: la loro forma «stretta» ha un programma suo, da compilare prima del primo gesto
+		var mano := ManiNonna.nuova(1, &"presa")
+		ManiNonna.stringi(mano, 0.5)
+		mano.scale = Vector3.ONE * 0.001
+		camera.add_child(mano)
+		mano.position = Vector3(0, 0, -camera.near - 0.05)
+		get_tree().create_timer(0.5).timeout.connect(mano.queue_free)
 	return true
 
 
