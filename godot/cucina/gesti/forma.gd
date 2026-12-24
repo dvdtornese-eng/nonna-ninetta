@@ -282,17 +282,21 @@ func _mani_al_lavoro(delta: float) -> void:
 		scosta(-1, delta)
 		return
 	var p := posto(maxi(0, i))
+	# sulla fila di dietro il braccio sale e va indietro, su quella davanti resta basso e viene avanti: così non
+	# passa sopra i pezzi accanto
+	var giro := 104.0 if p.z < -0.02 else 66.0
+	var china := 24.0 if p.z < -0.02 else 6.0
 	if tipo == &"sagne":
 		# i due capi fra le dita: la destra rigira il polso mentre il nastro si attorciglia
 		var rollio := -10.0 + 34.0 * sin(_fatti[maxi(0, i)] * PI * 5.0)
 		var tira := clampf(dito.z - p.z, -0.03, 0.03) * 0.5 if premuto else 0.0
-		porta_mano(-1, &"pizzico", &"pizzico", p + Vector3(-0.07, 0.022, 0.0), ManiNonna.base_mano(-1, DI_LATO, 9.0, -10.0), delta, 16.0)
-		porta_mano(1, &"pizzico", &"pizzico", p + Vector3(0.07, 0.022, tira), ManiNonna.base_mano(1, DI_LATO, 9.0, rollio), delta, 18.0)
+		porta_mano(-1, &"pizzico", &"pizzico", p + Vector3(-0.07, 0.022, 0.0), ManiNonna.base_mano(-1, giro, china, -10.0), delta, 16.0)
+		porta_mano(1, &"pizzico", &"pizzico", p + Vector3(0.07, 0.022, tira), ManiNonna.base_mano(1, giro, china, rollio), delta, 18.0)
 		return
 	_lato = 1 if _forchetta else dalla_parte(dito.x if premuto else p.x, _lato)
 	# le dita stanno sul fianco del pezzo, dalla parte del braccio: il pezzo si vede mentre prende forma
 	var dove := Vector3(dito.x + 0.022 * _lato, 0.046, dito.z) if premuto else p + Vector3(0.058 * _lato, 0.07, 0.02)
-	porta_mano(_lato, &"pizzico", &"pizzico", dove, ManiNonna.base_mano(_lato, DI_LATO, 12.0, -10.0), delta, 18.0)
+	porta_mano(_lato, &"pizzico", &"pizzico", dove, ManiNonna.base_mano(_lato, giro, china, -10.0), delta, 18.0)
 	if not _forchetta:
 		scosta(-_lato, delta)
 	elif _forchetta.visible:
