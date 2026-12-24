@@ -8,6 +8,7 @@ extends Node
 ##   {"passa":40} fa passare 40 secondi alla nonna senza disegnarli
 ##   {"piedi":"belvedere"} ci manda la nonna e conta gli scatti dei piedi mentre cammina (con --headless --fixed-fps 60)
 ##   {"primo_piano":["cane",1.4]} la camera guarda da vicino la nonna o un animale (specie), a quei metri
+##   {"vezzo":["cane","zampa"]} fa fare a un animale fermo una delle sue piccole cose (se in quel momento può)
 ##   {"chiama":["Gioco.nonna","saluta",[]]} {"foto":"/tmp/a.png"} {"misure":"nome"} {"attendi":"mondo_pronto"} {"attendi":"tutto"} {"esci":0}
 ##   {"apri":"casa"} aspetta un pacco, {"mostra":"res://modelli/pozzo.glb"} aggiunge un modello alla scena (controllo dei pacchi)
 ##   {"scatto":"nome"} stampa il fotogramma più lungo dall'ultimo scatto (per gli intoppi)
@@ -85,6 +86,7 @@ func _fai(p: Dictionary) -> void:
 			if Gioco.camera:
 				Gioco.camera.fissa(v != null, _v3(v[0]) if v else Vector3.ZERO, _v3(v[1]) if v else Vector3.ZERO, float(v[2]) if v and v.size() > 2 else 0.0)
 		"primo_piano": _primo_piano(str(v[0]), float(v[1]) if v.size() > 1 else 1.6)
+		"vezzo": _vezzo(str(v[0]), StringName(v[1]))
 		"vista": Gioco.interfaccia.apri(StringName(v[0]), v[1] if v.size() > 1 else "")
 		"tocca": await _tocca(Vector2(v[0], v[1]))
 		"trascina": await _trascina(Vector2(v[0][0], v[0][1]), Vector2(v[1][0], v[1][1]), v[2] if v.size() > 2 else 0.4)
@@ -236,6 +238,18 @@ func _piedi(dove: StringName) -> void:
 				scatti += 1
 		prima = ora
 	print("PROVA piedi %s>%s: scatti %d su %d fotogrammi, peggio %.0f cm, arrivata %s" % [da, dove, scatti, quanti, peggio * 100.0, n.luogo == dove])
+
+
+func _vezzo(chi: String, quale: StringName) -> void:
+	var a := get_tree().get_first_node_in_group(&"animali")
+	for b: Node3D in (a.bestie if a else []):
+		if str(b.specie) == chi and "vezzi" in b:
+			b.vezzi.nome = quale
+			b.vezzi.durata = 60.0
+			b.vezzi.t = 1.0
+			print("PROVA vezzo ", chi, " ", quale, " stato=", b.stato)
+			return
+	print("PROVA vezzo: non trovo ", chi)
 
 
 func _primo_piano(chi: String, metri: float) -> void:
