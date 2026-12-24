@@ -14,6 +14,7 @@ const ASSESTA_ATTESA := 0.2  ## s da ferma prima del primo passetto: la fusione 
 const PASSETTO_S := 0.3
 const PASSETTO_ALTO := 0.05  ## m
 const PASSETTO_ATTENDE := 0.4  ## m/s: se intanto la clip porta in giro quel piede, il passetto resta alzato e lo segue
+const ATTESA_MAX := 0.8  ## s: ma non per sempre (camminando restava a mezz'aria per tutta la strada)
 const ALLUNGO_MAX := 0.06  ## m: di tanto scende il bacino perché la gamba arrivi al piede fermo
 const TORSIONE_MAX := 0.6  ## rad: oltre, il piede fermo non resta girato dov'era, fa un passetto
 const AFFONDA := 0.01  ## m: di tanto il piede può entrare nel pavimento (rotola sul tallone)
@@ -41,7 +42,7 @@ func prepara(sk: Skeleton3D, scala: float) -> void:
 			"su": sk.find_bone("mixamorig_%sUpLeg" % lato), "giu": sk.find_bone("mixamorig_%sLeg" % lato),
 			"piede": sk.find_bone("mixamorig_%sFoot" % lato), "punta": sk.find_bone("mixamorig_%sToeBase" % lato),
 			"fermo": false, "blocco": Vector3.ZERO, "scarto": Vector3.ZERO, "terra": true, "ora": Vector3.ZERO,
-			"passo": -1.0, "da": Vector3.ZERO, "verso": 0.0, "torto": 0.0, "da_torto": 0.0, "posa": Vector3.ZERO, "via": 0.0,
+			"passo": -1.0, "da": Vector3.ZERO, "verso": 0.0, "torto": 0.0, "da_torto": 0.0, "posa": Vector3.ZERO, "via": 0.0, "atteso": 0.0,
 		}
 		g.riposo_piede = sk.get_bone_global_rest(g.piede).origin.y * scala
 		g.riposo_punta = sk.get_bone_global_rest(g.punta).origin.y * scala
@@ -86,6 +87,7 @@ func passetto() -> bool:
 func _stacca(g: Dictionary) -> void:
 	g.passo = 0.0
 	g.via = 0.0
+	g.atteso = 0.0
 	g.fermo = false
 
 
@@ -122,7 +124,8 @@ func applica(dt: float, radice: Vector3, terreno: bool, cala: float, passo: floa
 		g.posa = punta
 		if g.passo >= 0.0:
 			# posato mentre la clip lo sta spostando striscerebbe: torna su e aspetta
-			if svelta and g.passo >= 0.5:
+			if svelta and g.passo >= 0.5 and g.atteso < ATTESA_MAX:
+				g.atteso += dt
 				g.passo = move_toward(g.passo, 0.5, 2.0 * dt / PASSETTO_S)
 			else:
 				g.passo = move_toward(g.passo, 1.0, dt / PASSETTO_S)
@@ -131,6 +134,9 @@ func applica(dt: float, radice: Vector3, terreno: bool, cala: float, passo: floa
 			if g.via <= 0.0:
 				g.da = Vector3(g.blocco.x - punta.x, 0.0, g.blocco.z - punta.z)
 				g.da_torto = angle_difference(verso, g.verso)
+				if (g.da as Vector3).length() > SALTATO:  # il mondo è cambiato mentre si alzava (porta): niente da recuperare
+					g.da = Vector3.ZERO
+					g.da_torto = 0.0
 			g.via = maxf(g.via, smoothstep(0.15, 0.85, u))
 			g.scarto = (g.da as Vector3) * (1.0 - g.via)
 			g.torto = float(g.da_torto) * (1.0 - g.via)
@@ -158,6 +164,8 @@ func applica(dt: float, radice: Vector3, terreno: bool, cala: float, passo: floa
 					g.torto = angle_difference(verso, g.verso)  # anche la direzione resta: se no il tallone spazza
 					if (scarto.length() > MOLLA or absf(g.torto) > TORSIONE_MAX) and not passetto():
 						_stacca(g)  # la gamba non arriva: alza il piede invece di strisciarlo
+					elif scarto.length() > MOLLA * 2.0:
+						g.fermo = false  # l'altro è in aria e questo resta troppo indietro: si libera piano, senza scatti
 			else:
 				g.fermo = false
 			if not g.fermo and g.passo < 0.0:
