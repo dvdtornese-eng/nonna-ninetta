@@ -14,6 +14,9 @@ const BRACE := Vector3(0.09, 0.53, -2.25)
 const BOCCA := Vector3(-2.29, 0.95, -1.2)
 const GestiCasa := preload("res://effetti/gesti_casa.gd")
 const Continui := preload("res://effetti/continui.gd")
+const TaglioScelta := preload("res://cucina/taglio_scelta.gd")
+const TaglioForme := preload("res://cucina/taglio_forme.gd")
+const Cibo := preload("res://cucina/cibo.gd")
 
 ## l'unico in scena: chi vuole un effetto preciso (la cucina) passa da qui e controlla che non sia null
 static var attivo: Effetti
@@ -27,6 +30,7 @@ var _calmo := false
 var _in_casa := false
 var _getti: Array[Getto] = []
 var _brace := BRACE
+var _tagliato: Array[Color] = []  ## [polpa, buccia] di ciò che si taglia nel passo in corso; vuoto = verdure a caso
 var _bocca := BOCCA
 var _allineata := false
 var _acc_brace := 0.0
@@ -91,6 +95,10 @@ func _ready() -> void:
 	add_child(_lampi)
 	Eventi.gesto.connect(gesto)
 	Eventi.passo_nonna.connect(_passo)
+	Eventi.passo_ricetta.connect(_su_passo_ricetta)
+	Eventi.vista_cambiata.connect(func(vista: StringName, _slug: String) -> void:
+		if vista != &"cucina":
+			_tagliato.clear())
 	Eventi.dentro_fuori.connect(_dentro_fuori)
 	Eventi.ambiente_cambiato.connect(_aggiorna)
 	Preferenze.cambiate.connect(_preferenze)
@@ -259,11 +267,11 @@ func _ferma(tipo: StringName) -> bool:
 
 
 ## n particelle da un punto, con velocità «base» sparpagliata di «sparso»
-func _scoppio(tipo: StringName, p: Vector3, n: int, base: Vector3, sparso: Vector3, terra: float = -1.0e9, attorno: float = 0.02, scala: float = 1.0) -> void:
+func _scoppio(tipo: StringName, p: Vector3, n: int, base: Vector3, sparso: Vector3, terra: float = -1.0e9, attorno: float = 0.02, scala: float = 1.0, tinta := Color(0, 0, 0, 0)) -> void:
 	var r := Famiglie.di(tipo)
 	for i in maxi(1, roundi(n * _q)):
 		var v := base + Vector3(randf_range(-1, 1) * sparso.x, randf_range(-1, 1) * sparso.y, randf_range(-1, 1) * sparso.z)
-		particelle.nasci(r, p + Vector3(randf_range(-1, 1), randf_range(-0.3, 0.3), randf_range(-1, 1)) * attorno, v, terra, scala)
+		particelle.nasci(r, p + Vector3(randf_range(-1, 1), randf_range(-0.3, 0.3), randf_range(-1, 1)) * attorno, v, terra, scala, tinta)
 
 
 ## La quota su cui si posano le cose lanciate da «p»: il piano di lavoro in casa, il terreno fuori
@@ -272,6 +280,17 @@ func _suolo(p: Vector3) -> float:
 		var h := p.y - Quote.INTERNI_Y
 		return Quote.INTERNI_Y + (0.83 if h > 0.6 else 0.01)
 	return Quote.altezza(p.x, p.z) + 0.012
+
+
+## Il colore dei pezzetti lo decide il passo di taglio, con la stessa scelta del gesto di cucina
+func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
+	_tagliato.clear()
+	if str(passo.get("azione", "")) != "cut":
+		return
+	var c := Cibo.contesto(passo, Ricettario.ricette)
+	var cosa: Array = TaglioForme.COSE.get(TaglioScelta.di_che_cosa(str(passo.get("testo", "")), c[0], c[1]), [])
+	if not cosa.is_empty():
+		_tagliato.assign([Color(str(cosa[4])), Color(str(cosa[3]))])
 
 
 func gesto(nome: StringName, p: Vector3) -> void:
@@ -283,8 +302,12 @@ func gesto(nome: StringName, p: Vector3) -> void:
 			_scoppio(&"farina", p, 22, Vector3(0, -0.1, 0), Vector3(0.35, 0.3, 0.35), terra)
 			_scoppio(&"nube_farina", p, 3, Vector3(0, 0.08, 0), Vector3(0.16, 0.08, 0.16), -1.0e9, 0.04)
 		&"taglio":
-			_scoppio(&"verdura", p, 5, Vector3(0, 0.9, 0.1), Vector3(0.55, 0.3, 0.5), terra)
-			_scoppio(&"pomodoro", p, 2, Vector3(0, 0.7, 0.1), Vector3(0.45, 0.3, 0.4), terra)
+			if _tagliato.is_empty():
+				_scoppio(&"verdura", p, 5, Vector3(0, 0.9, 0.1), Vector3(0.55, 0.3, 0.5), terra)
+				_scoppio(&"pomodoro", p, 2, Vector3(0, 0.7, 0.1), Vector3(0.45, 0.3, 0.4), terra)
+			else:  # i pezzetti sono di ciò che si taglia: polpa, con qualche scheggia di buccia
+				_scoppio(&"verdura", p, 5, Vector3(0, 0.9, 0.1), Vector3(0.55, 0.3, 0.5), terra, 0.02, 1.0, _tagliato[0])
+				_scoppio(&"verdura", p, 2, Vector3(0, 0.7, 0.1), Vector3(0.45, 0.3, 0.4), terra, 0.02, 1.0, _tagliato[1])
 		&"legna":
 			_scoppio(&"scintilla", p, 26, Vector3(0, 1.0, 0.1), Vector3(0.55, 0.6, 0.35), -1.0e9, 0.08)
 			_scoppio(&"truciolo", p, 7, Vector3(0, 0.9, 0.2), Vector3(0.7, 0.4, 0.5), terra, 0.08)
