@@ -72,7 +72,7 @@ func _fai_mestolo(m: StandardMaterial3D) -> void:
 		var uno := Forme.pezzo(_mestolo, Cibo.maglia(primo), Cibo.veste(primo))
 		uno.scale = Vector3.ONE * 0.85
 		_nel_mestolo = uno
-	var manico := Forme.pezzo(_mestolo, Forme.lastra(0.016, 0.19, 0.008, 0.006, 0.002), legno, Vector3(0, 0.04, 0.12))
+	var manico := Forme.pezzo(_mestolo, Forme.lastra(0.018, 0.19, 0.015, 0.008, 0.005), legno, Vector3(0, 0.04, 0.12))
 	manico.rotation.x = deg_to_rad(-24.0)
 
 
@@ -80,7 +80,7 @@ func _fai_mestolo(m: StandardMaterial3D) -> void:
 func _fai_paletta() -> void:
 	var legno := Forme.legno()
 	Forme.pezzo(_mestolo, Forme.lastra(0.092, 0.105, 0.006, 0.024, 0.0015), legno, Vector3(0, -0.006, 0.0))
-	var manico := Forme.pezzo(_mestolo, Forme.lastra(0.022, 0.15, 0.01, 0.009, 0.0025), legno, Vector3(0, 0.012, 0.118))
+	var manico := Forme.pezzo(_mestolo, Forme.lastra(0.022, 0.15, 0.016, 0.01, 0.005), legno, Vector3(0, 0.012, 0.118))
 	manico.rotation.x = deg_to_rad(-13.0)
 	var primo: StringName = _riga[2][0][0]
 	var uno := Forme.pezzo(_mestolo, Cibo.maglia(primo), Cibo.veste(primo), Vector3(0, -0.003, -0.004))
@@ -168,7 +168,7 @@ func _mani_al_lavoro(delta: float) -> void:
 	if _mestolo.visible:
 		var b := _mestolo.basis
 		var presa := Vector3(0, 0.03, 0.17) if _paletta else Vector3(0, 0.06, 0.165)
-		impugna(-1, _mestolo.position + b * presa, b * -Vector3(0, 0.3 if _paletta else 0.41, 0.93), Vector3(0.85, -0.35, -0.4), delta, 24.0)
+		impugna(-1, _mestolo.position + b * presa, b * -Vector3(0, 0.3 if _paletta else 0.41, 0.93), Vector3(1.0, -0.35, -0.15), delta, 24.0)
 	elif _mani.has(-1):
 		(_mani[-1] as Node3D).visible = false
 	var serve := _goccia != null and _goccia.visible
@@ -177,7 +177,7 @@ func _mani_al_lavoro(delta: float) -> void:
 			impugna(1, _goccia.position + Vector3(0.112, 0.094, 0), Vector3(-0.41, 0.91, 0), Vector3(-1, 0, -0.25), delta, 26.0)
 		else:
 			var dove := _goccia.position + (Vector3(0.03, 0.06, 0.0) if sopra_cosa == "formaggio" else Vector3(0.0, 0.035, 0.0))
-			porta_mano(1, &"pizzico", &"pizzico", dove, ManiNonna.base_mano(1, 46.0, 30.0, -12.0), delta, 26.0)
+			porta_mano(1, &"pizzico", &"pizzico", dove, ManiNonna.base_mano(1, 72.0, 18.0, -12.0), delta, 26.0)
 	if _mani.has(1):
 		(_mani[1] as Node3D).visible = serve
 

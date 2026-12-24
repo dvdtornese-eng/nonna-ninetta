@@ -28,12 +28,13 @@ float rumore(vec2 p) {
 
 void fragment() {
 	vec3 c = pow(COLOR.rgb, vec3(2.2));
-	// la terra (alfa 1) ha le zolle: celle chiare e scure di un paio di centimetri, che si spengono con la distanza
+	// la terra (alfa 1) ha le zolle: chiazze morbide di pochi centimetri, che si spengono con la distanza (a celle
+	// nette, da vicino, pareva un mosaico di quadretti)
 	if (COLOR.a > 0.97) {
 		vec3 q = v_p * 38.0;
 		float lontano = clamp(length(fwidth(q)) * 0.6, 0.0, 1.0);
-		float zolla = h31(floor(q)) * 0.65 + h31(floor(q * 2.7)) * 0.35;
-		c *= mix(0.55 + 0.95 * zolla, 1.03, lontano) * (0.72 + 0.56 * rumore(v_p.xz * 7.0));
+		float zolla = rumore(q.xz + q.y * 0.6) * 0.65 + rumore(q.xz * 2.7 + 17.0) * 0.35;
+		c *= mix(0.3 + 1.45 * zolla, 1.03, lontano) * (0.72 + 0.56 * rumore(v_p.xz * 7.0));
 	}
 	ALBEDO = bagna_colore(c);
 	ROUGHNESS = mix(clamp(COLOR.a, 0.15, 0.95), 0.2, bagnato);

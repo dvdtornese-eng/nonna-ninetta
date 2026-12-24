@@ -243,10 +243,10 @@ func guida(t: float) -> Vector3:
 
 ## La destra va a prendere: segue il pezzo fra pollice e indice, e fra uno e l'altro aspetta di lato
 func _mani_al_lavoro(delta: float) -> void:
-	var dove := Vector3(0.19, 0.07, 0.13)
+	var dove := Vector3(0.3, 0.09, 0.14)
 	if premuto and _fatti < PEZZI:
-		dove = Vector3(dito.x + 0.004, 0.084 if _in_mano >= 0 else 0.05, dito.z + 0.004)
-	porta_mano(1, &"pizzico", &"pizzico", dove, ManiNonna.base_mano(1, 52.0, 16.0, -8.0), delta, 20.0)
+		dove = Vector3(dito.x + 0.012, 0.084 if _in_mano >= 0 else 0.05, dito.z + 0.004)
+	porta_mano(1, &"pizzico", &"pizzico", dove, ManiNonna.base_mano(1, DI_LATO, 14.0, -8.0), delta, 20.0)
 
 
 ## Il pezzo in mano dondola un poco

@@ -130,15 +130,30 @@ func _dato(icona: StringName, testo: String) -> Control:
 
 
 func _azioni() -> void:
-	_preferita = Pezzi.chip("Preferita", false, func(si: bool) -> void: Ricettario.segna(_slug, "preferita", si), &"cuore")
-	_salvata = Pezzi.chip("Salva", false, func(si: bool) -> void: Ricettario.segna(_slug, "salvata", si), &"segnalibro")
-	_salvata.accessibility_name = "Salva per dopo"
+	_preferita = _tessera(Pezzi.chip("Preferita", false, func(si: bool) -> void: Ricettario.segna(_slug, "preferita", si), &"cuore"), "Preferita")
+	_salvata = _tessera(Pezzi.chip("Salva", false, func(si: bool) -> void: Ricettario.segna(_slug, "salvata", si), &"segnalibro"), "Salva per dopo")
 	var condividi := Pezzi.bottone("Condividi", func() -> void: ViaRicette.condividi(_ricetta), &"Velato", &"condividi")
 	# il disegno di Godot non si seleziona: il testo si prende con un tasto
-	var copia := Pezzi.bottone("Copia il testo", copia_testo, &"Velato", &"quaderno")
-	copia.accessibility_name = "Copia il testo della ricetta"
-	add_child(Pezzi.riga([_preferita, _salvata, condividi, copia, Pezzi.versione_da_leggere(_slug)]))
+	var copia := Pezzi.bottone("Copia", copia_testo, &"Velato", &"quaderno")
+	var leggi := Pezzi.versione_da_leggere(_slug)
+	leggi.text = "Leggi"
+	var riga := Pezzi.riga([_preferita, _salvata, _tessera(condividi, "Condividi"), _tessera(copia, "Copia il testo della ricetta"),
+		_tessera(leggi, "Versione da leggere")])
+	riga.add_theme_constant_override(&"h_separation", 4)  # cinque in fila anche a 320 punti
+	add_child(riga)
 	_aggiorna_segni()
+
+
+## Un tasto minore della scheda: figura sopra e una parola sotto, così i cinque stanno in una riga e gli ingredienti
+## salgono. Il nome intero lo dice il suggerimento e lo sente chi usa il lettore di schermo
+static func _tessera(b: Button, nome: String) -> Button:
+	b.theme_type_variation = &"Tessera"
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.accessibility_name = nome
+	b.tooltip_text = nome
+	return b
 
 
 ## Negli appunti del dispositivo la ricetta intera, con le dosi per le porzioni scelte
