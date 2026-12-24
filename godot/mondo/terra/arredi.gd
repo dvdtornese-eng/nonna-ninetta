@@ -76,8 +76,8 @@ const POSTI := [
 	["ovest", &"cassetta", -10.15, -23.3, -OV, {"olive": false, "piena": true}],
 	# --- l'orto: gli attrezzi contro il muretto
 	["orto", &"zappa", -12.75, 3.95, 0.0, {}],
-	["orto", &"annaffiatoio", -11.35, 3.7, -0.8, {}],
-	["orto", &"cesto", -13.15, 3.55, 0.0, {"r": 0.24}],
+	["orto", &"annaffiatoio", -9.6, 3.7, -0.8, {}],
+	["orto", &"cesto", -12.7, 3.45, 0.0, {"r": 0.24, "dentro": &"verdure"}],
 	# --- il sedile di pietra del belvedere, che guarda il mare
 	["costa", &"panca", 3.0, 32.9, PI, {"lunga": 1.7}],
 	# --- la raccolta delle olive (autunno e inverno)
