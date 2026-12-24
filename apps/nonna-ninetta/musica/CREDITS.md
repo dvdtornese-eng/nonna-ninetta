@@ -27,6 +27,7 @@ Per la tarantella con zampogna la vita + 70 anni in Italia degli autori (Lentine
 | `pizzica-della-nonna.mp3` | Pizzica della nonna | questo progetto | `godot/audio/brani.py` | opera del progetto |
 | `serenata-sotto-la-pergola.mp3` | Serenata sotto la pergola | questo progetto | `godot/audio/brani.py` | opera del progetto |
 | `barchetta-al-tramonto.mp3` | Barchetta al tramonto | questo progetto | `godot/audio/brani.py` | opera del progetto |
+| `pastorale-di-natale.mp3` | Pastorale di Natale | questo progetto | `godot/audio/brani.py` | opera del progetto |
 
 Gli strumenti sono quelli campionati del soundfont FluidR3 GM di Frank Wen, licenza MIT
 («I hereby release Fluid under the MIT license»), letta il 23/12/2026 nel pacchetto `fluid-soundfont-gm`.
@@ -39,7 +40,7 @@ Gli strumenti sono quelli campionati del soundfont FluidR3 GM di Frank Wen, lice
 - Le due tarantelle vengono dai file originali (WAV) del National Jukebox della Library of Congress: tagliato il
   silenzio iniziale e finale, dissolvenza breve, volume portato a circa −18 LUFS (un limitatore a −5 dB sul disco
   del 1923), mono perché i due canali della sorgente sono identici; MP3 96 kbps, 44,1 kHz. Nessun altro intervento.
-- Peso totale circa 14 MB con i quattro nuovi. Il gioco li scarica solo quando la musica è accesa, uno alla volta.
+- Peso totale circa 15 MB con i cinque del progetto. Il gioco li scarica solo quando la musica è accesa, uno alla volta.
 
 ## Brani scartati
 

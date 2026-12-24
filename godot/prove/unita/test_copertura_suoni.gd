@@ -69,7 +69,7 @@ func test_ogni_brano_ha_il_file_e_in_auto_prima_o_poi_suona() -> void:
 	var scelti: Array[String] = []
 	for fase: StringName in [&"alba", &"giorno", &"tramonto", &"notte"]:
 		for stagione: StringName in [&"primavera", &"estate", &"autunno", &"inverno"]:
-			for k: String in Musica.adatti(fase, stagione):
+			for k: String in Musica.adatti(fase, stagione) + Musica.adatti(fase, stagione, &"natale"):
 				if not scelti.has(k):
 					scelti.append(k)
 	for k: String in Musica.BRANI:

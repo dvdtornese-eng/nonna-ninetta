@@ -23,6 +23,7 @@ Sono sintetici anche la porta, il secchio al pozzo, le rondini, la civetta e la 
 
 I brani si scaricano da `../musica/` (`apps/nonna-ninetta/musica/`): autori, fonti e licenze in quel `CREDITS.md`.
 
-Quattro sono composti per questo gioco (le note sono in `audio/brani.py`, che li rifà) e suonati con il soundfont
+Cinque sono composti per questo gioco (le note sono in `audio/brani.py`, che li rifà), compresa la «Pastorale di Natale»
+che suona dall'8 dicembre al 6 gennaio, e suonati con il soundfont
 **FluidR3 GM** di Frank Wen (licenza MIT) tramite fluidsynth, usato solo per generare. Gli altri sei sono in CC0 o
 pubblico dominio.
