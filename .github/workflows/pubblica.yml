@@ -197,6 +197,6 @@ jobs:
           SSL=(); [ "$FTP_PROTOCOLLO" = "ftp" ] || SSL=(--ssl-reqd -k)
           LETTA=$(curl -sS "${SSL[@]}" --max-time 60 -u "$FTP_USERNAME:$FTP_PASSWORD" "ftp://$FTP_SERVER${{ steps.dove.outputs.cartella }}godot/versione.txt" | tr -d '\r\n ')
           if [ "$LETTA" != "$GITHUB_SHA" ]; then echo "::error::Sul server la versione Godot è «$LETTA», attesa $GITHUB_SHA"; exit 1; fi
-          CODICE=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 https://www.tornil.it/apps/nonna-ninetta/godot/)
+          CODICE=$(curl -sS -o /dev/null -w '%{http_code} (HTTP/%{http_version})' --max-time 30 https://www.tornil.it/apps/nonna-ninetta/godot/)
           echo "Versione Godot sul server: $LETTA. Senza sessione: HTTP $CODICE (atteso 302)."
-          [ "$CODICE" = "302" ] || { echo "::error::La versione Godot senza accesso risponde $CODICE invece di 302"; exit 1; }
+          [ "${CODICE%% *}" = "302" ] || { echo "::error::La versione Godot senza accesso risponde $CODICE invece di 302"; exit 1; }
