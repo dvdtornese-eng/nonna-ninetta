@@ -5,6 +5,9 @@ extends Vista
 
 const SCORRIMENTO_MINIMO := 60.0  ## punti di dito in orizzontale per cambiare passo
 const ALTO_COMODO := 500.0  ## con lo schermo più basso (telefono girato) il passo sta nella testata e si scrive più piccolo
+## sotto quest'altezza, col telefono in piedi, «Leggimi» e «Fammi vedere» sono due icone di fianco al numero del passo:
+## in fila sotto il timer finivano mezzi coperti dai tasti fermi
+const ALTO_PIENO := 720.0
 
 var _slug := ""
 var _ricetta: Dictionary = {}
@@ -20,6 +23,7 @@ var _dito := Vector2.INF
 var _piede: Control  ## Indietro e Avanti, fermi sotto il contenuto che scorre
 var _mani_tasto: Button  ## «Lo faccio io»
 var _mani: Node  ## la CucinaMani in corso, o null
+var _stretta := false  ## schermo in piedi e basso: aiuti a icone nella testa del passo
 
 
 func _ready() -> void:
@@ -90,7 +94,9 @@ func _disegna() -> void:
 	CucinaSalvata.scrivi(_slug, {"cucina": true, "passo": _passo, "serv": _porzioni})
 	Ricettario.passo_corrente = _passo
 	Gioco.in_cucina = true
-	var basso := get_viewport_rect().size.y < ALTO_COMODO
+	var schermo := get_viewport_rect().size
+	var basso := schermo.y < ALTO_COMODO
+	_stretta = not basso and schermo.y < ALTO_PIENO and not Misure.largo(schermo)
 	if basso:  # niente riga del passo: lo dice la testata, e si esce con la sua freccia
 		titolo = "Passo %d di %d" % [_passo + 1, passi.size()]
 	else:
@@ -164,16 +170,30 @@ func _testa(p: Dictionary, quanti: int) -> void:
 	c.add_theme_constant_override(&"separation", 2)
 	c.add_child(Pezzi.testo(sopra, &"Muto"))
 	c.add_child(BarraPassi.new(_passo, quanti))
-	add_child(c)
+	if not _stretta:
+		add_child(c)
+		return
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var riga := HBoxContainer.new()
+	riga.add_theme_constant_override(&"separation", 8)
+	riga.add_child(c)
+	for dato: Array in [[&"suono", "Leggimi il passo", _leggi], [&"occhio", "Fammi vedere: la nonna rifà il gesto di questo passo", _fammi_vedere]]:
+		var b := Pezzi.bottone_icona(dato[0], dato[1], dato[2], &"Velato")
+		b.custom_minimum_size = Vector2(44, 44)
+		riga.add_child(b)
+	add_child(riga)
 
 
 ## Leggimi il passo, fammi vedere e, se la cucina delle mani c'è e il passo lo permette, «Lo faccio io»
 func _aiuti(p: Dictionary) -> void:
+	_fai_tasto_mani(p)
+	if _stretta:  # stanno già nella testa del passo
+		return
 	var leggi := Pezzi.bottone("Leggimi il passo", _leggi, &"Velato", &"suono")
 	var vedi := Pezzi.bottone("Fammi vedere", _fammi_vedere, &"Velato", &"occhio")
 	vedi.accessibility_name = "Fammi vedere: la nonna rifà il gesto di questo passo"
 	var tasti: Array[Control] = [leggi, vedi]
-	_fai_tasto_mani(p)
 	add_child(Pezzi.riga(tasti))
 
 

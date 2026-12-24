@@ -39,7 +39,8 @@ func test_immagini_compresse_e_non_piu_pesanti() -> void:
 		assert_true(normali.get_image().is_compressed(), "compressa: %s" % m.normali)
 
 
-## È il modello di Davide: capelli scuri e le immagini di Meshy, non ritoccate (23/12/2026)
+## È il modello di Davide: capelli scuri e le immagini di Meshy, non ritoccate (23/12/2026). Di riempito c'è solo il nero
+## fra un pezzo e l'altro (nonna/riempi_pelle.py)
 func test_e_il_modello_di_davide() -> void:
 	assert_string_starts_with(String(_materiale("nonna-ninetta.json").colore), "Image_0-", "l'immagine del suo GLB")
 	assert_string_starts_with(String(_materiale("nonna-ninetta-hd.json").colore), "colore_2048-", "l'immagine del suo GLB")
@@ -57,3 +58,18 @@ func test_e_il_modello_di_davide() -> void:
 			quanti += 1
 		assert_gt(quanti, 100, "punti in cima alla testa")
 		assert_lt(chiaro / quanti, 0.3, "capelli scuri in %s" % q[0])
+
+
+## Nelle copie piccole il nero di fondo entrava nella pelle e faceva righe sul viso (collaudo iPhone, 24/12).
+## Dopo converti.mjs si rilancia nonna/riempi_pelle.py
+func test_niente_nero_fra_i_pezzi() -> void:
+	for q: Array in QUALITA:
+		var img := _immagine(_materiale(q[0]).colore)
+		img.resize(256, 256, Image.INTERPOLATE_NEAREST)
+		var neri := 0
+		for y in 256:
+			for x in 256:
+				var c := img.get_pixel(x, y)
+				if maxf(c.r, maxf(c.g, c.b)) < 8.0 / 255.0:
+					neri += 1
+		assert_lt(neri / 65536.0, 0.03, "nero di fondo in %s" % q[0])

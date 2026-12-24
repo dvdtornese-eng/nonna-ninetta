@@ -1166,6 +1166,25 @@ func test_filtri_dicono_quante_restano() -> void:
 	assert_false(Ricettario.filtri_aperti)
 
 
+## Telefono basso: «Leggimi» e «Fammi vedere» stanno nella testa del passo, interi senza scorrere
+func test_aiuti_del_passo_interi_sul_telefono_basso() -> void:
+	for m: Vector2i in [Vector2i(390, 664), Vector2i(320, 568), Vector2i(390, 844)]:
+		await _apri_a(m)
+		_ui.apri(&"cucina", str(_ricette[0].slug))
+		await wait_process_frames(10)
+		var zona: Rect2 = _ui.pannello.scorri.get_global_rect()
+		var trovati := 0
+		for b: Button in _ui.pannello.find_children("*", "Button", true, false):
+			var nome := b.accessibility_name if b.accessibility_name != "" else b.text
+			if nome == "Leggimi il passo" or nome.begins_with("Fammi vedere"):
+				trovati += 1
+				if m.y < 720:
+					assert_true(zona.encloses(b.get_global_rect()), "%s: %s intero: %s in %s" % [m, nome, b.get_global_rect(), zona])
+		assert_eq(trovati, 2, "%s: tutti e due, una volta sola" % m)
+		_finestra.queue_free()
+		await wait_process_frames(2)
+
+
 ## Dentro il sito, sul telefono, in alto a destra c'è la ✕ del Portale: lì sotto non deve finire nessun tasto del gioco
 func test_posto_per_la_croce_del_sito() -> void:
 	Avvio._letti["immersa"] = "1"
