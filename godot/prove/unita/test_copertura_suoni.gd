@@ -37,8 +37,10 @@ func test_in_casa_gesti_e_voce_hanno_le_riflessioni() -> void:
 	var prima: int = copie.call()
 	Suoni.dentro = true
 	Eventi.gesto.emit(&"taglio", Vector3(0, Quote.INTERNI_Y, 0))
-	await wait_seconds(0.15)
-	assert_eq(int(copie.call()), prima + Suoni.RIFLESSI.size(), "riflessioni del gesto")
+	# le copie nascono da timer di scena: si aspettano loro, non un tempo fisso (un fotogramma lungo le faceva mancare)
+	var attese: int = prima + Suoni.RIFLESSI.size()
+	await wait_until(func() -> bool: return int(copie.call()) == attese, 2.0)
+	assert_eq(int(copie.call()), attese, "riflessioni del gesto")
 	Suoni.canali.voce.on = true
 	Eventi.discorso.emit("Ciao, beddhu meu!")
 	await wait_seconds(0.3)
