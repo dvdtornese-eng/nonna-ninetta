@@ -63,9 +63,9 @@ func test_due_maglie_per_stanza_e_leggere() -> void:
 		var volume := StanzeCasa.volume(d.stanza).grow(0.05)
 		volume.size.y += 0.4  # lo spago delle erbe arriva al colmo
 		assert_true(volume.encloses(n.mesh.get_aabb()), "%s dentro la stanza: %s" % [n.name, n.mesh.get_aabb()])
-	# Erano 45000, poi 57000 (pezzi usciti dal modello, salumi, lavello, damigiana). 70000 con la porta a tavole smussate,
-	# la pila di pietra leccese, i cesti intrecciati, i ciocchi con le teste frastagliate e la brocca dipinta (69 mila)
-	assert_lt(triangoli, 70000, "tutti i dettagli insieme")
+	# Erano 45000. Il tetto è salito a 57000: 7,7 mila triangoli sono pezzi usciti dal modello e rifatti a mano qui,
+	# 3,8 mila sono geometria nuova (salumi, lavello, damigiana)
+	assert_lt(triangoli, 57000, "tutti i dettagli insieme")
 	gut.p("triangoli dei dettagli: %d" % triangoli)
 
 

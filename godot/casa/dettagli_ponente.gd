@@ -24,7 +24,7 @@ static func formaggio(o: F, dove: Vector3) -> void:
 ## Una fetta di forma fra gli angoli `da` e `a` (x = cos, z = sin), alta 10 cm, coi due tagli
 static func _fetta(o: F, t: Transform3D, r: float, da: float, a: float) -> void:
 	var alto := 0.1
-	var n := maxi(int((a - da) / TAU * 72.0), 9) + 1
+	var n := maxi(int((a - da) / TAU * 48.0), 9) + 1
 	var profilo := PackedVector2Array([Vector2(0, 0.9), Vector2(0.008, 0.965), Vector2(0.022, 1.0), Vector2(0.036, 1.018), Vector2(0.05, 1.024),
 		Vector2(0.064, 1.018), Vector2(0.078, 1.0), Vector2(0.092, 0.965), Vector2(alto, 0.9)])
 	var quote := PackedFloat32Array()
@@ -117,7 +117,7 @@ static func lavello(o: F, l: F) -> void:
 			var tinta := Color(0.62, 0.2, 0.14) if q == 1 or q == 3 else tela
 			o.quadro(Vector3(xa, tratto[3], zb - onda * 0.5), Vector3(xa + 0.045, tratto[3], zb + onda * 0.5), Vector3(xa + 0.045, tratto[2], za),
 				Vector3(xa, tratto[2], za), F.JUTA, tinta)
-	l.palla(Vector3(-1.8, 0.9, 2.33), Vector3(0.055, 0.022, 0.036), F.LISCIO, Color(0.72, 0.74, 0.45), 14, 6)
+	l.palla(Vector3(-1.8, 0.9, 2.33), Vector3(0.055, 0.022, 0.036), F.LISCIO, Color(0.72, 0.74, 0.45), 10, 4)
 
 
 ## La tinta di un concio di pietra: ogni pezzo la sua, a chiazze, più scura negli smussi e al piede
@@ -138,7 +138,7 @@ static func _spalle(o: F, pietra: Color) -> void:
 		var quota := 0.0
 		for alto: float in [0.19, 0.16, 0.18, 0.15]:
 			var largo := 0.235 + 0.012 * RifattiCasa.caso(k, 5.0)
-			o.smussata(Vector3(x, quota + alto * 0.5, 2.54), Vector3(largo, alto - 0.008, 0.51), F.LISCIO, concio(pietra, k), Basis.IDENTITY, 0.014, 2)
+			o.smussata(Vector3(x, quota + alto * 0.5, 2.54), Vector3(largo, alto - 0.008, 0.51), F.LISCIO, concio(pietra, k), Basis(Vector3.UP, PI), 0.014, 2, false)
 			quota += alto + 0.004
 			k += 1
 	o.appoggia(-1000.0)
@@ -148,7 +148,7 @@ static func _spalle(o: F, pietra: Color) -> void:
 
 ## I pori e le conchigliette della pietra leccese, sulla faccia che guarda la stanza
 static func _pori(o: F, centro: Vector3, largo: float, alto: float, pietra: Color, seme: int) -> void:
-	for k in 18:
+	for k in 12:
 		var p := centro + Vector3((RifattiCasa.caso(k, seme) - 0.5) * largo, (RifattiCasa.caso(seme, k, 3.0) - 0.5) * alto, 0.0)
 		var r := 0.002 + 0.005 * RifattiCasa.caso(k, seme, 5.0)
 		o.disco(Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), p), r, F.LISCIO, pietra.darkened(0.14 + 0.16 * RifattiCasa.caso(k, 7.0)), 5)
@@ -159,13 +159,13 @@ static func _vasca(o: F, pietra: Color) -> void:
 	o.smussata(Vector3(-2.2, 0.765, 2.54), Vector3(1.01, 0.145, 0.5), F.LISCIO, concio(pietra.lightened(0.04), 30), Basis.IDENTITY, 0.018, 2)
 	for q: Array in [[Vector3(-2.2, 0.815, 2.284), Vector3(0.93, 0.018, 0.014)], [Vector3(-2.2, 0.716, 2.284), Vector3(0.93, 0.018, 0.014)],
 			[Vector3(-2.66, 0.765, 2.284), Vector3(0.018, 0.1, 0.014)], [Vector3(-1.74, 0.765, 2.284), Vector3(0.018, 0.1, 0.014)]]:
-		o.smussata(q[0], q[1], F.LISCIO, concio(pietra.lightened(0.12), 31), Basis.IDENTITY, 0.005, 1)
+		o.smussata(q[0], q[1], F.LISCIO, concio(pietra.lightened(0.12), 31), Basis(Vector3.UP, PI), 0.005, 1, false)
 	_pori(o, Vector3(-2.2, 0.765, 2.2885), 0.84, 0.07, pietra, 3)
 	var t := Transform3D(Basis(Vector3.UP, PI), Vector3(-2.2, 0.765, 2.29))
 	o.lastra(t, PackedVector2Array([Vector2(-0.09, 0), Vector2(0, -0.038), Vector2(0.09, 0), Vector2(0, 0.038)]), 0.012, F.LISCIO, pietra.lightened(0.1))
 	o.lastra(t, PackedVector2Array([Vector2(-0.035, 0), Vector2(0, -0.016), Vector2(0.035, 0), Vector2(0, 0.016)]), 0.02, F.LISCIO, pietra.darkened(0.18))
 	for sg: float in [-1.0, 1.0]:
-		o.palla(Vector3(-2.2 + sg * 0.22, 0.765, 2.288), Vector3(0.028, 0.028, 0.012), F.LISCIO, pietra.darkened(0.08), 10, 4)
+		o.palla(Vector3(-2.2 + sg * 0.22, 0.765, 2.288), Vector3(0.028, 0.028, 0.012), F.LISCIO, pietra.darkened(0.08), 8, 3)
 
 
 ## La tendina di tela fra le due spalle: pieghe morbide, righine rosse e una balza blu in fondo, appesa a un filo di ferro
@@ -174,7 +174,7 @@ static func _tendina(o: F, _l: F) -> void:
 	var xb := -1.925
 	o.quadro(Vector3(xb, 0.0, 2.7), Vector3(xa, 0.0, 2.7), Vector3(xa, 0.69, 2.7), Vector3(xb, 0.69, 2.7), F.LISCIO, Color(0.09, 0.065, 0.05))
 	var piega := func(u: float) -> float: return sin(u * TAU * 4.0 + 0.9 * sin(u * 7.0))
-	o.telo(40, 7,
+	o.telo(32, 5,
 		func(u: float, v: float) -> Vector3:
 			var giu := 1.0 - v
 			var onda: float = piega.call(u)
