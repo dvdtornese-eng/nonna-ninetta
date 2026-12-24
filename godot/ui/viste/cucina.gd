@@ -38,6 +38,8 @@ func _exit_tree() -> void:
 	Ricettario.passo_corrente = -1
 	Ponte.sveglio(false)
 	_togli_piede()
+	if is_instance_valid(Gioco.nonna):  # da qualunque parte si esca, smette di spiegare il passo
+		Gioco.nonna.vai_stato(&"AttivitaQuotidiana", "esce dalla cucina")
 
 
 func mostra(argomento: String) -> void:
@@ -152,19 +154,15 @@ static func _nome_di(c: Control) -> String:
 	return c.accessibility_name if c.accessibility_name != "" else str(c.get("text"))
 
 
-## Il nome della ricetta sta già nella testata del pannello: qui solo il passo, l'uscita e la barra
+## Il nome della ricetta sta già nella testata del pannello, con la freccia per uscire: qui solo il passo e la barra.
+## Un tasto «Esci» in più si prendeva 44 punti, quelli del timer
 func _testa(p: Dictionary, quanti: int) -> void:
 	var sopra := "Passo %d di %d" % [_passo + 1, quanti]
 	if Formati.DOVE.has(p.get("luogo", "")):
 		sopra += " · " + str(Formati.DOVE[p.luogo])
 	var c := VBoxContainer.new()
-	c.add_theme_constant_override(&"separation", 4)
-	var riga := HBoxContainer.new()
-	var dove := Pezzi.testo(sopra, &"Muto")
-	dove.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	riga.add_child(dove)
-	riga.add_child(Pezzi.bottone("Esci", _esci, &"Link"))
-	c.add_child(riga)
+	c.add_theme_constant_override(&"separation", 2)
+	c.add_child(Pezzi.testo(sopra, &"Muto"))
 	c.add_child(BarraPassi.new(_passo, quanti))
 	add_child(c)
 
@@ -427,12 +425,6 @@ func _con_lena() -> void:
 		Gioco.nonna.call(&"sprona")
 	if Gioco.nonna.visible:
 		Eventi.gesto.emit(&"farina", Gioco.nonna.mano_destra())
-
-
-func _esci() -> void:
-	if Gioco.nonna:
-		Gioco.nonna.vai_stato(&"AttivitaQuotidiana", "esce dalla cucina")
-	ViaRicette.apri(&"ricetta", _slug)
 
 
 func _input(e: InputEvent) -> void:
