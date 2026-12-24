@@ -57,6 +57,16 @@ static func schermo_intero() -> void:
 		DisplayServer.window_set_mode(w)
 
 
+static func si_puo_intero() -> bool:
+	return bool(_js.puoIntero()) if _ponte() else not OS.has_feature("web")
+
+
+## Vero quando il sito ha tolto le sue barre: in alto a destra c'è la sua ✕ (44 punti), lì il gioco non mette niente.
+## `?immersa=1` lo finge per le prove
+static func immersa() -> bool:
+	return bool(_js.immersa()) if _ponte() else Avvio.parametro("immersa") == "1"
+
+
 ## Apre un indirizzo in una scheda nuova (le fonti delle ricette)
 static func apri(indirizzo: String) -> void:
 	if _ponte():

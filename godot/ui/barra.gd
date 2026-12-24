@@ -2,7 +2,7 @@ class_name Barra
 extends Control
 ## La barra in alto, su una riga anche a 320 punti: torna a tornil, ora e fase (tocco: passa il tempo),
 ## stagione e tempo (se c'è posto), Solo nonna / Ricette, Dove va la nonna, audio, schermo intero (dove si può).
-## «?» (come si gioca) sta nella riga; sul telefono, che non ha posto, appena sotto a sinistra.
+## Tutto su una riga, «?» (come si gioca) compreso: se manca il posto si stringe, e solo a 320 punti il «?» va sotto.
 
 signal solo_nonna_chiesto()
 signal audio_chiesto()
@@ -52,7 +52,6 @@ func _ready() -> void:
 	luoghi = _pillola(&"luoghi", "Dove va la nonna", _menu)
 	audio = _pillola(&"suono", "Suoni e voce", func() -> void: audio_chiesto.emit())
 	schermo = _pillola(&"espandi", "Schermo intero (F)", func() -> void: Ponte.schermo_intero())
-	schermo.visible = si_puo_intero()  # su iPhone il browser non lo permette: niente tasto che non fa niente
 	Eventi.fase_cambiata.connect(func(_f: StringName) -> void: aggiorna())
 	Eventi.ambiente_cambiato.connect(aggiorna)
 	Eventi.mondo_pronto.connect(aggiorna)
@@ -77,10 +76,7 @@ func disponi(dimensioni: Vector2, sicuri: Vector4, pannello_chiuso: bool) -> voi
 
 
 static func si_puo_intero() -> bool:
-	if not OS.has_feature("web"):
-		return true
-	var d := JavaScriptBridge.get_interface("document")
-	return d != null and (d.fullscreenEnabled == true or d.webkitFullscreenEnabled == true)
+	return Ponte.si_puo_intero()
 
 
 ## Nel browser lo schermo intero è della pagina intera, non della tela: Godot non lo sa, si chiede al documento
@@ -129,7 +125,6 @@ func aggiorna() -> void:
 	var largo := Misure.largo(_schermo)
 	var stretto := _schermo.x < 370.0
 	var variante := &"BarraStretta" if stretto else &"Barra"
-	_posto_aiuto(largo)
 	for b: Button in [casa, ora, meteo, aiuto, nonna, luoghi, audio, schermo]:
 		b.theme_type_variation = variante
 	_riga.add_theme_constant_override(&"separation", 4 if _schermo.x < 420.0 else 8)
@@ -158,20 +153,25 @@ func aggiorna() -> void:
 			accesi += 1
 	audio.icon = Pezzi.icona(&"suono" if accesi > 0 or Suoni.canali.effetti.on else &"muto")
 	audio.text = ("Suoni" if accesi > 0 else "Silenzio") if _schermo.x >= 900.0 else ""
+	var immersa := Ponte.immersa()
+	schermo.visible = si_puo_intero() and not immersa  # al suo posto c'è la ✕ del sito
 	var intero := a_tutto_schermo()
 	schermo.icon = Pezzi.icona(&"riduci" if intero else &"espandi")
 	for b: Button in [casa, ora, meteo, aiuto, nonna, luoghi, audio, schermo]:
 		b.custom_minimum_size.x = 44.0
 		# l'icona sta al centro solo quando è da sola, sennò copre la scritta
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if b.text == "" else HORIZONTAL_ALIGNMENT_LEFT
-	var posto := _schermo.x - 16.0 - _sicuri.x - _sicuri.z
+	var posto := _schermo.x - 16.0 - _sicuri.x - _sicuri.z - (44.0 + _riga.get_theme_constant(&"separation") if immersa else 0.0)
 	# con la tacca di lato o una riga piena il vento lascia il posto: l'ultimo tasto non deve uscire
 	if _schermo.x >= LARGO_VENTO and _occupato() > posto:
 		ora.text = fase_e_ora
-	_scrivi_brano(posto)
-	if _occupato() > posto:  # a 320 punti con tutti i tasti: resta l'ora, senza il disegnino
+	_scrivi_brano(posto - _fuori_riga())
+	if _occupato() + _fuori_riga() > posto:  # sul telefono con tutti i tasti: resta l'ora, senza il disegnino
 		ora.icon = null
 		ora.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _occupato() + _fuori_riga() > posto:
+		_riga.add_theme_constant_override(&"separation", 2)
+	_posto_aiuto(largo or _occupato() + _fuori_riga() <= posto)
 	_riga.position = Vector2(8.0 + _sicuri.x, 8.0 + _sicuri.y)
 	_riga.size = Vector2(posto, 44.0)
 	if aiuto.get_parent() == self:
@@ -188,6 +188,11 @@ func _occupato() -> float:
 			somma += c.get_combined_minimum_size().x
 			quanti += 1
 	return somma + maxi(0, quanti - 1) * _riga.get_theme_constant(&"separation")
+
+
+## Quanto chiederebbe in più il «?» se adesso sta sotto la riga
+func _fuori_riga() -> float:
+	return 0.0 if aiuto.get_parent() == _riga else 44.0 + _riga.get_theme_constant(&"separation")
 
 
 ## Il tasto dei suoni dice il brano che suona (tagliato se serve); dove non ci sta lo dice una scritta breve

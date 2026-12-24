@@ -21,6 +21,9 @@ const QUOTA_TABLET := 0.42  ## il foglio a metà sul tablet in piedi: più basso
 ## una riga e mezzo di ricette e nessun ingrediente
 const PAGINE_DA_LEGGERE: Array[StringName] = [&"archivio", &"ricetta", &"quaderno", &"proponi"]
 const QUOTA_LETTURA := 0.7
+## In Casa (la schermata d'arrivo), sul telefono in piedi, il foglio sta basso: si arriva alla masseria, non a un menu
+const QUOTA_CASA := 0.38
+const MINIMO_CASA := 250.0  ## schede, saluto e «cosa preparo?»
 const LISTA_MINIMA := 88.0  ## punti di lista che a metà foglio restano sempre (due righe col testo più grande)
 const SCIVOLA := 48.0  ## punti di cui la colonna scivola uscendo di scena
 
@@ -198,10 +201,15 @@ func segna_scheda(vista: StringName) -> void:
 	# «Cuciniamola» col foglio tirato in alto: a tutto schermo la cucina non si vedeva mai
 	if vista == &"cucina" and _vista_accesa != vista and stato == &"pieno" and not largo():
 		metti_stato(&"ridotto", false, false)
-	var cambia_altezza := (_vista_accesa in PAGINE_DA_LEGGERE) != (vista in PAGINE_DA_LEGGERE)
+	var cambia_altezza := _taglia(_vista_accesa) != _taglia(vista)
 	_vista_accesa = vista
 	if cambia_altezza and stato == &"ridotto" and not largo():
 		_applica(true)
+
+
+## Quale delle altezze a metà vuole una vista: lettura, Casa o le altre
+static func _taglia(vista: StringName) -> int:
+	return 1 if vista in PAGINE_DA_LEGGERE else (2 if vista == &"casa" else 0)
 
 
 ## Cucinando sul telefono il foglio è tutto del passo, e alla fine del piatto in tavola (si esce con la freccia o coi
@@ -359,8 +367,16 @@ func altezza_di(quale: StringName) -> float:
 		&"ridotto":
 			# su uno schermo piccolo, col testo grande e il piede della cucina, il foglio si alza quanto serve alla lista
 			var serve := _margini.get_combined_minimum_size().y + LISTA_MINIMA if is_node_ready() else 0.0
-			var quota := QUOTA_TABLET if Misure.foglio_largo(_schermo) else (QUOTA_LETTURA if _vista_accesa in PAGINE_DA_LEGGERE else 0.55)
-			return minf(maxf(maxf(340.0, serve), roundf(_schermo.y * quota)), _schermo.y - _tastiera)
+			var quota := 0.55
+			var minimo := 340.0
+			if Misure.foglio_largo(_schermo):
+				quota = QUOTA_TABLET
+			elif _vista_accesa in PAGINE_DA_LEGGERE:
+				quota = QUOTA_LETTURA
+			elif _vista_accesa == &"casa" and _schermo.y > _schermo.x:
+				quota = QUOTA_CASA
+				minimo = MINIMO_CASA
+			return minf(maxf(maxf(minimo, serve), roundf(_schermo.y * quota)), _schermo.y - _tastiera)
 	return _schermo.y - _tastiera  # fin sopra la tacca: sennò resta una striscia grigia (il 3D è fermo)
 
 
@@ -389,7 +405,7 @@ func _applica(anima: bool) -> void:
 	_margini.add_theme_constant_override(&"margin_left", int(sinistra + (0.0 if colonna else _sicuri.x)))
 	_margini.add_theme_constant_override(&"margin_right", int(lati + (0.0 if colonna else _sicuri.z)))
 	var orlo := 6.0 if Misure.corto(_schermo) else 10.0  # girato, ogni punto va alla lista
-	_margini.add_theme_constant_override(&"margin_top", int(orlo if colonna else 2.0 + (_sicuri.y if pieno else 0.0)))
+	_margini.add_theme_constant_override(&"margin_top", int(orlo if colonna else 2.0 + (maxf(_sicuri.y, Misure.sotto_la_croce().y - _cima.custom_minimum_size.y) if pieno else 0.0)))
 	_margini.add_theme_constant_override(&"margin_bottom", int(orlo if colonna else 6.0 + _sicuri.w))
 	_posa_chiedi()
 	testata.visible = corpo and _serve_testata()
