@@ -197,7 +197,12 @@ func anima(dt: float) -> void:
 		var via := piano() + (piano() - Vector2(n.x, n.z)).normalized() * 1.6
 		if nonna_va.length() > 0.2:  # lei cammina: si scappa di lato, non davanti ai suoi piedi
 			var lato := nonna_va.normalized().orthogonal()
-			via = piano() + lato * (1.5 if (piano() - Vector2(n.x, n.z)).dot(lato) >= 0.0 else -1.5)
+			var qui := Vector2(n.x, n.z)
+			if (piano() - qui).dot(lato) < 0.0:
+				lato = -lato
+			if meglio_di_la(qui, lato):
+				lato = -lato
+			via = piano() + lato * 1.5
 		cambia(&"scappa", 1.5)
 		vai(recinto.vicino(via), 1.0)
 	if chioccia and fermo_per <= 0.0:
@@ -226,6 +231,20 @@ func anima(dt: float) -> void:
 			zampette.posa(dt, global_transform)
 	_incassa()
 	_occhiate(dt)
+
+
+## Lei arriva quasi dritta e da quella parte c'è un'altra bestia: scappandoci contro restava incastrato fra quella e
+## la gonna
+func meglio_di_la(lei: Vector2, lato: Vector2) -> bool:
+	return absf((piano() - lei).dot(lato)) < 0.15 and _ingombrato(piano() + lato * 0.6) and not _ingombrato(piano() - lato * 0.6)
+
+
+func _ingombrato(p: Vector2) -> bool:
+	var tutti := get_tree().get_first_node_in_group(&"animali")
+	for o: Bestia in (tutti.bestie if tutti else []):
+		if o != self and o.recinto and o.piano().distance_to(p) < Ingombro.raggio(o) + Ingombro.raggio(self) + 0.35:
+			return true
+	return false
 
 
 ## La testa fra le spalle di chi dorme, quanto è giù

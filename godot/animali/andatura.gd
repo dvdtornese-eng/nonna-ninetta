@@ -79,6 +79,12 @@ func avanza(dt: float, xf: Transform3D) -> void:
 	if muove or fuori or aria > 0:
 		durata = clampf(passo_lungo / maxf(veloce, 0.001), durata_min, durata_max)
 		fase = fposmod(fase + dt / durata, 1.0)
+	# le zampe tirate che aspettano: hanno la precedenza su quelle di turno, o girando svelto restavano in aria tre
+	# zampe e la quarta, al limite, strisciava per terra
+	var attesa := 0
+	for p in piedi:
+		if not p.in_volo and p.urgente:
+			attesa += 1
 	for p in piedi:
 		var f := fposmod(fase + float(p.fase), 1.0)
 		if f < appoggio:
@@ -86,7 +92,8 @@ func avanza(dt: float, xf: Transform3D) -> void:
 		var c: Vector3 = p.prima
 		if not p.in_volo:
 			var d := _piano(p.pianta, c)
-			var suo_turno: bool = f >= appoggio and not p.preso and (muove or d > passo_lungo * 0.1)
+			var suo_turno: bool = f >= appoggio and not p.preso and (muove or d > passo_lungo * 0.1) \
+				and (attesa == 0 or p.urgente or aria + attesa < maxi(1, piedi.size() - 1))
 			# rimasto troppo indietro (curva stretta, spinta) o zampa tirata: si alza subito
 			var urgente: bool = (d > passo_lungo * 0.4 and aria < insieme) or (p.urgente and aria < maxi(1, piedi.size() - 1))
 			if suo_turno or urgente:

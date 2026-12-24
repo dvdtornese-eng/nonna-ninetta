@@ -89,9 +89,9 @@ func test_mandata_fuori_va_coperta_e_poi_rientra() -> void:
 	assert_lt(t, 80.0, "finito, rientra (dopo %.0f s)" % t)
 
 
-func test_a_riposo_sta_in_sala_e_dice_parole_adatte() -> void:
+func test_a_riposo_sta_al_fuoco_e_dice_parole_adatte() -> void:
 	_nasce(&"pioggia")
-	assert_eq(nonna._giro.pioggia.dove_riposa(), &"sala")
+	assert_eq(nonna._giro.pioggia.dove_riposa(), &"focolare")
 	var frasi: Array = nonna._giro.pioggia.frasi(&"tocco", ["di sempre"])
 	assert_false(frasi.has("di sempre"), "toccata sotto l'acqua parla della pioggia")
 	Ambiente.imposta(Ambiente.stagione, &"sereno", &"")
@@ -128,3 +128,18 @@ func test_il_fazzoletto_copre_i_capelli() -> void:
 			fuori += 1
 	assert_gt(provati, 100)
 	assert_lt(float(fuori) / provati, 0.03, "%d punti su %d bucano la stoffa" % [fuori, provati])
+
+
+## quando piove si siede sullo sgabello accanto al fuoco, e si rialza per tornare ai suoi lavori
+func test_al_fuoco_si_siede() -> void:
+	_nasce(&"pioggia")
+	nonna.salta(&"focolare", &"stir")
+	nonna.vai_stato(&"Riposo", "prova")
+	_finche(func() -> bool: return nonna._seduta.k >= 1.0, 30.0)
+	assert_eq(nonna._seduta.k, 1.0, "seduta")
+	assert_lt(Vector2(nonna.position.x, nonna.position.z).distance_to(nonna.SGABELLO), 0.12, "allo sgabello")
+	assert_eq(nonna.gesti.qui(), &"", "niente lavoro al fuoco da seduta")
+	nonna.vai_a(&"tavola", &"knead")
+	_finche(func() -> bool: return nonna.luogo == &"tavola" and not nonna._cammino.occupata(), 30.0)
+	assert_eq(nonna.luogo, &"tavola", "si rialza e va")
+	assert_eq(nonna._seduta.k, 0.0)
