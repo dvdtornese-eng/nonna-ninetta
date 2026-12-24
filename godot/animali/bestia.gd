@@ -221,7 +221,7 @@ func _fai_largo(dt: float) -> void:
 	scosta(passo)
 	if piano().distance_to(prima) < passo.length() * 0.3:
 		scosta(passo.orthogonal())  # di là c'è un muro: scivola di lato
-	volta_scansando(passo, dt)
+	volta_scansando(passo, dt, lei)
 
 
 ## Lei sta camminando proprio verso il suo posto?
@@ -249,11 +249,17 @@ func ritta() -> float:
 	return 1.0
 
 
-## Voltarsi verso dove si sta scappando, se non sta già andando per conto suo
-func volta_scansando(passo: Vector2, dt: float) -> void:
+## Voltarsi verso dove si sta scappando, se non sta già andando per conto suo. Il muso non passa davanti a «lei»: se
+## per la via corta ci passerebbe, si gira dall'altra (sennò, scappando all'indietro, glielo metteva fra i piedi)
+func volta_scansando(passo: Vector2, dt: float, lei := Vector2.INF) -> void:
 	if in_cammino() or fermo_per > 0.0 or passo.length() < 0.4 * dt:
 		return
-	_yaw += clampf(angle_difference(_yaw, atan2(passo.x, passo.y)), -GIRO_SCANSO * dt, GIRO_SCANSO * dt)
+	var scarto := angle_difference(_yaw, atan2(passo.x, passo.y))
+	if lei != Vector2.INF and piano().distance_to(lei) < 0.8:  # da più lontano il muso non ci arriva
+		var la := angle_difference(_yaw, atan2(lei.x - position.x, lei.y - position.z))
+		if signf(la) == signf(scarto) and absf(la) < absf(scarto):
+			scarto -= signf(scarto) * TAU
+	_yaw += clampf(scarto, -GIRO_SCANSO * dt, GIRO_SCANSO * dt)
 	rotation.y = _yaw
 
 
@@ -280,6 +286,8 @@ func scansata(lei: Vector2, dt: float) -> Vector2:
 		var serve := maxf(GONNA + largo - absf(via.dot(lato)), manca)
 		if not c_e_posto(piano() + lato * serve) and c_e_posto(piano() - lato * serve):
 			lato = -lato
+		elif meglio_di_la(lei, lato):
+			lato = -lato
 		via = lato
 	elif via.length() < 0.001:
 		via = Vector2.RIGHT
@@ -291,6 +299,11 @@ func scansata(lei: Vector2, dt: float) -> Vector2:
 func addosso(lei: Vector2) -> bool:
 	var e := Ingombro.estremi(self)
 	return Geometry2D.get_closest_point_to_segment(lei, e[0], e[1]).distance_to(lei) < GONNA + Ingombro.raggio(self)
+
+
+## Da estendere: conviene togliersi dall'altra parte?
+func meglio_di_la(_lei: Vector2, _lato: Vector2) -> bool:
+	return false
 
 
 ## Ci si può mettere lì?

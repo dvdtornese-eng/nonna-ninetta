@@ -74,6 +74,18 @@ func _campo_largo() -> void:
 
 
 func test_le_zampe_non_scivolano_camminando_girando_e_fermandosi() -> void:
+	# più giorni e scelti (le bestie nascono secondo il giorno): così l'esito non cambia con la data
+	var oggi: Variant = Ambiente.data.get("day", 1)
+	for giorno: int in [3, 7, 12]:
+		animali.free()
+		nonna.free()
+		Ambiente.data["day"] = giorno
+		before_each()
+		_zampe(giorno)
+	Ambiente.data["day"] = oggi
+
+
+func _zampe(giorno: int) -> void:
 	_campo_largo()
 	for tipo: Array in [[&"asino", Vector2(14.0, 28.5), Vector2(20.0, 28.0)], [&"cane", Vector2(7.0, -4.0), Vector2(12.0, -3.5)]]:
 		var b := _b(tipo[0])
@@ -82,12 +94,12 @@ func test_le_zampe_non_scivolano_camminando_girando_e_fermandosi() -> void:
 		for i in 60:
 			b.aggiorna(PASSO)
 		b.vai(tipo[2])
-		assert_lt(_scivolo_quadrupede(b, 12.0), SCIVOLO, "%s: dritto" % tipo[0])
+		assert_lt(_scivolo_quadrupede(b, 12.0), SCIVOLO, "%s il %d: dritto" % [tipo[0], giorno])
 		b.cambia(&"ferma", 100.0)
 		b.vai(tipo[1] + Vector2(0, 0.6))
-		assert_lt(_scivolo_quadrupede(b, 12.0), SCIVOLO, "%s: tornando indietro, con la curva stretta" % tipo[0])
+		assert_lt(_scivolo_quadrupede(b, 12.0), SCIVOLO, "%s il %d: tornando indietro, con la curva stretta" % [tipo[0], giorno])
 		b.cambia(&"ferma", 0.1)
-		assert_lt(_scivolo_quadrupede(b, 90.0), SCIVOLO, "%s: vita libera" % tipo[0])
+		assert_lt(_scivolo_quadrupede(b, 90.0), SCIVOLO, "%s il %d: vita libera" % [tipo[0], giorno])
 
 
 func test_il_gatto_non_scivola_sul_muretto() -> void:
