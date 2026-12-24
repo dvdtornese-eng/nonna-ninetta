@@ -1,0 +1,673 @@
+extends RefCounted
+## Come sono fatte, dentro e fuori, le cose che si tagliano. Ogni cosa sta sdraiata sul tagliere lungo x ed è
+## divisa in FETTE: corpi tondi (ortaggi, frutta, carne, pesce, sfoglia arrotolata), lastre e dolci a strati,
+## funghi e carciofi (la fetta ne mostra la sagoma), mucchi di cose piccole che diventano trito.
+## I colori stanno nei vertici: tutto il tagliere è un disegno solo.
+
+const Cibo := preload("res://cucina/cibo.gd")
+
+const FETTE := 18
+const SPICCHI := 30
+const ANELLI := [0.0, 0.28, 0.47, 0.56, 0.73, 0.82, 0.91, 1.0]  ## le corone della faccia, dal cuore alla buccia
+const SEME := Color("f6dc92")
+
+enum {TONDA, LUNGA, FOGLIE, PEZZO, ROTOLO, STRATI, SAGOMA, MUCCHIO, RICCI}
+
+## nome: [forma, lunghezza, raggio, buccia, polpa, cuore, largo, alto]
+## `largo` e `alto` moltiplicano il raggio (per gli STRATI `alto` è lo spessore in metri)
+const COSE := {
+	&"cipolla": [TONDA, 0.14, 0.062, "b06a3a", "f2e9dc", "c9a8c8"],
+	&"pomodoro": [TONDA, 0.13, 0.058, "b3261a", "e0553a", "f2a04a"],
+	&"aglio": [TONDA, 0.1, 0.038, "e9e0d2", "f7f1df", "e8dfb8"],
+	&"patata": [TONDA, 0.15, 0.05, "a9824f", "ecd998", "e6cf85"],
+	&"peperone": [TONDA, 0.16, 0.055, "b8281c", "d9552e", "f0d79a"],
+	&"peperone_giallo": [TONDA, 0.16, 0.055, "e3ac12", "f2c83a", "f7e6a8"],
+	&"mela": [TONDA, 0.11, 0.056, "a92a1c", "f3e9c4", "e9dcab"],
+	&"cotogna": [TONDA, 0.12, 0.054, "d4ab24", "efdfa2", "e2cd84"],
+	&"arancia": [TONDA, 0.11, 0.054, "e47a12", "f49c1c", "f8e3b4"],
+	&"limone": [TONDA, 0.13, 0.043, "e6c81c", "efdf6a", "f7f1cc"],
+	&"fico": [TONDA, 0.09, 0.04, "58344f", "eee0c8", "b0414c"],
+	&"noce_verde": [TONDA, 0.09, 0.04, "55742a", "efe6c4", "a98450"],
+	&"zucca": [TONDA, 0.16, 0.074, "c97a22", "f29620", "f7bd52"],
+	&"ortaggio": [LUNGA, 0.18, 0.045, "7c8f36", "e9e3b4", "d5cd90"],
+	&"zucchina": [LUNGA, 0.23, 0.034, "3f6b28", "e8e6b8", "cfd68f"],
+	&"carota": [LUNGA, 0.2, 0.026, "d8711f", "ee9436", "f4b660"],
+	&"melanzana": [LUNGA, 0.21, 0.048, "3b1c43", "ece3c0", "d6c795"],
+	&"cetriolo": [LUNGA, 0.17, 0.028, "2c521e", "dbe8b2", "b9d283"],
+	&"cardo": [LUNGA, 0.24, 0.036, "a4b784", "e2e8c6", "c3d09e"],
+	&"polpo": [LUNGA, 0.22, 0.036, "8c3c50", "f2e8e0", "e8d5d0"],
+	&"cicoria": [FOGLIE, 0.24, 0.042, "3e6b2a", "8fb155", "d8e2ae"],
+	&"insalata": [FOGLIE, 0.23, 0.046, "6f9f30", "b9d873", "ecf2cc"],
+	&"spinaci": [FOGLIE, 0.22, 0.042, "1f3f19", "3c6a27", "7ca455"],
+	&"cavolo": [FOGLIE, 0.22, 0.05, "35553c", "6f9466", "c7dab6"],
+	&"baccala": [PEZZO, 0.22, 0.042, "8a9094", "efeadb", "ddd3ba", 1.5, 0.62],
+	&"pesce": [PEZZO, 0.22, 0.038, "6f8592", "f1e2d5", "e3c8b6", 1.25, 0.72],
+	&"carne": [PEZZO, 0.2, 0.048, "8c322b", "ab403a", "94302e", 1.25, 0.72],
+	&"carne_cotta": [PEZZO, 0.2, 0.048, "7a4c30", "c79f86", "b98c74", 1.15, 0.8],
+	&"salume": [PEZZO, 0.2, 0.038, "8e3428", "b24a3c", "f1e3d2", 1.25, 0.62],
+	&"pollo": [PEZZO, 0.18, 0.047, "e0b072", "ecc2ae", "dfa590", 1.15, 0.78],
+	&"rigaglie": [PEZZO, 0.15, 0.033, "5e241f", "8c3830", "70261f", 1.3, 0.62],
+	&"sfoglia": [ROTOLO, 0.2, 0.038, "f0d996", "efd385", "c99f48", 1.4, 0.62],
+	&"sfoglia_verde": [ROTOLO, 0.2, 0.038, "9dba62", "86a846", "486c22", 1.4, 0.62],
+	&"pasta_cruda": [STRATI, 0.22, 0.055, "e8cd8c", "f2dfaa", "f5e6bc", 1.25, 0.013],
+	&"cotognata": [STRATI, 0.2, 0.05, "8a2f12", "a9431a", "bb561f", 1.2, 0.022],
+	&"cialda": [STRATI, 0.2, 0.048, "e6d6b0", "f5ecd4", "f9f3e0", 1.2, 0.009],
+	&"biscotto": [STRATI, 0.22, 0.042, "ac6c2a", "efd596", "c98c3c", 1.2, 0.046],
+	&"torta": [STRATI, 0.2, 0.1, "b9772c", "f2e2b6", "cb8b38", 1.0, 0.044],
+	&"fungo": [SAGOMA, 0.2, 0.049, "84522a", "efe4c6", "c4a272"],
+	&"carciofo": [SAGOMA, 0.2, 0.048, "55722f", "cdd08c", "efe8bd"],
+	&"mandorle": [MUCCHIO, 0.19, 0.05, "c9a469", "efdfb6", "e6d2a0"],
+	&"noci": [MUCCHIO, 0.19, 0.05, "8d5c28", "c79a5c", "a8763a"],
+	&"capperi": [MUCCHIO, 0.16, 0.042, "56632a", "7d8c3e", "a3ae62"],
+	&"acciughe": [MUCCHIO, 0.19, 0.055, "6f6a64", "b0796a", "c9b9a6"],
+	&"prezzemolo": [MUCCHIO, 0.18, 0.048, "2f6417", "4f8c25", "8cbf52"],
+	&"biscotti_secchi": [MUCCHIO, 0.2, 0.052, "b87a30", "dfae5a", "ecca84"],
+	&"ricci": [RICCI, 0.23, 0.045, "24121f", "ee8a1e", "59324f"],
+}
+
+static var _fatte: Dictionary = {}  ## le fette già fatte, per cosa: rifarle costa un decimo di secondo
+static var _pezzetti: Dictionary = {}
+
+
+## Un numero fisso fra 0 e 1 per quel posto
+static func _caso(i: int, sale: int) -> float:
+	return Cibo.caso(i, sale) * 0.5 + 0.5
+
+
+static func forma(nome: StringName) -> int:
+	return COSE[nome][0]
+
+
+static func lungo(nome: StringName) -> float:
+	return COSE[nome][1]
+
+
+## Quanto è alta sul tagliere
+static func alto(nome: StringName) -> float:
+	var d: Array = COSE[nome]
+	match d[0]:
+		STRATI:
+			return d[7]
+		PEZZO, ROTOLO:
+			return d[2] * d[7] * 2.0
+		FOGLIE:
+			return d[2] * 1.2
+		MUCCHIO:
+			return 0.026
+		RICCI:
+			return d[2] * 0.95
+	return d[2] * 2.0
+
+
+## Mezza misura da davanti a dietro
+static func fondo(nome: StringName) -> float:
+	var d: Array = COSE[nome]
+	match d[0]:
+		PEZZO, ROTOLO, STRATI:
+			return d[2] * d[6]
+		SAGOMA:
+			return 0.078
+	return d[2]
+
+
+## La fetta `i` (fatta una volta, poi tenuta). I mucchi: le cose di quella striscia; `trito`: le stesse, tritate
+static func fetta(nome: StringName, i: int, trito: bool = false) -> ArrayMesh:
+	var chiave := String(nome) + ("#t" if trito else "")
+	if not _fatte.has(chiave):
+		var vuote: Array[ArrayMesh] = []
+		vuote.resize(FETTE)
+		_fatte[chiave] = vuote
+	var fette: Array[ArrayMesh] = _fatte[chiave]
+	if fette[i] == null:
+		var passo := lungo(nome) / FETTE
+		var x := -lungo(nome) / 2.0 + passo * i
+		match forma(nome):
+			STRATI:
+				fette[i] = _strati(x, x + passo, i, nome)
+			SAGOMA:
+				fette[i] = _sagoma(x, x + passo, nome)
+			MUCCHIO:
+				fette[i] = _mucchietto(nome, i, trito)
+			RICCI:
+				fette[i] = riccio(i % 2 == 1)
+			_:
+				fette[i] = _corpo(x, x + passo, nome)
+	return fette[i]
+
+
+## Una fetta alla volta, in anticipo (vedi scalda.gd): rende vero quando ci sono tutte
+static func scalda(nome: StringName) -> bool:
+	var quante := 2 if forma(nome) == RICCI else FETTE
+	for i in quante:
+		if not _fatte.has(String(nome)) or (_fatte[String(nome)] as Array)[i] == null:
+			fetta(nome, i)
+			return i == quante - 1
+	return true
+
+
+static func _inizia() -> SurfaceTool:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	return st
+
+
+static func _tri(st: SurfaceTool, c: Color, a: Vector3, b: Vector3, e: Vector3) -> void:
+	for v: Vector3 in [a, b, e]:
+		st.set_color(c)
+		st.add_vertex(v)
+
+
+static func _quadro(st: SurfaceTool, c: Color, a: Vector3, b: Vector3, e: Vector3, f: Vector3) -> void:
+	_tri(st, c, a, b, e)
+	_tri(st, c, a, e, f)
+
+
+## Sempre con gli indici: unendo maglie con e senza, quelle senza sparirebbero
+static func _chiudi(st: SurfaceTool) -> ArrayMesh:
+	st.generate_normals()
+	st.index()
+	return st.commit()
+
+
+# ------------------------------------------------------------------ corpi sdraiati lungo x
+
+
+## Raggio di un ortaggio alla posizione t (0 punta, 1 coda)
+static func _profilo(t: float, tondo: bool, r_max: float) -> float:
+	var k := clampf(t, 0.0, 1.0) * 2.0 - 1.0
+	if tondo:
+		return r_max * sqrt(maxf(0.06, 1.0 - k * k * 0.93))
+	return r_max * (0.45 + 0.55 * pow(maxf(0.0, 1.0 - pow(absf(k), 4.0)), 0.5)) * (1.0 - 0.14 * maxf(0.0, k))
+
+
+## Il punto della buccia (`dentro` = 1) o più vicino al cuore, alla quota x e all'angolo a
+static func _orlo(nome: StringName, x: float, meta: float, a: float, dentro: float) -> Vector3:
+	var d: Array = COSE[nome]
+	var tutta: float = d[1]
+	var r_max: float = d[2]
+	var f: int = d[0]
+	var t := x / tutta + 0.5
+	var z := 0.0
+	var y := 0.0
+	var mezza := 0.0
+	if f == PEZZO or f == ROTOLO:
+		mezza = r_max * d[7]
+		var punta := 1.0 - 0.28 * pow(absf(t * 2.0 - 1.0), 3.0)
+		if f == PEZZO:
+			# un taglio di carne o di pesce: largo, basso, coi fianchi irregolari
+			var irregolare := 1.0 + 0.07 * sin(a * 3.0 + x * 55.0) + 0.045 * sin(a * 5.0 - x * 90.0)
+			z = signf(cos(a)) * pow(absf(cos(a)), 0.7) * r_max * d[6] * punta * irregolare
+			y = signf(sin(a)) * pow(absf(sin(a)), 0.7) * mezza * lerpf(1.0, punta, 0.6) * irregolare
+		else:
+			z = cos(a) * r_max * d[6]
+			y = sin(a) * mezza
+	else:
+		var r := _profilo(t, f == TONDA, r_max)
+		var schiaccia := 1.0
+		if f == FOGLIE:
+			# un mazzo di foglie: bordo frastagliato e basso
+			r *= 0.78 + 0.3 * absf(sin(a * 4.0 + x * 60.0))
+			schiaccia = 0.6
+		elif nome == &"peperone" or nome == &"peperone_giallo":
+			r *= 1.0 + 0.09 * cos(a * 4.0)
+		elif nome == &"zucca":
+			r *= 1.0 + 0.07 * absf(cos(a * 5.0))
+		elif nome == &"polpo":
+			r *= lerpf(0.34, 1.08, clampf(t, 0.0, 1.0))
+		elif nome == &"cardo":
+			# la costa: piatta, con le righe per il lungo
+			r *= 1.0 + 0.11 * absf(cos(a * 7.0))
+			schiaccia = 0.55
+		mezza = r_max * schiaccia
+		z = cos(a) * r
+		y = sin(a) * r * schiaccia
+	var piega := 0.02 * sin(t * 5.2) if nome == &"polpo" else 0.0
+	return Vector3(x - meta, mezza + y * dentro, piega + z * dentro)
+
+
+static func _corpo(x0: float, x1: float, nome: StringName) -> ArrayMesh:
+	var d: Array = COSE[nome]
+	var f: int = d[0]
+	var buccia := Color(str(d[3]))
+	var polpa := Color(str(d[4]))
+	var cuore := Color(str(d[5]))
+	var st := _inizia()
+	var meta := (x0 + x1) / 2.0
+	for j in SPICCHI:
+		var a0 := TAU * j / SPICCHI
+		var a1 := TAU * (j + 1) / SPICCHI
+		var tinta := _colore_fuori(nome, j, meta, a0, buccia, polpa)
+		st.set_smooth_group(0)  # la buccia è tonda, non a facce
+		for s in 3:
+			var u := lerpf(x0, x1, s / 3.0)
+			var w := lerpf(x0, x1, (s + 1) / 3.0)
+			_tri(st, tinta, _orlo(nome, u, meta, a0, 1.0), _orlo(nome, u, meta, a1, 1.0), _orlo(nome, w, meta, a0, 1.0))
+			_tri(st, tinta, _orlo(nome, w, meta, a0, 1.0), _orlo(nome, u, meta, a1, 1.0), _orlo(nome, w, meta, a1, 1.0))
+		st.set_smooth_group(-1)  # il taglio è piatto
+		for x: float in [x0, x1]:
+			for n in ANELLI.size() - 1:
+				var c := colore_faccia(nome, n, j, polpa, cuore, buccia)
+				if f == ROTOLO:
+					c = polpa.darkened(0.1) if n == ANELLI.size() - 2 else polpa
+				var k0: float = ANELLI[n]
+				var k1: float = ANELLI[n + 1]
+				_tri(st, c, _orlo(nome, x, meta, a0, k0), _orlo(nome, x, meta, a0, k1), _orlo(nome, x, meta, a1, k1))
+				_tri(st, c, _orlo(nome, x, meta, a0, k0), _orlo(nome, x, meta, a1, k1), _orlo(nome, x, meta, a1, k0))
+	if f == ROTOLO:
+		_spirale(st, nome, x0, x1, meta, cuore)
+	return _chiudi(st)
+
+
+## La sfoglia arrotolata: sulle due facce il filo scuro che gira dal cuore all'orlo
+static func _spirale(st: SurfaceTool, nome: StringName, x0: float, x1: float, meta: float, c: Color) -> void:
+	const PASSI := 84
+	const GIRI := 3.2
+	for faccia: Array in [[x0, -0.00035], [x1, 0.00035]]:
+		var x: float = faccia[0]
+		var sposta := Vector3(faccia[1], 0, 0)
+		for s in PASSI:
+			var p: Array[Vector3] = []
+			for q: int in [s, s + 1]:
+				var t := q / float(PASSI)
+				var a := t * TAU * GIRI
+				var k := 0.08 + 0.86 * t
+				p.append(_orlo(nome, x, meta, a, k - 0.028) + sposta)
+				p.append(_orlo(nome, x, meta, a, k + 0.028) + sposta)
+			_quadro(st, c, p[0], p[1], p[3], p[2])
+
+
+static func _colore_fuori(nome: StringName, j: int, x: float, a: float, buccia: Color, polpa: Color) -> Color:
+	var tinta := buccia.lightened(0.05 * float((j * 7) % 3 == 0)).darkened(0.04 * float((j * 5) % 4 == 0))
+	var sopra := sin(a + TAU / SPICCHI / 2.0)
+	match nome:
+		&"pomodoro":  # la buccia liscia, che verso il picciolo vira all'arancio
+			return buccia.lerp(Color("d9661c"), clampf(-x / 0.13 * 1.5 - 0.25, 0.0, 0.55)).lightened(0.03 * sin(j * 1.7 + x * 90.0))
+		&"mela", &"fico":  # chiazze gialle e verdi che sfumano
+			var macchia := Color("c9a02a") if nome == &"mela" else Color("6d7a36")
+			return buccia.lerp(macchia, clampf(0.35 + 0.5 * sin(a * 2.0 + x * 55.0), 0.0, 0.7))
+		&"zucca":  # scura nei solchi fra una costa e l'altra
+			return buccia.darkened(0.22 * (1.0 - absf(cos(a * 5.0))))
+		&"baccala", &"pesce":  # la pelle col dorso scuro e le squame appena segnate, sotto la polpa
+			if sopra < -0.15:
+				return polpa.darkened(0.05)
+			var dorso := buccia.darkened(0.26 * clampf(1.0 - absf(cos(a) + 0.35) * 2.2, 0.0, 1.0))
+			return dorso.darkened(0.07 * float(posmod(floori(x * 150.0) + j, 3) == 0))
+		&"carne":  # il suo velo di grasso, di dietro, e una vena per il lungo
+			return Color("ecdcc4") if (cos(a) < -0.45 and sopra > 0.1) or j == 4 else tinta
+		&"salume":  # magro e grasso a strisce per il lungo
+			return Color("f1e3d2") if sopra > 0.0 and posmod(j, 4) == 1 else tinta
+		&"pollo":  # la pelle sopra, la carne sotto
+			return polpa if sopra < -0.3 else tinta
+		&"cardo":  # le coste
+			return buccia.darkened(0.2) if posmod(j, 3) == 0 else buccia.lightened(0.08)
+		&"polpo":  # sotto, le ventose chiare
+			return Color("e3bfc0") if sopra < -0.55 and posmod(floori(x * 110.0), 2) == 0 else tinta
+		&"sfoglia", &"sfoglia_verde":  # il velo di farina
+			return buccia.lightened(0.28 * float(posmod(j * 3 + floori(x * 130.0), 5) == 0))
+	return tinta
+
+
+## Il colore della corona `n` (0 il cuore, 6 la buccia) allo spicchio `j` di 30
+static func colore_faccia(nome: StringName, n: int, j: int, polpa: Color, cuore: Color, buccia: Color) -> Color:
+	var sopra := j < SPICCHI / 2
+	match nome:
+		&"pomodoro":
+			return colore_pomodoro(n, j, polpa, cuore, buccia)
+		&"mela", &"cotogna":  # la stella del torsolo coi semi scuri
+			if n == 6:
+				return buccia
+			if n == 1 and j % 6 == 0:
+				return Color("4a2712")
+			return cuore.darkened(0.08) if n <= 1 and j % 6 != 3 else polpa
+		&"arancia", &"limone":  # la scorza, il bianco, gli spicchi con le loro pelli
+			if n == 6:
+				return buccia
+			if n == 0 or n == 5:
+				return cuore
+			return cuore.lerp(polpa, 0.25) if j % 4 == 0 else polpa.darkened(0.06 * float((j + n) % 2))
+		&"fico":
+			if n == 6:
+				return buccia
+			if n >= 4:
+				return polpa
+			return Color("e8c172") if (j + n) % 3 == 0 and n >= 1 else cuore
+		&"noce_verde":  # il mallo verde, il guscio tenero e il gheriglio
+			if n >= 5:
+				return buccia.lightened(0.1 * float(n == 5))
+			if n == 4:
+				return Color("e2d3a4")
+			return cuore if n == 0 or j % 8 == 0 else polpa
+		&"zucca":  # dentro, la cavità coi semi
+			if n == 6:
+				return buccia
+			if n <= 2:
+				return Color("f6e8c4") if (j * 3 + n * 5) % 7 == 0 else cuore
+			return polpa
+		&"baccala", &"pesce":  # le lamelle della polpa
+			if n == 6:
+				return Color(buccia) if sopra else polpa
+			return polpa if (n + int(j / 5.0)) % 2 == 0 else cuore
+		&"carne", &"carne_cotta", &"rigaglie":  # le fibre e le vene di grasso
+			if n == 6:
+				return Color("ecdcc4") if sopra and nome == &"carne" else buccia
+			if (j * 7 + n * 11) % 17 == 0 and nome != &"rigaglie":
+				return Color("ecd5c2")
+			return polpa if (j + n * 3) % 7 < 4 else cuore
+		&"salume":  # a strisce: magro e grasso
+			return buccia if n == 6 else (cuore if n == 1 or n == 4 else polpa)
+		&"pollo":
+			if n == 6:
+				return buccia if sopra else polpa
+			if n == 0:
+				return Color("efe7d4")  # l'osso, tagliato nella giuntura
+			return cuore if n == 1 or (j + n) % 8 == 0 else polpa
+		&"polpo":
+			return buccia if n == 6 else (Color("dcb4b8") if n == 5 or (n == 2 and j % 5 == 0) else polpa)
+		&"cardo":
+			return buccia if n == 6 else (cuore if j % 3 == 0 and n >= 3 else polpa)
+		&"cetriolo":
+			if n == 6:
+				return buccia
+			return (Color("eef0c8") if (j + n) % 4 == 0 else cuore) if n <= 2 else polpa
+	if COSE[nome][0] == FOGLIE:
+		return [polpa, cuore, buccia.lightened(0.2), buccia][(j * 3 + n * 5) % 4]
+	var anelli := [cuore, polpa, cuore if nome in [&"cipolla"] else polpa, polpa, cuore, polpa, buccia]
+	return anelli[n]
+
+
+## Il pomodoro non è fatto ad anelli (così sembrava una cipolla rossa): tre logge col gelatinoso e i semi, la parete
+## di polpa tutto intorno e fra una loggia e l'altra. `n` è la corona dal centro, `j` lo spicchio (su 30)
+static func colore_pomodoro(n: int, j: int, polpa: Color, cuore: Color, buccia: Color) -> Color:
+	if n >= 6:
+		return buccia
+	if n == 0:
+		return polpa.lightened(0.25)
+	if n >= 4 or j % 10 >= 7:
+		return polpa
+	return SEME if n == 2 and j % 10 in [2, 4] else cuore
+
+
+# ------------------------------------------------------------------ lastre e dolci a strati
+
+
+## Mezza larghezza e altezza di una lastra o di un dolce alla quota x, al punto `q` (-1…1) della larghezza
+static func _misure_strati(nome: StringName, x: float) -> float:
+	var d: Array = COSE[nome]
+	var mezzo: float = d[1] / 2.0
+	if nome == &"torta":  # tonda, vista dall'alto
+		return sqrt(maxf(0.0004, mezzo * mezzo - x * x))
+	var k := x / mezzo
+	var w: float = d[2] * d[6]
+	if nome == &"biscotto":  # il filone si stringe in punta
+		return w * (0.7 + 0.3 * sqrt(maxf(0.0, 1.0 - pow(k, 6.0))))
+	return w * (1.0 + 0.025 * sin(x * 70.0))
+
+
+static func _colmo(nome: StringName, q: float) -> float:
+	var h: float = COSE[nome][7]
+	if nome == &"biscotto":  # la gobba del filone cotto
+		return h * (0.45 + 0.55 * sqrt(maxf(0.0, 1.0 - q * q)))
+	return h
+
+
+static func _strati(x0: float, x1: float, i: int, nome: StringName) -> ArrayMesh:
+	const COLONNE := 12
+	var d: Array = COSE[nome]
+	var crosta := Color(str(d[3]))
+	var polpa := Color(str(d[4]))
+	var sopra := Color(str(d[5]))
+	var fasce := [[0.0, 0.14, crosta], [0.14, 0.82, polpa], [0.82, 1.0, sopra]]
+	if nome == &"torta":  # la pasta sotto, il ripieno, la crosta dorata
+		fasce = [[0.0, 0.24, Color("dcae62")], [0.24, 0.84, polpa], [0.84, 1.0, crosta]]
+	var st := _inizia()
+	var meta := (x0 + x1) / 2.0
+	var punto := func(x: float, q: float, u: float) -> Vector3:
+		return Vector3(x - meta, _colmo(nome, q) * u, _misure_strati(nome, x) * q)
+	for c in COLONNE:
+		var q0 := -1.0 + 2.0 * c / COLONNE
+		var q1 := -1.0 + 2.0 * (c + 1) / COLONNE
+		# il sopra appena mosso, a chiazze: a scacchi pareva una tovaglia
+		var chiaro := sopra.darkened(0.035 * (0.5 + 0.5 * sin(c * 1.9 + i * 0.7))).lightened(0.025 * _caso(c * 31 + i, 4))
+		# il sopra
+		_quadro(st, chiaro, punto.call(x0, q0, 1.0), punto.call(x1, q0, 1.0), punto.call(x1, q1, 1.0), punto.call(x0, q1, 1.0))
+		# le due facce del taglio (ai due capi c'è la crosta, non il dentro)
+		for faccia: Array in [[x0, i == 0], [x1, i == FETTE - 1]]:
+			var x: float = faccia[0]
+			for f: Array in fasce:
+				var col: Color = crosta if faccia[1] and nome in [&"biscotto", &"torta"] else f[2]
+				if nome in [&"biscotto", &"torta"] and (c == 0 or c == COLONNE - 1):
+					col = crosta
+				_quadro(st, col, punto.call(x, q0, f[0]), punto.call(x, q0, f[1]), punto.call(x, q1, f[1]), punto.call(x, q1, f[0]))
+	for q: float in [-1.0, 1.0]:
+		_quadro(st, crosta, punto.call(x0, q, 0.0), punto.call(x1, q, 0.0), punto.call(x1, q, 1.0), punto.call(x0, q, 1.0))
+	if nome == &"biscotto":
+		for faccia: Array in [[x0, i, -1.0], [x1, i + 1, 1.0]]:
+			_mandorle_dentro(st, nome, faccia[0] - meta + 0.0004 * faccia[2], faccia[0], faccia[1])
+	return _chiudi(st)
+
+
+## Nel filone, mandorle, candito e conserva: le stesse dalle due parti di ogni taglio
+static func _mandorle_dentro(st: SurfaceTool, nome: StringName, dx: float, x: float, taglio: int) -> void:
+	const COLORI := ["c59a5e", "c59a5e", "b8311e", "5d8a2c", "e0851a"]
+	for k in 6:
+		var q := _caso(taglio * 7 + k, 3) * 1.6 - 0.8
+		var u := 0.24 + _caso(taglio * 7 + k, 5) * 0.48
+		var centro := Vector3(dx, _colmo(nome, q) * u, _misure_strati(nome, x) * q)
+		var c := Color(str(COLORI[(taglio + k) % COLORI.size()]))
+		var r := Vector2(0.0034, 0.0058) * (0.7 + _caso(taglio + k, 9) * 0.6)
+		for s in 6:
+			var a := TAU * s / 6.0
+			var b := TAU * (s + 1) / 6.0
+			_tri(st, c, centro, centro + Vector3(0, sin(a) * r.x, cos(a) * r.y), centro + Vector3(0, sin(b) * r.x, cos(b) * r.y))
+
+
+# ------------------------------------------------------------------ funghi e carciofi: la fetta ha la loro sagoma
+
+
+## Raggio del fungo (o del carciofo) a `s`: 0 il piede del gambo, 1 la punta
+static func _raggio_sagoma(nome: StringName, s: float, r: float) -> float:
+	if nome == &"fungo":
+		if s < 0.54:  # il gambo, un poco panciuto al piede
+			return r * (0.4 + 0.14 * maxf(0.0, 1.0 - s * 4.0))
+		var u := (s - 0.54) / 0.46
+		return r * sqrt(maxf(0.0, 1.0 - u * u))  # la cappella, larga al bordo
+	if s < 0.2:
+		return r * 0.24
+	var v := (s - 0.2) / 0.8
+	if v < 0.34:
+		return r * lerpf(0.6, 1.0, sin(v / 0.34 * PI / 2.0))
+	return r * (1.0 - 0.94 * pow((v - 0.34) / 0.66, 1.7))
+
+
+## Due corpi affiancati, col gambo verso chi guarda: ogni fetta ne mostra il profilo intero
+static func _sagoma(x0: float, x1: float, nome: StringName) -> ArrayMesh:
+	const PASSI := 26
+	var d: Array = COSE[nome]
+	var tutta: float = d[1]
+	var r: float = d[2]
+	var pelle := Color(str(d[3]))
+	var polpa := Color(str(d[4]))
+	var cuore := Color(str(d[5]))
+	var meta := (x0 + x1) / 2.0
+	var mezzo := signf(meta) * tutta / 4.0  # il centro del corpo di questa fetta
+	var lungo_z := 0.15 if nome == &"fungo" else 0.14
+	var st := _inizia()
+	var punto := func(x: float, s: float, u: float) -> Vector3:
+		var rr := _raggio_sagoma(nome, s, r)
+		var lx := x - mezzo
+		var h := sqrt(maxf(0.0, rr * rr - lx * lx))
+		return Vector3(x - meta, rr + h * (u * 2.0 - 1.0), lungo_z * (0.5 - s) + (0.006 if mezzo > 0.0 else -0.006))
+	var vuoto := func(x: float, s: float) -> bool: return _raggio_sagoma(nome, s, r) <= absf(x - mezzo) + 0.0004
+	for k in PASSI:
+		var s0 := float(k) / PASSI
+		var s1 := float(k + 1) / PASSI
+		var testa := (s0 + s1) / 2.0
+		for x: float in [x0, x1]:
+			if vuoto.call(x, s0) and vuoto.call(x, s1):
+				continue
+			for fascia in 8:
+				var u0 := fascia / 8.0
+				var u1 := (fascia + 1) / 8.0
+				var bordo := fascia == 0 or fascia == 7
+				var c := polpa
+				if nome == &"fungo":
+					if testa >= 0.54:
+						c = pelle if bordo else (cuore if testa < 0.62 and (fascia < 3 or fascia > 4) else polpa)
+					elif bordo:
+						c = polpa.darkened(0.14)
+				else:
+					# le foglie una dentro l'altra, e al centro il cuore chiaro
+					var dentro := mini(fascia, 7 - fascia)
+					c = [pelle, polpa.darkened(0.12), polpa, cuore][dentro]
+					if testa > 0.78 and dentro >= 1:
+						c = Color("7a4a6e").lerp(polpa, 0.35 * dentro)
+					elif testa < 0.2:
+						c = polpa if bordo else cuore
+				_quadro(st, c, punto.call(x, s0, u0), punto.call(x, s0, u1), punto.call(x, s1, u1), punto.call(x, s1, u0))
+		# la buccia sopra e sotto, fra le due facce
+		var fuori := pelle if testa >= (0.54 if nome == &"fungo" else 0.2) else polpa.darkened(0.08)
+		if not (vuoto.call(meta, s0) and vuoto.call(meta, s1)):
+			for u: float in [0.0, 1.0]:
+				st.set_smooth_group(0)
+				_quadro(st, fuori.darkened(0.08 * float(k % 3 == 0)), punto.call(x0, s0, u), punto.call(x1, s0, u), punto.call(x1, s1, u), punto.call(x0, s1, u))
+				st.set_smooth_group(-1)
+	return _chiudi(st)
+
+
+# ------------------------------------------------------------------ mucchi di cose piccole
+
+
+## Un pezzo intero (o una briciola del trito) di quella cosa
+static func _pezzetto(nome: StringName, briciola: bool, variante: int) -> ArrayMesh:
+	var chiave := "%s%d%s" % [nome, variante, "t" if briciola else ""]
+	if _pezzetti.has(chiave):
+		return _pezzetti[chiave]
+	var d: Array = COSE[nome]
+	var scuro := Color(str(d[3]))
+	var chiaro := Color(str(d[4]))
+	var m: ArrayMesh
+	if briciola:
+		var taglia := 0.0042
+		if nome in [&"capperi", &"prezzemolo"]:
+			taglia = 0.0028
+		elif nome == &"biscotti_secchi":
+			taglia = 0.0085
+		m = Cibo._palla(Vector3(1.1, 0.7, 0.9) * taglia, scuro if variante == 0 else chiaro, chiaro if variante != 2 else Color(str(d[5])), 0.7, 61 + variante, 6)
+	else:
+		match nome:
+			&"mandorle":  # a goccia, appuntita a un capo
+				var punto := func(i: int, a: float) -> Vector3:
+					var t := -PI / 2.0 + PI * i / 8.0
+					var r := cos(t) * 0.0078 * (1.0 - 0.42 * maxf(0.0, sin(t)))
+					return Vector3(sin(t) * 0.0125, sin(a) * r * 0.62, cos(a) * r)
+				var tinta := func(p: Vector3) -> Color: return chiaro.lerp(scuro, clampf(0.4 + 60.0 * p.y * signf(variante - 0.5) + p.x * 20.0, 0.0, 0.8))
+				m = Cibo._solido(9, 12, punto, tinta)
+			&"noci":
+				m = Cibo._palla(Vector3(0.013, 0.0085, 0.0105), scuro, chiaro, 0.65, 67 + variante, 14)
+			&"capperi":
+				m = Cibo._palla(Vector3(0.0058, 0.0052, 0.0055), scuro, chiaro, 0.3, 71 + variante, 8)
+			&"acciughe":  # un filetto sottile, argento sul bordo
+				var asse := func(t: float) -> Vector3: return Vector3((t - 0.5) * 0.006, 0.0022 + sin(t * 5.0) * 0.0012, (t - 0.5) * 0.074)
+				var traverso := func(t: float) -> Vector3: return Vector3(0.0062 * (0.25 + 0.75 * sin(PI * t)), 0, 0)
+				m = Cibo.nastro(10, asse, traverso, chiaro, scuro.lightened(0.12 * variante), 0.4)
+			&"prezzemolo":
+				m = Cibo.foglia(0.036, 0.024, scuro, Color(str(d[5])), 0.3, variante)
+			_:  # il biscotto secco
+				var st := SurfaceTool.new()
+				st.append_from(Cibo._palla(Vector3(0.024, 0.0062, 0.024), scuro, chiaro, 0.1, 73 + variante, 18, 0.12), 0, Transform3D.IDENTITY)
+				m = st.commit()
+	_pezzetti[chiave] = m
+	return m
+
+
+static func _quanti_per_striscia(nome: StringName) -> int:
+	return {&"mandorle": 3, &"noci": 2, &"capperi": 5, &"acciughe": 1, &"prezzemolo": 4, &"biscotti_secchi": 1}[nome]
+
+
+## Le cose di una striscia del mucchio (le coordinate sono della striscia: il suo centro è l'origine)
+static func _mucchietto(nome: StringName, i: int, trito: bool) -> ArrayMesh:
+	var d: Array = COSE[nome]
+	var passo: float = d[1] / FETTE
+	var mezzo_z: float = d[2]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# di biscotti ce n'è uno ogni due strisce, a turno davanti e dietro
+	var quanti := _quanti_per_striscia(nome)
+	for k in quanti:
+		var seme := i * 11 + k
+		var z := (_caso(seme, 2) - 0.5) * 2.0 * mezzo_z
+		if quanti > 1:
+			z = lerpf(-mezzo_z, mezzo_z, (k + _caso(seme, 2)) / quanti)
+		if nome == &"acciughe":
+			z = (_caso(seme, 2) - 0.5) * 0.02
+		var y := {&"acciughe": 0.0, &"prezzemolo": 0.001 + 0.0035 * k, &"biscotti_secchi": 0.0062 + 0.004 * (i % 2),
+			&"noci": 0.0075, &"capperi": 0.005}.get(nome, 0.0055) as float
+		var base := Basis(Vector3.UP, _caso(seme, 4) * TAU)
+		if nome == &"acciughe":
+			base = Basis(Vector3.UP, (_caso(seme, 4) - 0.5) * 0.24)
+		var x := (_caso(seme, 6) - 0.5) * passo
+		var dove := Vector3(x, y, z)
+		if not trito:
+			st.append_from(_pezzetto(nome, false, seme % 3), 0, Transform3D(base, dove))
+			continue
+		var briciole: int = {&"capperi": 3, &"biscotti_secchi": 6}.get(nome, 7)
+		for b in briciole:
+			var s := seme * 13 + b
+			var sparso := Vector3((_caso(s, 7) - 0.5) * 0.017, 0.0, (_caso(s, 8) - 0.5) * 0.022)
+			var giu := Basis(Vector3.UP, _caso(s, 9) * TAU) * Basis(Vector3.RIGHT, _caso(s, 10) * 0.9)
+			st.append_from(_pezzetto(nome, true, b % 3), 0, Transform3D(giu, Vector3(x, 0.003 + _caso(s, 11) * 0.004, z) + sparso))
+	st.index()
+	return st.commit()
+
+
+# ------------------------------------------------------------------ ricci di mare
+
+
+## Un riccio chiuso, o aperto a metà con le lingue arancioni
+static func riccio(aperto: bool) -> ArrayMesh:
+	var chiave := "riccio%d" % int(aperto)
+	if _pezzetti.has(chiave):
+		return _pezzetti[chiave]
+	var d: Array = COSE[&"ricci"]
+	var r: float = d[2] * 0.72
+	var guscio := Color(str(d[3]))
+	var viola := Color(str(d[5]))
+	var st := _inizia()
+	var su := 0.35 if aperto else 1.0  # quanto resta della cupola
+	var punto := func(t: float, a: float, k: float) -> Vector3:
+		return Vector3(cos(t) * cos(a) * r * k, r * 0.55 + sin(t) * r * 0.62, cos(t) * sin(a) * r * k)
+	for i in 8:
+		var t0 := lerpf(-PI / 2.2, PI / 2.0 * su, i / 8.0)
+		var t1 := lerpf(-PI / 2.2, PI / 2.0 * su, (i + 1) / 8.0)
+		for j in 20:
+			var a0 := TAU * j / 20.0
+			var a1 := TAU * (j + 1) / 20.0
+			_quadro(st, guscio.lightened(0.06 * float((i + j) % 3 == 0)), punto.call(t0, a0, 1.0), punto.call(t0, a1, 1.0), punto.call(t1, a1, 1.0), punto.call(t1, a0, 1.0))
+	# le spine: aghi sottili tutt'intorno
+	for k in 120:
+		var t := lerpf(-0.45, PI / 2.0 * su, sqrt(_caso(k, 21)))
+		var a := TAU * fmod(k * 0.618, 1.0)
+		var verso := Vector3(cos(t) * cos(a), sin(t) * 0.8, cos(t) * sin(a)).normalized()
+		var da: Vector3 = punto.call(t, a, 1.0)
+		var punta := da + verso * r * (0.55 + _caso(k, 22) * 0.5)
+		punta.y = maxf(0.001, punta.y)
+		var lato := verso.cross(Vector3.UP if absf(verso.y) < 0.9 else Vector3.RIGHT).normalized() * 0.0014
+		var c := viola.lerp(guscio, _caso(k, 23))
+		_tri(st, c, da - lato, da + lato, punta)
+		_tri(st, c.darkened(0.2), da - lato.cross(verso), da + lato.cross(verso), punta)
+	if aperto:
+		var orlo: float = PI / 2.0 * su
+		var y0: float = r * 0.55 + sin(orlo) * r * 0.62
+		for j in 20:
+			var a0 := TAU * j / 20.0
+			var a1 := TAU * (j + 1) / 20.0
+			_tri(st, Color("6e4a3a"), Vector3(0, y0 - 0.006, 0), punto.call(orlo, a1, 1.0), punto.call(orlo, a0, 1.0))
+		# le cinque lingue, a stella
+		st.index()
+		var lingua := Cibo._palla(Vector3(0.0045, 0.0032, 0.0115), Color(str(d[4])), Color("f7b23a"), 0.55, 83, 10)
+		for k in 5:
+			var a := TAU * k / 5.0 + 0.3
+			st.append_from(lingua, 0, Transform3D(Basis(Vector3.UP, a), Vector3(sin(a) * r * 0.42, y0 - 0.001, cos(a) * r * 0.42)))
+	_pezzetti[chiave] = _chiudi(st)
+	return _pezzetti[chiave]

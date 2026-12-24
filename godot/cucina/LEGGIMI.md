@@ -13,6 +13,10 @@
 - Il cibo (`cibo.gd`): riconosce le parole (da inizio parola) nel passo, poi nel titolo, poi negli ingredienti della
   ricetta (`GestoMani.cibo`), e ne fa le forme: legumi, ortaggi, carne, paste, pittule, pasticciotti, frisa… Nel tegame,
   nella terrina, in teglia, nell'olio e nel piatto ci va quello della ricetta; i colori del sugo in `mescola.COLORI`, i piatti in `portata.PIATTI`. Se una parola manca, forma generica.
+- Tagliare: che cosa sta sul tagliere lo decide `taglio_scelta.gd` (vince il cibo che segue il verbo del taglio; se il
+  passo non lo nomina, titolo e ingredienti); le forme sono in `taglio_forme.gd` (corpi, strati, funghi e carciofi,
+  mucchi che diventano trito, ricci). Una parola nuova si aggiunge in `PAROLE` con la sua riga in `COSE`, e un caso in
+  `prove/unita/test_cucina_taglio.gd`.
 - Le mani sono le sue (`mani_nonna.gd`): ritagliate dal modello della nonna (mani, avambracci, risvolto della manica),
   cinque pose, una maglia ferma per posa e per lato, preparate in ozio da `scalda`. Nei gesti: `porta_mano` (un punto della
   mano va in un posto) e `impugna` (un manico). L'avambraccio deve uscire **di lato o in basso**: puntato verso la camera
