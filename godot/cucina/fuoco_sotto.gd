@@ -23,7 +23,7 @@ func prepara(raggio: float, calmo: bool) -> void:
 		# il davanti è verso chi guarda (+z): lì le lingue restano basse per non coprire la pentola
 		var a := TAU * (i + 0.5) / LINGUE + caso.randf_range(-0.12, 0.12)
 		var davanti := clampf(sin(a), -1.0, 1.0)
-		var alta := lerpf(0.19, 0.105, (davanti + 1.0) / 2.0) * caso.randf_range(0.85, 1.15)
+		var alta := lerpf(0.15, 0.105, (davanti + 1.0) / 2.0) * caso.randf_range(0.85, 1.15)
 		var q := QuadMesh.new()
 		q.size = Vector2(0.085, alta)
 		q.center_offset = Vector3(0, alta * 0.5, 0)

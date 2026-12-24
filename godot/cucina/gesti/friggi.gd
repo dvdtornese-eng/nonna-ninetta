@@ -43,7 +43,10 @@ func prepara() -> void:
 	orlo.outer_radius = R * 1.15
 	orlo.rings = 48
 	orlo.ring_segments = 8
-	Forme.pezzo(self, orlo, Forme.materiale(Color("8d8076"), 0.28, 0.85), Vector3(0, 0.069, 0))
+	var lucido := Forme.materiale(Color("9a8b7e"), 0.4, 0.35)
+	lucido.emission_enabled = true
+	lucido.emission = Color("2c170c")  # il riflesso della brace: nel browser il ferro pieno restava nero
+	Forme.pezzo(self, orlo, lucido, Vector3(0, 0.069, 0))
 	# il manico a sinistra: la destra ha da fare con la schiumarola
 	Forme.pezzo(self, Forme.lastra(0.14, 0.032, 0.018, 0.012), Forme.legno(false), Vector3(-R * 1.55, 0.062, 0))
 	_olio.shader = load("res://cucina/olio.gdshader")
