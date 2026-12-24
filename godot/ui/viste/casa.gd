@@ -70,7 +70,7 @@ func _festa() -> void:
 	var q := Pezzi.riquadro(&"Festa")
 	var c := Pezzi.colonna(q)
 	c.add_theme_constant_override(&"separation", 2)
-	c.add_child(Pezzi.testo("Oggi è %s" % festa.nome, &"Sottotitolo"))
+	c.add_child(Pezzi.testo(festa.oggi, &"Sottotitolo"))
 	c.add_child(Pezzi.testo("Nel ricettario:", &"Muto"))
 	for r: Dictionary in festa.ricette:
 		var slug: String = r.slug
