@@ -138,8 +138,9 @@ func _monta_modello() -> void:
 	for m: MeshInstance3D in _scheletro.find_children("*", "MeshInstance3D", true, false):
 		# la scatola della maglia resta quella della posa di riposo: allargata, non sparisce quando si china o si allunga
 		m.custom_aabb = m.mesh.get_aabb().grow(0.8)
-	_veste_hd()
 	viso.prepara(_scheletro)
+	if not Preferenze.leggera():
+		Pacchi.appena(&"nitido", _veste_hd)
 	_anim.prepara(_modello, _scheletro)
 	_sguardo.prepara(_scheletro)
 	_piedi.prepara(_scheletro, SCALA)
@@ -151,24 +152,16 @@ func _monta_modello() -> void:
 	_testa = _scheletro.find_bone("mixamorig_Head")
 
 
-## In qualità piena il viso e il grembiule prendono le immagini grandi (2048 il colore, 1024 le normali)
+## In qualità piena il viso e il grembiule prendono le immagini grandi (2048 il colore, 1024 le normali), dopo l'apertura
 func _veste_hd() -> void:
-	if Preferenze.leggera() or not ResourceLoader.exists(MODELLO_HD):
+	if not ResourceLoader.exists(MODELLO_HD):
 		return
 	var hd := (load(MODELLO_HD) as PackedScene).instantiate()
 	var fonte := hd.find_child("nonna_hd", true, false) as MeshInstance3D
 	var grande := fonte.mesh.surface_get_material(0) as BaseMaterial3D if fonte else null
 	hd.free()
-	if not grande:
-		return
-	for m: MeshInstance3D in _scheletro.find_children("*", "MeshInstance3D", true, false):
-		for i in m.mesh.get_surface_count():
-			var sua := m.mesh.surface_get_material(i) as BaseMaterial3D
-			if sua and sua.resource_name == grande.resource_name:
-				var nuova := sua.duplicate() as BaseMaterial3D
-				nuova.albedo_texture = grande.albedo_texture
-				nuova.normal_texture = grande.normal_texture
-				m.set_surface_override_material(i, nuova)
+	if grande:
+		viso.immagini(grande.albedo_texture, grande.normal_texture)
 
 
 # --- ciò che usano gli altri reparti

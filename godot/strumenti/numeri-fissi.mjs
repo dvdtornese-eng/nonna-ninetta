@@ -1,7 +1,9 @@
 /* Godot dà a ogni nodo delle scene un numero a caso, diverso a ogni importazione («node_ids» nei file .scn): due
    esportazioni uguali avevano pacchi diversi e, dopo ogni pubblicazione, il browser riscaricava tutto il gioco.
    Qui il numero si ricava dal nome della scena e dal posto del nodo: se la scena non cambia, il suo file resta identico.
-   In gioco quei numeri non servono (l'editor li usa per ritrovare un nodo rinominato). Lo chiama strumenti/pacchi.mjs. */
+   In gioco quei numeri non servono (l'editor li usa per ritrovare un nodo rinominato). Lo chiama strumenti/pacchi.mjs.
+   Godot comprime le risorse a blocchetti di 4 kB, ognuno per conto suo: qui si richiudono in un blocco solo e con più
+   impegno, e un modello pesa dal 15 al 30% in meno da scaricare. Il motore le legge allo stesso modo. */
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 
@@ -21,24 +23,25 @@ function apri(b) {
   }
   const dati = Buffer.concat(pezzi);
   if (dati.length < totale) throw new Error('scena compressa incompleta');
-  return {blocco, dati: dati.subarray(0, totale)};
+  return dati.subarray(0, totale);
 }
 
-function chiudi(dati, blocco) {
-  const quanti = Math.floor(dati.length / blocco) + 1, testa = Buffer.alloc(16 + quanti * 4), pezzi = [];
+const IMPEGNO = {params: {[zlib.constants.ZSTD_c_compressionLevel]: 19, [zlib.constants.ZSTD_c_windowLog]: 23}}; // finestra da 8 MB
+
+function chiudi(dati) {
+  const testa = Buffer.alloc(20), pezzo = zlib.zstdCompressSync(dati, IMPEGNO);
   testa.write('RSCC', 0, 'latin1');
-  testa.writeUInt32LE(2, 4); testa.writeUInt32LE(blocco, 8); testa.writeUInt32LE(dati.length, 12);
-  for (let i = 0; i < quanti; i++) {
-    pezzi.push(zlib.zstdCompressSync(dati.subarray(i * blocco, (i + 1) * blocco)));
-    testa.writeUInt32LE(pezzi[i].length, 16 + i * 4);
-  }
-  return Buffer.concat([testa, ...pezzi, Buffer.from('RSCC', 'latin1')]);
+  // blocco un byte più lungo dei dati: così Godot ne conta uno solo (totale / blocco + 1)
+  testa.writeUInt32LE(2, 4); testa.writeUInt32LE(dati.length + 1, 8); testa.writeUInt32LE(dati.length, 12);
+  testa.writeUInt32LE(pezzo.length, 16);
+  return Buffer.concat([testa, pezzo, Buffer.from('RSCC', 'latin1')]);
 }
 
-/* la scena con i numeri fissi; se non ne ha, torna com'era */
+/* la risorsa richiusa meglio e, se è una scena, con i numeri fissi; ciò che non è né l'una né l'altra torna com'era */
 export function fissa(nome, file) {
-  if (!nome.endsWith('.scn')) return file;
-  const chiusa = apri(file), dati = Buffer.from(chiusa ? chiusa.dati : file), usati = new Set();
+  const chiusa = apri(file);
+  if (!nome.endsWith('.scn')) return chiusa ? piccola(chiudi(chiusa), file) : file;
+  const dati = Buffer.from(chiusa || file), usati = new Set();
   let trovati = 0;
   for (let p = dati.indexOf(CHIAVE); p >= 0; p = dati.indexOf(CHIAVE, p + 1)) {
     const q = p + CHIAVE.length;
@@ -53,5 +56,7 @@ export function fissa(nome, file) {
     }
     trovati++;
   }
-  return trovati ? (chiusa ? chiudi(dati, chiusa.blocco) : dati) : file;
+  return chiusa ? chiudi(dati) : trovati ? dati : file;
 }
+
+const piccola = (a, b) => a.length < b.length ? a : b;
