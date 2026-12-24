@@ -12,9 +12,9 @@ static func formaggio(o: F, dove: Vector3) -> void:
 		F.LEGNO, Color(0.95, 0.82, 0.6), 22)
 	var su := dove + Vector3(0, 0.022, 0)
 	o.appoggia(su.y, 0.04)
-	_fetta(o, Transform3D(Basis.IDENTITY, su + Vector3(0, 0, -0.035)), 0.138, 0.52 + 0.45, 0.52 - 0.45 + TAU)
+	_fetta(o, Transform3D(Basis.IDENTITY, su + Vector3(0, 0, -0.035)), 0.138, 1.45 + 0.5, 1.45 - 0.5 + TAU)  # lo spacco verso chi guarda
 	# lo spicchio, staccato e girato
-	_fetta(o, Transform3D(Basis(Vector3.UP, -0.9), su + Vector3(0.075, 0.0, 0.17)), 0.12, -0.33, 0.33)
+	_fetta(o, Transform3D(Basis(Vector3.UP, -0.75), su + Vector3(0.11, 0.0, 0.11)), 0.12, -0.33, 0.33)
 	o.appoggia(-1000.0)
 	var lama := Transform3D(Basis(Vector3(0.35, 0, -0.94).normalized(), Vector3(-0.94, 0, -0.35).normalized(), Vector3.UP), su + Vector3(-0.03, 0.001, 0.215))
 	o.lastra(lama, PackedVector2Array([Vector2(0, -0.012), Vector2(0.1, -0.014), Vector2(0.14, 0.004), Vector2(0.0, 0.012)]), 0.004, F.LISCIO, Color(0.72, 0.73, 0.74))
@@ -30,12 +30,12 @@ static func _fetta(o: F, t: Transform3D, r: float, da: float, a: float) -> void:
 	var quote := PackedFloat32Array()
 	for p in profilo:
 		quote.append(p.x)
-	var crosta := Color(0.95, 0.9, 0.7)
+	var crosta := Color(0.95, 0.87, 0.62)
 	o.rivoluzione(t, quote, F.angoli(n, da, a),
 		func(y: float, g: float) -> float: return r * F.curva(y, profilo) * (1.0 + 0.006 * sin(g * 36.0) * sin(y * 260.0)),
 		func(y: float, g: float) -> Color:
 			var trama := sin(g * 36.0) * sin(y * 260.0)
-			return crosta.darkened(0.05 * maxf(-trama, 0.0) + 0.14 * RifattiCasa.caso(roundf(g * 7.0), roundf(y * 50.0)) + 0.16 * (1.0 - smoothstep(0.0, 0.03, y))),
+			return crosta.darkened(0.05 * maxf(-trama, 0.0) + 0.16 * smoothstep(0.55, 0.95, -sin(y * PI * 58.0)) + 0.14 * RifattiCasa.caso(roundf(g * 7.0), roundf(y * 50.0)) + 0.16 * (1.0 - smoothstep(0.0, 0.03, y))),
 		F.LISCIO)
 	# la faccia di sopra, coi giri del canestro
 	var n2 := maxi(n / 3, 7)
