@@ -20,8 +20,12 @@ const PIATTI := [
 	["zuppa", "b7843a", [[&"ceci", 46, 1.0], [&"pomodoro", 3, 0.7], [&"sedano", 3, 0.5]], "olio", &"coccio"],
 	["caviale", "8d7a45", [[&"pane", 1, 0.8], [&"pomodoro", 4, 0.6], [&"basilico", 2, 0.6]], "olio", &"piatto"],
 	["carciof", "", [[&"carciofo", 14, 1.0]], "zucchero", &"piatto"],
-	["(agnello|coniglio)", "", [[&"carne", 4, 1.0], [&"patata", 11, 0.95]], "", &"piatto"],
+	# il coniglio «alla genovese» sta nel suo letto di cipolla al vino rosso
+	["coniglio", "6e2c14", [[&"carne", 5, 1.0], [&"cipolla_cotta", 16, 1.1], [&"patata_rosolata", 9, 0.95]], "", &"piatto"],
+	["agnello", "", [[&"carne", 5, 1.05], [&"patata_rosolata", 10, 1.0], [&"pomodoro", 5, 0.75]], "", &"piatto"],
 ]
+## Quello che in tavola arriva sempre cotto: nel piatto e sulla paletta si usa la maglia di dopo il fuoco
+const COTTI := {&"carne": &"carne_cotta"}
 ## sopra → [istruzione, colore dei granelli, misura]
 const SOPRA := {
 	"olio": ["Ora un filo d'olio: disegna in tondo", Color(0.86, 0.7, 0.1), Vector3(0.0075, 0.003, 0.0075)],
@@ -165,7 +169,7 @@ static func porzione(padre: Node3D, riga: Array) -> Dictionary:
 
 ## I pezzi del piatto, ognuno dove starebbe: la frisa sotto, la verdura di lato, il resto a mucchio
 static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, grandezza: float, fondo: MeshInstance3D, gia: int) -> MultiMeshInstance3D:
-	var n := Cibo.mucchio(padre, nome, quanti)
+	var n := Cibo.mucchio(padre, COTTI.get(nome, nome), quanti)
 	var mm := n.multimesh
 	for i in quanti:
 		var k := sqrt((i + 0.5) / quanti)
@@ -211,15 +215,23 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 					dove = Vector3(cos(a) * 0.052 * k, su(riga, 0.052 * k) + 0.014, sin(a) * 0.052 * k)
 					if riga[0] == "fris":
 						dove.y = 0.047
+			&"cipolla_cotta":
+				# stufata: sta adagiata nel sugo, non in piedi
+				dove.y = su(riga, largo * k) + 0.0012
+				base = Basis(Vector3.UP, i * 4.1)
 			&"cicoria":
 				# le foglie di lato, come si servono
 				dove = Vector3(0.048 + 0.012 * sin(i * 2.0), su(riga, 0.05) + 0.004 + 0.0022 * i, -0.05 + i * 0.013)
 				base = Basis(Vector3.UP, 1.1 + 0.6 * sin(i * 3.0))
 			&"carne":
-				dove = Vector3(cos(i * TAU / 4.0 + 0.6) * 0.044, 0.028, sin(i * TAU / 4.0 + 0.6) * 0.044)
-			&"patata":
+				var ang := i * TAU / quanti + 0.6
+				dove = Vector3(cos(ang) * 0.044, 0.028, sin(ang) * 0.044)
+				base = Basis(Vector3.UP, -ang + 0.5 * Cibo.caso(i, 27))  # l'osso guarda in fuori
+			&"patata", &"patata_rosolata":
 				dove = Vector3(cos(a) * (0.03 + 0.062 * k), 0.018 + 0.002 * (i % 3), sin(a) * (0.03 + 0.062 * k))
 		mm.set_instance_transform(i, Transform3D(base.scaled_local(Cibo.misura(i, 0.8) * grandezza), dove))
+		if nome == &"pomodoro" and riga[0] == "agnello":
+			mm.set_instance_color(i, Color(0.72, 0.6, 0.55))  # appassiti in forno
 		if nome in [&"pasticciotto", &"pasticciotto_aperto"]:
 			# la cottura sta già nei colori della frolla: fra uno e l'altro solo un filo
 			mm.set_instance_color(i, Cibo.tinta(i, 0.3))

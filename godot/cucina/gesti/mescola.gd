@@ -17,6 +17,7 @@ const COLORI := [
 	["(mosto|vincotto|vino\\b|miele)", "7a2418", "35100d"],
 ]
 ## quanti pezzi di ogni cibo stanno nel tegame
+const ROSOLATA := Color(0.88, 0.6, 0.38)  ## per cui si moltiplica la carne cruda quando è ben rosolata
 const NEL_TEGAME := {&"ceci": 72, &"fave": 18, &"cipolla": 18, &"aglio": 4, &"peperone": 11, &"carciofo": 9, &"carne": 6,
 	&"patata": 9, &"pomodoro": 7, &"tria": 16, &"alloro": 3, &"sedano": 4, &"basilico": 5, &"cicoria": 6}
 
@@ -33,6 +34,7 @@ var _resto := 0.0
 var _mucchi: Array[MultiMeshInstance3D] = []
 var _posa: Array = []  ## per ogni mucchio: [raggio, angolo] di ogni pezzo
 var _si_disfa := false  ## «riduci in crema»: i pezzi si sciolgono girando
+var _rosola: MultiMesh  ## la carne che prende colore mescolando, o null
 
 
 ## La sagoma del tegame di coccio di raggio `r`
@@ -144,7 +146,11 @@ func _metti_pezzi() -> void:
 	var i := 0
 	for nome in quali:
 		var quanti := int(NEL_TEGAME[nome] / (1.0 if quali.size() == 1 else 1.5))
-		var n := Cibo.mucchio(self, nome, maxi(3, quanti))
+		# la carne entra cruda solo se il passo la mette a rosolare: allora si colora mescolando
+		var cruda: bool = nome == &"carne" and Cibo.dice(testo_passo(), "(soffri|rosol)")
+		var n := Cibo.mucchio(self, &"carne_cotta" if nome == &"carne" and not cruda else nome, maxi(3, quanti))
+		if cruda:
+			_rosola = n.multimesh
 		var posa: Array = []
 		for k in n.multimesh.instance_count:
 			i += 1
@@ -173,6 +179,9 @@ func _galleggia() -> void:
 			p = p.limit_length(R * 0.9)
 			var base := Basis(Vector3.UP, -a + k * 1.7) * Basis(Vector3.RIGHT, sin(k * 5.3 + _gira * 0.7) * 0.35)
 			mm.set_instance_transform(k, Transform3D(base.scaled(Vector3.ONE * grandezza), Vector3(p.x, y + 0.0025 * sin(k * 3.1 + _gira), p.y)))
+	if _rosola:
+		for k in _rosola.instance_count:
+			_rosola.set_instance_color(k, Cibo.tinta(k) * Color.WHITE.lerp(ROSOLATA, fatto))
 
 
 func premi(p: Vector3) -> void:
