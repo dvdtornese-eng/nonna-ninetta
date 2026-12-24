@@ -142,18 +142,38 @@ static func damigiana(o: F, l: F, dove: Vector3) -> void:
 	o.tornio(profilo([[0.037, 0.555], [0.035, 0.58], [0, 0.582]]), t, F.LEGNO, LEGNO_CHIARO, 10)
 
 
-## Cesto di vimini intrecciato, con l'orlo a treccia; il fondo di dentro sta a `fondo`
+## Cesto di vimini intrecciato, con l'orlo a treccia; il fondo di dentro sta a `fondo`. L'intreccio è vero: i vimini
+## passano sopra e sotto le stecche (il raggio va e viene) e le fessure restano in ombra
 static func cesto(o: F, dove: Vector3, r: float, h: float, fondo: float, manici := true, tinta := VIMINE) -> void:
 	var t := Transform3D(Basis.IDENTITY, dove)
-	o.tornio(profilo([[0, 0], [r * 0.74, 0], [r * 0.86, h * 0.2], [r, h * 0.95]]), t, F.VIMINI, tinta, 22, 3.0)
+	var stecche := 12 if Preferenze.leggera() else 18
+	var corsi := 4 if Preferenze.leggera() else 6
+	var alto := h * 0.95
+	var quote := PackedFloat32Array()
+	for k in corsi * 2 + 1:
+		quote.append(alto * k / (corsi * 2.0))
+	var pancia := func(y: float) -> float: return r * (0.74 + 0.26 * sqrt(y / alto))
+	var trama := func(y: float, a: float) -> float: return sin(a * stecche * 0.5) * sin(y / alto * corsi * PI)
+	o.rivoluzione(t, quote, F.angoli(stecche * 2 + 1),
+		func(y: float, a: float) -> float: return pancia.call(y) + r * 0.045 * trama.call(y, a),
+		func(y: float, a: float) -> Color:
+			var s: float = trama.call(y, a)
+			var corso := int(roundf(y / alto * corsi * 2.0))
+			var c := tinta.darkened(0.1 * RifattiCasa.caso(corso, dove.x))
+			if corso % 2 == 0:
+				return c.darkened(0.45)  # la fessura fra un giro e l'altro
+			return c.lightened(0.22 * maxf(s, 0.0)).darkened(0.3 * maxf(-s, 0.0)),
+		F.PAGLIA)
+	o.disco(Transform3D(Basis(Vector3.RIGHT, PI), dove + Vector3(0, 0.001, 0)), r * 0.74, F.VIMINI, tinta.darkened(0.3), 16)
 	o.tornio(profilo([[r * 0.92, h * 0.96], [r * 0.82, fondo], [0, fondo]]), t, F.VIMINI, tinta.darkened(0.3), 22, 3.0)
-	var orlo := PackedVector3Array()
-	var spire := PackedFloat32Array()
-	for k in 45:
-		var an := TAU * k / 44.0
-		orlo.append(dove + Vector3(cos(an) * r * 0.97, h * 0.97 + 0.004 * sin(an * 22.0), sin(an) * r * 0.97))
-		spire.append(r * 0.085)
-	o.tubo(orlo, spire, F.PAGLIA, tinta.lightened(0.08), 6)
+	# l'orlo: due vimini attorcigliati
+	for giro in 2:
+		var orlo := PackedVector3Array()
+		for k in 25:
+			var an := TAU * k / 24.0
+			var onda := an * 6.0 + PI * giro
+			orlo.append(dove + Vector3(cos(an), 0, sin(an)) * (r * 0.97 + r * 0.04 * cos(onda)) + Vector3(0, h * 0.97 + r * 0.04 * sin(onda), 0))
+		o.tubo(orlo, PackedFloat32Array([r * 0.055]), F.PAGLIA, tinta.lightened(0.14 - 0.2 * giro), 4)
 	if manici:
 		for sg: float in [-1.0, 1.0]:
 			var p := PackedVector3Array()
@@ -180,17 +200,47 @@ static func pomodoro(o: F, l: F, dove: Vector3, r: float, rosso: Color, lati := 
 		o.foglia(dove + Vector3(0, r * 0.86, 0), d, d.cross(Vector3.UP), r * 0.72, r * 0.16, Color(0.3, 0.45, 0.18))
 
 
-## Un ciocco di legna coricato lungo `asse`: corteccia fuori, gli anelli alle due teste
+## Un ciocco di legna coricato lungo `asse`: la corteccia storta e a chiazze, le teste segate coi bordi frastagliati,
+## l'anello della scorza, il legno con gli anelli e le crepe che partono dal midollo
 static func ciocco(o: F, centro: Vector3, asse: Vector3, lungo: float, r: float, tinta: float) -> void:
 	var y := asse.normalized()
 	var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
 	var base := Basis(x, y, x.cross(y))
 	var t := Transform3D(base, centro - y * lungo * 0.5)
-	var scorza := Color(0.66, 0.55, 0.43) * Color(tinta, tinta, tinta)
-	o.tornio(PackedVector2Array([Vector2(r * 0.97, 0.0), Vector2(r, lungo * 0.5), Vector2(r * 0.95, lungo)]), t, F.CORTECCIA, scorza, 10, 2.0)
-	var legno := Color(0.97, 0.82, 0.56) * Color(tinta, tinta, tinta)
-	o.disco(Transform3D(base, centro + y * lungo * 0.5), r * 0.96, F.ANELLI, legno, 10)
-	o.disco(Transform3D(Basis(x, -y, -x.cross(y)), centro - y * lungo * 0.5), r * 0.98, F.ANELLI, legno.darkened(0.12), 10)
+	var seme := centro.x * 91.0 + centro.y * 53.0 + centro.z * 17.0
+	var scorza := Color(0.5, 0.41, 0.32).lerp(Color(0.56, 0.52, 0.45), RifattiCasa.caso(seme)) * Color(tinta, tinta, tinta)
+	var raggio := func(q: float, a: float) -> float:
+		return r * (1.0 + 0.09 * sin(a * 3.0 + seme + q * 6.0) + 0.06 * sin(a * 5.0 - q * 17.0 + seme * 2.0))
+	o.rivoluzione(t, PackedFloat32Array([0.0, lungo * 0.5, lungo]), F.angoli(10), raggio,
+		func(q: float, a: float) -> Color: return scorza.darkened(0.35 * RifattiCasa.caso(a * 7.0, q * 31.0, seme)),
+		F.CORTECCIA)
+	var legno := Color(0.94, 0.78, 0.55).lerp(Color(0.74, 0.66, 0.53), RifattiCasa.caso(seme, 3.0)) * Color(tinta, tinta, tinta)
+	for capo: float in [0.0, 1.0]:
+		var n := y * (capo * 2.0 - 1.0)
+		var fuori := PackedVector3Array()
+		var dentro := PackedVector3Array()
+		for k in 10:
+			var a := TAU * k / 9.0
+			var rr: float = raggio.call(lungo * capo, a)
+			var d := Vector3(cos(a) * rr, 0.0, sin(a) * rr)
+			fuori.append(t * (d + Vector3(0, lungo * capo, 0)))
+			dentro.append(t * (d * (0.78 + 0.07 * RifattiCasa.caso(k % 9, seme)) + Vector3(0, lungo * capo, 0)))
+		var c := t * Vector3(0, lungo * capo, 0) + n * 0.001
+		for k in 9:
+			# la scorza vista di testa
+			o.quadro(dentro[k] + n * 0.001, dentro[k + 1] + n * 0.001, fuori[k + 1], fuori[k], F.LISCIO, scorza.darkened(0.3))
+			var uv0 := Vector2(0.5, 0.5) + Vector2.from_angle(TAU * k / 9.0) * 0.4
+			var uv1 := Vector2(0.5, 0.5) + Vector2.from_angle(TAU * (k + 1) / 9.0) * 0.4
+			o.spicchio([c, dentro[k] + n * 0.001, dentro[k + 1] + n * 0.001], [Vector2(0.5, 0.5), uv0, uv1], n, F.ANELLI,
+				[legno.darkened(0.3), legno, legno])
+		# due o tre crepe dal midollo
+		for k in 2:
+			var a := TAU * RifattiCasa.caso(seme, k, capo)
+			var d := (x * cos(a) + base.z * sin(a))
+			var l := d.cross(y).normalized()
+			var p0 := c + n * 0.0012
+			o.spicchio([p0 - l * r * 0.05, p0 + d * r * (0.6 + 0.2 * k), p0 + l * r * 0.05], [Vector2.ZERO, Vector2.ONE, Vector2.ZERO], n,
+				F.LISCIO, [Color(0.14, 0.08, 0.04), Color(0.3, 0.2, 0.12), Color(0.14, 0.08, 0.04)])
 
 
 ## Un quadretto appeso: cornice di legno a quattro listelli e la tela. `t`: +z esce dal muro

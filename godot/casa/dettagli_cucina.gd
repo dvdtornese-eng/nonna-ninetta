@@ -7,12 +7,13 @@ const F := preload("res://casa/forme.gd")
 const C := preload("res://casa/cose.gd")
 const Legna := preload("res://casa/dettagli_legna.gd")
 const Ponente := preload("res://casa/dettagli_ponente.gd")
+const Porta := preload("res://casa/dettagli_porta.gd")
 
 
 static func costruisci(o: F, l: F) -> void:
 	_erbe(o, Vector3(-0.9, 2.62, 0.25))
 	_mensola(o, l)
-	_porta(o)
+	Porta.battenti(o, l)
 	_soglia(o)
 	_scopa(o, Vector3(-1.3, 0.012, 2.5))
 	_catasta(o)
@@ -33,28 +34,6 @@ static func costruisci(o: F, l: F) -> void:
 	o.appoggia(-1000.0)
 	C.quadretto(o, Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(3.592, 1.36, 2.5)), 0.36, 0.3, F.PAESAGGIO)
 	_collane(o, l)
-
-
-## I battenti della porta di casa, aperti verso il muro: tavole verniciate e consumate, traverse, bandelle di ferro e
-## il pomello. Quelli del modello erano due lastre lisce che da vicino alla tavola parevano vetro turchese.
-static func _porta(o: F) -> void:
-	var verde := Color(0.52, 0.7, 0.66)  # chiaro: in casa la luce è poca e i colori pieni diventano neri
-	var ferro := Color(0.27, 0.23, 0.2)
-	for lato: float in [-1.0, 1.0]:
-		var cardine := Vector3(0.8 * lato, 0.0, 2.8)
-		var lungo := Vector3(0.5 * lato, 0.0, -0.866)  # dal cardine al bordo libero: 30° oltre la squadra
-		var giro := Basis(Vector3.UP, atan2(-lungo.z, lungo.x))
-		var dorso := giro.z
-		for k in 5:
-			var tono := verde.darkened(0.1 * float((k * 3) % 4) / 3.0).lightened(0.05 * float(k % 2))
-			o.scatola(cardine + lungo * (0.07 + 0.14 * k) + Vector3(0, 1.085, 0), Vector3(0.134, 2.13, 0.04), F.LISCIO, tono, giro)
-		for s: float in [-1.0, 1.0]:
-			var faccia := dorso * (0.028 * s)
-			for y: float in [0.24, 1.08, 1.93]:
-				o.scatola(cardine + lungo * 0.35 + faccia + Vector3(0, y, 0), Vector3(0.66, 0.1, 0.022), F.LISCIO, verde.darkened(0.16), giro)
-			for y: float in [0.33, 1.84]:
-				o.scatola(cardine + lungo * 0.19 + faccia * 1.2 + Vector3(0, y, 0), Vector3(0.38, 0.032, 0.012), F.LISCIO, ferro, giro)
-			o.palla(cardine + lungo * 0.61 + faccia * 1.9 + Vector3(0, 1.2, 0), Vector3.ONE * 0.028, F.LISCIO, ferro, 8, 5)
 
 
 ## Il mazzo di origano, alloro e lavanda appeso alla volta: gambi legati in cima, foglioline e spighe

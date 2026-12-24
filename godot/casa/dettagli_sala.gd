@@ -6,6 +6,7 @@ extends RefCounted
 const F := preload("res://casa/forme.gd")
 const C := preload("res://casa/cose.gd")
 const Pareti := preload("res://casa/dettagli_pareti.gd")
+const Brocca := preload("res://casa/dettagli_brocca.gd")
 
 const OROLOGIO := Vector3(8.2, 1.75, 2.8)  ## sul muro sud, a est della finestra
 const LAMPADA := Vector3(9.2, 0.481, -1.5)  ## sul sedile della panca
@@ -25,6 +26,7 @@ static func costruisci(o: F, l: F) -> void:
 	C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.66, 1.65)), 0.66, 0.48, F.PAESAGGIO)
 	C.quadretto(o, Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(3.958, 1.62, -1.65)), 0.4, 0.46, F.NATURA)
 	_pianta(o, Vector3(9.0, 0.2, 2.3))
+	Brocca.costruisci(l)
 	Pareti.costruisci(o, l)
 
 

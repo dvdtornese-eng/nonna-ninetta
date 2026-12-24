@@ -76,7 +76,7 @@ static func legnaia(o: F) -> void:
 				break
 			var centro := Vector3(x + r, y + r, -1.35 + caso.randf_range(-0.025, 0.025))
 			var asse := Vector3(caso.randf_range(-0.05, 0.05), 0.0, 1.0)
-			if caso.randf() < 0.42:
+			if caso.randf() < 0.55:
 				_spaccato(o, centro, asse, 0.43, r * 1.12, caso.randf() * TAU, caso.randf_range(0.85, 1.1))
 			else:
 				C.ciocco(o, centro, asse, 0.43, r, caso.randf_range(0.82, 1.08))
@@ -86,26 +86,42 @@ static func legnaia(o: F) -> void:
 	o.appoggia(-1000.0)
 
 
-## Un quarto di ciocco: due facce di legno chiaro, la schiena di corteccia
+## Un quarto di ciocco: due facce spaccate di legno vivo, scheggiate, e la schiena di corteccia
 static func _spaccato(o: F, centro: Vector3, asse: Vector3, lungo: float, r: float, giro: float, tinta: float) -> void:
 	var z := asse.normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	var u := x * cos(giro) + z.cross(x) * sin(giro)
 	var v := z.cross(u)
-	var legno := Color(0.9, 0.72, 0.46) * Color(tinta, tinta, tinta)
-	var scorza := Color(0.6, 0.48, 0.36) * Color(tinta, tinta, tinta)
+	var seme := centro.x * 71.0 + centro.y * 37.0
+	var legno := Color(0.82, 0.66, 0.44).lerp(Color(0.66, 0.56, 0.43), RifattiCasa.caso(seme)) * Color(tinta, tinta, tinta)
+	var scorza := Color(0.44, 0.35, 0.27) * Color(tinta, tinta, tinta)
 	var spigolo := -(u + v) * r * 0.42
 	var sezione := PackedVector3Array([spigolo])
 	for k in 5:
 		var a := PI * 0.5 * k / 4.0
-		sezione.append(spigolo + (u * cos(a) + v * sin(a)) * r * 1.32)
+		sezione.append(spigolo + (u * cos(a) + v * sin(a)) * r * (1.24 + 0.18 * RifattiCasa.caso(k, seme)))
 	var dietro := centro - z * lungo * 0.5
 	var davanti := centro + z * lungo * 0.5
 	for i in sezione.size():
 		var a := sezione[i]
 		var b := sezione[(i + 1) % sezione.size()]
-		var spacco := i == 0 or i == sezione.size() - 1
-		o.quadro(dietro + a, dietro + b, davanti + b, davanti + a, F.LEGNO if spacco else F.CORTECCIA, legno if spacco else scorza)
-	for i in range(1, sezione.size() - 1):
-		o.quadro(davanti + sezione[0], davanti + sezione[i], davanti + sezione[i + 1], davanti + sezione[0], F.ANELLI, legno.lightened(0.08),
-			Rect2(0.3, 0.3, 0.4, 0.4))
+		if i == 0 or i == sezione.size() - 1:
+			# la faccia spaccata, a tre strisce: fibre chiare e scure
+			for f in 3:
+				var p0 := a.lerp(b, f / 3.0)
+				var p1 := a.lerp(b, (f + 1) / 3.0)
+				o.quadro(dietro + p0, dietro + p1, davanti + p1, davanti + p0, F.LEGNO, legno.darkened(0.2 * RifattiCasa.caso(f, seme, i)))
+		else:
+			o.quadro(dietro + a, dietro + b, davanti + b, davanti + a, F.CORTECCIA, scorza.darkened(0.25 * RifattiCasa.caso(i, seme)))
+	for capo: Array in [[davanti, z], [dietro, -z]]:
+		var n: Vector3 = capo[1]
+		var c: Vector3 = capo[0] + sezione[0] + n * 0.001
+		for i in range(1, sezione.size() - 1):
+			var p: Vector3 = capo[0] + sezione[i]
+			var q: Vector3 = capo[0] + sezione[i + 1]
+			# il legno con gli anelli, e l'orlo di scorza
+			var pd := c.lerp(p, 0.86) + n * 0.001
+			var qd := c.lerp(q, 0.86) + n * 0.001
+			o.spicchio([c, pd, qd], [Vector2(0.5, 0.5), Vector2(0.5, 0.5) + Vector2(0.4, 0).rotated(PI * 0.125 * (i - 1)),
+				Vector2(0.5, 0.5) + Vector2(0.4, 0).rotated(PI * 0.125 * i)], n, F.ANELLI, [legno.darkened(0.25), legno, legno])
+			o.quadro(pd, qd, q, p, F.LISCIO, scorza.darkened(0.2))
