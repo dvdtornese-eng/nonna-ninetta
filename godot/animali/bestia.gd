@@ -29,6 +29,7 @@ var guarda_chi := Vector3.INF  ## dov'era la camera al tocco
 var largo := 0.3  ## spazio che lascia alla nonna
 var vel_scanso := 2.4  ## m/s al massimo per togliersi di mezzo: oltre, le zampe non starebbero al passo
 var in_scanso := 0.0  ## s per cui resta in piedi perché lei sta passando
+const SALTO_VIA := 2.4  ## m/s di chi ha la gonna già addosso (oltre, le zampe non starebbero al passo)
 
 var _resta := 0.0
 var _strada := PackedVector2Array()
@@ -214,7 +215,8 @@ func _fai_largo(dt: float) -> void:
 	if passo == Vector2.ZERO:
 		return
 	alzati()
-	passo *= ritta()
+	# chi l'ha addosso non finisce di alzarsi: scatta via mentre si tira su
+	passo *= maxf(ritta(), 0.8) if addosso(lei) else ritta()
 	var prima := piano()
 	scosta(passo)
 	if piano().distance_to(prima) < passo.length() * 0.3:
@@ -281,7 +283,14 @@ func scansata(lei: Vector2, dt: float) -> Vector2:
 		via = lato
 	elif via.length() < 0.001:
 		via = Vector2.RIGHT
-	return via.normalized() * minf(manca, vel_scanso * dt)
+	# se ce l'ha già addosso salta via: il cane, che si toglie piano quanto lei cammina, altrimenti le restava dentro
+	return via.normalized() * minf(manca, (maxf(vel_scanso, SALTO_VIA) if addosso(lei) else vel_scanso) * dt)
+
+
+## La gonna lo tocca già
+func addosso(lei: Vector2) -> bool:
+	var e := Ingombro.estremi(self)
+	return Geometry2D.get_closest_point_to_segment(lei, e[0], e[1]).distance_to(lei) < GONNA + Ingombro.raggio(self)
 
 
 ## Ci si può mettere lì?

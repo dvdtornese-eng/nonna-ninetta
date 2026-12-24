@@ -21,6 +21,8 @@ const OLIVA := Color(0.36, 0.20, 0.28)  ## l'oliva matura, violacea
 const OLIVA_VERDE := Color(0.54, 0.56, 0.20)
 const ARANCIA := Color(0.92, 0.46, 0.04)
 const PANE := Color(0.72, 0.57, 0.38)
+## il raccolto nel cesto dell'orto: broccoletti, finocchi, foglie
+const VERDURE: Array[Color] = [Color(0.30, 0.46, 0.14), Color(0.90, 0.92, 0.80), Color(0.46, 0.64, 0.22), Color(0.22, 0.38, 0.12)]
 const FOGLIA := Color(0.20, 0.40, 0.14)
 
 
@@ -68,13 +70,66 @@ static func _foglia_tonda(f: F, piede: Vector3, lungo: Vector3, l: float, colore
 		f.triangolo(tri[0], tri[2], tri[1], colore.darkened(0.12), F.VERDURA)
 
 
-## Il sedile di pietra: una lastra su due appoggi, lungo X
-static func panca_pietra(f: F, t: Transform3D, lunga := 1.5) -> void:
-	f.nuovo()
-	f.scatola(_t(t, Vector3(0, 0.43, 0)), Vector3(lunga, 0.1, 0.42), PIETRA, F.PIETRA, 0.02, true)
-	for s: float in [-1.0, 1.0]:
+## Il sedile di pietra, lungo X: tre lastre di leccese accostate con l'orlo tondo, su due mensole sagomate (piede,
+## collo e capitello). Con `spalliera` (verso +Z) due pilastrini col pomo e la lastra dello schienale a toro.
+static func panca_pietra(f: F, t: Transform3D, lunga := 1.5, spalliera := false) -> void:
+	var x := -lunga * 0.5
+	var quote := [0.36, 0.29, 0.35]
+	var storte := [0.0, 0.007, -0.004]
+	for i in 3:
+		var l: float = lunga * quote[i]
+		var y: float = 0.428 + storte[i]
+		var tinta := PIETRA.lightened(0.06) if i != 1 else PIETRA.darkened(0.05)
 		f.nuovo()
-		f.scatola(_t(t, Vector3(s * (lunga * 0.5 - 0.2), 0.19, 0)), Vector3(0.24, 0.38, 0.34), PIETRA.darkened(0.1), F.PIETRA, 0.015)
+		f.scatola(_t(t, Vector3(x + l * 0.5, y, 0)), Vector3(l - 0.014, 0.076, 0.4), tinta, F.PIETRA, 0.012, true)
+		for z: float in [-0.195, 0.195]:
+			f.bastone(t * Vector3(x + 0.007, y - 0.002, z), t * Vector3(x + l - 0.007, y - 0.002, z), 0.036, 0.036, 6, tinta, F.PIETRA, tinta)
+		x += l
+	for s: float in [-1.0, 1.0]:
+		var px := s * (lunga * 0.5 - 0.23)
+		f.nuovo()
+		f.scatola(_t(t, Vector3(px, 0.04, 0)), Vector3(0.3, 0.09, 0.38), PIETRA.darkened(0.14), F.PIETRA, 0.03)
+		f.scatola(_t(t, Vector3(px, 0.21, 0)), Vector3(0.16, 0.26, 0.26), PIETRA.darkened(0.06), F.PIETRA)
+		f.scatola(_t(t, Vector3(px, 0.362, 0)), Vector3(0.22, 0.058, 0.3), PIETRA, F.PIETRA, -0.035, true)
+	if not spalliera:
+		return
+	for s: float in [-1.0, 1.0]:
+		var px := s * (lunga * 0.5 - 0.09)
+		f.nuovo()
+		f.scatola(_t(t, Vector3(px, 0.62, 0.19)), Vector3(0.13, 0.32, 0.1), PIETRA, F.PIETRA, 0.008)
+		f.pallina(t * Vector3(px, 0.83, 0.19), 0.062, PIETRA.lightened(0.05), F.PIETRA)
+	var larga := lunga - 0.31
+	f.nuovo()
+	f.scatola(_t(t, Vector3(0, 0.645, 0.2)), Vector3(larga, 0.19, 0.055), PIETRA.lightened(0.04), F.PIETRA, 0.0, true)
+	f.bastone(t * Vector3(-larga * 0.5, 0.748, 0.2), t * Vector3(larga * 0.5, 0.748, 0.2), 0.04, 0.04, 7, PIETRA, F.PIETRA)
+
+
+## Sassi sparsi a terra attorno a `c`: cupole storte di calcare, qualcuna bruna di terra; `quota` dice il suolo
+static func sassi(f: F, c: Vector2, raggio: float, quanti: int, seme: int, quota: Callable) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seme
+	for i in roundi(quanti * f.grana):
+		var a := r.randf() * TAU
+		var d := sqrt(r.randf()) * raggio
+		var x := c.x + cos(a) * d
+		var z := c.y + sin(a) * d * 0.6
+		var p := Vector3(x, quota.call(x, z), z)
+		var g := 0.022 + 0.068 * pow(r.randf(), 2.6)
+		var colore := PIETRA.darkened(r.randf_range(0.0, 0.25)) if r.randf() < 0.75 else Color(0.6, 0.45, 0.31)
+		f.nuovo()
+		var giro := r.randf() * TAU
+		var cima := p + Vector3(r.randf_range(-0.3, 0.3) * g, g * 0.5, r.randf_range(-0.3, 0.3) * g)
+		var orlo: Array[Vector3] = []
+		for k in 6:
+			var v := giro + k * TAU / 6.0
+			var largo := g * r.randf_range(0.75, 1.25)
+			orlo.append(p + Vector3(cos(v) * largo, g * r.randf_range(0.12, 0.35), sin(v) * largo * 0.75))
+		for k in 6:
+			var u := orlo[k]
+			var v := orlo[(k + 1) % 6]
+			f.triangolo(cima, u, v, colore, F.PIETRA)
+			var giu := Vector3(0, g * 0.5, 0)
+			f.quadro(v - giu, v, u, u - giu, colore.darkened(0.15), F.PIETRA)  # in senso orario da fuori
 
 
 ## La panchina di legno con lo schienale (lo schienale a +Z)
@@ -121,7 +176,7 @@ static func tavolo(f: F, t: Transform3D) -> void:
 		V.bicchiere(f, _t(t, p))
 
 
-## Il cesto di vimini: «dentro» = pane, arance, olive o niente
+## Il cesto di vimini: «dentro» = pane, arance, olive, verdure o niente
 static func cesto(f: F, t: Transform3D, r := 0.24, dentro := &"", lati := 12) -> void:
 	f.nuovo()
 	var h := r * 0.85
@@ -134,7 +189,7 @@ static func cesto(f: F, t: Transform3D, r := 0.24, dentro := &"", lati := 12) ->
 		return
 	var caso := RandomNumberGenerator.new()
 	caso.seed = int(t.origin.x * 57.0) + int(t.origin.z * 91.0)
-	var quanti := 7 if dentro == &"pane" else roundi(18 * f.grana)
+	var quanti := 7 if dentro == &"pane" else (8 if dentro == &"verdure" else roundi(18 * f.grana))
 	for i in quanti:
 		var a := i * 2.39996
 		var d := sqrt((i + 0.5) / quanti) * r * 0.72
@@ -143,7 +198,15 @@ static func cesto(f: F, t: Transform3D, r := 0.24, dentro := &"", lati := 12) ->
 		match dentro:
 			&"pane": _pagnotta(f, c, r * 0.3, a)
 			&"arance": f.pallina(c, r * 0.19, ARANCIA, F.VERDURA)
+			&"verdure": _ortaggio(f, c, r * (0.27 if i % 2 == 0 else 0.21), VERDURE[i % VERDURE.size()])
 			_: f.pallina(c, r * 0.11, OLIVA if i % 3 > 0 else OLIVA_VERDE, F.VERDURA, 1.25)
+
+
+## Un cespo nel cesto: tondo, chiaro in cima
+static func _ortaggio(f: F, dove: Vector3, r: float, colore: Color) -> void:
+	var t := Transform3D(Basis.IDENTITY, dove - Vector3(0, r * 0.8, 0))
+	f.tornio(t, PackedVector2Array([Vector2(0, 0), Vector2(r * 0.7, r * 0.2), Vector2(r, r * 0.9), Vector2(r * 0.75, r * 1.55), Vector2(0, r * 1.75)]),
+		7, colore, F.VERDURA, PackedColorArray([colore.darkened(0.35), colore.darkened(0.2), colore, colore.lightened(0.12), colore.lightened(0.25)]))
 
 
 ## Una pagnottella: cupola bassa dalla crosta più scura in cima, un po' allungata

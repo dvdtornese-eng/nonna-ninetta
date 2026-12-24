@@ -38,6 +38,8 @@ const SCATOLE := {
 	# i due battenti della porta: due lastre turchesi lisce, di taglio verso la tavola
 	"anta_ovest": [-0.88, -0.01, 2.22, -0.63, 2.2, 2.88],
 	"anta_est": [0.63, -0.01, 2.22, 0.88, 2.2, 2.88],
+	# il piede del lavello: una scatola bianca liscia; dettagli_ponente.gd la rifà di conci di pietra leccese
+	"pila": [-2.72, -0.01, 2.26, -1.68, 0.86, 2.82],
 }
 
 

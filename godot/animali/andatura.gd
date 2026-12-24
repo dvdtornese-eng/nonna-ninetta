@@ -4,6 +4,8 @@ extends RefCounted
 ## poi vola fin dove il corpo lo vorrà. Si regola sulla velocità di ogni «casa» del piede e non su quella del corpo:
 ## così vale anche girando sul posto, frenando o quando qualcuno spinge la bestia.
 
+const DI_CORSA := 1.4  ## m/s delle zampe: da qui in su è una corsa
+
 ## {fine: Vector3 (la casa del piede nello spazio del corpo; y = altezza della punta), fase: 0..1,
 ##  pianta, da, prima: Vector3, vel: Vector3, in_volo, preso: bool, s, volo: float}
 var piedi: Array[Dictionary] = []
@@ -71,6 +73,9 @@ func avanza(dt: float, xf: Transform3D) -> void:
 			fuori = true
 	var muove := veloce > 0.03
 	var aria := in_volo()
+	# chi ha quattro zampe, di corsa, può averle tutte in aria: con due al massimo, scattando da fermo, quella che non
+	# era di turno restava piantata indietro di mezzo metro
+	var insieme := piedi.size() if veloce > DI_CORSA and piedi.size() > 2 else maxi(1, piedi.size() / 2)
 	if muove or fuori or aria > 0:
 		durata = clampf(passo_lungo / maxf(veloce, 0.001), durata_min, durata_max)
 		fase = fposmod(fase + dt / durata, 1.0)
@@ -83,7 +88,7 @@ func avanza(dt: float, xf: Transform3D) -> void:
 			var d := _piano(p.pianta, c)
 			var suo_turno: bool = f >= appoggio and not p.preso and (muove or d > passo_lungo * 0.1)
 			# rimasto troppo indietro (curva stretta, spinta) o zampa tirata: si alza subito
-			var urgente: bool = (d > passo_lungo * 0.4 and aria < maxi(1, piedi.size() / 2)) or (p.urgente and aria < maxi(1, piedi.size() - 1))
+			var urgente: bool = (d > passo_lungo * 0.4 and aria < insieme) or (p.urgente and aria < maxi(1, piedi.size() - 1))
 			if suo_turno or urgente:
 				p.in_volo = true
 				p.urgente = false

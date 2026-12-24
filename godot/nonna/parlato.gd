@@ -139,6 +139,15 @@ func avanza(dt: float, voce_in_corso: bool) -> void:
 				_prossima()
 
 
+## senza una voce da ascoltare la bocca segue il testo che si scrive: a sillabe, chiusa sulla punteggiatura
+func apertura(tempo: float) -> float:
+	if not scrive or pagina == "":
+		return 0.0
+	if pagina[mini(int(mostrate), pagina.length() - 1)] in ".,;:!?…":
+		return 0.0
+	return 0.04 + 0.7 * pow(sin(tempo * PI * 4.5), 2.0)
+
+
 func parla_ora() -> bool:
 	return scrive or (_attesa > 0.0 and not _coda.is_empty())
 

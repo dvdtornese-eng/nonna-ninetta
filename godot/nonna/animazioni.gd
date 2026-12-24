@@ -8,7 +8,8 @@ const T_POS := 0
 const T_ROT := 1
 const T_SCALA := 2
 ## clip che si ripetono; le altre si fermano sull'ultimo istante
-const UNA_VOLTA := [&"GiraS45", &"GiraS90", &"GiraS135", &"GiraD45", &"GiraD90", &"GiraD135", &"Gira180", &"SalutoD", &"SalutoS", &"SalutoT", &"Cenno", &"Serve"]
+const UNA_VOLTA := [&"GiraS45", &"GiraS90", &"GiraS135", &"GiraD45", &"GiraD90", &"GiraD135", &"Gira180", &"SalutoD", &"SalutoS", &"SalutoT", &"Cenno", &"Serve",
+	&"PausaGrembiule", &"PausaCiocca", &"PausaReni", &"PausaFianco", &"PausaMento", &"PausaAnnusa"]
 
 var scheletro: Skeleton3D
 var clip: Dictionary = {}  ## StringName → Animation

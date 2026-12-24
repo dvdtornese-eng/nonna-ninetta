@@ -1,7 +1,7 @@
 class_name Pannello
 extends PanelContainer
-## Il pannello delle ricette. Telefono: foglio dal basso con tre altezze (linea, ridotto = metà, pieno),
-## si trascina dalla testa con inerzia. Da 600 punti: colonna a destra, larga quanto si vuole dal bordo sinistro.
+## Il pannello delle ricette. Telefono e tablet in piedi: foglio dal basso con tre altezze (linea, ridotto, pieno),
+## si trascina dalla testa con inerzia. Da 600 punti, se non è in piedi: colonna a destra, larga quanto si vuole.
 
 signal cambiato()  ## misura o stato: chi inquadra la scena si aggiorna
 signal scheda_scelta(vista: StringName)
@@ -15,6 +15,8 @@ const MARGINE := 12.0  ## dal bordo dello schermo, nella colonna
 const ALTO_MANIGLIA := 44.0
 const SPORGE := 12.0  ## quanto i 44 punti della lineetta salgono sulla scena: di più, toccando la nonna si apriva il pannello
 const CIMA := 62.0  ## sotto la barra in alto, nella colonna
+const DENTRO_TABLET := 640.0  ## punti: sul foglio del tablet le righe non si tirano da un bordo all'altro
+const QUOTA_TABLET := 0.42  ## il foglio a metà sul tablet in piedi: più basso che sul telefono, c'è posto lo stesso
 const LISTA_MINIMA := 88.0  ## punti di lista che a metà foglio restano sempre (due righe col testo più grande)
 const SCIVOLA := 48.0  ## punti di cui la colonna scivola uscendo di scena
 
@@ -41,7 +43,8 @@ var _segmenti: PanelContainer
 var _riga_schede: HBoxContainer
 var _schede: Dictionary = {}
 var _fila: Schede
-var _in_cucina := false
+var _in_cucina := false  ## in cucina o col piatto appena servito
+var _vista_accesa: StringName  ## l'ultima vista segnata
 var _chiedi: Button
 var _chiede := false
 var _cima: Control
@@ -185,17 +188,23 @@ func segna_scheda(vista: StringName) -> void:
 		(_schede[v] as Button).set_pressed_no_signal(v == accesa)
 	if accesa in _schede:
 		_fila.accendi(_schede[accesa])
-	if _in_cucina != (vista == &"cucina"):
-		_in_cucina = vista == &"cucina"
+	if _in_cucina != (vista in [&"cucina", &"fine"]):
+		_in_cucina = vista in [&"cucina", &"fine"]
 		_mostra_schede()
+	# «Cuciniamola» col foglio tirato in alto: a tutto schermo la cucina non si vedeva mai
+	if vista == &"cucina" and _vista_accesa != vista and stato == &"pieno" and not largo():
+		metti_stato(&"ridotto", false, false)
+	_vista_accesa = vista
 
 
-## Girato il telefono, nelle pagine da cui si torna con Indietro (ricetta, cucina, mappa…) le schede lasciano il posto
-## a quello che si legge. Lo stesso mentre si scrive e la tastiera lascia poco: resta il posto per il campo
+## Cucinando sul telefono il foglio è tutto del passo, e alla fine del piatto in tavola (si esce con la freccia o coi
+## tasti in fondo): con le schede davanti, timer, ingredienti e tasti finivano sotto la piega. Girato, lo stesso nelle pagine da cui si torna con Indietro (ricetta, mappa…);
+## e mentre si scrive e la tastiera lascia poco, resta il posto per il campo. A foglio chiuso le schede sono il foglio
 func _mostra_schede() -> void:
 	if _segmenti:
 		var dentro := _in_cucina or (testata != null and testata.tasto.visible)
-		(_segmenti.get_parent() as Control).visible = not ((dentro and Misure.corto(_schermo)) or _stretto_per_scrivere())
+		var passo := _in_cucina and not largo() and stato != &"linea"
+		_riga_schede.visible = not (passo or (dentro and Misure.corto(_schermo)) or _stretto_per_scrivere())
 
 
 func _stretto_per_scrivere() -> bool:
@@ -230,8 +239,9 @@ func _posa_chiedi() -> void:
 		_chiedi.reparent(padre, false)
 
 
+## Vero se è una colonna di lato
 func largo() -> bool:
-	return Misure.largo(_schermo)
+	return Misure.colonna(_schermo)
 
 
 ## La parte di schermo che il pannello copre adesso (vuota se chiuso nella colonna, o fuori scena)
@@ -342,7 +352,8 @@ func altezza_di(quale: StringName) -> float:
 		&"ridotto":
 			# su uno schermo piccolo, col testo grande e il piede della cucina, il foglio si alza quanto serve alla lista
 			var serve := _margini.get_combined_minimum_size().y + LISTA_MINIMA if is_node_ready() else 0.0
-			return minf(maxf(maxf(340.0, serve), roundf(_schermo.y * 0.55)), _schermo.y - _tastiera)
+			var quota := QUOTA_TABLET if Misure.foglio_largo(_schermo) else 0.55
+			return minf(maxf(maxf(340.0, serve), roundf(_schermo.y * quota)), _schermo.y - _tastiera)
 	return _schermo.y - _tastiera  # fin sopra la tacca: sennò resta una striscia grigia (il 3D è fermo)
 
 
@@ -365,6 +376,8 @@ func _applica(anima: bool) -> void:
 		chat.visible = corpo and (_chiede if Misure.corto(_schermo) else (colonna or pieno))
 	_chiedi.visible = chat != null and not chiuso and (Misure.corto(_schermo) or (not colonna and not pieno))
 	var lati := 14.0 if _schermo.x >= 360 else 10.0
+	if Misure.foglio_largo(_schermo):
+		lati = maxf(lati, roundf((_schermo.x - DENTRO_TABLET) / 2.0))
 	var sinistra := 22.0 if colonna and Preferenze.tocco else lati
 	_margini.add_theme_constant_override(&"margin_left", int(sinistra + (0.0 if colonna else _sicuri.x)))
 	_margini.add_theme_constant_override(&"margin_right", int(lati + (0.0 if colonna else _sicuri.z)))
@@ -474,7 +487,8 @@ func _input(evento: InputEvent) -> void:
 	if bottone and bottone.button_index == MOUSE_BUTTON_LEFT:
 		if bottone.pressed:
 			var sopra := Vector2(0, ALTO_MANIGLIA / 2.0)
-			var zona := Rect2(position, Vector2(size.x, _segmenti.global_position.y + _segmenti.size.y - position.y + 4.0))
+			var ultima: Control = _riga_schede if _riga_schede.visible else testata  # fin dove si afferra il foglio
+			var zona := Rect2(position, Vector2(size.x, ultima.global_position.y + ultima.size.y - position.y + 4.0))
 			if maniglia.get_global_rect().has_point(bottone.position):
 				zona = zona.merge(Rect2(position - sopra, sopra * 2.0))
 			if zona.has_point(bottone.position):

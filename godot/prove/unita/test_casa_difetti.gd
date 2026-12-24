@@ -161,11 +161,11 @@ func test_montata_a_rate_la_casa_e_la_stessa() -> void:
 	casa.nascondi(&"SPIANATOIA", true)
 	casa.fuoco(&"forno", 0.25)
 	var fotogrammi := 0
-	while not casa.pronta and fotogrammi < 60:
+	while not casa.pronta and fotogrammi < 90:
 		await get_tree().process_frame
 		fotogrammi += 1
 	assert_true(casa.pronta)
-	assert_between(fotogrammi, 8, 20, "un passo per fotogramma")
+	assert_between(fotogrammi, 25, 60, "passi brevi, uno per fotogramma")
 	assert_eq(casa._fuoco.intensita[&"forno"], 0.25)
 	assert_true(casa._modello.radice.visible)
 	assert_eq(casa._dettagli.pezzi.size(), 6)
@@ -186,3 +186,20 @@ func test_chi_entra_mentre_si_monta_trova_la_casa_intera() -> void:
 		await get_tree().process_frame
 	assert_eq(volte[0], 1, "montata una volta sola")
 	Eventi.dentro_fuori.emit(false)
+
+
+## Ciò che l'importazione prepara nel modello è quello che il gioco si aspetta: senza, lo rifà da sé (lento)
+func test_guscio_e_muretti_sono_pronti_nel_modello() -> void:
+	for suf: String in ["", "-leggera"]:
+		var modello := (load("res://modelli/interni%s.glb" % suf) as PackedScene).instantiate() as Node3D
+		var guscio := modello.find_child("casa", true, false) as MeshInstance3D
+		var a := guscio.mesh.surface_get_arrays(0)
+		var fatto: Dictionary = guscio.get_meta(&"guscio", {})
+		var punti := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		assert_eq(fatto.get("chiave", 0), StanzeCasa.chiave_guscio(punti, (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size()),
+			"interni%s: si reimporta il modello" % suf)
+		assert_eq(fatto, StanzeCasa.prepara_guscio(a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_INDEX], guscio.transform), "interni%s" % suf)
+		modello.free()
+		var muri := (load("res://modelli/muri%s.glb" % suf) as PackedScene).instantiate()
+		assert_eq((muri.get_meta(&"teste", []) as Array).size() > 26 * 5, true, "muri%s: le testate" % suf)
+		muri.free()

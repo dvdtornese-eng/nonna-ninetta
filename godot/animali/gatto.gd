@@ -3,8 +3,16 @@ extends Bestia
 ## Il gatto: dorme acciambellato (sul muretto della vigna, o in casa davanti al focolare), ogni tanto apre gli occhi,
 ## si stira, si siede a lavarsi, guarda la nonna.
 
-var corpo: Quadrupede
 const PASSO_M_S := 0.24
+## vezzi a pagnotta e dormendo, e i gesti della toeletta ([s minimi, massimi])
+const SVEGLIO := {&"guarda": Vector2(2.2, 3.6), &"orecchie": Vector2(0.7, 1.1), &"coda": Vector2(1.6, 2.6),
+	&"sbadiglio": Vector2(1.5, 2.0), &"fianco": Vector2(2.4, 3.6), &"ammicca": Vector2(1.3, 2.2)}
+const APPENA_GIU := {&"orecchie": Vector2(0.7, 1.1), &"coda": Vector2(1.4, 2.6)}
+const NEL_SONNO := {&"orecchie": Vector2(0.7, 1.1), &"coda": Vector2(1.4, 2.6), &"alza_testa": Vector2(2.4, 3.4), &"rigira": Vector2(2.6, 3.8)}
+const TOELETTA := {&"zampa": Vector2(2.0, 2.8), &"muso": Vector2(1.8, 2.6), &"petto": Vector2(1.6, 2.4), &"fianco": Vector2(1.8, 2.8)}
+
+var corpo: Quadrupede
+var vezzi := Vezzi.new(Vector2(0.6, 2.6))
 ## i punti fra cui passeggia (coordinate del padre): la cima del muretto, o il pavimento fino al focolare
 var posti: PackedVector3Array = []
 var _meta := 0
@@ -85,18 +93,20 @@ func scegli() -> void:
 		if Ambiente.notte_k > 0.7 and nel_mondo and randf() < 0.7:
 			cambia(&"dorme", randf_range(20.0, 40.0))
 		else:
-			cambia(&"sveglio", randf_range(3.0, 6.0))
+			cambia(&"sveglio", randf_range(5.0, 9.0))
 	elif stato == &"sveglio":
-		cambia(&"stira" if randf() < 0.5 else &"lava", randf_range(2.5, 3.5) if stato == &"sveglio" else 5.0)
+		cambia(&"stira", randf_range(2.8, 3.6)) if randf() < 0.5 else cambia(&"lava", randf_range(6.0, 10.0))
 	elif stato == &"stira":
-		cambia(&"lava", randf_range(4.0, 8.0))
-	else:
+		cambia(&"lava", randf_range(6.0, 10.0))
+	elif Ambiente.notte_k > 0.7:
 		cambia(&"dorme", randf_range(18.0, 45.0))
+	else:  # di giorno sonnellini corti
+		cambia(&"dorme", randf_range(8.0, 16.0)) if randf() < 0.5 else cambia(&"sveglio", randf_range(5.0, 9.0))
 
 
 func entra() -> void:
 	var v := corpo.voglio
-	for k: String in ["sdraiato", "seduto", "raccolto", "curva", "inarca", "collo", "testa", "collo_gira", "testa_gira", "coda_gira", "coda_alza", "abbassa", "orecchie", "zampa", "testa_inclina"]:
+	for k: String in ["inchino", "lecca", "sdraiato", "seduto", "raccolto", "curva", "inarca", "collo", "testa", "collo_gira", "testa_gira", "coda_gira", "coda_alza", "abbassa", "orecchie", "zampa", "testa_inclina"]:
 		v[k] = 0.0
 	v.occhi = 1.0
 	_da_quando = 0.0
@@ -116,10 +126,13 @@ func entra() -> void:
 			v.raccolto = 1.0
 			v.curva = 1.0
 			v.occhi = 0.0
-			v.collo = 1.25
-			v.testa = 0.1
-			v.collo_gira = 0.6
-			v.testa_gira = 0.4
+			# la testa resta un po' alta e girata dalla parte di chi guarda: affondata, da lontano era un mucchio senza forma
+			var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+			var lato := -1.0 if camera and (camera.global_position - global_position).dot(global_basis.x) > 0.0 else 1.0
+			v.collo = 0.75
+			v.testa = 0.15
+			v.collo_gira = 0.6 * lato
+			v.testa_gira = 0.4 * lato
 			v.coda_gira = -0.75
 			v.coda_alza = -0.4
 		&"sveglio":
@@ -131,9 +144,11 @@ func entra() -> void:
 		&"scansa":
 			v.coda_alza = 0.95
 		&"stira":
-			v.inarca = 1.0
+			v.inchino = 1.0
+			v.inarca = -0.4
 			v.coda_alza = 0.9
-			v.collo = 0.35
+			v.collo = -0.15
+			v.testa = -0.3
 		&"lava":
 			v.seduto = 1.0
 			v.coda_gira = 0.7
@@ -145,6 +160,9 @@ func entra() -> void:
 func reagisci() -> void:
 	super()
 	_toccato = true
+	vezzi.smetti()
+	corpo.vezzo_peso = 0.0
+	corpo.scosse = {}
 	cambia(&"stira", DURATA_TOCCO)
 
 
@@ -163,6 +181,7 @@ func _scena(dt: float) -> void:
 	v.sdraiato = 0.0
 	v.raccolto = 0.0
 	v.curva = 0.0
+	v.inchino = 0.0
 	v.coda_alza = 1.25 if scatto else (0.9 if si_stira else -0.25)
 	v.coda_gira = 0.0 if si_stira else 0.7
 	v.coda_onda = 0.25
@@ -294,10 +313,11 @@ func anima(dt: float) -> void:
 		v.occhi = 0.3
 		v.abbassa = 0.015 * (0.5 + 0.5 * sin(_t * 3.2))
 	if stato == &"lava":
-		# si lecca il petto e la zampa, a colpetti
-		v.collo = 0.9 + sin(_t * 7.0) * 0.14
-		v.testa = 0.5 + sin(_t * 7.0 + 0.8) * 0.18
-		v.collo_gira = 0.35 * sin(_t * 0.6)
+		# fra un gesto e l'altro della toeletta si guarda attorno
+		v.collo = 0.1
+		v.collo_gira = 0.4 * sin(_t * 0.9)
+		v.testa_gira = 0.3 * sin(_t * 0.9)
+	_vezzo(dt)
 	corpo.velocita = velocita
 	corpo.aggiorna(dt)
 
@@ -323,3 +343,56 @@ func _muovi(dt: float) -> void:
 	position.y = lerpf(position.y, _quota_meta, passo / lungo)
 	position.x += d.x / lungo * passo
 	position.z += d.y / lungo * passo
+
+
+func _si_puo() -> Dictionary:
+	if calmo or fermo_per > 0.0 or in_scanso > 0.0 or in_cammino():
+		return {}
+	match stato:
+		&"sveglio":
+			return SVEGLIO
+		&"dorme":  # alza la testa o si rigira solo dopo essersi assestato
+			return NEL_SONNO if _da_quando > 6.0 else APPENA_GIU
+		&"lava":
+			return TOELETTA if corpo.voglio.seduto > 0.5 else {}
+	return {}
+
+
+## Mai un soprammobile: si lava davvero (zampa, muso, petto, fianco), sbadiglia, muove orecchie e coda
+func _vezzo(dt: float) -> void:
+	vezzi.pausa = Vector2(0.1, 0.4) if stato == &"lava" else Vector2(0.6, 2.6)
+	vezzi.avanza(dt, _si_puo())
+	var k := vezzi.t
+	var lato := vezzi.lato
+	var posa := {}
+	var colpi := {}
+	match vezzi.nome:
+		&"guarda":
+			var gira := sin(k * 1.6) * lato
+			posa = {"collo_gira": gira * 0.65, "testa_gira": gira * 0.55, "testa": -0.15}
+		&"orecchie":
+			colpi = {"orecchie": sin(k * 25.0) * 0.45, "testa_inclina": sin(k * 5.0) * 0.12}
+		&"coda":
+			posa = {"coda_onda": 0.65, "coda_ritmo": 6.0}
+		&"sbadiglio":
+			posa = {"collo": -0.35, "testa": -0.85, "occhi": 0.05, "orecchie": 0.7, "testa_inclina": 0.2 * lato}
+		&"fianco":
+			posa = {"collo_gira": 1.3 * lato, "testa_gira": 0.8 * lato, "collo": 0.55, "testa": 0.45, "occhi": 0.3}
+			colpi = {"testa": sin(k * 9.0) * 0.18}
+		&"ammicca":
+			posa = {"occhi": 0.1, "testa_inclina": 0.35 * lato, "testa": -0.1}
+		&"zampa":
+			posa = {"lecca": 1.0, "collo": 0.65, "testa": 0.45, "occhi": 0.5}
+			colpi = {"testa": sin(k * 9.0) * 0.2, "collo": sin(k * 9.0) * 0.07}
+		&"muso":
+			posa = {"lecca": 1.0, "collo": 0.45, "testa": 0.25, "testa_inclina": 0.45, "occhi": 0.05}
+			colpi = {"lecca": -0.18 * (0.5 - 0.5 * cos(k * 8.0)), "testa_inclina": sin(k * 8.0) * 0.3, "testa": sin(k * 8.0) * 0.15}
+		&"petto":
+			posa = {"collo": 1.15, "testa": 0.7, "occhi": 0.3}
+			colpi = {"testa": sin(k * 8.0) * 0.18}
+		&"alza_testa":
+			posa = {"collo": 0.35, "testa": -0.2, "collo_gira": 0.3 * lato, "testa_gira": 0.2 * lato, "occhi": 0.35, "curva": 0.6}
+		&"rigira":
+			posa = {"curva": 0.55, "collo": 0.8, "collo_gira": -0.2, "testa_inclina": 0.5 * lato}
+			colpi = {"orecchie": sin(k * 7.0) * 0.15}
+	vezzi.vesti(corpo, posa, colpi)

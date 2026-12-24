@@ -2,7 +2,7 @@ extends "res://cucina/gesti/friggi.gd"
 ## Le pittule col cucchiaio: si porta l'impasto sopra l'olio caldo e a ogni punto nuovo ne cade un poco.
 ## La pentola e le bolle sono quelle della frittura; qui non si gira niente, si cala soltanto.
 
-const RIPOSO := Vector3(-0.12, 0.13, 0.11)
+const RIPOSO := Vector3(0.08, 0.12, 0.09)
 
 var _impasto: MeshInstance3D  ## il boccone sul cucchiaio
 var _china := 0.0  ## quanto resta del colpo di polso
@@ -16,7 +16,7 @@ func prepara() -> void:
 	var legno := Forme.legno()
 	var coppa := Forme.pezzo(_schiumarola, Forme.tornio([Vector2(0.001, -0.012), Vector2(0.024, -0.009), Vector2(0.036, 0.006), Vector2(0.031, 0.007), Vector2(0.02, -0.001), Vector2(0.001, -0.003)], 24), legno)
 	coppa.scale.z = 1.25
-	var manico := Forme.pezzo(_schiumarola, Forme.lastra(0.015, 0.2, 0.009, 0.006, 0.002), legno, Vector3(0, 0.045, 0.125))
+	var manico := Forme.pezzo(_schiumarola, Forme.lastra(0.015, 0.155, 0.009, 0.006, 0.002), legno, Vector3(0, 0.035, 0.103))
 	manico.rotation.x = deg_to_rad(-24.0)
 	_impasto = Forme.pezzo(_schiumarola, Cibo.maglia(&"pittula"), Forme.materiale(Color("eadcae"), 0.7), Vector3(0, 0.012, 0))
 	_impasto.scale = Vector3.ONE * 0.85
@@ -38,7 +38,7 @@ func _cala(p: Vector3) -> void:
 	momento(&"posa", _posti[prima], 200)
 	sbuffo(&"gocce", _posti[prima] + Vector3(0, 0.01, 0), Color("e8b424"))
 	_giri[prima] = 1  # appena calata gonfia e prende colore
-	_mm.set_instance_color(prima, COLORI[1])
+	_mm.set_instance_color(prima, _tinte[1])
 	fatto = float(_posti.size()) / PEZZI
 	istruzione = "Ancora, dove c'è posto" if fatto < 1.0 else "Eccole che gonfiano!"
 
@@ -47,6 +47,12 @@ func muovi(p: Vector3) -> void:
 	dito = p
 	if premuto:
 		_cala(p)
+
+
+## La destra tiene il cucchiaio per il manico
+func _mani_al_lavoro(delta: float) -> void:
+	var b := _schiumarola.basis
+	impugna(1, _schiumarola.position + b * Vector3(0, 0.062, 0.155), b * -Vector3(0, 0.41, 0.91), Vector3(-0.85, -0.35, -0.4), delta, 22.0)
 
 
 ## Il dito finto va in tondo, ora largo ora stretto, finché ha calato tutto

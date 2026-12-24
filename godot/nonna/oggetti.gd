@@ -18,15 +18,15 @@ const MOMENTI := {
 		[6.5, &"mescola", "og_mestolo"], [7.5, &"vapore", "og_brodo"], [9.2, &"soffia", "og_mestolo"]],
 	&"Tavola": [[2.1, &"impasta", "og_pasta"], [4.6, &"impasta", "og_pasta"], [7.1, &"impasta", "og_pasta"],
 		[10.25, &"farina", "mano_d"], [10.5, &"farina", "mano_d"], [10.75, &"farina", "mano_d"]],
-	&"Sala": [[2.3, &"bicchiere", "og_bicchiere"], [9.2, &"piatto", "og_piatto"]],
+	&"Sala": [[4.18, &"bicchiere", "og_bicchiere"], [9.32, &"piatto", "og_piatto"]],   # quando posano, non a mezz'aria
 	&"Forno": [[2.45, &"forno_apre", "og_chiusino"], [3.4, &"vapore", "og_pagnotta"], [9.25, &"forno_chiude", "og_chiusino"]],
-	&"Taglia": [[2.8, &"taglio", "og_coltello_cucina"], [3.8, &"taglio", "og_coltello_cucina"],
-		[4.8, &"taglio", "og_coltello_cucina"], [5.8, &"taglio", "og_coltello_cucina"]],
+	&"Taglia": [[2.83, &"taglio", "og_coltello_cucina"], [3.92, &"taglio", "og_coltello_cucina"],   # la lama sul legno
+		[4.92, &"taglio", "og_coltello_cucina"], [5.98, &"taglio", "og_coltello_cucina"]],
 	&"Cantina": [[3.75, &"versa_vino", "og_getto_vino"], [7.0, &"versa_fine", "og_getto_vino"]],
 	&"Dispensa": [[2.3, &"barattolo", "og_barattolo"], [10.55, &"posa", "og_barattolo"]],
 	&"Uliveto": [[4.4, &"olive", "og_cesta_u"], [6.4, &"olive", "og_cesta_u"], [8.4, &"olive", "og_cesta_u"], [10.4, &"olive", "og_cesta_u"]],
 	&"Serve": [[2.45, &"posa", "mano_d"]],
-	&"Legna": [[4.15, &"legna", "og_legnetto"]],
+	&"Legna": [[4.0, &"legna", "og_legnetto"]],
 	&"Semina": [[1.7, &"semina", "mano_d"], [3.9, &"semina", "mano_d"], [6.1, &"semina", "mano_d"]],
 }
 

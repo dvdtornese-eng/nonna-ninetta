@@ -353,6 +353,7 @@ def cane():
     for l, x in LATI:
         a.osso("FrontUpperLeg." + l, "Torso3", (0.072 * x, 0.385, 0.215))
         a.osso("FrontLowerLeg." + l, "FrontUpperLeg." + l, (0.082 * x, 0.245, 0.19))
+        a.osso("FrontPaw." + l, "FrontLowerLeg." + l, (0.085 * x, 0.095, 0.214))  # il polso: il piede resta piatto
         a.osso("BackLeg." + l, "Back", (0.08 * x, 0.42, -0.17))
         a.osso("BackUpperLeg." + l, "BackLeg." + l, (0.088 * x, 0.27, -0.10))
         a.osso("BackLowerLeg." + l, "BackUpperLeg." + l, (0.088 * x, 0.14, -0.275))
@@ -394,15 +395,15 @@ def cane():
         corpo += [
             (capsula((0.062 * x, 0.42, 0.20), (0.082 * x, 0.265, 0.19), 0.062, 0.036, (0.8, 1, 1)), "FrontUpperLeg." + l),
             (capsula((0.082 * x, 0.245, 0.19), (0.085 * x, 0.11, 0.212), 0.033, 0.025), "FrontLowerLeg." + l),
-            (capsula((0.085 * x, 0.11, 0.212), (0.085 * x, 0.038, 0.232), 0.025, 0.025), "FrontLowerLeg." + l),
-            (ellissoide((0.085 * x, 0.025, 0.247), (0.036, 0.025, 0.045)), "FrontLowerLeg." + l),
+            (capsula((0.085 * x, 0.105, 0.212), (0.085 * x, 0.038, 0.232), 0.025, 0.025), "FrontPaw." + l),
+            (ellissoide((0.085 * x, 0.025, 0.247), (0.036, 0.025, 0.045)), "FrontPaw." + l),
             (capsula((0.07 * x, 0.43, -0.17), (0.09 * x, 0.275, -0.11), 0.082, 0.04, (0.72, 1, 1)), "BackLeg." + l),
             (capsula((0.088 * x, 0.27, -0.11), (0.088 * x, 0.14, -0.272), 0.042, 0.026), "BackUpperLeg." + l),
             (capsula((0.088 * x, 0.14, -0.275), (0.086 * x, 0.042, -0.25), 0.027, 0.023), "BackLowerLeg." + l),
             (ellissoide((0.086 * x, 0.024, -0.232), (0.035, 0.024, 0.046)), "BackLowerLeg." + l),
         ]
         for dito in (-1.5, -0.5, 0.5, 1.5):
-            for z, osso in ((0.23, "FrontLowerLeg." + l), (-0.248, "BackLowerLeg." + l)):
+            for z, osso in ((0.23, "FrontPaw." + l), (-0.248, "BackLowerLeg." + l)):
                 corpo += [(ellissoide((0.085 * x + dito * 0.0165, 0.015, z + 0.052 - abs(dito) * 0.007), (0.01, 0.012, 0.016)), osso)]
     tronco = a.pezzo(corpo, 0.018, corpo_c, 0.028, flusso=verticale(0.27, 0.1))
     a.ciuffi(tronco, 500, 0.02, 0.0055, indietro, lambda V: np.clip((V[:, 1] - 0.3) * 12, 0, 1), 0.22)

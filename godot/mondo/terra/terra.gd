@@ -48,9 +48,16 @@ func _ready() -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ombre else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_campagna(suolo)
 	_scogliera(muri)
-	_raggruppa_coperture(muri)
 	var fianchi := muri.get_node("muri") as MeshInstance3D
-	fianchi.mesh = Muretti.storto(fianchi.mesh)
+	# muretti storti e testate li prepara l'importazione (banco_importa.gd); un modello importato prima li rifà qui
+	var cotti := muri.has_meta(&"teste")
+	var teste: Array[Transform3D] = []
+	teste.assign(muri.get_meta(&"teste") if cotti else Muretti.teste(fianchi.mesh))
+	_raggruppa_coperture(muri, teste)
+	if not cotti:
+		fianchi.mesh = Muretti.storto(fianchi.mesh)
+	if Preferenze.leggera():
+		fianchi.mesh = Muretti.con_pietre(fianchi.mesh, teste)
 	_spezza(fianchi, LATO_EDIFICI)
 
 	var pozzo := _modello("pozzo")
@@ -177,13 +184,15 @@ func _raccogli(nodo: GeometryInstance3D) -> void:
 
 ## Le 1.800 pietre di copertura (sei maglie ripetute su tutta la masseria) diventano un pezzo per ogni riquadro di
 ## terreno: si disegnano solo quelle vicine. Da lontano la cima dipinta del muro basta. Non fanno ombra: la fa il muro.
-func _raggruppa_coperture(muri: Node3D) -> void:
+func _raggruppa_coperture(muri: Node3D, teste: Array[Transform3D]) -> void:
 	var riquadri: Dictionary[Vector2i, Array] = {}  ## riquadro → [punti, normali, uv, uv2, colori, indici]
+	var sassi: Array = []  ## le maglie delle pietre, per le testate
 	var materiale: Material = null
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 7
 	for mm: MultiMeshInstance3D in muri.find_children("copertura*", "MultiMeshInstance3D", true, false):
 		var dati := mm.multimesh.mesh.surface_get_arrays(0)
+		sassi.append(dati)
 		materiale = mm.multimesh.mesh.surface_get_material(0)
 		var buf := mm.multimesh.buffer
 		var passo := 12
@@ -191,23 +200,11 @@ func _raggruppa_coperture(muri: Node3D) -> void:
 			var k := i * passo
 			var t := mm.transform * Transform3D(Basis(Vector3(buf[k], buf[k + 4], buf[k + 8]), Vector3(buf[k + 1], buf[k + 5], buf[k + 9]),
 				Vector3(buf[k + 2], buf[k + 6], buf[k + 10])), Vector3(buf[k + 3], buf[k + 7], buf[k + 11]))
-			var cella := Vector2i(floori(t.origin.x / RIQUADRO), floori(t.origin.z / RIQUADRO))
-			if not riquadri.has(cella):
-				riquadri[cella] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
-			var r: Array = riquadri[cella]
-			var base: int = r[0].size()
-			var v: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
-			var suo := Vector2(caso.randf(), 0.0)
-			r[0].append_array(t * v)
-			for n: Vector3 in dati[Mesh.ARRAY_NORMAL]:
-				r[1].append((t.basis * n).normalized())
-			r[2].append_array(dati[Mesh.ARRAY_TEX_UV])
-			for j in v.size():
-				r[3].append(suo)
-			r[4].append_array(dati[Mesh.ARRAY_COLOR])
-			for j: int in dati[Mesh.ARRAY_INDEX]:
-				r[5].append(base + j)
+			_posa_pietra(riquadri, dati, t, caso.randf())
 		mm.queue_free()
+	# le testate dei muri, con gli stessi sassi: stanno negli stessi pezzi, nessuna chiamata in più
+	for i in teste.size() if not sassi.is_empty() else 0:  # in leggera i sassi non ci sono (vedi `con_pietre`)
+		_posa_pietra(riquadri, sassi[(i * 5 + 2) % sassi.size()], teste[i], caso.randf(), true)
 	for cella in riquadri:
 		var r: Array = riquadri[cella]
 		var a: Array = []
@@ -218,11 +215,9 @@ func _raggruppa_coperture(muri: Node3D) -> void:
 		a[Mesh.ARRAY_TEX_UV2] = r[3]
 		a[Mesh.ARRAY_COLOR] = r[4]
 		a[Mesh.ARRAY_INDEX] = r[5]
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		# le tangenti servono alle normali della pietra
+		# le tangenti servono alle normali della pietra: si fanno prima di dare la maglia alla scheda, una volta sola
 		var st := SurfaceTool.new()
-		st.create_from(mesh, 0)
+		st.create_from_arrays(a)
 		st.generate_tangents()
 		var pezzo := MeshInstance3D.new()
 		pezzo.name = "Coperture_%d_%d" % [cella.x, cella.y]
@@ -235,40 +230,106 @@ func _raggruppa_coperture(muri: Node3D) -> void:
 			_materiali.append(materiale)
 
 
+## Una pietra aggiunta al pezzo del suo riquadro, al posto `t`; `suo` è il numero che la fa diversa dalle altre.
+## Con `bozza` la luce la gira tonda: le lastre ingrossate delle testate, a spigoli vivi, parevano cubetti
+func _posa_pietra(riquadri: Dictionary[Vector2i, Array], dati: Array, t: Transform3D, suo: float, bozza := false) -> void:
+	var cella := Vector2i(floori(t.origin.x / RIQUADRO), floori(t.origin.z / RIQUADRO))
+	if not riquadri.has(cella):
+		riquadri[cella] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
+	var r: Array = riquadri[cella]
+	var base: int = r[0].size()
+	var v: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
+	var quanti := v.size()
+	r[0].append_array(t * v)
+	var giro := t.basis.inverse().transposed()  # le pietre delle testate sono allungate: le normali vanno così
+	var normali: PackedVector3Array = dati[Mesh.ARRAY_NORMAL]
+	var girate := PackedVector3Array()
+	girate.resize(quanti)
+	for j in quanti:
+		var n := normali[j]
+		if bozza:  # la normale dell'uovo che avvolge il sasso (misure medie 40 × 16 × 29 cm), mischiata alla sua
+			n = (n * 0.6 + Vector3(v[j].x / 0.04, v[j].y / 0.0064, v[j].z / 0.021).normalized()).normalized()
+		girate[j] = (giro * n).normalized()
+	r[1].append_array(girate)
+	r[2].append_array(dati[Mesh.ARRAY_TEX_UV])
+	var due := PackedVector2Array()
+	due.resize(quanti)
+	due.fill(Vector2(suo, 0.0))
+	r[3].append_array(due)
+	r[4].append_array(dati[Mesh.ARRAY_COLOR])
+	for j: int in dati[Mesh.ARRAY_INDEX]:
+		r[5].append(base + j)
+
+
 ## Un modello grande un pezzo solo si disegna (e fa ombra) tutto anche quando se ne vede un angolo: lo si taglia
 ## a riquadri, così ciò che sta alle spalle o fuori dall'ombra si salta. Stessa forma e stesso materiale.
 func _spezza(intero: MeshInstance3D, lato: float, nome := "Muri") -> void:
 	var dati := intero.mesh.surface_get_arrays(0)
 	var punti: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
 	var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]
-	var riquadri: Dictionary[Vector2i, PackedInt32Array] = {}
+	var celle: Dictionary[Vector2i, int] = {}  ## riquadro → posto in `liste`
+	var liste: Array[PackedInt32Array] = []
 	for i in range(0, indici.size(), 3):
-		var c := (punti[indici[i]] + punti[indici[i + 1]] + punti[indici[i + 2]]) / 3.0
+		var a := indici[i]
+		var b := indici[i + 1]
+		var d := indici[i + 2]
+		var c := (punti[a] + punti[b] + punti[d]) / 3.0
 		var cella := Vector2i(floori(c.x / lato), floori(c.z / lato))
-		var lista: PackedInt32Array = riquadri.get(cella, PackedInt32Array())
-		lista.append_array(indici.slice(i, i + 3))
-		riquadri[cella] = lista
-	for cella in riquadri:
+		var k: int = celle.get(cella, -1)
+		if k < 0:
+			k = liste.size()
+			celle[cella] = k
+			liste.append(PackedInt32Array())
+		liste[k].append(a)
+		liste[k].append(b)
+		liste[k].append(d)
+	var nuovo := PackedInt32Array()  ## vertice intero → vertice del pezzo (-1: non c'è)
+	nuovo.resize(punti.size())
+	for cella in celle:
 		# ogni pezzo tiene solo i suoi vertici: altrimenti la scatola di ingombro resterebbe quella intera
-		var nuovo: Dictionary[int, int] = {}
+		var suoi := liste[celle[cella]]
+		nuovo.fill(-1)
 		var usati := PackedInt32Array()
 		var loro := PackedInt32Array()
-		for j in riquadri[cella]:
-			if not nuovo.has(j):
-				nuovo[j] = usati.size()
+		loro.resize(suoi.size())
+		for i in suoi.size():
+			var j := suoi[i]
+			var n := nuovo[j]
+			if n < 0:
+				n = usati.size()
+				nuovo[j] = n
 				usati.append(j)
-			loro.append(nuovo[j])
+			loro[i] = n
 		var a: Array = []
 		a.resize(Mesh.ARRAY_MAX)
-		for tipo: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
-			if dati[tipo] == null:
-				continue
-			var da: Variant = dati[tipo]
-			var in_piu := 4 if tipo == Mesh.ARRAY_TANGENT else 1
-			var fuori: Variant = da.slice(0, 0)
-			for j in usati:
-				fuori.append_array(da.slice(j * in_piu, (j + 1) * in_piu))
-			a[tipo] = fuori
+		a[Mesh.ARRAY_VERTEX] = _scelti3(punti, usati)
+		if dati[Mesh.ARRAY_NORMAL] != null:
+			a[Mesh.ARRAY_NORMAL] = _scelti3(dati[Mesh.ARRAY_NORMAL], usati)
+		if dati[Mesh.ARRAY_TEX_UV] != null:
+			var da_uv: PackedVector2Array = dati[Mesh.ARRAY_TEX_UV]
+			var uv := PackedVector2Array()
+			uv.resize(usati.size())
+			for i in usati.size():
+				uv[i] = da_uv[usati[i]]
+			a[Mesh.ARRAY_TEX_UV] = uv
+		if dati[Mesh.ARRAY_COLOR] != null:
+			var da_col: PackedColorArray = dati[Mesh.ARRAY_COLOR]
+			var colori := PackedColorArray()
+			colori.resize(usati.size())
+			for i in usati.size():
+				colori[i] = da_col[usati[i]]
+			a[Mesh.ARRAY_COLOR] = colori
+		if dati[Mesh.ARRAY_TANGENT] != null:
+			var da_tg: PackedFloat32Array = dati[Mesh.ARRAY_TANGENT]
+			var tg := PackedFloat32Array()
+			tg.resize(usati.size() * 4)
+			for i in usati.size():
+				var j := usati[i] * 4
+				tg[i * 4] = da_tg[j]
+				tg[i * 4 + 1] = da_tg[j + 1]
+				tg[i * 4 + 2] = da_tg[j + 2]
+				tg[i * 4 + 3] = da_tg[j + 3]
+			a[Mesh.ARRAY_TANGENT] = tg
 		a[Mesh.ARRAY_INDEX] = loro
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
@@ -281,6 +342,14 @@ func _spezza(intero: MeshInstance3D, lato: float, nome := "Muri") -> void:
 		pezzo.cast_shadow = intero.cast_shadow
 		add_child(pezzo)
 	intero.queue_free()
+
+
+static func _scelti3(da: PackedVector3Array, usati: PackedInt32Array) -> PackedVector3Array:
+	var fuori := PackedVector3Array()
+	fuori.resize(usati.size())
+	for i in usati.size():
+		fuori[i] = da[usati[i]]
+	return fuori
 
 
 ## La campagna intorno al plastico, fino all'orizzonte: tre rettangoli a filo sotto il terreno, con lo stesso suolo.

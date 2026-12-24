@@ -42,6 +42,9 @@ func _avanti(secondi: float, passo: float = DT) -> void:
 
 ## porta la nonna all'istante «t» del lavoro di «luogo»
 func _al_lavoro(luogo: StringName, t: float) -> void:
+	# chi la tocca la tiene sveglia: senza, dopo tre minuti simulati andava a riposare a metà di un saluto (e la prova
+	# passava o no secondo quanto duravano le frasi a caso)
+	nonna.attivita()
 	nonna.salta(luogo)
 	_avanti(t - 0.2, AVANTI_DT)
 	_avanti(0.2)

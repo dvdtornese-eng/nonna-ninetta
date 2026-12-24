@@ -1,9 +1,13 @@
 extends RefCounted
 ## Il verde d'inverno, senza immagini in più: le viti ad alberello pugliese (ceppo corto, tre braccia potate)
-## e la chioma di rametti nudi di fico, mandorlo e melograno (le stesse carte delle foglie, con un altro disegno).
+## e la chioma nuda di fico, mandorlo e melograno: branche e rami di legno che partono dal tronco, e in punta a ogni
+## ramo un ciuffo di rametti (le carte delle foglie con un altro disegno). Tutto attaccato: senza il legno le carte
+## sole parevano matasse scure sospese.
 
 const G := preload("res://mondo/verde/geometrie.gd")
-const RAMETTI := Vector2(0.25, 0.75) ## angolo della casella dei rametti in foglie.webp (atlante.py)
+const C := preload("res://mondo/verde/costruttore.gd")
+const RAMETTI := Rect2(0.25, 0.75, 0.25, 0.25) ## la casella dei rametti in foglie.webp (atlante.py), piede in basso
+const BRUNO := Color(0.66, 0.66, 0.65) ## rametti grigi (il colore vivo lo toglie foglie.gdshader)
 
 
 ## Al posto dei ceppi del modello, sottili e storti, tre forme di alberello (una per fila di posti del modello)
@@ -42,22 +46,98 @@ static func _tratto(st: SurfaceTool, da: Vector3, a: Vector3, r0: float, r1: flo
 		var n0 := u * cos(i * TAU / lati) + v * sin(i * TAU / lati)
 		var n1 := u * cos((i + 1) * TAU / lati) + v * sin((i + 1) * TAU / lati)
 		var q := [[da + n0 * r0, n0, i, 0.0], [da + n1 * r0, n1, i + 1, 0.0], [a + n1 * r1, n1, i + 1, 1.0], [a + n0 * r1, n0, i, 1.0]]
-		for k: int in [0, 1, 2, 0, 2, 3]:
+		for k: int in [0, 2, 1, 0, 3, 2]:  # in senso orario da fuori: a rovescio erano illuminati da dentro
 			st.set_normal(q[k][1])
 			st.set_uv(Vector2(float(q[k][2]) / lati, q[k][3] * da.distance_to(a) * 2.0))
 			st.add_vertex(q[k][0])
 
 
-## La chioma di rametti: le carte di `foglie` (ingrandite, una ogni `passo`) con il disegno dei rami nudi
-static func rametti(foglie: Mesh, passo: int, ingrandisci: float) -> ArrayMesh:
-	var a: Array = G.sfoltisci(foglie, passo, ingrandisci).surface_get_arrays(0)
-	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-	var angolo := Vector2.ONE
-	for p in uv:
-		angolo = angolo.min(p)
-	for i in uv.size():
-		uv[i] += RAMETTI - angolo
-	a[Mesh.ARRAY_TEX_UV] = uv
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	return m
+## La chioma nuda di un albero da frutto: [legno (branche e rami), carte dei rametti in punta]. `foglie` dice dove
+## stava la chioma: i suoi mazzi di carte diventano altrettante branche, una carta ogni `passo` un ramo
+static func nuda(tronco: Mesh, foglie: Mesh, seme: int, passo: int) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = seme
+	var legno_tronco: PackedVector3Array = tronco.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var pv: PackedVector3Array = foglie.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var centri := PackedVector3Array()
+	@warning_ignore("integer_division")
+	for k in pv.size() / 4:
+		centri.append((pv[k * 4] + pv[k * 4 + 1] + pv[k * 4 + 2] + pv[k * 4 + 3]) * 0.25)
+	var legno := C.new()
+	var carte := C.new()
+	var mazzi := _mazzi(centri, clampi(int(centri.size() / 16.0), 6, 9))
+	for mazzo: PackedVector3Array in mazzi:
+		if mazzo.is_empty():
+			continue
+		var mezzo := Vector3.ZERO
+		for p in mazzo:
+			mezzo += p / mazzo.size()
+		# la branca parte dal punto del legno più vicino che sta più in basso del mazzo
+		var piede := Vector3.ZERO
+		var meglio := 1e9
+		for p in legno_tronco:
+			var d := p.distance_squared_to(mezzo) + (0.0 if p.y < mezzo.y - 0.15 and p.y > 0.5 else 100.0)
+			if d < meglio:
+				meglio = d
+				piede = p
+		var gomito := piede.lerp(mezzo, 0.5) + Vector3(r.randf_range(-0.1, 0.1), r.randf_range(0.06, 0.18), r.randf_range(-0.1, 0.1))
+		var branca := C.curva(PackedVector3Array([piede, gomito, piede.lerp(mezzo, 0.92)]), 5)
+		legno.tubo(branca, 0.08, 0.032, 5, Color.WHITE)
+		for k in range(0, mazzo.size(), passo):
+			var fine := mazzo[k]
+			var da := branca[1]
+			for i in range(2, branca.size()):
+				if branca[i].distance_squared_to(fine) < da.distance_squared_to(fine):
+					da = branca[i]
+			var punta := da.lerp(fine, 0.8)
+			legno.tubo(PackedVector3Array([da, punta]), 0.03, 0.011, 3, Color.WHITE)
+			var su := ((punta - da).normalized() + Vector3.UP * 0.4).normalized()
+			var lato := su.cross(Vector3(r.randf_range(-1, 1), 0.2, r.randf_range(-1, 1))).normalized()
+			var mezza := r.randf_range(0.18, 0.25)
+			# due carte in croce col piede sulla punta del ramo, così di taglio non resta un moncone
+			for verso: Vector3 in [lato, lato.cross(su)]:
+				carte.carta(punta + su * mezza * 0.9, verso * mezza * 0.85, su * mezza, verso.cross(su), RAMETTI, BRUNO)
+	# lo shader della corteccia vuole il fronte fuori, come nei tronchi del modello: i tubi di `costruttore` l'hanno dentro
+	for i in range(0, legno.idx.size(), 3):
+		var b := legno.idx[i + 1]
+		legno.idx[i + 1] = legno.idx[i + 2]
+		legno.idx[i + 2] = b
+	return [legno.maglia(), carte.maglia()]
+
+
+## I centri delle carte divisi in `quanti` mazzi vicini (k-medie, partendo dai più lontani fra loro)
+static func _mazzi(centri: PackedVector3Array, quanti: int) -> Array:
+	var cuori := PackedVector3Array([centri[0]])
+	while cuori.size() < quanti:
+		var scelto := centri[0]
+		var lontano := -1.0
+		for p in centri:
+			var d := 1e9
+			for c in cuori:
+				d = minf(d, p.distance_squared_to(c))
+			if d > lontano:
+				lontano = d
+				scelto = p
+		cuori.append(scelto)
+	var mazzi: Array = []
+	for giro in 5:
+		mazzi = []
+		for k in quanti:
+			mazzi.append(PackedVector3Array())
+		for p in centri:
+			var suo := 0
+			for k in range(1, quanti):
+				if p.distance_squared_to(cuori[k]) < p.distance_squared_to(cuori[suo]):
+					suo = k
+			var m: PackedVector3Array = mazzi[suo]
+			m.append(p)
+			mazzi[suo] = m
+		for k in quanti:
+			var m: PackedVector3Array = mazzi[k]
+			if m.is_empty():
+				continue
+			var somma := Vector3.ZERO
+			for p in m:
+				somma += p
+			cuori[k] = somma / m.size()
+	return mazzi
