@@ -304,6 +304,17 @@ func telo(nu: int, nv: int, punto: Callable, colore: Callable, casella: int, fro
 				_tri(a, b, b + 1)
 
 
+## Un triangolo libero (punti, uv nella casella e colori dati), che guarda `n`
+func spicchio(p: Array, q: Array, n: Vector3, casella: int, c: Array) -> void:
+	var i := vertici.size()
+	for k in 3:
+		_punto(p[k], n.normalized(), in_casella(casella, q[k]), c[k])
+	if ((p[1] - p[0]) as Vector3).cross(p[2] - p[0]).dot(n) >= 0.0:
+		_tri(i, i + 1, i + 2)
+	else:
+		_tri(i, i + 2, i + 1)
+
+
 ## Un tubo lungo i `punti` (manici, corde, gambi), con raggio per punto e le punte chiuse a cono piatto
 func tubo(punti: PackedVector3Array, raggi: PackedFloat32Array, casella: int, colore: Color, lati := 6) -> void:
 	var n := punti.size()

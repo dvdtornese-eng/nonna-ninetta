@@ -5,54 +5,60 @@ const F := preload("res://casa/forme.gd")
 const C := preload("res://casa/cose.gd")
 
 
-## La forma di pecorino nel canestro sulla credenza: la crosta rigata, uno spicchio tagliato e messo accanto
+## La forma di pecorino sul tagliere tondo della credenza: la crosta paglierina coi segni del canestro, lo spicchio
+## tagliato accanto con la pasta e gli occhi, e il coltello
 static func formaggio(o: F, dove: Vector3) -> void:
-	o.appoggia(dove.y, 0.04)
-	_fetta(o, Transform3D(Basis.IDENTITY, dove), 0.168, 0.52 + 0.4, 0.52 - 0.4 + TAU)
+	o.tornio(C.profilo([[0, 0], [0.215, 0], [0.225, 0.01], [0.218, 0.022], [0, 0.022]]), Transform3D(Basis.IDENTITY, dove + Vector3(0.012, 0, 0.04)),
+		F.LEGNO, Color(0.95, 0.82, 0.6), 22)
+	var su := dove + Vector3(0, 0.022, 0)
+	o.appoggia(su.y, 0.04)
+	_fetta(o, Transform3D(Basis.IDENTITY, su + Vector3(0, 0, -0.035)), 0.138, 0.52 + 0.45, 0.52 - 0.45 + TAU)
 	# lo spicchio, staccato e girato
-	_fetta(o, Transform3D(Basis(Vector3.UP, -0.9), dove + Vector3(0.085, 0.0, 0.245)), 0.15, -0.34, 0.34)
+	_fetta(o, Transform3D(Basis(Vector3.UP, -0.9), su + Vector3(0.075, 0.0, 0.17)), 0.12, -0.33, 0.33)
 	o.appoggia(-1000.0)
+	var lama := Transform3D(Basis(Vector3(0.35, 0, -0.94).normalized(), Vector3(-0.94, 0, -0.35).normalized(), Vector3.UP), su + Vector3(-0.03, 0.001, 0.215))
+	o.lastra(lama, PackedVector2Array([Vector2(0, -0.012), Vector2(0.1, -0.014), Vector2(0.14, 0.004), Vector2(0.0, 0.012)]), 0.004, F.LISCIO, Color(0.72, 0.73, 0.74))
+	o.lastra(lama, PackedVector2Array([Vector2(-0.085, -0.013), Vector2(0.0, -0.013), Vector2(0.0, 0.013), Vector2(-0.085, 0.013)]), 0.012, F.LEGNO, C.LEGNO_SCURO)
 
 
-## Una fetta di forma fra gli angoli `da` e `a` (x = cos, z = sin), alta 13 cm, coi due tagli
+## Una fetta di forma fra gli angoli `da` e `a` (x = cos, z = sin), alta 10 cm, coi due tagli
 static func _fetta(o: F, t: Transform3D, r: float, da: float, a: float) -> void:
-	var alto := 0.13
-	var n := maxi(int((a - da) / TAU * 60.0), 9) + 1
-	var profilo := PackedVector2Array([Vector2(0, 0.93), Vector2(0.008, 0.975), Vector2(0.02, 1.0), Vector2(0.04, 1.015), Vector2(0.046, 0.985),
-		Vector2(0.052, 1.02), Vector2(0.078, 1.02), Vector2(0.084, 0.985), Vector2(0.09, 1.015), Vector2(0.11, 1.0), Vector2(0.122, 0.975), Vector2(alto, 0.93)])
+	var alto := 0.1
+	var n := maxi(int((a - da) / TAU * 72.0), 9) + 1
+	var profilo := PackedVector2Array([Vector2(0, 0.9), Vector2(0.008, 0.965), Vector2(0.022, 1.0), Vector2(0.036, 1.018), Vector2(0.05, 1.024),
+		Vector2(0.064, 1.018), Vector2(0.078, 1.0), Vector2(0.092, 0.965), Vector2(alto, 0.9)])
 	var quote := PackedFloat32Array()
 	for p in profilo:
 		quote.append(p.x)
-	var crosta := Color(0.93, 0.76, 0.43)
+	var crosta := Color(0.95, 0.9, 0.7)
 	o.rivoluzione(t, quote, F.angoli(n, da, a),
-		func(y: float, g: float) -> float: return r * F.curva(y, profilo) * (1.0 + 0.012 * absf(sin(g * 18.0)) * float(y > 0.015 and y < 0.115)),
-		func(y: float, g: float) -> Color: return crosta.darkened(0.16 * (1.0 - absf(sin(g * 18.0))) + 0.1 * RifattiCasa.caso(g * 13.0, y * 90.0)),
+		func(y: float, g: float) -> float: return r * F.curva(y, profilo) * (1.0 + 0.006 * sin(g * 36.0) * sin(y * 260.0)),
+		func(y: float, g: float) -> Color:
+			var trama := sin(g * 36.0) * sin(y * 260.0)
+			return crosta.darkened(0.05 * maxf(-trama, 0.0) + 0.14 * RifattiCasa.caso(roundf(g * 7.0), roundf(y * 50.0)) + 0.16 * (1.0 - smoothstep(0.0, 0.03, y))),
 		F.LISCIO)
 	# la faccia di sopra, coi giri del canestro
-	var giri := PackedFloat32Array()
-	for k in 9:
-		giri.append(k / 8.0)
-	var n2 := maxi(n / 2, 7)
-	for k in 8:
-		var r0 := r * 0.93 * (1.0 - giri[k])
-		var r1 := r * 0.93 * (1.0 - giri[k + 1])
-		var tono := crosta.lightened(0.1 if k % 3 == 1 else 0.05).darkened(0.05 if k % 3 == 2 else 0.0)
+	var n2 := maxi(n / 3, 7)
+	for k in 6:
+		var r0 := r * 0.9 * (1.0 - k / 6.0)
+		var r1 := r * 0.9 * (1.0 - (k + 1) / 6.0)
+		var tono := crosta.lightened(0.14 if k % 2 == 1 else 0.02).darkened(0.1 if k == 0 else 0.0)
 		for j in n2 - 1:
 			var g0 := lerpf(da, a, float(j) / (n2 - 1))
 			var g1 := lerpf(da, a, float(j + 1) / (n2 - 1))
-			var h0 := alto + 0.004 * sin(k * PI / 3.0)
-			var h1 := alto + 0.004 * sin((k + 1) * PI / 3.0)
+			var h0 := alto + 0.003 * sin(k * PI / 2.0)
+			var h1 := alto + 0.003 * sin((k + 1) * PI / 2.0)
 			o.quadro(t * Vector3(cos(g0) * r0, h0, sin(g0) * r0), t * Vector3(cos(g1) * r0, h0, sin(g1) * r0),
 				t * Vector3(cos(g1) * r1, h1, sin(g1) * r1), t * Vector3(cos(g0) * r1, h1, sin(g0) * r1), F.LISCIO, tono)
-	# i due tagli: la pasta paglierina con gli occhi, orlata di crosta
-	var pasta := Color(0.97, 0.89, 0.63)
+	# i due tagli: la pasta quasi bianca con gli occhi, orlata di crosta
+	var pasta := Color(0.98, 0.95, 0.8)
 	for capo: Array in [[da, -1.0], [a, 1.0]]:
 		var g: float = capo[0]
 		var verso: float = capo[1]
 		var fuori := Vector3(cos(g), 0, sin(g))
 		var p := func(q: float, y: float) -> Vector3: return t * (fuori * q + Vector3(0, y, 0))
-		var tratti: Array = [[0.0, r * 0.93, 0.008, alto - 0.008, pasta], [r * 0.93, r, 0.008, alto - 0.008, crosta.darkened(0.08)],
-			[0.0, r * 0.95, 0.0, 0.008, crosta], [0.0, r * 0.95, alto - 0.008, alto, crosta]]
+		var tratti: Array = [[0.0, r * 0.92, 0.007, alto - 0.007, pasta], [r * 0.92, r, 0.007, alto - 0.007, crosta.darkened(0.12)],
+			[0.0, r * 0.93, 0.0, 0.007, crosta.darkened(0.12)], [0.0, r * 0.93, alto - 0.007, alto, crosta]]
 		for q: Array in tratti:
 			var v: Array = [p.call(q[0], q[2]), p.call(q[1], q[2]), p.call(q[1], q[3]), p.call(q[0], q[3])]
 			if verso < 0.0:
@@ -60,11 +66,11 @@ static func _fetta(o: F, t: Transform3D, r: float, da: float, a: float) -> void:
 			else:
 				o.quadro(v[1], v[0], v[3], v[2], F.LISCIO, q[4])
 		var normale := t.basis * Vector3(-sin(g), 0, cos(g)) * verso
-		for k in 6:
-			var occhio: Vector3 = p.call(r * (0.14 + 0.72 * RifattiCasa.caso(k, g)), 0.02 + 0.09 * RifattiCasa.caso(g, k, 2.0))
-			var su := normale
-			var lato := su.cross(Vector3.UP).normalized()
-			o.disco(Transform3D(Basis(lato, su, lato.cross(su)), occhio + normale * 0.0012), 0.0045 + 0.004 * RifattiCasa.caso(k, 3.0), F.LISCIO, pasta.darkened(0.22), 9)
+		for k in 7:
+			var occhio: Vector3 = p.call(r * (0.14 + 0.7 * RifattiCasa.caso(k, g)), 0.018 + 0.064 * RifattiCasa.caso(g, k, 2.0))
+			var lato := normale.cross(Vector3.UP).normalized()
+			o.disco(Transform3D(Basis(lato, normale, lato.cross(normale)), occhio + normale * 0.0012), 0.003 + 0.0035 * RifattiCasa.caso(k, 3.0),
+				F.LISCIO, pasta.darkened(0.24), 7)
 
 
 ## La pila di pietra leccese sotto la finestra: due spalle di conci e la tendina in mezzo, la vasca scolpita, l'orlo
