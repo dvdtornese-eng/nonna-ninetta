@@ -17,6 +17,9 @@ const GIRO_MAX := 1.6  ## rad/s
 const GIRO_ACC := 7.0  ## rad/s²
 const SVELTA_OLTRE_S := 4.0  ## ricetta: se a piedi ci vuole più di tanto, passa in dissolvenza
 const INGRESSO_M := 1.2  ## da quanto lontano ricompare, per fare a piedi gli ultimi passi
+## negli ultimi centimetri va così piano che la camminata si fermava a metà passo, un piede per aria
+const ARRIVO_M := 0.09
+const ARRIVO_V := 0.55  ## m/s
 
 var pos := Vector3(0, 0, 0.7)
 var faccia := PI
@@ -63,6 +66,13 @@ func pezzo() -> Dictionary:
 ## La nonna si sta muovendo (cammina, si volta per partire o passa la porta)
 func occupata() -> bool:
 	return in_moto or porta_attiva
+
+
+## sta per fermarsi: è l'ultimo tratto, rallenta e mancano pochi centimetri
+func in_arrivo() -> bool:
+	var p := pezzo()
+	return in_moto and not porta_attiva and voluto.is_empty() and pezzi.size() == 1 and p.tipo == &"via" \
+			and float(p.L) - float(p.s) < ARRIVO_M and v < ARRIVO_V
 
 
 ## a tagliare si sposta al tagliere: alla tavola il coltello non c'è e farebbe il gesto a mani vuote
