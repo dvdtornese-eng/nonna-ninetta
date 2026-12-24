@@ -56,6 +56,15 @@ float lastre(vec2 p, vec2 misura, float gioco, float alzate, out float tono, out
 	return min(dx, dy);
 }
 
+// I fori tondi della pietra tenera (uno per casella, quanti lo dice `quanti` 0…1): da vicino restano forellini
+float fori(vec2 p, float passo, float quanti) {
+	vec2 t = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / passo;
+	vec2 c = floor(t);
+	vec2 f = fract(t) - 0.5 - (vec2(h21(c), h21(c + 19.0)) - 0.5) * 0.5;
+	float raggio = 0.08 + 0.2 * h21(c + 3.0);
+	return step(1.0 - quanti, h21(c + 9.0)) * (1.0 - smoothstep(raggio * 0.5, raggio, length(f * vec2(1.0, 1.5))));
+}
+
 // il giunto con lo spigolo consumato: tondo di raggio `raggio`
 float spigolo_tondo(vec2 lati, float raggio) { return raggio - length(max(raggio - lati, vec2(0.0))); }
 
@@ -160,11 +169,14 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 		float su = step(0.6, h21(vec2(tono, 17.0)));
 		float scalpello = macchia(mat2(vec2(0.77, mix(0.64, -0.64, su)), vec2(mix(-0.64, 0.64, su), 0.77)) * p * vec2(5.0, 46.0));
 		base *= 1.0 + (scalpello - 0.5) * 0.1 * grana_muri * (1.0 - smoothstep(0.004, 0.012, aa));
-		if (fine > 0.0) base *= 1.0 - 0.15 * smoothstep(mix(0.68, 0.8, caso), 0.95, macchia(p * 61.0)) * fine;
+		if (fine > 0.0) {
+			base *= 1.0 - (0.3 * fori(p, 0.017, 0.5 - 0.35 * caso) + 0.2 * fori(p + 0.31, 0.047, 0.16)) * fine;
+			base *= 1.0 + (macchia(p * 26.0) - macchia((p + vec2(0.0, 0.009)) * 26.0)) * 0.28 * fine;
+		}
 		float giunto = piano ? 0.0 : 1.0 - smoothstep(0.0025, 0.004 + aa, d);
 		vec2 smusso = piano ? vec2(0.0) : vec2(1.0) - smoothstep(vec2(0.0), vec2(0.026), lati);
 		base *= 1.0 + 0.15 * smusso.y * bordo.y - 0.07 * smusso.x;
-		col = mix(base, lin(vec3(0.50, 0.41, 0.29)), giunto * 0.9);
+		col = mix(base, lin(vec3(0.60, 0.51, 0.37)) * (0.7 + 0.6 * macchia(p * 33.0)), giunto * 0.9);
 		if (!piano) {
 			piega = (lungo * bordo.x * smusso.x + vec3(0.0, bordo.y * smusso.y, 0.0)) * (1.0 - giunto) * 0.4
 				+ lungo * (h21(vec2(tono, 19.0)) - 0.5) * 0.09 + vec3(0.0, (h21(vec2(tono, 23.0)) - 0.5) * 0.09 + (nuvole - 0.5) * 0.14, 0.0);
@@ -203,8 +215,9 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 			float taglio = macchia(mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * p * vec2(4.0, 34.0));
 			base *= 1.0 + (taglio - 0.5) * 0.2 * h21(vec2(tono, 29.0)) * grana_muri * (1.0 - smoothstep(0.004, 0.012, aa));
 			if (fine > 0.0) {
-				float pori = smoothstep(mix(0.62, 0.86, h21(vec2(tono, 11.0))), 0.93, macchia(p * 58.0 + tono * 13.0));
-				base *= 1.0 - 0.2 * pori * fine;
+				float porosa = h21(vec2(tono, 11.0));
+				base *= 1.0 - (0.32 * fori(p + tono, 0.019, 0.1 + 0.6 * porosa * porosa) + 0.22 * fori(p + 0.31, 0.051, 0.18)) * fine;
+				base *= 1.0 + (macchia(p * 27.0) - macchia((p + vec2(0.0, 0.009)) * 27.0)) * 0.22 * fine;
 			}
 			float largo = 0.0025 + 0.007 * macchia(p * 12.0);
 			float giunto = 1.0 - smoothstep(largo, largo + 0.002 + aa, d);
@@ -247,15 +260,15 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 			if (!volta && alto < 0.62) {
 				float orlo = macchia(p * vec2(4.0, 6.0));
 				float terra = 1.0 - smoothstep(0.03, 0.4, alto + (orlo - 0.5) * 0.3);
-				col *= mix(vec3(1.0), vec3(0.62, 0.52, 0.39), terra * 0.85);
-				col *= 1.0 - 0.28 * smoothstep(0.76, 0.86, macchia(p * 41.0)) * (1.0 - smoothstep(0.1, 0.5, alto)) * grana_muri;
+				col *= mix(vec3(1.0), vec3(0.66, 0.57, 0.44), terra * 0.65);
+				col *= 1.0 - 0.18 * fori(p, 0.03, 0.22) * (1.0 - smoothstep(0.08, 0.36, alto)) * grana_muri;
 				// dove l'intonaco è saltato si vede il tufo, con l'ombra sotto il labbro di sopra
 				float basso = 1.0 - smoothstep(0.2, 0.46, alto);
 				float qui = macchia(p * 3.3 + 5.0) * 0.72 + macchia(p * 13.0) * 0.28;
-				float via = smoothstep(0.715, 0.73, qui * (0.55 + 0.45 * basso));
+				float via = smoothstep(0.735, 0.75, qui * (0.55 + 0.45 * basso));
 				if (basso > 0.0) {
 					vec2 q = p + vec2(0.0, 0.014);
-					float labbro = smoothstep(0.715, 0.73, (macchia(q * 3.3 + 5.0) * 0.72 + macchia(q * 13.0) * 0.28) * (0.55 + 0.45 * basso));
+					float labbro = smoothstep(0.735, 0.75, (macchia(q * 3.3 + 5.0) * 0.72 + macchia(q * 13.0) * 0.28) * (0.55 + 0.45 * basso));
 					col = mix(col, lin(vec3(0.66, 0.53, 0.36)) * (0.75 + 0.5 * macchia(p * 31.0)), via);
 					col *= 1.0 - 0.45 * via * (1.0 - labbro);
 					col *= 1.0 + 0.2 * (1.0 - via) * labbro;
