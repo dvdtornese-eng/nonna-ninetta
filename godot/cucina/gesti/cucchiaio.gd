@@ -16,7 +16,7 @@ func prepara() -> void:
 	var legno := Forme.legno()
 	var coppa := Forme.pezzo(_schiumarola, Forme.tornio([Vector2(0.001, -0.012), Vector2(0.024, -0.009), Vector2(0.036, 0.006), Vector2(0.031, 0.007), Vector2(0.02, -0.001), Vector2(0.001, -0.003)], 24), legno)
 	coppa.scale.z = 1.25
-	var manico := Forme.pezzo(_schiumarola, Forme.lastra(0.015, 0.155, 0.009, 0.006, 0.002), legno, Vector3(0, 0.035, 0.103))
+	var manico := Forme.pezzo(_schiumarola, Forme.lastra(0.018, 0.155, 0.015, 0.008, 0.005), legno, Vector3(0, 0.035, 0.103))
 	manico.rotation.x = deg_to_rad(-24.0)
 	_impasto = Forme.pezzo(_schiumarola, Cibo.maglia(&"pittula"), Forme.materiale(Color("eadcae"), 0.7), Vector3(0, 0.012, 0))
 	_impasto.scale = Vector3.ONE * 0.85
@@ -64,8 +64,7 @@ func accenno(t: float) -> Vector3:
 	return Vector3(cos(t * 3.5) * 0.09, piano, sin(t * 3.5) * 0.09)
 
 
-func _process(delta: float) -> void:
-	super(delta)
+func _muovi_attrezzo(delta: float) -> void:
 	_china = maxf(0.0, _china - delta)
 	_impasto.visible = _china <= 0.0 and _posti.size() < PEZZI
 	var meta := Vector3(dito.x, 0.105, dito.z) if premuto else RIPOSO

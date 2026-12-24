@@ -12,7 +12,8 @@ const Ritaglio := preload("res://cucina/mani_ritaglio.gd")
 const POSE := {
 	&"piatta": {"Index": [6, 8, 5, -2], "Middle": [8, 10, 6, 0], "Ring": [10, 12, 6, 2], "Pinky": [13, 12, 8, 5], "Thumb": [2, 8, 8, -6], "pollice": 0},
 	&"conca": {"Index": [14, 20, 12, -3], "Middle": [18, 24, 14, 0], "Ring": [22, 27, 16, 3], "Pinky": [27, 30, 18, 8], "Thumb": [4, 10, 10, -4], "pollice": 8},
-	&"presa": {"Index": [58, 72, 46, 0], "Middle": [66, 80, 52, 0], "Ring": [70, 82, 54, 0], "Pinky": [72, 82, 54, 1], "Thumb": [14, 30, 36, 0], "pollice": 34},
+	# la presa: le falangi stanno a 2,2 cm dall'asse del pugno, attorno a un manico di un paio di centimetri
+	&"presa": {"Index": [34, 50, 52, 0], "Middle": [44, 48, 54, 0], "Ring": [46, 44, 50, 0], "Pinky": [42, 34, 40, 1], "Thumb": [10, 14, 26, 0], "pollice": 14},
 	&"pizzico": {"Index": [34, 40, 26, 0], "Middle": [52, 70, 46, 0], "Ring": [62, 76, 48, 1], "Pinky": [66, 78, 50, 3], "Thumb": [8, 18, 22, 0], "pollice": 36},
 	&"artiglio": {"Index": [20, 78, 62, 0], "Middle": [24, 84, 66, 0], "Ring": [28, 82, 62, 0], "Pinky": [34, 76, 56, 2], "Thumb": [10, 36, 30, 0], "pollice": 20},
 }
@@ -21,6 +22,8 @@ const POSE := {
 ## È la forma «stretta» della maglia: la mano in scena la sfuma da 0 (in posa) a 1 (stretta), e sotto zero si apre.
 const STRETTA := {&"piatta": [13.0, 6.0], &"conca": [13.0, 7.0], &"presa": [6.0, 4.0], &"pizzico": [9.0, 7.0], &"artiglio": [9.0, 5.0]}
 
+const PUGNO := Vector3(0, -0.026, 0.004)  ## dal mezzo delle nocche al centro del pugno chiuso
+const LUCE_PROPRIA := 0.13
 const FETTA := 1500  ## vertici guardati prima di controllare l'orologio
 
 static var _pezzi: Dictionary = {}  ## per lato: il ritaglio in posa di riposo
@@ -64,7 +67,8 @@ static func stringi(m: MeshInstance3D, quanto: float) -> void:
 
 
 ## Un punto notevole della mano (coordinate sue): &"presa" (dentro il pugno), &"pizzico" (fra pollice e indice),
-## &"palmo" (sotto il palmo), &"punta" (cima del medio), &"sotto" (il punto più basso)
+## &"palmo" (sotto il palmo), &"punta" (cima del medio), &"sotto" (il punto più basso), &"asse" (il verso del pugno,
+## dal mignolo al pollice)
 static func punto(m: MeshInstance3D, nome: StringName) -> Vector3:
 	return (m.get_meta(&"punti", {}) as Dictionary).get(nome, Vector3.ZERO)
 
@@ -112,9 +116,23 @@ static func ritaglio_a_fette(tempo_us: int, da: Node = null) -> bool:
 		if Time.get_ticks_usec() - inizio >= tempo_us:
 			return false
 	_pezzi = _lavoro.chiudi()
-	_materiale = _lavoro.pelle_mat
+	_materiale = _schiarito(_lavoro.pelle_mat)
 	_lavoro = null
 	return true
+
+
+## L'avambraccio arriva dai bordi scuriti dello schermo, lontano dalle lampade, e veniva nero: un filo di luce
+## propria, con la sua stessa pelle e la sua stoffa
+static func _schiarito(m: Material) -> Material:
+	var base := m as BaseMaterial3D
+	if base == null:
+		return m
+	var c := base.duplicate() as BaseMaterial3D
+	c.emission_enabled = true
+	c.emission = Color.BLACK
+	c.emission_texture = base.albedo_texture
+	c.emission_energy_multiplier = LUCE_PROPRIA
+	return c
 
 
 ## Il telaio della mano a riposo: polso in origine, dita verso -Z, dorso verso +Y
@@ -298,10 +316,17 @@ static func _punti(lato: int, d: Dictionary, mosse: Dictionary, in_mano: Transfo
 		var osso: int = o[nome]
 		return in_mano * ((mosse.get(osso, Transform3D.IDENTITY) as Transform3D) * (r[osso] as Transform3D).origin)
 	var medio1: Vector3 = dove.call("Middle1")
+	# il pugno: l'asse corre lungo le nocche (un poco storto, come un manico nel palmo), sotto di loro
+	var indice1: Vector3 = dove.call("Index1")
+	var mignolo1: Vector3 = dove.call("Pinky1")
+	var nocche: Vector3 = (indice1 + medio1 + (dove.call("Ring1") as Vector3) + mignolo1) / 4.0
+	var lungo := indice1 - mignolo1
+	var asse := (Vector3(lungo.x, 0, lungo.z).normalized() + Vector3(0, 0, -0.14)).normalized()
 	var pizzico: Vector3 = (dove.call("Index4") as Vector3).lerp(dove.call("Thumb4"), 0.5)
 	return {
 		&"palmo": Vector3(medio1.x * 0.5, -0.024, medio1.z * 0.8),
-		&"presa": Vector3(medio1.x * 0.6, -0.032, medio1.z * 0.92),
+		&"presa": nocche + PUGNO,
+		&"asse": asse,
 		&"pizzico": pizzico,
 		&"punta": dove.call("Middle4"),
 		&"indice": dove.call("Index4"),

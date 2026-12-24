@@ -291,7 +291,7 @@ func _fai_penombra() -> void:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.45, 0.75, 1.0])
 	var scuro := Color(0.09, 0.05, 0.02)
-	g.colors = PackedColorArray([Color(scuro, 0.0), Color(scuro, 0.0), Color(scuro, 0.3), Color(scuro, 0.62)])
+	g.colors = PackedColorArray([Color(scuro, 0.0), Color(scuro, 0.0), Color(scuro, 0.24), Color(scuro, 0.48)])
 	var t := GradientTexture2D.new()
 	t.width = 64
 	t.height = 64

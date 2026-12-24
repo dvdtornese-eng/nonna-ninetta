@@ -185,6 +185,14 @@ func porta_mano(lato: int, posa: StringName, nome: StringName, dove: Vector3, ba
 ## La mano chiusa attorno a un manico: `dove` sta dentro il pugno, `asse` va dal mignolo al pollice lungo il manico,
 ## `dita` è da che parte girano le nocche (il braccio arriva dalla parte opposta)
 func impugna(lato: int, dove: Vector3, asse: Vector3, dita: Vector3, delta: float, svelta: float = 18.0) -> void:
-	var x := asse.normalized() * -lato
-	var z := -(dita - x * dita.dot(x)).normalized()
-	porta_mano(lato, &"presa", &"presa", dove, Basis(x, z.cross(x).normalized(), z), delta, svelta, -1.0, asse)
+	if not ManiNonna.ci_sono():
+		return
+	# il verso del pugno nella mano va sul verso del manico, le dita verso `dita`
+	var nel_pugno: Vector3 = ManiNonna.punto(mano(lato, &"presa"), &"asse")
+	var a := asse.normalized()
+	porta_mano(lato, &"presa", &"presa", dove, _terna(a, dita) * _terna(nel_pugno, Vector3.FORWARD).transposed(), delta, svelta, -1.0, a)
+
+
+static func _terna(asse: Vector3, dita: Vector3) -> Basis:
+	var d := (dita - asse * dita.dot(asse)).normalized()
+	return Basis(asse, d, asse.cross(d))

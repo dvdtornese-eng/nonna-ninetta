@@ -116,7 +116,7 @@ func _mani_al_lavoro(delta: float) -> void:
 	var dove := Vector3(maxf(_taglio_x() - 0.03, -_lungo / 2.0), maxf(0.018, _alto * 0.8), -0.004)
 	porta_mano(-1, &"artiglio", &"punta", dove, ManiNonna.base_mano(-1, 46.0, 16.0, 8.0), delta, 12.0)
 	var b := _coltello.basis
-	impugna(1, _coltello.position + b * Vector3(0, 0.035, 0.14), Vector3(0.55, 0.0, -0.83), Vector3(-0.8, -0.35, -0.5), delta, 30.0)
+	impugna(1, _coltello.position + b * Vector3(0, 0.035, 0.138), b * Vector3.FORWARD, Vector3(-0.8, -0.35, -0.5), delta, 30.0)
 
 
 ## La x del prossimo taglio (si comincia dalla coda, a destra)

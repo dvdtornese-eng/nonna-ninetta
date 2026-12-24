@@ -40,3 +40,17 @@ func test_il_polso_segue_il_dito_e_un_fotogramma_lungo_non_lo_fa_volare() -> voi
 	v.passo(Vector3(5, 0, 0), 1.0, 2.0)  # due secondi di intoppo
 	assert_lt(v.piega.length(), 0.3)
 	assert_between(v.stretta, -0.5, 1.5)
+
+
+func test_il_pugno_sta_sul_manico() -> void:
+	var g: GestoMani = autofree(GestoMani.new())
+	add_child(g)
+	g.calmo = true
+	for lato: int in [1, -1]:
+		var dove := Vector3(0.1 * lato, 0.08, 0.05)
+		var asse := Vector3(-0.3 * lato, 0.2, -0.93).normalized()
+		g.impugna(lato, dove, asse, Vector3(-0.8 * lato, -0.35, -0.5), 1.0)
+		var m: MeshInstance3D = g.mano(lato, &"presa")
+		assert_almost_eq(m.transform * ManiNonna.punto(m, &"presa"), dove, Vector3.ONE * 0.001, "il manico passa nel pugno")
+		assert_almost_eq(m.transform.basis * ManiNonna.punto(m, &"asse"), asse, Vector3.ONE * 0.01, "e le dita ci girano attorno")
+	remove_child(g)

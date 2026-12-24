@@ -76,6 +76,9 @@ func prepara() -> void:
 		Forme.pezzo(_schiumarola, Forme.lastra(0.07, 0.004, 0.003, 0.0015, 0.0006), acciaio, Vector3(0, 0, i * 0.018))
 	var manico := Forme.pezzo(_schiumarola, Forme.lastra(0.012, 0.15, 0.006, 0.005, 0.0015), acciaio, Vector3(0, 0.04, 0.108))
 	manico.rotation.x = deg_to_rad(-27.0)
+	# l'impugnatura di legno in fondo al ferro: c'è qualcosa da stringere
+	var impugnatura := Forme.pezzo(_schiumarola, Forme.lastra(0.02, 0.078, 0.018, 0.009, 0.006), Forme.legno(false), Vector3(0, 0.063, 0.153))
+	impugnatura.rotation.x = deg_to_rad(-27.0)
 	_schiumarola.position = RIPOSO_SCHIUMA
 	_schiumarola.rotation.y = deg_to_rad(42.0)  # il manico esce verso la mano destra
 	_in_mano = Forme.pezzo(self, _mm.mesh, Cibo.materiale(0.6))
@@ -200,10 +203,15 @@ func _process(delta: float) -> void:
 		if _salto[i] > 0.0:
 			_salto[i] = maxf(0.0, _salto[i] - delta)
 			_metti(i)
-	var meta := Vector3(dito.x, 0.058, dito.z) if premuto and _posti.size() >= PEZZI else RIPOSO_SCHIUMA
-	_schiumarola.position = _schiumarola.position.lerp(meta, 1.0 - exp(-delta * 16.0))
+	_muovi_attrezzo(delta)
 	_mani_al_lavoro(delta)
 	_passo_schiuma(delta)
+
+
+## Dove va la schiumarola (il cucchiaio ha il suo): si muove prima la cosa e poi la mano, sennò restano scollate
+func _muovi_attrezzo(delta: float) -> void:
+	var meta := Vector3(dito.x, 0.058, dito.z) if premuto and _posti.size() >= PEZZI else RIPOSO_SCHIUMA
+	_schiumarola.position = _schiumarola.position.lerp(meta, 1.0 - exp(-delta * 16.0))
 
 
 ## La schiuma segue i pezzi: furiosa appena cadono, poi si calma; riparte quando si girano
