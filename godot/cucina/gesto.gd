@@ -162,3 +162,11 @@ func porta_mano(lato: int, posa: StringName, nome: StringName, dove: Vector3, ba
 	var m := mano(lato, posa)
 	var meta := Transform3D(base, dove - base * ManiNonna.punto(m, nome))
 	m.transform = m.transform.interpolate_with(meta, 1.0 if calmo else 1.0 - exp(-delta * svelta))
+
+
+## La mano chiusa attorno a un manico: `dove` sta dentro il pugno, `asse` va dal mignolo al pollice lungo il manico,
+## `dita` è da che parte girano le nocche (il braccio arriva dalla parte opposta)
+func impugna(lato: int, dove: Vector3, asse: Vector3, dita: Vector3, delta: float, svelta: float = 18.0) -> void:
+	var x := asse.normalized() * -lato
+	var z := -(dita - x * dita.dot(x)).normalized()
+	porta_mano(lato, &"presa", &"presa", dove, Basis(x, z.cross(x).normalized(), z), delta, svelta)
