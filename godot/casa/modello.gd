@@ -9,8 +9,9 @@ const SUPERFICIE_DUE := preload("res://materiali/interni/superficie_due.gdshader
 const VISTA := preload("res://materiali/interni/vista.gdshader")
 const MURATURA := preload("res://materiali/interni/muratura.gdshader")  ## pavimenti, tufo e calce del guscio
 const DETTAGLIO := "res://materiali/interni/dettaglio.webp"  ## si apre con load: lo script sta nella base, l'immagine nel pacco casa
-## il forno vecchio nel guscio (mattoni piatti): questi triangoli non si tengono, al loro posto c'è interni-forno.glb
-const VECCHIO_FORNO := AABB(Vector3(-3.575, 0.015, -2.77), Vector3(1.735, 1.71, 1.75))
+## in quanti passi si vestono le maglie del modello e si uniscono gli arredi: un passo, un fotogramma
+const FETTE_VESTI := 3
+const FETTE_UNISCI := 5
 ## ciò che in qualità leggera si disegna anche di una stanza vista solo da un arco (muri, botti, credenza)
 const GRANDI: Array[String] = ["interni_casa", "muratura", "botte", "wine_barrel_01", "vintage_wooden_drawer_01"]
 ## il cassettone del modello è montato al contrario (i cassetti verso il muro): si gira intorno a questo asse
@@ -33,6 +34,12 @@ var arredi: Array[Dictionary] = []  ## {nodo, stanza, gruppo}: il gruppo è ciò
 var _fatti: Dictionary = {}
 var _nascoste: Array = []  ## [nodo, superficie] da non disegnare
 var _leggera := false
+var _botte_mat: ShaderMaterial  ## lo usa anche ciò che si apparecchia
+var _lette: Array[Resource] = []  ## le immagini lette in un passo tutto loro, tenute finché non le prende un materiale
+var _guscio := {}  ## fra un passo e l'altro: il guscio letto, da tagliare
+var _unioni: Array = []  ## fra un passo e l'altro: [chiave, pezzi da unire, punti prima di loro]
+var _unite: Array[MeshInstance3D] = []  ## le maglie che le unioni sostituiscono
+var _punti_unioni := 0
 
 
 ## `subito` falso: solo il modello coi suoi segni; il resto a passi (`passi()`), uno per fotogramma
@@ -47,72 +54,95 @@ func _init(leggera: bool, subito := true) -> void:
 			passo.call()
 
 
-## Ciò che resta da fare dopo aver letto il modello, nell'ordine
+## Ciò che resta da fare dopo aver letto il modello, nell'ordine: passi brevi, uno per fotogramma
 func passi() -> Array[Callable]:
-	return [_aggiungi, _vesti_tutto, _rifatti, _dividi_guscio.bind(_leggera)]
+	var ricordi := "interni-ricordi-leggera" if _leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
+	var p: Array[Callable] = [_prepara, _aggiungi.bind("interni-forno"), _aggiungi.bind("interni-oggetti"), _aggiungi.bind(ricordi),
+		_togli_doppi, _togli_legnaia, _gira_cassettone, _leggi.bind(DETTAGLIO), _leggi.bind(DettagliCasa.ATLANTE)]
+	for k in FETTE_VESTI:
+		p.append(_vesti_fetta.bind(k))
+	p.append_array([_botte, _rame, _pomodori])
+	for nome: StringName in Pane.POSTI:
+		p.append(_apparecchia.bind(nome))
+	p.append(_leggi_guscio)
+	for k in StanzeCasa.ORDINE.size():
+		p.append(_pezzo_guscio.bind(k))
+	return p
 
 
-## Il forno, la ciotola e i ricordi, che hanno un modello loro
-func _aggiungi() -> void:
+func _prepara() -> void:
 	pannelli.shader = VISTA
 	pannelli.set_shader_parameter("ricca", not _leggera)
 	# la pizza napoletana senza piatto non sta in una masseria: al suo posto dettagli_sala.gd mette le friselle
 	_togli("piatto_pizza-margherita")
-	var ricordi := "interni-ricordi-leggera" if _leggera else "interni-ricordi"  # sui telefoni deboli un terzo dei triangoli
-	for nome_glb: String in ["interni-forno", "interni-oggetti", ricordi]:
-		radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
+
+
+## Il forno, la ciotola e i ricordi, che hanno un modello loro
+func _aggiungi(nome_glb: String) -> void:
+	radice.add_child((load("res://modelli/%s.glb" % nome_glb) as PackedScene).instantiate())
+
+
+## Aprire un'immagine grande costa un fotogramma da sola
+func _leggi(percorso: String) -> void:
+	_lette.append(load(percorso))
+
+
+func _togli_doppi() -> void:
 	# il vaso del modello era bianco a macchie che parevano buchi: dettagli_brocca.gd mette la brocca dipinta
 	_togli("vaso_fiori")
 	# lo sportello di ferro fermo del forno: ce n'è già uno, quello che la nonna apre (chiusino.gd)
 	_togli("forno_ferro")
 
 
-func _vesti_tutto() -> void:
-	_togli_legnaia()
-	_gira_cassettone()
-	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
-		_vesti(nodo)
+func _vesti_fetta(k: int) -> void:
+	var nodi := radice.find_children("*", "MeshInstance3D", true, false)
+	@warning_ignore("integer_division")
+	for i in range(nodi.size() * k / FETTE_VESTI, nodi.size() * (k + 1) / FETTE_VESTI):
+		_vesti(nodi[i] as MeshInstance3D)
 
 
 ## La botte e il rame rifatti a mano (un disegno ciascuno, come quelli che c'erano) e i pomodori nella ciotola
-func _rifatti() -> void:
+func _botte() -> void:
 	var botte := F.new()
 	botte.appoggia(0.0, 0.14)
 	RifattiCasa.botte(botte)
-	var botte_mat := _materiale_rifatto("botte", SUPERFICIE_DUE,
+	_botte_mat = _materiale_rifatto("botte", SUPERFICIE_DUE,
 		{"albedo_tex": load(DettagliCasa.ATLANTE), "ruvido": 0.7, "speculare": 0.35, "riflesso": 0.1, "rimbalzo": 0.8})
-	_pezzo("botte", botte.maglia(), botte_mat)
+	_pezzo("botte", botte.maglia(), _botte_mat)
+
+
+func _rame() -> void:
 	var rame := F.new()
 	RifattiCasa.rame(rame)
 	_pezzo("rame", rame.maglia(), _materiale_rifatto("rame", SUPERFICIE, {"ruvido": 0.42, "metallo": 0.55, "riflesso": 0.6, "rimbalzo": 0.85}))
+
+
+func _pomodori() -> void:
 	var ciotola := radice.find_child("ciotola", true, false) as MeshInstance3D
 	if ciotola:
 		var mat := ciotola.get_surface_override_material(0)
 		ciotola.mesh = RifattiCasa.ciotola(ciotola.mesh)
 		ciotola.set_surface_override_material(0, mat)
-	_apparecchia(botte_mat)
 
 
 ## Al posto dei due panini, pane e olive: stesso nodo (così il gruppo si toglie come prima), stesso materiale della botte
-func _apparecchia(materiale: ShaderMaterial) -> void:
-	for nome: StringName in Pane.POSTI:
-		var nodo := radice.find_child(nome, true, false) as Node3D
-		if nodo == null:
-			continue
-		for figlio: Node in nodo.find_children("*", "MeshInstance3D", true, false):
-			figlio.get_parent().remove_child(figlio)
-			figlio.free()
-		var n := MeshInstance3D.new()
-		if nodo is MeshInstance3D:
-			(nodo as MeshInstance3D).mesh = Pane.maglia(nome)
-			(nodo as MeshInstance3D).set_surface_override_material(0, materiale)
-			nodo.transform = _verso_radice(nodo.get_parent() as Node3D).affine_inverse() if nodo.get_parent() != radice else Transform3D.IDENTITY
-			n.free()
-			continue
-		n.mesh = Pane.maglia(nome)
-		n.set_surface_override_material(0, materiale)
-		n.transform = _verso_radice(nodo).affine_inverse()  # la maglia è già in misure della casa
-		nodo.add_child(n)
+func _apparecchia(nome: StringName) -> void:
+	var nodo := radice.find_child(nome, true, false) as Node3D
+	if nodo == null:
+		return
+	for figlio: Node in nodo.find_children("*", "MeshInstance3D", true, false):
+		figlio.get_parent().remove_child(figlio)
+		figlio.free()
+	if nodo is MeshInstance3D:
+		(nodo as MeshInstance3D).mesh = Pane.maglia(nome)
+		(nodo as MeshInstance3D).set_surface_override_material(0, _botte_mat)
+		nodo.transform = _verso_radice(nodo.get_parent() as Node3D).affine_inverse() if nodo.get_parent() != radice else Transform3D.IDENTITY
+		return
+	var n := MeshInstance3D.new()
+	n.mesh = Pane.maglia(nome)
+	n.set_surface_override_material(0, _botte_mat)
+	n.transform = _verso_radice(nodo).affine_inverse()  # la maglia è già in misure della casa
+	nodo.add_child(n)
 
 
 func _materiale_rifatto(nome: String, shader: Shader, valori: Dictionary) -> ShaderMaterial:
@@ -295,43 +325,56 @@ func materiale_legno(colore: Color) -> ShaderMaterial:
 	return m
 
 
-## Il guscio (muri, volte, pavimenti) è una maglia sola: tre pezzi, uno per stanza, così quelle lontane si spengono
-func _dividi_guscio(leggera: bool) -> void:
+## Il guscio (muri, volte, pavimenti) è una maglia sola: tre pezzi, uno per stanza, così quelle lontane si spengono.
+## Cosa va dove l'ha già scritto l'importazione nel modello (`StanzeCasa.prepara_guscio`): qui si legge e si taglia.
+func _leggi_guscio() -> void:
 	var casa := radice.find_child("casa", true, false) as MeshInstance3D
 	if casa == null:
 		return
-	var mat := casa.get_surface_override_material(0)
 	var a := casa.mesh.surface_get_arrays(0)
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var punti := (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var ind: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	var gruppi: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
-	var t := casa.transform
-	var rovinati := PuliziaCasa.da_togliere(v, ind, t)  # gli oggetti minuti che rifà dettagli.gd
-	a[Mesh.ARRAY_TEX_UV2] = PuliziaCasa.tipi_muro(v, ind, t)
-	var muro := (mat as ShaderMaterial).duplicate() as ShaderMaterial
+	var fatto: Dictionary = casa.get_meta(&"guscio", {})
+	if fatto.get("chiave", 0) != StanzeCasa.chiave_guscio(punti, ind.size()):
+		# modello importato prima dell'ultima modifica: si rifà qui (lento, ma giusto)
+		fatto = StanzeCasa.prepara_guscio(a[Mesh.ARRAY_VERTEX], ind, casa.transform)
+	var tipi: PackedByteArray = fatto.tipi
+	var uv2 := PackedVector2Array()
+	uv2.resize(punti)
+	for i in punti:
+		uv2[i] = Vector2(tipi[i], 0.0)
+	a[Mesh.ARRAY_TEX_UV2] = uv2
+	var muro := (casa.get_surface_override_material(0) as ShaderMaterial).duplicate() as ShaderMaterial
 	muro.resource_name = "muratura"
 	muro.shader = MURATURA
 	muro.set_shader_parameter("grana_k", 0.0)
-	muro.set_shader_parameter("grana_muri", 0.0 if leggera else 1.0)
+	muro.set_shader_parameter("grana_muri", 0.0 if _leggera else 1.0)
 	materiali.append(muro)
-	for i in range(0, ind.size(), 3):
-		var c := t * ((v[ind[i]] + v[ind[i + 1]] + v[ind[i + 2]]) / 3.0)
-		@warning_ignore("integer_division")
-		if VECCHIO_FORNO.has_point(c) or rovinati.has(i / 3):
-			continue
-		var k := StanzeCasa.ORDINE.find(StanzeCasa.di(c))
-		gruppi[k].append(ind[i])
-		gruppi[k].append(ind[i + 1])
-		gruppi[k].append(ind[i + 2])
-	for k in 3:
-		var pezzo := MeshInstance3D.new()
-		pezzo.name = "guscio_" + String(StanzeCasa.ORDINE[k])
-		pezzo.mesh = _compatta(a, gruppi[k])
-		pezzo.transform = t
-		pezzo.set_surface_override_material(0, muro)
-		casa.get_parent().add_child(pezzo)
-	casa.get_parent().remove_child(casa)
-	casa.free()
+	var stanze: PackedByteArray = fatto.stanze
+	var gruppi: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+	for n in stanze.size():
+		var k := stanze[n]
+		if k != StanzeCasa.SCARTATO:
+			gruppi[k].append(ind[n * 3])
+			gruppi[k].append(ind[n * 3 + 1])
+			gruppi[k].append(ind[n * 3 + 2])
+	_guscio = {"nodo": casa, "dati": a, "gruppi": gruppi, "muro": muro}
+
+
+func _pezzo_guscio(k: int) -> void:
+	if _guscio.is_empty():
+		return
+	var casa: MeshInstance3D = _guscio.nodo
+	var pezzo := MeshInstance3D.new()
+	pezzo.name = "guscio_" + String(StanzeCasa.ORDINE[k])
+	pezzo.mesh = _compatta(_guscio.dati, _guscio.gruppi[k])
+	pezzo.transform = casa.transform
+	pezzo.set_surface_override_material(0, _guscio.muro)
+	casa.get_parent().add_child(pezzo)
+	if k == StanzeCasa.ORDINE.size() - 1:
+		casa.get_parent().remove_child(casa)
+		casa.free()
+		_guscio = {}
 
 
 static func _compatta(a: Array, ind: PackedInt32Array) -> ArrayMesh:
@@ -375,8 +418,22 @@ static func _compatta(a: Array, ind: PackedInt32Array) -> ArrayMesh:
 ## Unisce tutte le maglie ferme che hanno lo stesso materiale nella stessa stanza: un disegno invece di tanti.
 ## Restano fuori i pannelli (porta e finestre) e la brace.
 func unisci_arredi() -> void:
-	var gruppi := {}  ## [stanza, materiale] -> SurfaceTool
-	var da_togliere: Array[MeshInstance3D] = []
+	for passo in passi_unisci():
+		passo.call()
+
+
+## La stessa unione a passi, per non fermare il gioco
+func passi_unisci() -> Array[Callable]:
+	var p: Array[Callable] = [_raccogli_unioni]
+	for k in FETTE_UNISCI:
+		p.append(_unisci_fetta.bind(k))
+	p.append(_chiudi_unioni)
+	return p
+
+
+func _raccogli_unioni() -> void:
+	var gruppi := {}  ## [stanza, materiale, gruppo] -> [[maglia, superficie, posto], punti]
+	_unite = []
 	for nodo: MeshInstance3D in radice.find_children("*", "MeshInstance3D", true, false):
 		var mat0 := nodo.get_surface_override_material(0)
 		if mat0 == pannelli or str(nodo.name) == "brace":
@@ -393,19 +450,41 @@ func unisci_arredi() -> void:
 				continue
 			var k := [stanza, mat, ManiCasa.gruppo_di(nodo, radice)]
 			if not gruppi.has(k):
-				gruppi[k] = SurfaceTool.new()
-			(gruppi[k] as SurfaceTool).append_from(nodo.mesh, i, t)
-		da_togliere.append(nodo)
-	for nodo in da_togliere:
-		nodo.get_parent().remove_child(nodo)
-		nodo.free()
-	_unisci_pannelli()
+				gruppi[k] = [[], 0]
+			gruppi[k][0].append([nodo.mesh, i, t])
+			gruppi[k][1] += (nodo.mesh as ArrayMesh).surface_get_array_len(i)
+		_unite.append(nodo)
+	_unioni = []
+	_punti_unioni = 0
 	for k: Array in gruppi:
+		_unioni.append([k, gruppi[k][0], _punti_unioni])
+		_punti_unioni += gruppi[k][1]
+
+
+## Le unioni della fetta `fetta`: ogni fetta ha circa gli stessi punti da copiare
+func _unisci_fetta(fetta: int) -> void:
+	for unione: Array in _unioni:
+		@warning_ignore("integer_division")
+		if int(unione[2]) * FETTE_UNISCI / maxi(1, _punti_unioni) != fetta:
+			continue
+		var k: Array = unione[0]
+		var st := SurfaceTool.new()
+		for p: Array in unione[1]:
+			st.append_from(p[0], p[1], p[2])
 		var pezzo := MeshInstance3D.new()
-		pezzo.mesh = (gruppi[k] as SurfaceTool).commit()
+		pezzo.mesh = st.commit()
 		pezzo.set_surface_override_material(0, k[1])
 		radice.add_child(pezzo)
 		arredi.append({"nodo": pezzo, "stanza": k[0], "gruppo": k[2], "grande": (k[1] as ShaderMaterial).resource_name in GRANDI})
+
+
+func _chiudi_unioni() -> void:
+	for nodo in _unite:
+		nodo.get_parent().remove_child(nodo)
+		nodo.free()
+	_unite = []
+	_unioni = []
+	_unisci_pannelli()
 
 
 ## I pannelli di porta e finestre hanno tutti lo shader della vista: uniti, sono un disegno invece di quattro

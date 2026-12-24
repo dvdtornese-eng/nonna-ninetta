@@ -37,26 +37,38 @@ static func parete(intera: Mesh, fitta := true) -> ArrayMesh:
 	var dati := intera.surface_get_arrays(0)
 	var punti: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
 	var indici: PackedInt32Array = dati[Mesh.ARRAY_INDEX]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var spigoli := PackedVector3Array()  ## tre punti a triangolo, a spigoli vivi: niente indici da cercare
+	var normali := PackedVector3Array()
+	var gia: Dictionary[Vector3, Vector3] = {}  ## punto → spezzato: i vicini lo ripetono, il rumore si chiede una volta
 	for i in range(0, indici.size(), 3):
 		var a := punti[indici[i]]
 		var b := punti[indici[i + 1]]
 		var c := punti[indici[i + 2]]
+		var tre := PackedVector3Array([a, b, c])
 		# il ciglio resta intero: spezzarlo aprirebbe fessure col terreno
-		if minf(a.y, minf(b.y, c.y)) > SOTTO:
-			_faccia(st, a, b, c)
-			continue
-		if not fitta:
-			_faccia(st, spezza_punto(a), spezza_punto(b), spezza_punto(c))
-			continue
-		var ab := (a + b) * 0.5
-		var bc := (b + c) * 0.5
-		var ca := (c + a) * 0.5
-		for t: Array in [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]:
-			_faccia(st, spezza_punto(t[0]), spezza_punto(t[1]), spezza_punto(t[2]))
-	st.index()  # per poterla tagliare a riquadri
-	return st.commit()
+		if minf(a.y, minf(b.y, c.y)) <= SOTTO:
+			if fitta:
+				var ab := (a + b) * 0.5
+				var bc := (b + c) * 0.5
+				var ca := (c + a) * 0.5
+				tre = PackedVector3Array([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca])
+			for k in tre.size():
+				var p := tre[k]
+				if not gia.has(p):
+					gia[p] = spezza_punto(p)
+				tre[k] = gia[p]
+		for k in range(0, tre.size(), 3):
+			var n := (tre[k + 2] - tre[k]).cross(tre[k + 1] - tre[k]).normalized()
+			for e in 3:
+				spigoli.append(tre[k + e])
+				normali.append(n)
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = spigoli
+	arrays[Mesh.ARRAY_NORMAL] = normali
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 ## La costa ai due lati del plastico, dalla campagna fin sotto il mare
