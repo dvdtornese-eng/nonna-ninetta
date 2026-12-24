@@ -129,7 +129,7 @@ static func sassi(f: F, c: Vector2, raggio: float, quanti: int, seme: int, quota
 			var v := orlo[(k + 1) % 6]
 			f.triangolo(cima, u, v, colore, F.PIETRA)
 			var giu := Vector3(0, g * 0.5, 0)
-			f.quadro(u - giu, u, v, v - giu, colore.darkened(0.15), F.PIETRA)
+			f.quadro(v - giu, v, u, u - giu, colore.darkened(0.15), F.PIETRA)  # in senso orario da fuori
 
 
 ## La panchina di legno con lo schienale (lo schienale a +Z)
