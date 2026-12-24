@@ -15,6 +15,7 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 | `fune.gd` | fune del pozzo: canapa ritorta disegnata, tesa col secchio appeso, molle quando lo versa |
 | `pioggia.gd` `fazzoletto.gd` | sotto la pioggia: fazzoletto in testa (maglia tagliata sulla sua testa), al coperto, frasi adatte |
 | `respiro.gd` | petto e spalle che si muovono piano (fermo col movimento ridotto) |
+| `pause.gd` | le piccole cose nelle attese (grembiule, capelli, reni, fianco, mento, annusa): mai due volte di fila la stessa |
 | `piatto.gd` | fine ricetta: porta il piatto, lo posa in sala (o lo porge al belvedere) |
 | `mani.gd` | le braccia che accompagnano le parole (`Dice1-3`, una per pagina) quando non ha niente in mano |
 | `parlato.gd` `giro.gd` | stati e fumetto a pagine, giro quotidiano |
@@ -29,6 +30,16 @@ Entrate: `nonna/nonna.tscn` (`Gioco.nonna`) e `camera/camera.tscn` (`Gioco.camer
 La testa va verso chi gioca con le orecchie in piano (mai girata attorno agli assi del petto: china si coricava). Limiti in
 `sguardo.gd`; prova `prove/unita/test_nonna_sguardo.gd` (rollio e angoli di testa e collo in tutte le clip). Anche mentre
 lavora non sta coricata di lato più di 14° (nell'orto e con la legna la clip arriva a 37°).
+
+## Attese, riposo, arrivo (quarto giro)
+- Dove farebbe solo `Idle` (aspetta il forno, guarda le mani, ha servito) dopo 1,5-3 s fa una piccola cosa, poi ogni
+  2-4 s (guardando le mani solo mento, grembiule, capelli, ogni 3,5-6 s). Al fuoco e al forno annusa. La testa in quei
+  secondi è della clip (la mano va al mento dov'è la testa); toccata o chiamata smette e guarda.
+- Il riposo dura 75 s, poi riprende il giro (prima restava al belvedere per sempre, con la stessa clip). Intanto fra un
+  giro e l'altro di `Belvedere`/`Sera` fa due piccole cose.
+- Negli ultimi 9 cm (`cammino.in_arrivo`) comincia già ciò che farà da ferma: la camminata non resta a metà passo.
+- Senza voce la bocca segue il fumetto mentre si scrive (`parlato.apertura`).
+- Prove: `prove/unita/test_nonna_attese.gd`. Clip: `scene_pause.py`.
 
 ## Con la pioggia
 - All'aperto porta il fazzoletto (in casa no). Il giro e il riposo non la portano fuori (riposa in sala); se sta fuori e
