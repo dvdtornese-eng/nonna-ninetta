@@ -348,8 +348,9 @@ func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
 	var gratta: float = _adesso.gratta
 	if gratta > 0.01 and not davanti and fine.x > 0.0:
 		var testa_p: Vector3 = _p[_nomi[StringName(_cfg.testa)]]
-		var bersaglio := testa_p + Vector3(fine.x * 1.2, -0.06 + sin(_t * 24.0) * 0.035, -0.04)
-		piede = piede.lerp(bersaglio, gratta * 0.85)
+		# dietro l'orecchio, non davanti al petto: la zampa ci arriva tutta (e la testa le va incontro)
+		var bersaglio := testa_p + Vector3(fine.x * 1.1, -0.01 + sin(_t * 24.0) * 0.035, -0.07)
+		piede = piede.lerp(bersaglio, gratta)
 	# saluta con la zampa davanti sinistra
 	var zampa: float = _adesso.zampa if davanti and fine.x > 0.0 else 0.0
 	if zampa > 0.001:
