@@ -1,8 +1,9 @@
 extends GestoMani
 ## Formare la pasta: si preme un pezzetto e si trascina. Le parole del passo dicono quale pasta:
 ## orecchiette col pollice (si incavano e si arricciano), sagne 'ncannulate (il nastro si attorciglia),
-## gnocchi sulla forchetta (si rigano).
+## gnocchi sulla forchetta o sulla grattugia (si rigano); palline, taralli, cappelletti e salami (forma_forme.gd).
 
+const Pezzetti := preload("res://cucina/forma_forme.gd")
 const CORSA := 0.1  ## metri di trascinamento per finire un pezzo
 
 var tipo: StringName = &"orecchietta"
@@ -10,6 +11,9 @@ var PEZZI := 12
 var _nodi: Array[MeshInstance3D] = []  ## sagne e gnocchi: un pezzo ciascuno, la maglia cambia lavorandolo
 var _a_che_punto := PackedInt32Array()
 var _forchetta: Node3D
+var _grattugia := false
+var _colore := Color("ecd99c")
+var _schiacciata := false
 
 var _mm: MultiMesh  ## tutti i pezzetti in un disegno: (incavo, verso x, verso z, seme) per ognuno
 var _fatti := PackedFloat32Array()
@@ -25,12 +29,10 @@ func prepara() -> void:
 	elevazione = 62.0
 	spianatoia(0.56, 0.42)
 	tipo = cibo([&"orecchietta", &"sagne", &"gnocchi"], &"orecchietta")
-	if ha_parola(["nastri", "attorcigl"]):
-		tipo = &"sagne"
-	elif ha_parola(["gnocch", "forchetta", "bastoncini"]):
-		tipo = &"gnocchi"
-	elif ha_parola(["orecchiett"]):
-		tipo = &"orecchietta"
+	var detto := quale_forma(testo_passo())
+	if detto != &"":
+		tipo = detto
+	_grattugia = ha_parola(["grattugia"])
 	if tipo != &"orecchietta":
 		_prepara_pezzi()
 		return
@@ -70,14 +72,29 @@ func prepara() -> void:
 	_infarina()
 
 
+## La forma che il passo nomina; &"" se non ne nomina
+static func quale_forma(testo: String) -> StringName:
+	for c: Array in [[&"sagne", "(nastri|attorcigl)"], [&"gnocchi", "(gnocc|forchetta|bastoncini|grattugia)"],
+			[&"orecchietta", "(orecchiett|maccheroncini|cavatell)"], [&"cappelletto", "(mezzaluna|cappellett|panzarott|farcisci|ripieno in mezzo)"],
+			[&"tarallo", "(tarall|ciambell|cestini)"], [&"salame", "(salame|rocchetto)"],
+			[&"pallina", "(pallottol|pallin[ae]|polpett|unico pezzo|impanate|crocchett)"]]:
+		if Cibo.dice(testo, c[1]):
+			return c[0]
+	return &""
+
+
 ## Dove sta il pezzo `i`: in file, ma posati a mano
 func posto(i: int) -> Vector3:
 	var a_mano := Vector3(Cibo.caso(i, 16), 0.0, Cibo.caso(i, 17))
 	match tipo:
 		&"sagne":
 			return Vector3((i % 2 - 0.5) * 0.15, 0.0, (i / 2 - 1) * 0.082) + a_mano * 0.006
-		&"gnocchi":
+		&"gnocchi", &"pallina", &"cappelletto":
 			return Vector3((i % 4 - 1.5) * 0.092, 0.0, (i / 4 - 0.5) * 0.13 - 0.02) + a_mano * 0.011
+		&"tarallo":
+			return Vector3((i % 3 - 1.0) * 0.11, 0.0, (i / 3 - 0.5) * 0.14 - 0.01) + a_mano * 0.006
+		&"salame":
+			return Vector3(a_mano.x * 0.012, 0.0, (i - 1) * 0.095)
 	return Vector3((i % 4 - 1.5) * 0.088, 0.0, (i / 4 - 1) * 0.09) + a_mano * 0.01
 
 
@@ -105,19 +122,27 @@ func _infarina() -> void:
 
 
 func _prepara_pezzi() -> void:
-	PEZZI = 6 if tipo == &"sagne" else 8
+	PEZZI = {&"sagne": 6, &"tarallo": 6, &"salame": 3}.get(tipo, 8)
 	_fatti.resize(PEZZI)
 	_a_che_punto.resize(PEZZI)
-	if tipo == &"sagne":
-		istruzione = "Passa il dito: attorciglia i nastri"
-	else:
-		istruzione = "Trascina gli gnocchi sulla forchetta"
+	istruzione = {&"sagne": "Passa il dito: attorciglia i nastri", &"tarallo": "Trascina: chiudi ogni anello",
+		&"cappelletto": "Trascina: piega e chiudi la pasta", &"salame": "Avanti e indietro: arrotola il salame",
+		&"pallina": "Gira col dito: fai le palline"}.get(tipo, "Trascina gli gnocchi sulla " + ("grattugia" if _grattugia else "forchetta"))
+	if tipo == &"gnocchi":
 		_fai_forchetta()
+	_scegli_pasta()
+	var largo: float = {&"sagne": 0.14, &"salame": 0.15, &"tarallo": 0.072}.get(tipo, 0.065)
 	for i in PEZZI:
-		Forme.ombra(self, 0.14 if tipo == &"sagne" else 0.065, 0.045 if tipo == &"sagne" else 0.055, posto(i) + Vector3(0, 0.001, 0), 0.5)
-		var m := Forme.pezzo(self, _maglia_pezzo(0.0, i), Cibo.materiale(0.75), posto(i) + Vector3(0, 0.0 if tipo == &"sagne" else 0.012, 0))
-		m.rotation.y = sin(i * 7.7) * 0.18 if tipo == &"sagne" else PI / 2.0 + Cibo.caso(i, 15) * 0.55
-		m.scale = Cibo.misura(i, 0.8) * (1.12 if tipo == &"sagne" else 1.55)
+		Forme.ombra(self, largo, {&"sagne": 0.045, &"tarallo": 0.072}.get(tipo, 0.055), posto(i) + Vector3(0, 0.001, 0), 0.5)
+		var alzato: float = {&"sagne": 0.0, &"gnocchi": 0.012, &"cappelletto": 0.001, &"salame": 0.018, &"tarallo": 0.008}.get(tipo, 0.015)
+		var m := Forme.pezzo(self, _maglia_pezzo(0.0, i), Cibo.materiale(0.75), posto(i) + Vector3(0, alzato, 0))
+		if tipo == &"sagne":
+			m.rotation.y = sin(i * 7.7) * 0.18
+		elif tipo == &"gnocchi":
+			m.rotation.y = PI / 2.0 + Cibo.caso(i, 15) * 0.55
+		else:
+			m.rotation.y = Cibo.caso(i, 15) * 0.3
+		m.scale = Cibo.misura(i, 0.8) * float({&"sagne": 1.12, &"gnocchi": 1.55, &"salame": 1.25, &"cappelletto": 1.55}.get(tipo, 1.2))
 		_nodi.append(m)
 	var pol := Forme.ombra(self, 0.05, 0.065, Vector3(0, 0.04, 0), 0.4)
 	pol.visible = false
@@ -125,19 +150,33 @@ func _prepara_pezzi() -> void:
 	_infarina()
 
 
+## Di che impasto sono: carne, mandorle, cioccolato, patate… lo dicono passo, titolo e ingredienti
+func _scegli_pasta() -> void:
+	var detto := testo_passo() + " " + ricetta_nome
+	_schiacciata = ha_parola(["schiacciale"])
+	for c: Array in [["(polpett|brodo ripieno|carne)", "b5705c"], ["(salame|cioccolat|cacao)", "5a3320"], ["impanat", "d9a44e"],
+			["(crocchett|patat)", "e8d08a"], ["(amarett|mandorl)", "e6c990"]]:
+		if Cibo.dice(detto, c[0]):
+			_colore = Color(str(c[1]))
+			return
+
+
 func _maglia_pezzo(k: float, i: int) -> ArrayMesh:
-	return Cibo.sagna(k * 3.0, i + 1) if tipo == &"sagne" else Cibo.gnocco(k, i + 1)
+	match tipo:
+		&"sagne":
+			return Cibo.sagna(k * 3.0, i + 1)
+		&"gnocchi":
+			return Cibo.gnocco(k, i + 1)
+	return Pezzetti.maglia(tipo, k, i + 1, _colore, _schiacciata)
 
 
-## Quattro rebbi e il manico, sotto lo gnocco da rigare
+## La forchetta (o la grattugia) che sta sotto lo gnocco da rigare
 func _fai_forchetta() -> void:
 	_forchetta = Node3D.new()
 	add_child(_forchetta)
-	var acciaio := Forme.acciaio()
-	for k in 4:
-		Forme.pezzo(_forchetta, Forme.lastra(0.0075, 0.078, 0.004, 0.0032, 0.0008), acciaio, Vector3((k - 1.5) * 0.015, 0.003, 0))
-	Forme.pezzo(_forchetta, Forme.lastra(0.055, 0.018, 0.004, 0.006, 0.0008), acciaio, Vector3(0, 0.003, 0.045))
-	Forme.pezzo(_forchetta, Forme.lastra(0.015, 0.075, 0.005, 0.006, 0.0012), acciaio, Vector3(0, 0.004, 0.09))
+	var latta := Forme.materiale(Color("b9bfc4"), 0.34, 0.55) if _grattugia else Forme.acciaio()
+	var attrezzo := Forme.pezzo(_forchetta, Pezzetti.grattugia() if _grattugia else Pezzetti.forchetta(), latta)
+	attrezzo.scale = Vector3.ONE * (1.25 if _grattugia else 1.45)  # lo gnocco sta nel mezzo e l'attrezzo gli esce intorno
 
 
 ## Un disco spesso: sopra e sotto, con abbastanza anelli per incavarsi bene
@@ -255,7 +294,7 @@ func _mani_al_lavoro(delta: float) -> void:
 	porta_mano(1, &"pizzico", &"pizzico", destra, ManiNonna.base_mano(1, 58.0, 12.0, rollio), delta, 18.0)
 	if _forchetta:
 		if _forchetta.visible:
-			impugna(-1, _forchetta.position + Vector3(0, 0.008, 0.112), Vector3(0, 0, -1), Vector3(0.85, -0.3, -0.4), delta, 20.0)
+			impugna(-1, _forchetta.position + Vector3(0, 0.012, 0.162 if not _grattugia else 0.125), Vector3(0, 0, -1), Vector3(0.85, -0.3, -0.4), delta, 20.0)
 		elif _mani.has(-1):
 			porta_mano(-1, &"presa", &"presa", Vector3(-0.24, 0.07, 0.24), ManiNonna.base_mano(-1, 40.0, 20.0, 10.0), delta, 8.0)
 
