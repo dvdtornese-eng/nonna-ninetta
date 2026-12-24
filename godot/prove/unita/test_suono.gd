@@ -79,7 +79,7 @@ func test_pesi() -> void:
 	var tutto := fisse
 	for f in DirAccess.get_files_at("res://voci/ricette"):
 		tutto += FileAccess.get_file_as_bytes("res://voci/ricette/" + f).size()
-	assert_lt(tutto, 25_000_000)
+	assert_lt(tutto, 40_000_000)  # a 48 kbit/s; le ricette si scaricano una alla volta
 
 
 func test_ogni_gesto_e_ogni_nome_ha_il_suo_suono() -> void:

@@ -13,6 +13,9 @@ GODOT = Path(__file__).resolve().parent.parent
 # Frasi che il gioco compone nel codice (gioco.js, nonna.js): se cambiano lì, vanno cambiate anche qui
 DAL_CODICE = [
     "Eccomi, ora mi senti?",
+    # la vigilia e le feste dopo Natale: nucleo/calendario.gd, campo «oggi»
+    "Oggi è la vigilia di Natale.",
+    "Sono le feste di Natale.",
     "Piano piano, mi gira la testa!",
     "Ciao! Siediti, scegli una ricetta e cuciniamo.",
     "Nel ricettario non trovo niente che corrisponda proprio. Intanto guarda queste.",

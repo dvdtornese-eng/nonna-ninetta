@@ -6,28 +6,12 @@ on:
     branches: [claude/project-thread-9kdrtr]
     paths: [godot/voci/registra.json]
 permissions:
-  contents: read
+  contents: write
+  actions: read          # per riprendere le frasi già registrate dal giro 51445662544
 jobs:
-  leggi:
+  aggiunta:
     runs-on: ubuntu-latest
-    outputs:
-      parte: ${{ steps.j.outputs.parte }}
-      di: ${{ steps.j.outputs.di }}
-      consegna: ${{ steps.j.outputs.consegna }}
-    steps:
-      - uses: actions/checkout@v5
-      - id: j
-        run: |
-          for k in parte di consegna; do echo "$k=$(jq -c .$k godot/voci/registra.json)" >> "$GITHUB_OUTPUT"; done
-  parti:
-    needs: leggi
-    runs-on: ubuntu-latest
-    timeout-minutes: 355
-    strategy:
-      fail-fast: false
-      max-parallel: 16        # restano posti per le altre pubblicazioni
-      matrix:
-        parte: ${{ fromJSON(needs.leggi.outputs.parte) }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -36,40 +20,19 @@ jobs:
       - run: |
           pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           pip install -q voxcpm==2.0.3 torch==2.8.0 torchaudio==2.8.0 soundfile scipy numpy faster-whisper num2words
-          pip freeze | grep -iE "voxcpm|torch|transformers"
-      - run: python godot/voci/genera.py --ricette godot/voci/ricette.json --parte ${{ matrix.parte }} --di ${{ needs.leggi.outputs.di }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: parte-${{ matrix.parte }}
-          path: godot/voci/cache/*.flac
-          retention-days: 7
-  consegna:
-    needs: [leggi, parti]
-    if: needs.leggi.outputs.consegna == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.ref_name }}      # la punta del ramo, anche se nel frattempo è andato avanti
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-      - run: |
-          pip install -q soundfile scipy numpy
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - uses: actions/download-artifact@v5
         with:
           pattern: parte-*
           merge-multiple: true
           path: godot/voci/cache
+          run-id: 51445662544
+          github-token: ${{ github.token }}
       - run: python godot/voci/genera.py --ricette godot/voci/ricette.json
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add godot/audio/voci_fisse.mp3 godot/audio/indice_voce.gd godot/voci/ricette
-          git commit -qm "feat(voci): voce della nonna registrata con VoxCPM2" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+          git commit -qm "feat(voci): le due frasi della vigilia e delle feste" -m "Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
           Claude-Session: https://claude.ai/code/session_01Ht7vadRpJU81THKRtdDWur"
           git push
