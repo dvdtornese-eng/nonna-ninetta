@@ -166,6 +166,10 @@ func _bottoni() -> void:
 	_bottone(&"Link", [Color.TRANSPARENT, Color(MARE, 0.08), Color(MARE, 0.16)], [MARE, MARE], 12, Vector2(8, 8))
 	_bottone(&"Chip", [FOGLIO, Color("ffffff"), ULIVO], [INCHIOSTRO, FOGLIO], 22, Vector2(14, 8), 0, BORDO, 1)
 	t.set_font_size(&"font_size", &"Chip", 14)
+	# i tasti minori della scheda, in una riga sola: figura sopra e una parola sotto
+	_bottone(&"Tessera", [FOGLIO, Color("ffffff"), ULIVO], [INCHIOSTRO, FOGLIO], 14, Vector2(1, 5), 0, BORDO, 1)
+	t.set_font_size(&"font_size", &"Tessera", 12)
+	t.set_constant(&"h_separation", &"Tessera", 1)
 	_bottone(&"Icona", [Color.TRANSPARENT, Color(INCHIOSTRO, 0.07), Color(INCHIOSTRO, 0.14)], [INCHIOSTRO, TERRA], 22, Vector2(10, 10))
 	t.set_constant(&"icon_max_width", &"Icona", 22)
 	# barra in alto: pillole scure semitrasparenti sopra la scena

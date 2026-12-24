@@ -1081,3 +1081,20 @@ func test_tablet_in_piedi_col_foglio_in_basso() -> void:
 		await wait_process_frames(2)
 	for m: Vector2i in [Vector2i(1180, 820), Vector2i(1280, 800), Vector2i(844, 390)]:
 		assert_true(Misure.colonna(Vector2(m)), "%s: di lato" % m)
+
+
+## I cinque tasti minori della scheda stanno in una riga, col dito da 44 punti: su due righe spingevano giù gli ingredienti
+func test_scheda_tasti_minori_in_una_riga() -> void:
+	for m: Vector2i in [Vector2i(320, 640), Vector2i(390, 844)]:
+		await _apri_a(m)
+		_ui.apri(&"ricetta", str(_ricette[0].slug))
+		_ui.pannello.metti_stato(&"pieno", true)
+		await wait_process_frames(4)
+		var tasti: Array = _ui.nodo_vista().find_children("*", "Button", true, false).filter(
+			func(b: Button) -> bool: return b.theme_type_variation == &"Tessera")
+		assert_eq(tasti.size(), 5)
+		for b: Button in tasti:
+			assert_eq(b.global_position.y, (tasti[0] as Button).global_position.y, "una riga sola a %s: %s" % [m, b.accessibility_name])
+			assert_gte(b.size.x, 44.0, b.accessibility_name)
+			assert_gte(b.size.y, 44.0, b.accessibility_name)
+			assert_ne(b.accessibility_name, "", "ha un nome per chi non vede la figura")
