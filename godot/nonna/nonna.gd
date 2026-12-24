@@ -17,6 +17,7 @@ const Piedi := preload("res://nonna/piedi.gd")
 const Respiro := preload("res://nonna/respiro.gd")
 const Seduta := preload("res://nonna/seduta.gd")
 const Oggetti := preload("res://nonna/oggetti.gd")
+const TaglioScelta := preload("res://cucina/taglio_scelta.gd")
 const Parlato := preload("res://nonna/parlato.gd")
 const Velo := preload("res://nonna/velo.gd")
 const Gesti := preload("res://nonna/gesti.gd")
@@ -134,6 +135,7 @@ func _ready() -> void:
 	Eventi.dentro_fuori.connect(_oggetti.mostra)
 	Eventi.mondo_pronto.connect(func() -> void: _pronta = true)
 	Eventi.passo_ricetta.connect(_su_passo_ricetta)
+	Eventi.vista_cambiata.connect(_su_vista)
 	Eventi.ricetta_finita.connect(_su_ricetta_finita)
 	Eventi.timer_finito.connect(_su_timer)
 	_oggetti.mostra(false)
@@ -764,7 +766,10 @@ func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 	attivita()
 	var dove := StringName(str(passo.get("stazione", passo.get("luogo", ""))))
 	var che_cosa := StringName(str(passo.get("atto", passo.get("azione", "wait"))))
-	gesti.sagne = "asciug" in str(passo.get("testo", "")).to_lower()
+	var testo := str(passo.get("testo", ""))
+	gesti.sagne = "asciug" in testo.to_lower()
+	# resta finché si cucina quel passo: così anche «Fammi vedere» ritrova sul tagliere il cibo giusto
+	_oggetti.sul_tagliere(TaglioScelta.scegli(testo) if che_cosa == &"cut" else &"")
 	if dove == &"":
 		return
 	if Preferenze.calmo():
@@ -774,6 +779,12 @@ func _su_passo_ricetta(_slug: String, _indice: int, passo: Dictionary) -> void:
 	_richiamo.lascia()
 	_posa_piatto()
 	_cammino.sbrigati(dove, che_cosa)
+
+
+## lasciata la cucina, sul tagliere tornano le sue zucchine
+func _su_vista(vista: StringName, _slug: String) -> void:
+	if vista != &"cucina":
+		_oggetti.sul_tagliere(&"")
 
 
 func _su_ricetta_finita(slug: String) -> void:

@@ -30,6 +30,20 @@ const MOMENTI := {
 	&"Semina": [[1.7, &"semina", "mano_d"], [3.9, &"semina", "mano_d"], [6.1, &"semina", "mano_d"]],
 }
 
+## ciò che non è zucchina si vede sul tagliere come un mucchietto del suo colore (collaudo: «trita le mandorle» e lei
+## affettava zucchine). I nomi sono quelli di `cucina/taglio_scelta.gd`; chi manca resta chiaro (pasta, formaggio, pane…)
+const COLORI := {&"mandorle": Color("d8b184"), &"noci": Color("8a5a34"), &"capperi": Color("6b7a3a"), &"aglio": Color("efe6cf"),
+	&"cipolla": Color("e9dcc4"), &"pomodoro": Color("c0392b"), &"carota": Color("d9731f"), &"patata": Color("e0c27a"),
+	&"peperone": Color("b8321f"), &"melanzana": Color("d9d2b0"), &"fungo": Color("cbb08c"), &"fico": Color("7d4a63"),
+	&"mela": Color("e8d9a8"), &"limone": Color("e6d44c"), &"arancia": Color("e8912a"), &"zucca": Color("e08a1e"),
+	&"prezzemolo": Color("3f7d2c"), &"cicoria": Color("4f7a35"), &"spinaci": Color("3a6b2e"), &"insalata": Color("8fb24f"),
+	&"cavolo": Color("9cba6a"), &"cardo": Color("a9bd86"), &"cetriolo": Color("b9d48a"), &"carciofo": Color("8a8f5a"),
+	&"carne": Color("a9433c"), &"rigaglie": Color("7a2e2a"), &"salume": Color("b44a42"), &"pollo": Color("e3b6a0"),
+	&"polpo": Color("a4606a"), &"ricci": Color("d8701c"), &"acciughe": Color("8d7a6a"), &"pesce": Color("c9c9c2"),
+	&"biscotto": Color("c9944f"), &"cotognata": Color("b4521f"), &"cotogna": Color("e3c352")}
+const CHIARO := Color("ead9b0")
+const PEZZI := 48
+
 var gruppi: Dictionary = {}  ## luogo → Node3D
 var _nodi: Dictionary = {}  ## nome → Node3D
 var fune: RefCounted  ## la fune del pozzo (fune.gd), se il modello ha i suoi punti
@@ -40,6 +54,8 @@ var _dentro := false
 var _lasciati: Dictionary = {}  ## clip del luogo → {t, pose {Node3D: [posizione, giro, scala]}}
 var _riposo: Dictionary = {}  ## Node3D → [posizione, giro, scala] prima di ogni clip
 var _figli: Dictionary = {}  ## luogo → Array dei suoi Node3D (cercati una volta sola)
+var sul := &""  ## che cosa c'è sul tagliere al posto delle zucchine («» = le zucchine)
+var _mucchio: MultiMeshInstance3D
 
 
 func prepara(modello: Node3D, scala: float) -> void:
@@ -199,11 +215,57 @@ func sfoltisci() -> void:
 			n.visible = n.scale.x > 0.004 and (n.name != &"og_legnetto" or not n.position.is_equal_approx(_riposo[n][0]))
 			if n.name == &"og_getto" and versano_gli_effetti:
 				n.visible = false
+			# (nella ciotola ci sono già le rondelle di zucchina: va via anche lei)
+			if sul != &"" and (String(n.name).begins_with("og_zucchina") or String(n.name).begins_with("og_fetta") or n.name == &"og_ciotola"):
+				n.visible = false
 
 
 ## Dietro un salto tutto torna com'era
 func scorda() -> void:
 	_lasciati.clear()
+
+
+## Il passo della ricetta è un taglio: che cosa mettere sul tagliere. «», «zucchina» o «ortaggio» (il testo non lo
+## dice) = le zucchine del modello
+func sul_tagliere(cibo: StringName) -> void:
+	sul = &"" if cibo in [&"zucchina", &"ortaggio"] else cibo
+	var zucchina: Node3D = _nodi.get("og_zucchina")
+	if sul != &"" and not _mucchio and zucchina and _riposo.has(zucchina):
+		_mucchio = _fai_mucchio(zucchina.get_parent(), _riposo[zucchina][0])
+	if _mucchio:
+		_mucchio.visible = sul != &""
+		if sul != &"":
+			(_mucchio.material_override as StandardMaterial3D).albedo_color = COLORI.get(sul, CHIARO)
+
+
+## pezzetti sparsi dove stava la zucchina («picciolo» è la sua punta; si allunga verso −x)
+static func _fai_mucchio(padre: Node, picciolo: Vector3) -> MultiMeshInstance3D:
+	var pezzo := SphereMesh.new()
+	pezzo.radius = 0.016
+	pezzo.height = 0.032
+	pezzo.radial_segments = 6
+	pezzo.rings = 3
+	var tanti := MultiMesh.new()
+	tanti.transform_format = MultiMesh.TRANSFORM_3D
+	tanti.mesh = pezzo
+	tanti.instance_count = PEZZI
+	var caso := RandomNumberGenerator.new()
+	caso.seed = 7
+	for i in PEZZI:
+		var raggio := sqrt(caso.randf())
+		var giro := caso.randf() * TAU
+		var dove := picciolo + Vector3(-0.09 + cos(giro) * raggio * 0.1, -0.012 + (1.0 - raggio) * 0.022, sin(giro) * raggio * 0.055)
+		var forma := Basis.from_euler(Vector3(caso.randf_range(-0.4, 0.4), caso.randf() * TAU, caso.randf_range(-0.4, 0.4)))
+		tanti.set_instance_transform(i, Transform3D(forma.scaled_local(Vector3(1.0, 0.55, 0.7)), dove))
+	var m := MultiMeshInstance3D.new()
+	m.name = "mucchietto"
+	m.multimesh = tanti
+	var pelle := StandardMaterial3D.new()
+	pelle.roughness = 0.75
+	m.material_override = pelle
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(m)
+	return m
 
 
 ## Il portello del forno non copre il fuoco: sta a terra, e va sulla bocca solo mentre lei fa il gesto (quota 0..1).
