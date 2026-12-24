@@ -39,8 +39,8 @@ vec3 deforma(vec3 n) {
 	// cruda è fatta di pezzi che si stanno attaccando: bozzi, grumi e briciole; lavorata è tonda
 	float crudo = 1.0 - liscio;
 	p += n * raggio * (rumore(n * 2.3 + 1.0) - 0.5) * mix(0.2, 0.06, liscio);
-	p += n * raggio * (rumore(n * 6.0) - 0.5) * 0.2 * crudo;
-	p += n * raggio * (rumore(n * 15.0) - 0.5) * 0.085 * crudo;
+	p += n * raggio * (rumore(n * 6.0) - 0.5) * 0.12 * crudo;
+	p += n * raggio * (rumore(n * 15.0) - 0.5) * 0.05 * crudo;
 	p.y *= 1.0 - piega_a(n) * 0.11 * (0.35 + 0.65 * liscio);  // in proporzione, vedi sotto
 	// spinta: si allunga e una piega si solleva dietro
 	float solco = 0.0;
@@ -88,7 +88,7 @@ void fragment() {
 	vec3 c = mix(colore_ruvido, colore_liscio, liscio);
 	c *= 1.0 + (grana - 0.5) * mix(0.18, 0.045, liscio);
 	// fra un pezzo e l'altro l'impasto crudo ha ombre
-	c *= 1.0 - smoothstep(0.45, 0.2, brandelli) * 0.22 * crudo;
+	c *= 1.0 - smoothstep(0.45, 0.2, brandelli) * 0.14 * crudo;
 	// le venature larghe che restano quando è liscia
 	c *= 1.0 + (rumore(posto * vec3(3.0, 9.0, 5.0)) - 0.5) * 0.07;
 	// farina ancora da assorbire
