@@ -19,9 +19,21 @@ float rum2(vec2 p) {
 // lo stesso rumore girato: la griglia non si vede
 float macchia(vec2 p) { return rum2(mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p); }
 
-// Lastre o conci a file: torna la distanza dal giunto (m); `tono` è il caso della lastra, `bordo` il verso del giunto vicino
-float lastre(vec2 p, vec2 misura, float gioco, out float tono, out vec2 bordo) {
+// Lastre o conci a file: torna la distanza dal giunto (m); `tono` è il caso della lastra, `bordo` i versi dei due giunti
+// più vicini (uno in piedi, uno per lungo), `lati` le loro distanze (spigoli tondi). `alzate`: quanto sono disuguali le file
+float lastre(vec2 p, vec2 misura, float gioco, float alzate, out float tono, out vec2 bordo, out vec2 lati) {
 	float riga = floor(p.y / misura.y);
+	float sotto = (riga + (h21(vec2(13.0, riga)) - 0.5) * alzate) * misura.y;
+	if (p.y < sotto) {
+		riga -= 1.0;
+		sotto = (riga + (h21(vec2(13.0, riga)) - 0.5) * alzate) * misura.y;
+	}
+	float sopra = (riga + 1.0 + (h21(vec2(13.0, riga + 1.0)) - 0.5) * alzate) * misura.y;
+	if (p.y > sopra) {
+		riga += 1.0;
+		sotto = sopra;
+		sopra = (riga + 1.0 + (h21(vec2(13.0, riga + 1.0)) - 0.5) * alzate) * misura.y;
+	}
 	float x = p.x / misura.x + h21(vec2(riga, 7.0));
 	float k = floor(x);
 	float da = k + (h21(vec2(k, riga)) - 0.5) * gioco;
@@ -36,11 +48,33 @@ float lastre(vec2 p, vec2 misura, float gioco, out float tono, out vec2 bordo) {
 		a = k + 1.0 + (h21(vec2(k + 1.0, riga)) - 0.5) * gioco;
 	}
 	float dx = min(x - da, a - x) * misura.x;
-	float fy = p.y - riga * misura.y;
-	float dy = min(fy, misura.y - fy);
+	float fy = p.y - sotto;
+	float dy = min(fy, sopra - p.y);
 	tono = h21(vec2(k * 3.7 + 1.0, riga * 1.3));
-	bordo = dx < dy ? vec2(x - da < a - x ? -1.0 : 1.0, 0.0) : vec2(0.0, fy < misura.y - fy ? -1.0 : 1.0);
+	bordo = vec2(x - da < a - x ? -1.0 : 1.0, fy < sopra - p.y ? -1.0 : 1.0);
+	lati = vec2(dx, dy);
 	return min(dx, dy);
+}
+
+// I fori tondi della pietra tenera (uno per casella, quanti lo dice `quanti` 0…1): da vicino restano forellini
+float fori(vec2 p, float passo, float quanti) {
+	vec2 t = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / passo;
+	vec2 c = floor(t);
+	vec2 f = fract(t) - 0.5 - (vec2(h21(c), h21(c + 19.0)) - 0.5) * 0.5;
+	float raggio = 0.08 + 0.2 * h21(c + 3.0);
+	return step(1.0 - quanti, h21(c + 9.0)) * (1.0 - smoothstep(raggio * 0.5, raggio, length(f * vec2(1.0, 1.5))));
+}
+
+// il giunto con lo spigolo consumato: tondo di raggio `raggio`
+float spigolo_tondo(vec2 lati, float raggio) { return raggio - length(max(raggio - lati, vec2(0.0))); }
+
+// L'intonaco tirato a mano, in metri di spessore: bozze larghe, bozze piccole e passate di cazzuola a due versi
+float intonaco(vec2 p) {
+	float verso = smoothstep(0.42, 0.58, macchia(p * 1.6 + 8.0));
+	// (si mescolano le due passate, non le coordinate: sennò escono righe a ricciolo)
+	float passate = mix(macchia(mat2(vec2(0.87, 0.5), vec2(-0.5, 0.87)) * p * vec2(3.0, 13.0)),
+		macchia(mat2(vec2(0.62, -0.78), vec2(0.78, 0.62)) * p * vec2(3.0, 13.0)), verso);
+	return macchia(p * 2.3) * 0.022 + macchia(p * 6.5 + 7.0) * 0.007 + passate * 0.0022;
 }
 
 // Le cementine salentine della sala: quattro piastrelle fanno un fiore. `aa` è quanto è largo un pixel (m)
@@ -95,7 +129,8 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 			col *= 0.9 + 0.14 * macchia(l.xz * 1.7) + 0.06 * macchia(l.xz * 9.0) * fine;
 			r = 0.55 + 0.3 * rum2(l.xz * 2.3);
 		} else {
-			float d = lastre(l.xz + vec2(0.0, 2.8), cantina ? vec2(0.74, 0.56) : vec2(0.66, 0.47), cantina ? 0.55 : 0.4, tono, bordo);
+			vec2 lati;
+			float d = lastre(l.xz + vec2(0.0, 2.8), cantina ? vec2(0.74, 0.56) : vec2(0.66, 0.47), cantina ? 0.55 : 0.4, 0.0, tono, bordo, lati);
 			vec3 base = cantina ? mix(lin(vec3(0.64, 0.59, 0.50)), lin(vec3(0.72, 0.66, 0.56)), tono)
 				: mix(lin(vec3(0.80, 0.70, 0.56)), lin(vec3(0.88, 0.80, 0.66)), tono);
 			if (tono > 0.88) base *= vec3(1.0, 0.9, 0.82);
@@ -105,7 +140,8 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 			float giunto = 1.0 - smoothstep(0.003, 0.004 + aa, d);
 			float smusso = 1.0 - smoothstep(0.0, 0.028, d);
 			col = mix(base * (1.0 - 0.14 * smusso), lin(vec3(0.46, 0.39, 0.30)), giunto);
-			piega = vec3(bordo.x, 0.0, bordo.y) * smusso * 0.3 + vec3(tono - 0.5, 0.0, h21(vec2(tono, 3.0)) - 0.5) * 0.09;
+			vec2 verso = lati.x < lati.y ? vec2(bordo.x, 0.0) : vec2(0.0, bordo.y);
+			piega = vec3(verso.x, 0.0, verso.y) * smusso * 0.3 + vec3(tono - 0.5, 0.0, h21(vec2(tono, 3.0)) - 0.5) * 0.09;
 			r = mix(0.52 + 0.3 * chiazze, 0.97, giunto);
 			if (cantina) {
 				float umido = smoothstep(0.55, 0.75, rum2(l.xz * 0.85 + 4.0));
@@ -115,45 +151,129 @@ void muratura(float tipo, vec3 l, vec3 n, float alto, float cotta, float aa, ino
 		}
 		col *= ombra;
 	} else if (tipo > 2.5) {
-		// il camino di pietra leccese: conci sovrapposti, venature, i fori della pietra tenera
-		vec2 p = abs(n.y) > 0.7 ? l.xz : vec2(abs(n.x) > abs(n.z) ? l.z : l.x, alto);
-		float y = fract(alto / 0.45) * 0.45;
-		float giunto = 1.0 - smoothstep(0.002, 0.003 + aa, min(y, 0.45 - y));
-		vec3 base = lin(vec3(0.88, 0.77, 0.56));
-		base *= 0.86 + 0.16 * macchia(p * vec2(2.5, 15.0)) + 0.12 * macchia(p * 7.0);
-		if (fine > 0.0) base *= 1.0 - 0.09 * smoothstep(0.72, 0.95, macchia(p * 61.0)) * fine;
-		col = mix(base, lin(vec3(0.58, 0.49, 0.36)), giunto * 0.85 * (1.0 - step(0.7, abs(n.y))));
+		// il camino di pietra leccese: conci uno diverso dall'altro, spigoli consumati, i colpi dello scalpello,
+		// i fori della pietra tenera, il fumo che ha tinto dentro e sopra la bocca
+		bool piano = abs(n.y) > 0.7;
+		bool di_fianco = abs(n.x) > abs(n.z);
+		vec2 p = piano ? l.xz : vec2(di_fianco ? l.z : l.x, alto);
+		vec3 lungo = di_fianco ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+		vec2 lati;
+		vec2 storto = vec2(macchia(p * 11.0), macchia(p * 11.0 + 31.0)) - 0.5;
+		float d = lastre(p + storto * 0.007 + (di_fianco ? vec2(0.19, 0.0) : vec2(0.0)), vec2(0.56, 0.45), 0.3, 0.0, tono, bordo, lati);
+		d = spigolo_tondo(lati, 0.008 + 0.028 * h21(vec2(tono, 9.0)) * macchia(p * 9.0));
+		float caso = h21(vec2(tono, 5.0));
+		vec3 base = mix(lin(vec3(0.89, 0.78, 0.57)), lin(vec3(0.84, 0.70, 0.48)), smoothstep(0.25, 0.7, caso));
+		base = mix(base, lin(vec3(0.91, 0.83, 0.66)), step(0.8, caso));
+		float nuvole = macchia(p * 4.3 + tono * 23.0);
+		base *= 0.85 + 0.14 * macchia(p * vec2(2.5, 15.0) + tono * 9.0) + 0.16 * nuvole;
+		float su = step(0.6, h21(vec2(tono, 17.0)));
+		float scalpello = macchia(mat2(vec2(0.77, mix(0.64, -0.64, su)), vec2(mix(-0.64, 0.64, su), 0.77)) * p * vec2(5.0, 46.0));
+		base *= 1.0 + (scalpello - 0.5) * 0.1 * grana_muri * (1.0 - smoothstep(0.004, 0.012, aa));
+		if (fine > 0.0) {
+			base *= 1.0 - (0.3 * fori(p, 0.017, 0.5 - 0.35 * caso) + 0.2 * fori(p + 0.31, 0.047, 0.16)) * fine;
+			base *= 1.0 + (macchia(p * 26.0) - macchia((p + vec2(0.0, 0.009)) * 26.0)) * 0.28 * fine;
+		}
+		float giunto = piano ? 0.0 : 1.0 - smoothstep(0.0025, 0.004 + aa, d);
+		vec2 smusso = piano ? vec2(0.0) : vec2(1.0) - smoothstep(vec2(0.0), vec2(0.026), lati);
+		base *= 1.0 + 0.15 * smusso.y * bordo.y - 0.07 * smusso.x;
+		col = mix(base, lin(vec3(0.60, 0.51, 0.37)) * (0.7 + 0.6 * macchia(p * 33.0)), giunto * 0.9);
+		if (!piano) {
+			piega = (lungo * bordo.x * smusso.x + vec3(0.0, bordo.y * smusso.y, 0.0)) * (1.0 - giunto) * 0.4
+				+ lungo * (h21(vec2(tono, 19.0)) - 0.5) * 0.09 + vec3(0.0, (h21(vec2(tono, 23.0)) - 0.5) * 0.09 + (nuvole - 0.5) * 0.14, 0.0);
+		}
+		// il fumo: dentro la bocca (i fianchi che guardano il fuoco) sale e annerisce, al piede resta la cenere
+		vec3 fuoco = fuoco_pos - casa_origine;
+		float lingue = macchia(vec2(p.x * 7.0, p.y * 2.3)) * 0.65 + macchia(p * 15.0) * 0.35;
+		float dentro = di_fianco && n.x * (fuoco.x - l.x) > 0.0 ? 1.0 - smoothstep(0.8, 1.0, abs(l.x - fuoco.x)) : 0.0;
+		float fumo = dentro * smoothstep(0.55, 1.45, alto + (lingue - 0.5) * 0.9 - (l.z - fuoco.z) * 0.5);
+		float sopra_bocca = (1.0 - smoothstep(0.3, 0.95, abs(l.x - fuoco.x) + (lingue - 0.5) * 0.7))
+			* smoothstep(1.3, 1.52, alto) * (1.0 - smoothstep(1.6, 2.15, alto + (lingue - 0.5) * 0.6));
+		fumo = max(fumo, sopra_bocca * 0.75);
+		col *= mix(vec3(1.0), vec3(0.26, 0.19, 0.13), clamp(fumo, 0.0, 0.92));
+		col *= mix(vec3(0.62, 0.53, 0.42), vec3(1.0), smoothstep(0.0, 0.2, alto + (lingue - 0.5) * 0.14));
 		col *= clamp(cotta / 0.34, 0.6, 1.12);
-		r = 0.82;
+		r = mix(0.74 + 0.2 * nuvole, 0.97, giunto);
 	} else if (tipo > 1.5) {
 		bool volta = n.y < -0.3;
 		vec2 p = volta ? l.xz : vec2(abs(n.x) > abs(n.z) ? l.z : l.x, alto);
 		if (cantina) {
-			float d = lastre(p, vec2(0.5, 0.262), 0.2, tono, bordo);
-			vec3 base = mix(lin(vec3(0.82, 0.75, 0.61)), lin(vec3(0.77, 0.69, 0.54)), smoothstep(0.15, 0.85, tono));
-			if (tono > 0.93) base = lin(vec3(0.85, 0.79, 0.67));
-			base *= 0.89 + 0.12 * macchia(vec2(p.x * 2.0, p.y * 17.0)) + 0.12 * macchia(p * 6.0);
-			if (fine > 0.0) base *= 1.0 - 0.18 * smoothstep(0.72, 0.95, macchia(p * 63.0)) * fine;
-			float giunto = 1.0 - smoothstep(0.004, 0.005 + aa, d);
-			float smusso = 1.0 - smoothstep(0.0, 0.028, d);
-			base *= 1.0 + 0.16 * smusso * bordo.y;
-			col = mix(base, lin(vec3(0.72, 0.67, 0.55)), giunto);
+			// conci di tufo cavati a mano: file di alte diverse, orli mossi, ognuno il suo colore, la sua pelle e il suo verso
 			vec3 lungo = abs(n.x) > abs(n.z) && !volta ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-			piega = (lungo * bordo.x + (volta ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0)) * bordo.y) * smusso * (1.0 - giunto) * 0.45;
+			vec3 ritto = volta ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+			vec2 lati;
+			vec2 mosso = vec2(macchia(p * 8.0), macchia(p * 8.0 + 31.0)) - 0.5;
+			float d = lastre(p + mosso * 0.022, vec2(0.46, 0.27), 0.6, 0.45, tono, bordo, lati);
+			d = spigolo_tondo(lati, 0.008 + 0.03 * h21(vec2(tono, 9.0)) * h21(vec2(tono, 9.5)));
+			float caso = h21(vec2(tono, 5.0));
+			vec3 base = mix(lin(vec3(0.83, 0.755, 0.61)), lin(vec3(0.79, 0.69, 0.51)), smoothstep(0.3, 0.42, caso));
+			base = mix(base, lin(vec3(0.86, 0.815, 0.70)), step(0.6, caso));
+			base = mix(base, lin(vec3(0.81, 0.70, 0.565)), step(0.78, caso));
+			base = mix(base, lin(vec3(0.73, 0.68, 0.56)), step(0.9, caso));
+			float nuvole = macchia(p * 5.0 + tono * 41.0);
+			base *= 0.88 + 0.15 * nuvole + 0.1 * macchia(vec2(p.x * 2.0, p.y * 19.0) + tono * 7.0);
+			float an = (h21(vec2(tono, 17.0)) - 0.5) * 2.4;
+			float taglio = macchia(mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * p * vec2(4.0, 34.0));
+			base *= 1.0 + (taglio - 0.5) * 0.2 * h21(vec2(tono, 29.0)) * grana_muri * (1.0 - smoothstep(0.004, 0.012, aa));
+			if (fine > 0.0) {
+				float porosa = h21(vec2(tono, 11.0));
+				base *= 1.0 - (0.32 * fori(p + tono, 0.019, 0.1 + 0.6 * porosa * porosa) + 0.22 * fori(p + 0.31, 0.051, 0.18)) * fine;
+				base *= 1.0 + (macchia(p * 27.0) - macchia((p + vec2(0.0, 0.009)) * 27.0)) * 0.22 * fine;
+			}
+			float largo = 0.0025 + 0.007 * macchia(p * 12.0);
+			float giunto = 1.0 - smoothstep(largo, largo + 0.002 + aa, d);
+			vec2 smusso = vec2(1.0) - smoothstep(vec2(0.0), vec2(0.032), lati);
+			base *= 1.0 + 0.14 * smusso.y * bordo.y - 0.05 * smusso.x;
+			col = mix(base, lin(vec3(0.70, 0.65, 0.53)) * (0.85 + 0.3 * macchia(p * 27.0)), giunto);
+			// ogni concio sporge a modo suo, con la faccia a bozze
+			piega = (lungo * bordo.x * smusso.x + ritto * bordo.y * smusso.y) * (1.0 - giunto) * 0.38
+				+ (lungo * (h21(vec2(tono, 19.0)) - 0.5) + ritto * (h21(vec2(tono, 23.0)) - 0.5)) * 0.13
+				+ (lungo * (macchia(p * 7.0 + vec2(0.14, 0.0)) - macchia(p * 7.0)) + ritto * (macchia(p * 7.0 + vec2(0.0, 0.14)) - macchia(p * 7.0))) * -0.45 * grana_muri;
 			r = 0.95;
-			// l'umido che risale dal pavimento, con l'orlo di salnitro
+			// l'umido che risale dal pavimento, con l'orlo di salnitro, e la terra al piede
 			float su = alto + (rum2(p * 2.6) - 0.5) * 0.55;
 			col *= mix(vec3(0.6, 0.62, 0.52), vec3(1.0), smoothstep(0.2, 0.62, su));
 			col = mix(col, lin(vec3(0.80, 0.77, 0.68)), (1.0 - smoothstep(0.02, 0.09, abs(su - 0.62))) * rum2(p * 9.0) * 0.55);
+			col *= mix(vec3(0.55, 0.47, 0.36), vec3(1.0), smoothstep(0.0, 0.2, alto + (macchia(p * 6.0) - 0.5) * 0.2));
 			col *= clamp(cotta / 0.42, 0.5, 1.15);
 		} else {
-			// la calce: tinta calda, pennellate disuguali, rilievo tirato a mano, zoccolo sbucciato
+			// la calce: tinta calda, mani date a pezze, il rilievo tirato a mano, qualche crepa, la terra e le
+			// sbucciature al piede
 			col *= vec3(1.0, 0.95, 0.87);
 			float m = macchia(p * 1.3) * 0.45 + macchia(p.yx * 3.7 + 11.0) * 0.35 + macchia(p * 11.0) * 0.2;
-			col *= 0.91 + 0.17 * m;
-			if (fine > 0.0) col *= 1.0 + (macchia(p * 14.0) - macchia((p + vec2(0.0, 0.012)) * 14.0)) * 0.3 * fine;
-			float segni = (1.0 - smoothstep(0.05, 0.55, alto)) * smoothstep(0.35, 0.8, macchia(p * vec2(4.0, 6.0)));
-			col = mix(col, col * vec3(0.66, 0.56, 0.45), segni * 0.8);
+			col *= 0.89 + 0.21 * m;
+			float pezza = smoothstep(0.6, 0.63, macchia(p * 1.15 + 60.0) * 0.82 + macchia(p * 6.0) * 0.18);
+			col *= mix(vec3(1.0), vec3(1.06, 1.065, 1.06), pezza);
+			if (grana_muri > 0.0) {
+				float h0 = intonaco(p);
+				vec2 pendio = (vec2(intonaco(p + vec2(0.018, 0.0)), intonaco(p + vec2(0.0, 0.018))) - h0) / 0.018;
+				vec3 lungo = abs(n.x) > abs(n.z) && !volta ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+				piega = -(lungo * pendio.x + (volta ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0)) * pendio.y) * 0.8;
+				col *= 1.0 - clamp(pendio.y * 0.5 + pendio.x * 0.2, -0.08, 0.08);
+			}
+			if (fine > 0.0) {
+				col *= 1.0 + (macchia(p * 14.0) - macchia((p + vec2(0.0, 0.012)) * 14.0)) * 0.26 * fine;
+				// crepe sottili e frastagliate, a tratti corti
+				float crepa = (1.0 - smoothstep(0.0, 0.0025 + aa, abs(macchia(p * 1.7 + 40.0) + (macchia(p * 19.0) - 0.5) * 0.09 - 0.5)))
+					* smoothstep(0.76, 0.86, macchia(p * 2.4 + 3.0));
+				col *= 1.0 - 0.16 * crepa * fine;
+			}
+			if (!volta && alto < 0.62) {
+				float orlo = macchia(p * vec2(4.0, 6.0));
+				float terra = 1.0 - smoothstep(0.03, 0.4, alto + (orlo - 0.5) * 0.3);
+				col *= mix(vec3(1.0), vec3(0.66, 0.57, 0.44), terra * 0.65);
+				col *= 1.0 - 0.18 * fori(p, 0.03, 0.22) * (1.0 - smoothstep(0.08, 0.36, alto)) * grana_muri;
+				// dove l'intonaco è saltato si vede il tufo, con l'ombra sotto il labbro di sopra
+				float basso = 1.0 - smoothstep(0.2, 0.46, alto);
+				float qui = macchia(p * 3.3 + 5.0) * 0.72 + macchia(p * 13.0) * 0.28;
+				float via = smoothstep(0.735, 0.75, qui * (0.55 + 0.45 * basso));
+				if (basso > 0.0) {
+					vec2 q = p + vec2(0.0, 0.014);
+					float labbro = smoothstep(0.735, 0.75, (macchia(q * 3.3 + 5.0) * 0.72 + macchia(q * 13.0) * 0.28) * (0.55 + 0.45 * basso));
+					col = mix(col, lin(vec3(0.66, 0.53, 0.36)) * (0.75 + 0.5 * macchia(p * 31.0)), via);
+					col *= 1.0 - 0.45 * via * (1.0 - labbro);
+					col *= 1.0 + 0.2 * (1.0 - via) * labbro;
+				}
+			}
 			r = 0.9;
 		}
 	}

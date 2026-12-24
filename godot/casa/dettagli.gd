@@ -34,22 +34,30 @@ func _init() -> void:
 
 ## Le maglie ferme, stanza per stanza: vanno sotto `radice`, accanto agli arredi del modello
 func costruisci(radice: Node3D) -> void:
+	for passo in passi(radice):
+		passo.call()
+
+
+## La stessa costruzione a passi brevi (la casa ne fa uno per fotogramma): prima i gruppi di oggetti di una stanza,
+## poi la sua maglia opaca e la sua lucida
+func passi(radice: Node3D) -> Array[Callable]:
+	var p: Array[Callable] = []
 	for stanza: StringName in STANZE:
-		costruisci_stanza(radice, stanza)
+		var o: F = F.new()
+		var l: F = F.new()
+		p.append_array(STANZE[stanza].passi(o, l))
+		p.append(_chiudi.bind(radice, stanza, o, opaco, "opaco"))
+		p.append(_chiudi.bind(radice, stanza, l, lucido, "lucido"))
+	return p
 
 
-func costruisci_stanza(radice: Node3D, stanza: StringName) -> void:
-	var o: F = F.new()
-	var l: F = F.new()
-	STANZE[stanza].costruisci(o, l)
-	for coppia: Array in [[o, opaco, "opaco"], [l, lucido, "lucido"]]:
-		var forme: F = coppia[0]
-		if forme.indici.is_empty():
-			continue
-		var n := _nodo(forme.maglia(), coppia[1])
-		n.name = "dettagli_%s_%s" % [stanza, coppia[2]]
-		radice.add_child(n)
-		pezzi.append({"nodo": n, "stanza": stanza, "gruppo": &"", "grande": false})
+func _chiudi(radice: Node3D, stanza: StringName, forme: F, materiale: ShaderMaterial, tipo: String) -> void:
+	if forme.indici.is_empty():
+		return
+	var n := _nodo(forme.maglia(), materiale)
+	n.name = "dettagli_%s_%s" % [stanza, tipo]
+	radice.add_child(n)
+	pezzi.append({"nodo": n, "stanza": stanza, "gruppo": &"", "grande": false})
 
 
 func _ready() -> void:
