@@ -17,9 +17,9 @@ const SPORGE := 12.0  ## quanto i 44 punti della lineetta salgono sulla scena: d
 const CIMA := 62.0  ## sotto la barra in alto, nella colonna
 const DENTRO_TABLET := 640.0  ## punti: sul foglio del tablet le righe non si tirano da un bordo all'altro
 const QUOTA_TABLET := 0.42  ## il foglio a metà sul tablet in piedi: più basso che sul telefono, c'è posto lo stesso
-## Nelle pagine che si leggono (ricettario, ricetta, quaderno) il foglio a metà sul telefono sale: a 0,55 si vedevano
+## Nelle pagine che si leggono (ricettario, ricetta, quaderno, proposte) il foglio a metà sul telefono sale: a 0,55 si vedevano
 ## una riga e mezzo di ricette e nessun ingrediente
-const PAGINE_DA_LEGGERE: Array[StringName] = [&"archivio", &"ricetta", &"quaderno"]
+const PAGINE_DA_LEGGERE: Array[StringName] = [&"archivio", &"ricetta", &"quaderno", &"proponi"]
 const QUOTA_LETTURA := 0.7
 const LISTA_MINIMA := 88.0  ## punti di lista che a metà foglio restano sempre (due righe col testo più grande)
 const SCIVOLA := 48.0  ## punti di cui la colonna scivola uscendo di scena
