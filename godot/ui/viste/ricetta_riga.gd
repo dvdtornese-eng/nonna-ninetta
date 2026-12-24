@@ -3,9 +3,12 @@ extends Button
 ## Un ingrediente della scheda: tutta la riga è un tasto (si spunta col pollice anche toccando la dose), con il nome
 ## a sinistra, la nota sotto e la quantità a destra. I colori sono quelli del tema per il tasto, spento o acceso.
 
+const ANELLO := Color("9c8a6c")  ## l'anello dell'ingrediente che ancora manca
+
 var quantita: Label
 var _scritte: Array[Label] = []
 var _spunta: TextureRect
+var _anello: Control  ## il posto vuoto della spunta
 var _dentro: MarginContainer
 
 
@@ -28,7 +31,14 @@ func _init(nome: String, nota: String, acceso: bool) -> void:
 	riga.add_theme_constant_override(&"separation", 8)
 	riga.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dentro.add_child(riga)
-	_spunta = Pezzi.figura(&"spunta", 18.0)
+	_spunta = Pezzi.figura(&"spunta", 18.0, Color.WHITE)
+	# senza la spunta, un anello vuoto: che la riga si possa toccare si deve vedere, non solo leggere sopra
+	_anello = Control.new()
+	_anello.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_anello.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_anello.draw.connect(func() -> void:
+		Atlante.orlo(_anello.get_canvas_item(), Rect2((_anello.size - Vector2(18, 18)) / 2.0, Vector2(18, 18)), 9.0, 2.0, ANELLO))
+	_spunta.add_child(_anello)
 	riga.add_child(_spunta)
 	var testi := VBoxContainer.new()
 	testi.add_theme_constant_override(&"separation", 0)
@@ -108,4 +118,5 @@ func _colora() -> void:
 	var tinta := get_theme_color(&"font_pressed_color") if button_pressed else get_theme_color(&"font_color")
 	for l in _scritte:
 		l.add_theme_color_override(&"font_color", tinta)
-	_spunta.modulate = Color(tinta, 1.0 if button_pressed else 0.0)
+	_spunta.self_modulate = Color(tinta, 1.0 if button_pressed else 0.0)
+	_anello.visible = not button_pressed
