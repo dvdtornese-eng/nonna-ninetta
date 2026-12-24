@@ -9,7 +9,7 @@ const MANICA := 0.15  ## metri di braccio tenuti oltre il gomito: il risvolto de
 const MARGINE := 0.06  ## i vertici fin qui oltre il taglio si riportano sul taglio
 const TRATTO_DA := 0.04  ## la stoffa da ripetere comincia qui, oltre il gomito
 const TRATTO := 0.072  ## ogni ripetizione si sposta di tanto verso la spalla
-const RIPETI := 3
+const RIPETI := 5
 const DITA := ["Thumb", "Index", "Middle", "Ring", "Pinky"]
 
 ## Le pose: per dito [piega alle tre nocche, apertura] in gradi; `pollice` in più lo porta davanti al palmo.
