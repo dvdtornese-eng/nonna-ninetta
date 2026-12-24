@@ -92,9 +92,10 @@ func test_saluti_passi_ripresi_e_feste_hanno_la_voce() -> void:
 	for n in passi:
 		assert_false(VoceNonna.cerca("Rieccoci: eravamo al passo %d." % (n + 1)).is_empty(), "passo %d" % (n + 1))
 	# il saluto di festa: la frase del calendario («Oggi è Natale», «Sono le feste di Natale»…) da sola, o con le ricette
-	# nella forma letta da nonna.gd, così non resta indietro
-	var forme := _trovati("\"(%s\\. Nel ricettario[^\"]*)\"", PackedStringArray(["res://nonna/nonna.gd"]))
-	assert_eq(forme.size(), 1)
+	# come la compone nonna.gd, così non resta indietro. A Natale le ricette sono due, più di quante ne ha la prova
+	for oggi: String in ["Oggi è la vigilia di Natale", "Oggi è Natale", "Sono le feste di Natale"]:
+		var frase := Nonna.frase_festa(oggi, ["Pittule", "Purceddhruzzi"])
+		assert_false(VoceNonna.cerca(frase).is_empty(), frase)
 	var giorno := Time.get_unix_time_from_datetime_string("2027-01-01")
 	var feste := 0
 	for i in 365:
@@ -103,7 +104,7 @@ func test_saluti_passi_ripresi_e_feste_hanno_la_voce() -> void:
 			continue
 		feste += 1
 		var titoli: Array = (festa.ricette as Array).map(func(r: Dictionary) -> String: return r.titolo)
-		for frase: String in [festa.oggi + ".", forme[0] % [festa.oggi, " e ".join(titoli)]]:
+		for frase: String in [Nonna.frase_festa(festa.oggi, []), Nonna.frase_festa(festa.oggi, titoli)]:
 			assert_false(VoceNonna.cerca(frase).is_empty(), frase)
 	assert_gt(feste, 10, "nessuna festa nell'anno di prova")
 

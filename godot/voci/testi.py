@@ -83,7 +83,8 @@ def frasi_fisse(elenco: list) -> list:
             feste.setdefault(f["chiave"], {"nome": f["nome"], "titoli": []})["titoli"].append(r["titolo"])
     for f in feste.values():
         testi.append(f"Oggi è {f['nome']}.")
-        testi.append(f"Nel ricettario c'è {' e '.join(f['titoli'])}, che le fonti legano a questa festa.")
+        verbo = "c'è" if len(f["titoli"]) == 1 else "ci sono"  # come nonna.gd, frase_festa()
+        testi.append(f"Nel ricettario {verbo} {' e '.join(f['titoli'])}, che le fonti legano a questa festa.")
     testi += [f"Questa è {r['titolo']}." for r in elenco if not r.get("frase_inizio")]
     return _senza_doppioni(testi)
 
