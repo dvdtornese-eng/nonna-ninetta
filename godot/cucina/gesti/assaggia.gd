@@ -49,7 +49,7 @@ func prepara() -> void:
 	elif pasta != &"":
 		Cibo.spargi(Cibo.mucchio(self, pasta, 9), R * 0.72, 0.064)
 	# il pesce che si sta cuocendo si vede anche quando si assaggia
-	var mare := Cibo.quali(ricetta_nome, Cibo.PESCI)
+	var mare := Cibo.quali("%s, %s, %s" % [testo_passo(), ricetta_nome, ingredienti], Cibo.PESCI)
 	if pasta == &"" and not mare.is_empty():
 		Cibo.spargi(Cibo.mucchio(self, mare[0], 3), R * 0.6, 0.066)
 	add_child(_cucchiaio)

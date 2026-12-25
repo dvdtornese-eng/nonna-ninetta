@@ -248,7 +248,7 @@ func test_il_gatto_si_struscia() -> void:
 		si = si or g.stato == &"struscia"
 	assert_true(si, "le va vicino e si struscia")
 	assert_lt(absf(g.position.x + 5.0), 0.3, "sul muretto, all'altezza di lei")
-	assert_between(g.position.y, 1.44, 1.48, "senza cadere")
+	assert_between(g.position.y, 1.50, 1.53, "senza cadere")
 
 
 func test_l_asino_le_va_incontro() -> void:

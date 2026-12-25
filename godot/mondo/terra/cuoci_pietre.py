@@ -89,32 +89,33 @@ def celle(S, gx, gy):
 def main():
     os.makedirs(DEST, exist_ok=True)
     gy, gx = np.mgrid[0:N, 0:N] / N
-    # i bordi non sono righelli: una piega larga, una media e una scheggiatura fine
-    gx = gx + rumore(40, 1) * 0.026 + rumore(14, 18) * 0.012 + rumore(5, 2) * 0.004
-    gy = gy + rumore(40, 3) * 0.022 + rumore(14, 19) * 0.010 + rumore(5, 4) * 0.0035
+    # i bordi non sono righelli: una piega larga, una media e appena un filo di grana. Con le scheggiature
+    # fini e marcate, al sole il muro pareva fatto di schegge piatte
+    gx = gx + rumore(40, 1) * 0.022 + rumore(14, 18) * 0.006 + rumore(5, 2) * 0.0012
+    gy = gy + rumore(40, 3) * 0.018 + rumore(14, 19) * 0.005 + rumore(5, 4) * 0.001
     S = semi()
     chi, bordo, ax, ay = celle(S, gx, gy)
 
     # la sagoma: fuga stretta e poi gli angoli smussati (la sfocatura li arrotonda e allarga gli incroci)
-    fuga = 0.0040 + 0.0030 * np.clip(rumore(34, 5) * 0.9 + 0.5, 0, 1)
+    fuga = 0.0050 + 0.0032 * np.clip(rumore(34, 5) * 0.9 + 0.5, 0, 1)
     secca = (bordo > fuga).astype(float)
-    tonda = sfoca(secca, 4.5) + rumore(7, 6) * 0.09 + rumore(3, 7) * 0.03
-    dentro = liscia(tonda, 0.46, 0.62)
+    tonda = sfoca(secca, 6.0) + rumore(7, 6) * 0.035 + rumore(3, 7) * 0.012
+    dentro = liscia(tonda, 0.50, 0.67)
 
-    # l'altezza: un cuscino tagliato da due o tre facce di spacco, ogni pietra sporge a modo suo
+    # l'altezza: un cuscino bombato, appena tagliato da due o tre facce di spacco, ogni pietra sporge a modo suo
     quanti = len(S)
     caso = rg.uniform(size=(quanti, 8))
-    cuscino = np.clip((sfoca(dentro, 15.0) - 0.3) / 0.68, 0, 1) ** 0.6
+    cuscino = np.clip((sfoca(dentro, 24.0) - 0.22) / 0.76, 0, 1) ** 0.55
     dx, dy = (gx - ax), (gy - ay)
     facce = np.full((N, N), 1e9)
     for k in range(3):
         ang = rg.uniform(0, 2 * np.pi, quanti)
-        pend = rg.uniform(2.0, 7.0, quanti)
-        quota = rg.uniform(0.86, 1.18, quanti)
+        pend = rg.uniform(1.0, 4.0, quanti)
+        quota = rg.uniform(0.95, 1.22, quanti)
         piano = quota[chi] - pend[chi] * (np.cos(ang[chi]) * dx + np.sin(ang[chi]) * dy)
         facce = np.minimum(facce, piano)
     alta = 0.72 + 0.28 * caso[chi, 0]
-    h = alta * np.minimum(0.45 + 0.6 * cuscino, facce) + rumore(18, 8) * 0.07 + rumore(5, 9) * 0.03
+    h = alta * np.minimum(0.22 + 0.86 * cuscino, facce) + rumore(18, 8) * 0.07 + rumore(5, 9) * 0.03
 
     # in fondo ai buchi: ombra e scaglie infilate
     s2 = [(x, y, 0.0) for x, y in rg.uniform(size=(230, 2))]
@@ -140,7 +141,7 @@ def main():
     su = np.clip(np.roll(dentro, 9, 0) - np.roll(dentro, -9, 0), -1, 1)  # >0 in basso alla pietra
     su = sfoca(su, 3.0)
     c *= (1.0 - 0.26 * np.clip(su, 0, 1) + 0.16 * np.clip(-su, 0, 1))[..., None]
-    c *= (0.72 + 0.28 * cuscino)[..., None]
+    c *= (0.64 + 0.36 * cuscino)[..., None]
     # licheni: chiazze piccole e nette, bianche o giallo ocra
     lic = np.clip((rumore(10, 14) * 0.7 + rumore(3.5, 15) * 0.5 - 0.55) * 5, 0, 1)
     giallo = rumore(90, 16) > 0.22

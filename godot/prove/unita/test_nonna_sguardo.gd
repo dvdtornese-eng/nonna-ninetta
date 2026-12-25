@@ -152,3 +152,31 @@ func test_al_lavoro_la_testa_non_sta_coricata() -> void:
 				dove = "%s t=%.1f" % [clip, t]
 	gut.p("    inclinazione massima %.0f° (%s)" % [inclinata, dove])
 	assert_lt(inclinata, 16.0, dove)
+
+
+## Chinata nell'orto, con chi gioca di spalle e di fianco, era una palla di capelli (collaudo, giro 14)
+func test_nell_orto_di_fianco_gira_il_capo_verso_chi_guarda() -> void:
+	var camera := CameraNonna.new()
+	add_child_autofree(camera)
+	var prima: CameraNonna = Gioco.camera
+	Gioco.camera = camera
+	var anim: RefCounted = nonna._anim
+	anim.ferma_su(&"Orto", anim.durata(&"Orto") * 0.5)
+	anim.applica()
+	var rc := sk.get_bone_pose_rotation(collo)
+	var rt := sk.get_bone_pose_rotation(testa)
+	var yaw: Array[float] = []
+	# prima con chi gioca di fronte (il capo resta sul lavoro), poi di spalle e di fianco
+	for dove: Vector3 in [Vector3(0.0, 2.0, 3.0), Vector3(3.0, 2.0, -1.5)]:
+		sk.set_bone_pose_rotation(collo, rc)
+		sk.set_bone_pose_rotation(testa, rt)
+		camera.global_position = nonna.to_global(dove)
+		nonna._guarda_t = 0.0
+		nonna._guarda(5.0)
+		var f := _giro(testa) * Vector3.BACK
+		yaw.append(atan2(f.x, f.z))
+	assert_gt(rad_to_deg(wrapf(yaw[1] - yaw[0], -PI, PI)), 20.0, "il viso va di almeno 20° dalla parte di chi guarda (+X)")
+	sk.set_bone_pose_rotation(collo, rc)
+	sk.set_bone_pose_rotation(testa, rt)
+	anim.pila.clear()
+	Gioco.camera = prima

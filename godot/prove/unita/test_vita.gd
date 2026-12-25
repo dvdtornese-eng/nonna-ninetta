@@ -164,7 +164,7 @@ func test_il_gatto_si_stira_e_passeggia_sul_muretto() -> void:
 	for i in int(14.0 / PASSO):
 		g.aggiorna(PASSO)
 		lontano = maxf(lontano, g.piano().distance_to(da))
-		assert_between(g.position.y, 1.44, 1.48, "resta in cima al muretto")
+		assert_between(g.position.y, 1.50, 1.53, "resta in cima al muretto")
 		if g.stato != &"cammina":
 			break
 	assert_gt(lontano, 1.8, "cammina davvero")

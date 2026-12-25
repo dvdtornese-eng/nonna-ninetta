@@ -183,6 +183,8 @@ func _fai_acqua(colore: Color, velo: float, disco: bool) -> ShaderMaterial:
 static func dove_finisce(testo: String, luogo: String) -> StringName:
 	if Cibo.dice(testo, "(invasa|vas[oi]\\b|vasett|capasa|bicchiere in cui)"):
 		return &"vaso"
+	if Cibo.dice(testo, "bottiglie in (una |la )?(caldaia|pentola)"):
+		return &"pentola"
 	if Cibo.dice(testo, "(imbottigli|bottigli|fiasco)"):
 		return &"bottiglia"
 	if Cibo.dice(testo, "(plum[- ]?cake|a cassetta)") and Cibo.dice(testo, "stampo"):
@@ -208,6 +210,8 @@ func _fai_recipiente() -> void:
 				orlo.inner_radius = 0.02
 				orlo.outer_radius = 0.034
 				Forme.pezzo(self, orlo, Forme.coccio(), Vector3(lato * R * 1.2, 0.085, 0))
+			if ha_parola(["bottiglie"]):
+				_bottiglie(vetro)
 		&"cassetta":
 			# stampo da plum cake: fondo, quattro sponde svasate e la carta forno che sporge
 			var latta := Forme.materiale(Color("8f8a82"), 0.32, 0.7)
@@ -240,6 +244,26 @@ func _fai_recipiente() -> void:
 			orlo.inner_radius = R * 1.065
 			orlo.outer_radius = R * 1.115
 			Forme.pezzo(self, orlo, Forme.materiale(Color("2f5d8c"), 0.25), Vector3(0, 0.075, 0))
+
+
+## Il bagnomaria: le bottiglie piene in piedi nella caldaia, col tappo
+func _bottiglie(vetro: ShaderMaterial) -> void:
+	var sagoma := [Vector2(0.001, 0.0), Vector2(0.028, 0.0), Vector2(0.032, 0.008), Vector2(0.032, 0.085), Vector2(0.013, 0.112), Vector2(0.012, 0.15)]
+	var salsa := Forme.materiale(Color("9e2a12"), 0.35)
+	var sughero := Forme.materiale(Color("b98c55"), 0.9)
+	var pieno := CylinderMesh.new()
+	pieno.top_radius = 0.028
+	pieno.bottom_radius = 0.028
+	pieno.height = 0.08
+	var tappo := CylinderMesh.new()
+	tappo.top_radius = 0.012
+	tappo.bottom_radius = 0.011
+	tappo.height = 0.018
+	for k in 4:
+		var dove := Vector3(cos(TAU * k / 4.0 + 0.5), 0, sin(TAU * k / 4.0 + 0.5)) * R * 0.55 + Vector3(0, 0.012, 0)
+		Forme.pezzo(self, Forme.tornio(sagoma, 24), vetro, dove).add_to_group(&"bottiglie_a_bagno")
+		Forme.pezzo(self, pieno, salsa, dove + Vector3(0, 0.045, 0))
+		Forme.pezzo(self, tappo, sughero, dove + Vector3(0, 0.156, 0))
 
 
 ## La destra regge la brocca per il manico (o la ciotolina per l'orlo) e la segue mentre si inclina

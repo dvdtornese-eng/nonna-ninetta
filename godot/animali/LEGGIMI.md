@@ -23,6 +23,7 @@ gallo, pulcini; in aria rondini, gabbiani, farfalle e lucciole (`volanti.gd`, un
 - Scansarsi: quando la nonna cammina le bestie si spostano solo di lato rispetto al suo passo (`Bestia.scansata`),
   mai avanti: spinte in fuori da lei finivano trascinate per metri. Il gatto rosso scansa dentro `Gatto.FUGA_CASA`,
   fuori dallo sgabello; quello nero sta sul muretto, fuori portata. Misura: `prove/unita/test_vita_scansa.gd`.
+  Dall'altra parte della sua strada si passa solo se si fa in tempo o se le si è dritti davanti, e mai contro un muro.
 - Chi è seduto o sdraiato non scivola mai: si alza quando lei sta per arrivargli addosso (`Bestia.PREAVVISO`), si
   muove solo in piedi (`ritta()`) e al passo suo (`vel_scanso`). I posti dove un animale dorme stanno fuori dalle sue
   corsie: nel giro lungo il gatto rosso veniva trascinato sul fianco perché dormiva sulla strada del focolare.

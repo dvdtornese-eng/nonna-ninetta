@@ -52,15 +52,15 @@ func _popola() -> void:
 	# gatto nero in cima al muretto della vigna, gatto rosso davanti al focolare (coordinate della casa)
 	var nero := Gatto.new()
 	_aggiungi(nero, _fuori)
-	nero.sopra = 1.45 - Quote.altezza(-3.9, 4.8)  # la cima delle pietre del muretto lì
-	nero.position = Vector3(-3.9, 1.45, 4.8)
+	nero.sopra = 1.52 - Quote.altezza(-3.9, 4.8)  # la cima delle pietre del muretto lì
+	nero.position = Vector3(-3.9, 1.52, 4.8)
 	nero.rotation.y = PI * 0.5
 	nero._yaw = PI * 0.5
 	# nero con pettorina, muso, pancia e calzini bianchi e gli occhi gialli che si vedono anche di sera: tutto nero
 	# sul muretto era una macchia senza forma
 	nero.prepara(Color(0.235, 0.195, 0.165), Color(0.1, 0.082, 0.07), Color(0.9, 0.87, 0.81), Color(0.93, 0.85, 0.22), 0.3)
-	# passeggia sulla cima del muretto (misurata: 1,47-1,55 m fra x -6 e -3,8)
-	nero.posti = PackedVector3Array([Vector3(-3.9, 1.45, 4.8), Vector3(-6.0, 1.47, 4.8)])
+	# passeggia sulla cima del muretto (le pietre di adesso: 1,47-1,58 m; dove si ferma 1,50-1,52, sennò ci affondava)
+	nero.posti = PackedVector3Array([Vector3(-3.9, 1.52, 4.8), Vector3(-6.0, 1.51, 4.8)])
 	var rosso := Gatto.new()
 	rosso.nel_mondo = false
 	_aggiungi(rosso, _dentro)
