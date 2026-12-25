@@ -168,3 +168,21 @@ func test_i_difetti_del_giro_10() -> void:
 	add_child_autofree(versa)
 	versa.call(&"prepara")
 	assert_true(versa.has_node("carne"), "nella pentola del pollo c'è il pollo")
+
+
+## Giro 12: il pesce non si vedeva mai, né in pentola né nel piatto
+func test_il_pesce_si_vede() -> void:
+	var cibo: GDScript = load("res://cucina/cibo.gd")
+	assert_eq(cibo.call(&"quali", "polpette, pesche sciroppate e polpa di pomodoro", cibo.get("PESCI")), [] as Array[StringName], "né polpo né pesce")
+	for nome: StringName in cibo.get("PESCI"):
+		assert_gt((cibo.call(&"maglia", nome) as ArrayMesh).get_surface_count(), 0, nome)
+	var versa: Node3D = load("res://cucina/gesti/versa.gd").new()
+	versa.set("ricetta_nome", "zuppa di pesce alla gallipolina")
+	versa.set("passo", {"testo": "Versa nella pentola di creta con un po' d'acqua.", "azione": "pour", "luogo": "focolare"})
+	add_child_autofree(versa)
+	versa.call(&"prepara")
+	assert_true(versa.has_node("pesce"), "nella zuppa di pesce c'è il pesce")
+	var riga: Array = load("res://cucina/portata.gd").call(&"riga_di", "triglie al cartoccio", "servile calde dentro il cartoccio.", "triglie, olio")
+	assert_eq(riga[1], "", "al cartoccio niente sugo sotto")
+	assert_eq(riga[2][0][0], &"triglia")
+	assert_eq(load("res://cucina/gesti/lessa.gd").call(&"che_cosa", "portatelo in tavola caldo.", "pesce lesso", ""), &"pesce")

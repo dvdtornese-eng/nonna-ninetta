@@ -47,7 +47,7 @@ const ALZA_AL_TAGLIO := 0.75  ## rad (ne arrivano quattro quinti: 34°)
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
 const RIPOSO_DURA := 75.0  ## s al belvedere: «un minuto», poi riprende il giro (prima ci restava per sempre)
 ## al belvedere si siede: un passo davanti al sedile di pietra, voltata al mare, arrivandoci di fianco
-const SEDILE := Vector2(2.75, 33.19)
+const SEDILE := Vector2(2.75, 33.23)  ## un dito più avanti: la schiena entrava nello schienale
 const SEDILE_FIANCO := Vector2(4.2, 33.6)
 ## lo sgabello accanto al focolare (quando piove riposa lì): il posto davanti, di tre quarti verso la stanza
 const SGABELLO := Vector2(1.19, -1.13)
@@ -770,6 +770,11 @@ func _sedile() -> Array:
 	if _cammino.luogo == &"focolare" and _cammino.atto == &"sit":
 		return [SGABELLO, SGABELLO_VERSO, SGABELLO_FIANCO]
 	return []
+
+
+## Da dove si guarda da seduta (al posto di «posto», la vista del luogo quando è in piedi)
+func camera_seduta(posto: Vector3) -> Vector3:
+	return Luoghi.CAMERA_SEDUTA.get(_cammino.luogo, posto) if _seduta.k > 0.5 else posto
 
 
 func _al_posto_di(s: Array) -> bool:

@@ -17,9 +17,9 @@ const PIATTI := [
 	["gnocch", "a8341a", [[&"gnocchi", 20, 0.95]], "formaggio", &"piatto"],
 	["orecchiett", "a8341a", [[&"orecchietta", 26, 0.95]], "formaggio", &"piatto"],
 	["grano", "", [[&"grano", 170, 1.0], [&"ceci", 16, 1.0], [&"peperone", 10, 0.8]], "prezzemolo", &"coccio"],
-	["zuppa", "b7843a", [[&"ceci", 46, 1.0], [&"pomodoro", 3, 0.7], [&"sedano", 3, 0.5]], "olio", &"coccio"],
+	["zuppa di ceci", "b7843a", [[&"ceci", 46, 1.0], [&"pomodoro", 3, 0.7], [&"sedano", 3, 0.5]], "olio", &"coccio"],
 	["caviale", "8d7a45", [[&"pane", 1, 0.8], [&"pomodoro", 4, 0.6], [&"basilico", 2, 0.6]], "olio", &"piatto"],
-	["carciof", "", [[&"carciofo", 12, 1.15]], "zucchero", &"piatto"],
+	["carciof.*agrodolce", "", [[&"carciofo", 12, 1.15]], "zucchero", &"piatto"],
 	# la carne macinata arriva in polpette, il brodo ripieno con le polpettine: senza queste righe cadevano
 	# nel «mucchio di quello che si nomina» e in tavola c'erano le cosce
 	["polpett", "a8341a", [[&"polpetta", 13, 1.0]], "formaggio", &"piatto"],
@@ -29,8 +29,8 @@ const PIATTI := [
 	["(maccheron|pizzarieddh|pasticcio di macch)", "a8341a", [[&"gnocchi", 22, 0.9]], "formaggio", &"piatto"],
 	["spinaci", "466f22", [[&"cicoria", 11, 0.6]], "formaggio", &"piatto"],
 	# il coniglio «alla genovese» sta nel suo letto di cipolla al vino rosso
-	["coniglio", "6e2c14", [[&"carne", 5, 1.0], [&"cipolla_cotta", 16, 1.1], [&"patata_rosolata", 9, 0.95]], "", &"piatto"],
-	["agnello", "", [[&"carne", 5, 1.05], [&"patata_rosolata", 10, 1.0], [&"pomodoro", 5, 0.75]], "", &"piatto"],
+	["coniglio alla genovese", "6e2c14", [[&"carne", 5, 1.0], [&"cipolla_cotta", 16, 1.1], [&"patata_rosolata", 9, 0.95]], "", &"piatto"],
+	["agnello.*patat", "", [[&"carne", 5, 1.05], [&"patata_rosolata", 10, 1.0], [&"pomodoro", 5, 0.75]], "", &"piatto"],
 ]
 ## Quello che in tavola arriva sempre cotto: nel piatto e sulla paletta si usa la maglia di dopo il fuoco
 const COTTI := {&"carne": &"carne_cotta", &"carciofo": &"carciofo_cotto"}
@@ -44,7 +44,8 @@ const SOPRA := {
 ## per un piatto che non è in elenco: che cosa si vede sopra, per ogni cibo nominato [quanti, grandezza]
 const A_PEZZI := {&"fave": [24, 1.0], &"ceci": [30, 1.0], &"cicoria": [5, 0.6], &"carne": [4, 0.9], &"patata": [8, 0.9],
 	&"pomodoro": [7, 0.8], &"peperone": [9, 0.9], &"cipolla": [12, 1.0], &"carciofo": [10, 1.0], &"orecchietta": [24, 0.95],
-	&"basilico": [3, 0.6], &"alloro": [1, 0.8]}
+	&"basilico": [3, 0.6], &"alloro": [1, 0.8], &"pesce": [5, 1.0], &"triglia": [4, 1.0],
+	&"baccala": [6, 1.1], &"polpo": [9, 1.0], &"seppia": [12, 1.0], &"gambero": [9, 1.0], &"cozza": [12, 1.0]}
 
 
 ## La riga di PIATTI: conta il nome della ricetta, se no le parole del passo; per un piatto che non si conosce,
@@ -60,23 +61,25 @@ static func riga_di(nome: String, testo: String, ingredienti: String) -> Array:
 	colore = {&"fave": "cfae52", &"ceci": "cda45a", &"cicoria": "667026", &"carne": "8a4a2c", &"patata": "dfb95e"}.get(primo, colore)
 	if Cibo.dice(testo + " " + nome, "(dolc|crema|zucchero)"):
 		colore = "e2b25c"
+	# lesso, al cartoccio, fritto, alla brace, a carpaccio: nel piatto asciutto, senza il mucchio di sugo
+	if Cibo.dice(nome, "(cartoccio|carpaccio|lesso\\b|brace|fritt)"):
+		colore = ""
 	var cibi: Array = []
 	for n in nominati.slice(0, 3):
 		cibi.append([n, A_PEZZI[n][0], A_PEZZI[n][1]])
 	return ["", colore, cibi, "olio", &"piatto"]
 
 
-## Falso per le ricette di cui qui non si saprebbe fare che un disco di sugo (e per i dolci fuori elenco): lì in
-## tavola si porta la foto
+## cose che nessun piatto di qui sa mostrare: con questi nomi in tavola si porta la foto anche se la riga c'è
+## (le orecchiette col polpo senza polpo, il riso con le fave fatto crema)
+const SOLO_IN_FOTO := "(pesce|polp[oi]\\b|sepp|ricci di mare|frutti di mare|gamber|cozz|asparag|riso\\b|frittata|pasticcio di macch|olive)"
+
+
+## Vero solo se il piatto in tre dimensioni è davvero quello della ricetta (riga di PIATTI dal nome); per tutte le
+## altre il mucchio generico sembrava un disco di sugo: in tavola si porta la foto
 static func ha_il_suo_piatto(r: Dictionary) -> bool:
-	var nomi := PackedStringArray()
-	for i: Dictionary in r.get("ingredienti", []):
-		nomi.append(str(i.get("nome", "")))
-	var riga := riga_di(str(r.get("titolo", "")).to_lower(), "", ", ".join(nomi).to_lower())
-	if riga[0] != "":
-		return true
-	var veri := (riga[2] as Array).filter(func(c: Array) -> bool: return not c[0] in [&"basilico", &"alloro"])
-	return str(r.get("categoria", "")) != "dolci" and not veri.is_empty()
+	var titolo := str(r.get("titolo", "")).to_lower()
+	return riga_di(titolo, "", "")[0] != "" and not Cibo.dice(titolo, SOLO_IN_FOTO)
 
 
 # ---------------------------------------------------------------- le stoviglie

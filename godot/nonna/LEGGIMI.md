@@ -67,6 +67,9 @@ porta e finisce a piedi (2-6 s in tutto, prima 10-44). `luogo` e `atto` valgono 
 Se chi guarda le vede la schiena (al forno, al pozzo) dopo un po' di lavoro, a mani libere, si volta un momento
 (`saluto.volta`) e riprende; al passo dopo smette subito (`saluto.rientra`). Prova: `test_nonna_volta.gd`.
 
+Da seduta al belvedere la camera passa dall'altro capo del sedile (`Luoghi.CAMERA_SEDUTA`, `nonna.camera_seduta`): da
+quello di sempre si vedeva solo il grembiule. La clip `Focolare` si rifà in `aggiungi_godot.py` (mestolo alla bocca).
+
 ## Per chi si collega
 - Cucina: `Gioco.nonna.vai_a/salta(luogo)`, poi `Gioco.nonna.guarda_mani(punto)` (si fa di lato, osserva, approva col capo; subito dopo un `salta` compare già di lato) e `Gioco.camera.mani(trasformazione, campo, durata)`; `Gioco.camera.lascia_mani()` libera tutti e due.
 - Fine ricetta: `Gioco.nonna.servi(&"sala" | &"belvedere")` (la chiama già lei a `ricetta_finita`: belvedere fra le 17 e le 20 se non piove).

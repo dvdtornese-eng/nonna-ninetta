@@ -204,3 +204,90 @@ static func spicchio_cotto() -> ArrayMesh:
 	var chiaro := func(p: Vector3) -> Color: return Color("cfc06e") if p.z > 0.035 else Color("8f9240")
 	st.append_from(Cibo._solido(4, 10, gambo, chiaro), 0, Transform3D.IDENTITY)
 	return st.commit()
+
+
+# ---------------------------------------------------------------- il mare
+
+
+## Un pesciolino intero coricato sul fianco: dorso scuro, ventre chiaro, occhio e coda (testa verso +x)
+static func _intero(dorso: Color, ventre: Color, riga: Color) -> ArrayMesh:
+	var punto := func(i: int, a: float) -> Vector3:
+		var t := i / 21.0
+		var r := pow(sin(PI * clampf(t * 0.9 + 0.07, 0.0, 1.0)), 0.8)
+		return Vector3(lerpf(-0.03, 0.034, t), sin(a) * 0.0062 * r, cos(a) * 0.012 * r)
+	var tinta := func(p: Vector3) -> Color:
+		if Vector2(p.x - 0.022, p.z + 0.002).length() < 0.0031:
+			return Color("15110e")
+		var c := dorso.lerp(ventre, clampf(0.5 + p.z * 85.0, 0.0, 1.0))
+		return c.lerp(riga, clampf(1.0 - absf(p.z - 0.001) / 0.0022, 0.0, 0.8))
+	var st := SurfaceTool.new()
+	st.append_from(Cibo._solido(22, 18, punto, tinta), 0, Transform3D.IDENTITY)
+	var asse := func(t: float) -> Vector3: return Vector3(-0.027 - t * 0.018, 0.001, 0)
+	var traverso := func(t: float) -> Vector3: return Vector3(0, 0, 0.0025 + t * 0.0105)
+	st.append_from(Cibo.nastro(4, asse, traverso, dorso, dorso.darkened(0.2)), 0, Transform3D.IDENTITY)
+	return st.commit()
+
+
+static func pesce() -> ArrayMesh:
+	return _intero(Color("56707e"), Color("e9e4da"), Color("98a9b0"))
+
+
+static func triglia() -> ArrayMesh:
+	return _intero(Color("b5432f"), Color("f0a98c"), Color("e3a33a"))
+
+
+## Il pezzo di baccalà: polpa bianca a lamelle, la pelle grigia su un fianco
+static func baccala() -> ArrayMesh:
+	var punto := func(i: int, a: float) -> Vector3:
+		var t := -PI / 2.0 + PI * i / 14.0
+		var q := Vector3(cos(t) * cos(a), sin(t), cos(t) * sin(a))
+		q = Vector3(signf(q.x) * pow(absf(q.x), 0.6), signf(q.y) * pow(absf(q.y), 0.6), signf(q.z) * pow(absf(q.z), 0.6))
+		return q * Vector3(0.022, 0.01, 0.015)
+	var tinta := func(p: Vector3) -> Color:
+		if p.z < -0.012:
+			return Color("7d8580")
+		return Color("f7f0e2").lerp(Color("d8c6a4"), clampf(sin(p.x * 620.0 + p.z * 160.0) * 2.0 - 1.0, 0.0, 1.0))
+	return Cibo._solido(15, 24, punto, tinta)
+
+
+## Un tubo che si assottiglia lungo un arco: braccio di polpo arricciato, gambero
+static func _curvo(da: float, a_: float, giro: Callable, grosso: Callable, tinta: Callable) -> ArrayMesh:
+	var centro := func(t: float) -> Vector3:
+		var g := lerpf(da, a_, t)
+		var r: float = giro.call(t)
+		return Vector3(cos(g) * r, grosso.call(t), sin(g) * r)
+	var punto := func(i: int, a: float) -> Vector3:
+		var t := i / 20.0
+		var c: Vector3 = centro.call(t)
+		var avanti: Vector3 = (centro.call(minf(t + 0.02, 1.0)) as Vector3) - (centro.call(maxf(t - 0.02, 0.0)) as Vector3)
+		var lato := avanti.cross(Vector3.UP).normalized()
+		var raggio: float = grosso.call(t) if i > 0 and i < 20 else 0.0003
+		return c + (lato * cos(a) + Vector3.UP * sin(a)) * raggio
+	var colore := func(p: Vector3) -> Color: return tinta.call(p)
+	return Cibo._solido(21, 12, punto, colore)
+
+
+static func polpo() -> ArrayMesh:
+	var giro := func(t: float) -> float: return lerpf(0.02, 0.006, t)
+	var grosso := func(t: float) -> float: return lerpf(0.0062, 0.0018, t)
+	var tinta := func(p: Vector3) -> Color:
+		if p.y < 0.0035:
+			return Color("e8d5d0")  # sotto, le ventose chiare
+		return Color("8c3c50").lerp(Color("b8657a"), clampf(sin(p.x * 700.0) * sin(p.z * 700.0), 0.0, 1.0))
+	return _curvo(0.0, 4.6, giro, grosso, tinta)
+
+
+static func gambero() -> ArrayMesh:
+	var giro := func(_t: float) -> float: return 0.017
+	var grosso := func(t: float) -> float: return lerpf(0.0078, 0.0022, t * t)
+	var tinta := func(p: Vector3) -> Color:
+		var a := atan2(p.z, p.x)
+		return Color("e4662a").lerp(Color("f8bd86"), clampf(sin(a * 14.0) * 1.6 - 0.4, 0.0, 1.0))
+	return _curvo(0.0, 4.1, giro, grosso, tinta)
+
+
+## La seppia a listarelle: un nastro bianco un poco arcuato
+static func seppia() -> ArrayMesh:
+	var asse := func(t: float) -> Vector3: return Vector3((t - 0.5) * 0.046, 0.003 + sin(PI * t) * 0.006, sin(t * 4.0) * 0.004)
+	var traverso := func(_t: float) -> Vector3: return Vector3(0, 0, 0.0062)
+	return Cibo.nastro(10, asse, traverso, Color("f8f3ea"), Color("ddcdb6"), 0.3)

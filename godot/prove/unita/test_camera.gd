@@ -551,6 +551,17 @@ func test_in_sala_accanto_alla_colonna_nessuna_sedia_enorme() -> void:
 	get_tree().root.size = Vector2i(390, 844)
 
 
+## Telefono col foglio giù: in dispensa la camera le stava addosso, testa sotto i tasti (collaudo giro 12)
+func test_in_dispensa_col_foglio_giu_non_le_sta_addosso() -> void:
+	libero = Rect2(0, 60, schermo.x, schermo.y - 165)
+	camera.inquadra_libero(libero)
+	nonna.salta(&"dispensa")
+	camera.salta_dietro()
+	_avanti(2.0)
+	assert_gt(camera.global_position.distance_to(nonna.testa()), 1.6, "da lontano abbastanza")
+	assert_true(_sta_in(nonna.testa() + Vector3(0, 0.14, 0), libero), "la testa sta sotto i tasti, tutta")
+
+
 ## «In tavola» col telefono con la tacca: sopra la testa non c'è posto e il fumetto le finiva su fronte e occhi,
 ## perché il riquadro del viso cominciava dagli occhi in giù (collaudo iphone2 P5)
 func test_il_fumetto_non_copre_fronte_e_occhi() -> void:

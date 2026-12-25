@@ -19,7 +19,8 @@ const COLORI := [
 ## quanti pezzi di ogni cibo stanno nel tegame
 const ROSOLATA := Color(0.88, 0.6, 0.38)  ## per cui si moltiplica la carne cruda quando è ben rosolata
 const NEL_TEGAME := {&"ceci": 72, &"fave": 18, &"cipolla": 18, &"aglio": 4, &"peperone": 11, &"carciofo": 9, &"carne": 6,
-	&"patata": 9, &"pomodoro": 7, &"tria": 16, &"alloro": 3, &"sedano": 4, &"basilico": 5, &"cicoria": 6}
+	&"patata": 9, &"pomodoro": 7, &"tria": 16, &"alloro": 3, &"sedano": 4, &"basilico": 5, &"cicoria": 6,
+	&"pesce": 5, &"triglia": 4, &"baccala": 6, &"polpo": 8, &"seppia": 10, &"gambero": 8, &"cozza": 10}
 
 var _liquido: ShaderMaterial
 var _mestolo := Node3D.new()
