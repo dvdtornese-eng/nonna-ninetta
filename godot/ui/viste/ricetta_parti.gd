@@ -73,11 +73,20 @@ static func dati_credito(m: Dictionary) -> Dictionary:
 	for u in indirizzi:
 		testo = testo.replace(" (%s)" % u, "").replace("Licenza: %s" % u, "").replace(u, "")
 	testo = testo.strip_edges()
-	if illustrazione(m):
-		testo = ("Illustrazione · " + testo) if not testo.to_lower().begins_with("illustrazione") else testo
+	var didascalia := _testo(m, "didascalia")
 	if licenza == "":
 		licenza = "non indicata"
-	if not testo.to_lower().contains(licenza.to_lower()):
+	if illustrazione(m):
+		# una riga sola: la licenza comincia già con «Illustrazione», e la didascalia ripeteva il nome della ricetta
+		if testo.begins_with("Immagine generata con l'IA"):
+			testo = licenza.replace("(licenza ", "(") + ": non è una foto del piatto"
+		elif testo != "":
+			testo = licenza + " · " + testo.trim_prefix("Illustrazione · ")
+		else:
+			testo = licenza
+		if didascalia == _testo(m, "titolo"):
+			didascalia = ""
+	elif not testo.to_lower().contains(licenza.to_lower()):
 		testo += ("" if testo == "" else " · ") + "Licenza: " + licenza
 	var collegamenti: Array = []
 	var con_licenza := false
@@ -91,7 +100,7 @@ static func dati_credito(m: Dictionary) -> Dictionary:
 			collegamenti.append(["Pagina della foto", u])
 	if not con_licenza and licenza.begins_with("CC0"):
 		collegamenti.append(["Licenza " + licenza, "https://creativecommons.org/publicdomain/zero/1.0/deed.it"])
-	return {"didascalia": _testo(m, "didascalia"), "testo": testo, "collegamenti": collegamenti}
+	return {"didascalia": didascalia, "testo": testo, "collegamenti": collegamenti}
 
 
 ## La frase di «stato di verifica» che parla di uova crude («I tuorli … sono crudi.»), o ""

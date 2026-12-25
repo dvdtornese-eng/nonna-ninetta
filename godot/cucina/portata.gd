@@ -31,16 +31,31 @@ const PIATTI := [
 	# il coniglio «alla genovese» sta nel suo letto di cipolla al vino rosso
 	["coniglio alla genovese", "6e2c14", [[&"carne", 5, 1.0], [&"cipolla_cotta", 16, 1.1], [&"patata_rosolata", 9, 0.95]], "", &"piatto"],
 	["agnello.*patat", "", [[&"carne", 5, 1.05], [&"patata_rosolata", 10, 1.0], [&"pomodoro", 5, 0.75]], "", &"piatto"],
+	# dolci, minestre e secondi che cadevano nel mucchio generico: in tavola c'era un disco di sugo rosso
+	["purc?edd", "", [[&"purceddhruzzo", 46, 0.42]], "confettini", &"piatto"],  # la piramide di Natale
+	["budino di riso", "d9a441", [], "", &"piatto"],
+	["latte br", "b7772c", [], "", &"piatto"],
+	["composta", "c4702e", [], "", &"coccio"],
+	["acetosa", "6f8426", [[&"crostino", 14, 0.42]], "", &"coccio"],
+	["fagi(uo|o)li\\b", "8e5a30", [[&"ceci", 34, 1.2]], "", &"coccio"],
+	["uova stracciate", "e8b93a", [], "", &"piatto"],
+	["(fiorentina|bistecca)", "", [[&"bistecca", 1, 1.25]], "", &"piatto"],
+	["risotto.*milanese", "e3ad1e", [[&"grano", 110, 1.0]], "formaggio", &"piatto"],
+	["piselli alla francese", "7fa032", [[&"cipolla_cotta", 5, 0.6]], "", &"coccio"],
+	["cavolo nero", "33521c", [[&"cicoria", 9, 0.6]], "", &"piatto"],
+	["vitello tonnato", "d9c79a", [[&"alloro", 2, 0.5]], "", &"piatto"],
 ]
 ## Quello che in tavola arriva sempre cotto: nel piatto e sulla paletta si usa la maglia di dopo il fuoco
-const COTTI := {&"carne": &"carne_cotta", &"carciofo": &"carciofo_cotto"}
+const COTTI := {&"carne": &"carne_cotta", &"carciofo": &"carciofo_cotto", &"purceddhruzzo": &"pittula", &"crostino": &"patata_rosolata"}
 ## sopra → [istruzione, colore dei granelli, misura]
 const SOPRA := {
 	"olio": ["Ora un filo d'olio: disegna in tondo", Color(0.86, 0.7, 0.1), Vector3(0.0075, 0.003, 0.0075)],
 	"formaggio": ["Ora una bella grattata: disegna in tondo", Color("fbf3d8"), Vector3(0.009, 0.0025, 0.0028)],
 	"prezzemolo": ["Ora il prezzemolo: disegna in tondo", Color("3f7a1e"), Vector3(0.008, 0.002, 0.007)],
 	"zucchero": ["Ora una punta di zucchero: disegna in tondo", Color("ffffff"), Vector3(0.0035, 0.003, 0.0035)],
+	"confettini": ["Ora i confettini: disegna in tondo", Color("ffffff"), Vector3(0.0065, 0.005, 0.0065)],
 }
+const CONFETTINI := [Color("c8282d"), Color("f6f1e6"), Color("2f6fb5"), Color("e8b21c"), Color("3f8a3a")]
 ## per un piatto che non è in elenco: che cosa si vede sopra, per ogni cibo nominato [quanti, grandezza]
 const A_PEZZI := {&"fave": [24, 1.0], &"ceci": [30, 1.0], &"cicoria": [5, 0.6], &"carne": [4, 0.9], &"patata": [8, 0.9],
 	&"pomodoro": [7, 0.8], &"peperone": [9, 0.9], &"cipolla": [12, 1.0], &"carciofo": [10, 1.0], &"orecchietta": [24, 0.95],
@@ -56,7 +71,8 @@ static func riga_di(nome: String, testo: String, ingredienti: String) -> Array:
 			if Cibo.dice(t, r[0]):
 				return r
 	var nominati := Cibo.quali("%s, %s, %s" % [nome, testo, ingredienti], A_PEZZI.keys())
-	var colore := "b9522a"
+	var tutto := "%s %s %s" % [nome, testo, ingredienti]
+	var colore := "b9522a" if Cibo.dice(tutto, "(pomodor|passata|conserva|sugo)") else ""  # senza pomodoro niente rosso
 	var primo: StringName = Cibo.primo([testo, nome, ingredienti], [&"fave", &"ceci", &"cicoria", &"carne", &"patata"])
 	colore = {&"fave": "cfae52", &"ceci": "cda45a", &"cicoria": "667026", &"carne": "8a4a2c", &"patata": "dfb95e"}.get(primo, colore)
 	if Cibo.dice(testo + " " + nome, "(dolc|crema|zucchero)"):
@@ -67,12 +83,14 @@ static func riga_di(nome: String, testo: String, ingredienti: String) -> Array:
 	var cibi: Array = []
 	for n in nominati.slice(0, 3):
 		cibi.append([n, A_PEZZI[n][0], A_PEZZI[n][1]])
-	return ["", colore, cibi, "olio", &"piatto"]
+	if colore == "" and cibi.is_empty():
+		colore = "d2a45c"  # qualcosa nel piatto ci deve stare
+	return ["", colore, cibi, "", &"piatto"]  # l'olio solo se il passo lo dice (vedi impiatta.gd)
 
 
 ## cose che nessun piatto di qui sa mostrare: con questi nomi in tavola si porta la foto anche se la riga c'è
 ## (le orecchiette col polpo senza polpo, il riso con le fave fatto crema)
-const SOLO_IN_FOTO := "(pesce|polp[oi]\\b|sepp|ricci di mare|frutti di mare|gamber|cozz|asparag|riso\\b|frittata|pasticcio di macch|olive)"
+const SOLO_IN_FOTO := "(pesce|polp[oi]\\b|sepp|ricci di mare|frutti di mare|gamber|cozz|asparag|riso\\b|frittata|pasticcio di macch|olive|budino|latte br|composta|acetosa|fagi(uo|o)li|uova stracciate|fiorentina|bistecca|milanese|alla francese|cavolo nero|tonnato)"
 
 
 ## Vero solo se il piatto in tre dimensioni è davvero quello della ricetta (riga di PIATTI dal nome); per tutte le
@@ -159,6 +177,8 @@ static func stoviglia(padre: Node3D, quale: StringName, sotto: bool = true) -> v
 
 ## Quota della superficie del mucchio a distanza `r` dal centro (senza mucchio: il fondo del piatto)
 static func su(riga: Array, r: float) -> float:
+	if riga[0] == "purc?edd":  # il fianco della piramide
+		return maxf(0.002, 0.044 - r * 0.62)
 	if str(riga[1]) == "":
 		return 0.012 if riga[4] == &"coccio" else 0.008
 	if riga[4] == &"coccio":
@@ -228,6 +248,22 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 			&"pasticciotto_aperto":
 				dove = Vector3(0.0, 0.0074, 0.056)
 				base = Basis(Vector3.UP, PI / 2.0 - 0.32)
+			&"bistecca":
+				dove = Vector3(0, su(riga, 0.0) + 0.012, 0)
+				base = Basis(Vector3.UP, 0.5)
+			&"purceddhruzzo":
+				# a piramide, come si portano a Natale: quattro giri sempre più stretti, lucidi di miele
+				var giri := [22, 14, 7, 3]
+				var g := 0
+				var j := i
+				while j >= giri[g]:
+					j -= giri[g]
+					g += 1
+				var lato := sqrt((j + 0.5) / giri[g]) * (0.068 - g * 0.017)
+				var ang := j * 2.39996 + g
+				dove = Vector3(cos(ang) * lato, 0.014 + g * 0.014, sin(ang) * lato)
+				base = Basis(Vector3.UP, i * 4.1) * Basis(Vector3.RIGHT, Cibo.caso(i, 23) * 0.9)
+				mm.set_instance_color(i, Color(1.0, 0.8, 0.48).darkened(0.12 * absf(Cibo.caso(i, 28))))
 			&"pittula":
 				# il mucchio delle pittule: sei sotto, tre sopra
 				var giu := i < 6
@@ -284,6 +320,7 @@ static func condisci(padre: Node3D, riga: Array) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = goccia
+	mm.use_colors = cosa == "confettini"
 	mm.instance_count = 150
 	var alza := 0.006 if (riga[2] as Array).is_empty() else 0.022
 	for i in mm.instance_count:
@@ -296,9 +333,19 @@ static func condisci(padre: Node3D, riga: Array) -> void:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = Forme.materiale(d[1], 0.6)
+	if mm.use_colors:
+		variopinti(mm, n.material_override)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.custom_aabb = AABB(Vector3(-0.2, 0, -0.2), Vector3(0.4, 0.15, 0.4))
 	padre.add_child(n)
+
+
+## I confettini: ogni granello il suo colore (il materiale lo prende dall'istanza)
+static func variopinti(mm: MultiMesh, mat: StandardMaterial3D) -> void:
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	for i in mm.instance_count:
+		mm.set_instance_color(i, CONFETTINI[(i * 3 + i / 7) % CONFETTINI.size()])
 
 
 ## Il filo d'olio a crudo: un nastro sottile e lucido, versato a mano libera (né cerchi né perline)

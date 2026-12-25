@@ -384,6 +384,15 @@ func test_credito_delle_foto_per_intero() -> void:
 	assert_string_contains(ParteRicetta.dati_credito({"licenza": "CC BY 2.0", "attribuzione": "di D"}).testo, "Licenza: CC BY 2.0", "la licenza si scrive sempre")
 
 
+func test_credito_di_una_illustrazione_in_una_riga() -> void:
+	var d := ParteRicetta.dati_credito({"titolo": "Pittule", "didascalia": "Pittule", "licenza": "Illustrazione IA · FLUX.2 klein (licenza Apache 2.0)",
+		"attribuzione": "Immagine generata con l'IA per Nonna Ninetta: non è una fotografia del piatto."})
+	assert_eq(d.didascalia, "")
+	assert_eq(d.testo, "Illustrazione IA · FLUX.2 klein (Apache 2.0): non è una foto del piatto")
+	var altra := ParteRicetta.dati_credito({"licenza": "Illustrazione", "attribuzione": "disegno di Anna"})
+	assert_eq(altra.testo, "Illustrazione · disegno di Anna")
+
+
 func test_avviso_uova_crude_nella_scheda_e_nel_passo() -> void:
 	var r := {"verifica": "Una sola fonte. La dose è scritta. I tuorli nella crema di ricotta sono crudi.", "passi": [
 		{"testo": "Mescola farina e zucchero, poi aggiungi le uova."}, {"testo": "Cuoci in forno."},

@@ -163,6 +163,9 @@ static func si_puo(passo: Dictionary) -> bool:
 	var azione := StringName(str(passo.get("azione", "")))
 	if SENZA_GESTO.has(azione) and Cibo.dice(str(passo.get("testo", "")), SENZA_GESTO[azione]):
 		return false
+	# il caffè in ghiaccio si beve: niente mestolo né piatto
+	if azione == &"plate" and Cibo.dice(Cibo.contesto(passo, Ricettario.ricette)[0], "^caff"):
+		return false
 	return GESTI.has(azione)
 
 
@@ -206,7 +209,8 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	_finito = finito
 	_chiude = -1.0
 	_tastiera = false
-	var contesto := Cibo.contesto(passo, Ricettario.ricette)
+	# prima la ricetta aperta: «Servilo caldo.» sta in più d'una
+	var contesto := Cibo.contesto(passo, [Ricettario.ricetta(Ricettario.aperta)] + Ricettario.ricette)
 	var quale_gesto := quale(passo, contesto)
 	gesto = (load("res://cucina/gesti/%s.gd" % quale_gesto[0]) as GDScript).new()
 	gesto.passo = passo
