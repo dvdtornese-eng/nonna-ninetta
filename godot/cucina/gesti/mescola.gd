@@ -76,8 +76,10 @@ func prepara() -> void:
 	centro = Vector3(0, 0.05, 0)
 	elevazione = 58.0
 	Forme.ombra(self, 0.46, 0.46, Vector3(0, -0.012, 0), 0.6)
-	Forme.pezzo(self, Forme.tornio(tegame(R), 48), Forme.coccio())
-	for lato: float in [-1.0, 1.0]:
+	# in tavola si lavora in una ciotola chiara, senza manici, vapore e bolle: le uova montate non stanno sul fuoco
+	var a_freddo := str(passo.get("luogo", "")) == "tavola"
+	Forme.pezzo(self, Forme.tornio(tegame(R), 48), Forme.materiale(Color("ede3cf"), 0.25) if a_freddo else Forme.coccio()).name = "Tegame"
+	for lato: float in ([] if a_freddo else [-1.0, 1.0]):
 		var ansa := TorusMesh.new()
 		ansa.inner_radius = 0.022
 		ansa.outer_radius = 0.037
@@ -125,7 +127,7 @@ func prepara() -> void:
 	_vapore = Forme.nuvola(self, 9, 1.8, 0.042, Color(1, 0.97, 0.92, 0.09), Vector3(0, 0.02, 0), 0.07, 16.0, true)
 	_vapore.emission_sphere_radius = R * 0.6
 	_vapore.position = Vector3(0, 0.1, -0.02)
-	_vapore.emitting = not calmo
+	_vapore.emitting = not calmo and not a_freddo
 	_bolle = Forme.nuvola(self, 4 if cremoso else 14, 0.7, 0.014, Color(1.0, 0.85, 0.6, 0.35 if cremoso else 0.55), Vector3.ZERO, 0.004, 5.0)
 	_bolle.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
 	_bolle.emission_ring_axis = Vector3.UP
@@ -133,7 +135,7 @@ func prepara() -> void:
 	_bolle.emission_ring_inner_radius = R * 0.3
 	_bolle.emission_ring_height = 0.001
 	_bolle.position = Vector3(0, 0.067, 0)
-	_bolle.emitting = not calmo
+	_bolle.emitting = not calmo and not a_freddo
 	# bolle con l'orlo chiaro: si leggono come bolle e non come macchie
 	var orlo := ((_bolle.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture as GradientTexture2D
 	orlo.gradient.offsets = PackedFloat32Array([0.0, 0.55, 0.82, 1.0])

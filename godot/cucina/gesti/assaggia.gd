@@ -29,7 +29,7 @@ func prepara() -> void:
 	_liquido.set_shader_parameter(&"raggio", R * 1.02)
 	# la pasta si assaggia dall'acqua salata, non dal sugo
 	var in_acqua := ha_parola(["acqua"]) and Cibo.quali(testo_passo(), [&"sagne", &"orecchietta", &"gnocchi", &"tria"]).size() > 0
-	var colori := [Color("d9d2ae"), Color("c9bd8c")] if in_acqua else Mescola.colori(self)
+	var colori := [Color("d9d2ae"), Color("c9bd8c")] if in_acqua or Cibo.dice(ricetta_nome, "lesso\\b") else Mescola.colori(self)
 	_liquido.set_shader_parameter(&"chiaro", colori[0])
 	_liquido.set_shader_parameter(&"denso", colori[1])
 	_liquido.set_shader_parameter(&"addensato", 0.6)
@@ -48,6 +48,10 @@ func prepara() -> void:
 			mm.set_instance_color(i, Color(1.02, 0.86, 0.62))
 	elif pasta != &"":
 		Cibo.spargi(Cibo.mucchio(self, pasta, 9), R * 0.72, 0.064)
+	# il pesce che si sta cuocendo si vede anche quando si assaggia
+	var mare := Cibo.quali(ricetta_nome, Cibo.PESCI)
+	if pasta == &"" and not mare.is_empty():
+		Cibo.spargi(Cibo.mucchio(self, mare[0], 3), R * 0.6, 0.066)
 	add_child(_cucchiaio)
 	var legno := Forme.legno()
 	var coppa := Forme.pezzo(_cucchiaio, Forme.tornio([Vector2(0.001, -0.014), Vector2(0.026, -0.01), Vector2(0.039, 0.006), Vector2(0.033, 0.007), Vector2(0.022, 0.0), Vector2(0.001, -0.002)], 24), legno)

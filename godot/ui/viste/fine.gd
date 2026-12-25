@@ -4,6 +4,8 @@ extends Vista
 const PiattoFinale := preload("res://cucina/piatto_finale.gd")
 const Portata := preload("res://cucina/portata.gd")
 
+const FOTO_IN_TAVOLA := 0.23  ## sul telefono: col titolo sopra deve stare tutta fra la testata e i tasti fermi
+
 var _slug := ""
 var _piede: Control  ## «Il quaderno» e «Un'altra ricetta», fermi in fondo: col piatto grande sotto la piega non si vedevano
 
@@ -34,7 +36,7 @@ func _disegna() -> void:
 	var frase := str(r.get("frase_fine", "")) if r.get("frase_fine") else ViaRicette.frase("fine")
 	var appena := str(Ricettario.da_registrare.get("slug", "")) == _slug
 	# prima il piatto, col saluto scritto sopra: col foglio a metà si vede tutto senza scorrere
-	var grande: Control = null if Portata.ha_il_suo_piatto(r) else ParteRicetta.foto_grande(r)
+	var grande: Control = null if Portata.ha_il_suo_piatto(r) else ParteRicetta.foto_grande(r, FOTO_IN_TAVOLA)
 	if grande:
 		var saluto := Pezzi.titolo("In tavola: %s!" % str(r.get("titolo", "")))
 		saluto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

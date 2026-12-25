@@ -186,3 +186,16 @@ func test_il_pesce_si_vede() -> void:
 	assert_eq(riga[1], "", "al cartoccio niente sugo sotto")
 	assert_eq(riga[2][0][0], &"triglia")
 	assert_eq(load("res://cucina/gesti/lessa.gd").call(&"che_cosa", "portatelo in tavola caldo.", "pesce lesso", ""), &"pesce")
+
+
+## Giro 13: niente mattarello per arrotolare, e in tavola si monta in ciotola, non sul fuoco
+func test_i_difetti_del_giro_13() -> void:
+	assert_false(CucinaMani.si_puo({"azione": "roll", "testo": "Rovescia su un canovaccio umido, arrotola e mettilo in frigorifero."}))
+	assert_true(CucinaMani.si_puo({"azione": "roll", "testo": "Stendi la sfoglia e arrotola."}))
+	assert_true(CucinaMani.si_puo({"azione": "roll", "testo": "Stendi la pasta col mattarello."}))
+	var mescola: Node3D = load("res://cucina/gesti/mescola.gd").new()
+	mescola.set("ricetta_nome", "bûche de noël")
+	mescola.set("passo", {"testo": "Monta la panna.", "azione": "stir", "luogo": "tavola"})
+	add_child_autofree(mescola)
+	mescola.call(&"prepara")
+	assert_eq(mescola.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return (n as MeshInstance3D).mesh is TorusMesh).size(), 0, "la ciotola non ha i manici del tegame")

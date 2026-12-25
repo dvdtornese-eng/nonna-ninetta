@@ -5,15 +5,19 @@ extends RefCounted
 
 const DURA_S := 5.0
 const DA := Vector3(24.0, 20.0, 30.0)  ## da dove parte la discesa, rispetto a lei
-const DA_VICINO := 0.4  ## sul telefono si parte più vicini: da lontano il primo schermo aveva lei ridotta a un puntino
+## sul telefono si parte più vicini e dal lato da cui poi si guarda (ponente): da lontano aveva lei ridotta a un puntino
+## di spalle, ed era il primo sguardo del gioco
+const DA_PICCOLO := Vector3(-11.0, 7.5, 8.0)
 const POSTO := Vector3(-9.0, 4.2, -1.0)
+## col telefono in piedi da più in basso: stretti su di lei, dall'alto restavano solo le pietre per terra
+const POSTO_IN_PIEDI := Vector3(-9.0, 2.9, -1.0)
 const MIRA := Vector3(8.0, 2.2, 1.8)
 const LATO_PICCOLO := 500.0  ## punti: con un lato della parte libera più corto di così si punta lei
 const ALTA := 3.4  ## m che devono stare nella parte libera in altezza
 const LARGA := 2.6  ## m che devono starci in larghezza
 ## col telefono in piedi si stringe un poco (lei non resti una figurina) senza perdere il cortile
-const ALTA_IN_PIEDI := 3.0
-const LARGA_IN_PIEDI := 2.4
+const ALTA_IN_PIEDI := 2.6
+const LARGA_IN_PIEDI := 2.0
 const DI_LATO := 0.14  ## di quanta larghezza lei sta a destra del centro: a sinistra resta la masseria
 const Veduta := preload("res://camera/veduta.gd")
 
@@ -24,7 +28,7 @@ var _saltata := false  ## si è già aperta una ricetta: niente discesa dall'alt
 
 ## Da dove comincia la discesa per quella parte libera
 static func da(libero: Rect2) -> Vector3:
-	return DA * DA_VICINO if libero.has_area() and minf(libero.size.x, libero.size.y) < LATO_PICCOLO else DA
+	return DA_PICCOLO if libero.has_area() and minf(libero.size.x, libero.size.y) < LATO_PICCOLO else DA
 
 
 ## La ripresa per quella parte libera: {posto, mira, campo}; campo 0 = quello normale
@@ -33,9 +37,10 @@ static func ripresa(libero: Rect2, schermo_alto: float, piedi: Vector3) -> Dicti
 		return {"posto": POSTO, "mira": MIRA, "campo": 0.0}
 	var in_piedi := libero.size.x < schermo_alto * 0.75
 	var alta := maxf(ALTA_IN_PIEDI if in_piedi else ALTA, (LARGA_IN_PIEDI if in_piedi else LARGA) * libero.size.y / libero.size.x)
-	var mira := piedi + Vector3(0, 1.45 if in_piedi else 1.3, -DI_LATO * alta * libero.size.x / libero.size.y)
-	var campo := Veduta.campo(alta, POSTO.distance_to(mira), libero.size.y / maxf(1.0, schermo_alto))
-	return {"posto": POSTO, "mira": mira, "campo": minf(campo, Veduta.CAMPO_MASSIMO)}
+	var mira := piedi + Vector3(0, 1.3, -DI_LATO * alta * libero.size.x / libero.size.y)
+	var posto := POSTO_IN_PIEDI if in_piedi else POSTO
+	var campo := Veduta.campo(alta, posto.distance_to(mira), libero.size.y / maxf(1.0, schermo_alto))
+	return {"posto": posto, "mira": mira, "campo": minf(campo, Veduta.CAMPO_MASSIMO)}
 
 
 ## Scendendo, dove guardare senza perderla: verso «mira», ma non più in là di quanto la parte libera la tenga dentro

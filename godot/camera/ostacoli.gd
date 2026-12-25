@@ -13,6 +13,7 @@ const ARIA := 0.14  ## m liberi intorno alla camera (il piano vicino è a 0,08)
 const GIRI_CHIOMA := [0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4]  ## rad provati se le foglie la coprono
 const CHIOMA_PIENA := 0.85  ## la scatola delle foglie ha gli angoli vuoti: l'ellissoide è un poco più stretto
 const ARCO_POZZO := AABB(Vector3(-0.65, 0.9, -0.25), Vector3(1.3, 1.95, 0.5))  ## il ferro, la corda e il secchio
+const LANTERNA_POZZO := AABB(Vector3(-0.93, 1.66, -0.17), Vector3(0.34, 0.46, 0.34))
 
 var _maglie: Array = []  ## [TriangleMesh, Transform3D, inversa]
 var _fatte := false
@@ -183,6 +184,15 @@ func scoperta(piedi: Vector3, testa: Vector3, voluta: Vector3) -> Vector3:
 ## l'arco di ferro del pozzo le passerebbe davanti al viso o al busto
 func arco_in_mezzo(testa: Vector3, da: Vector3) -> bool:
 	return ARCO_POZZO.intersects_segment(testa, da) != null or ARCO_POZZO.intersects_segment(testa + Vector3.DOWN * 0.4, da) != null
+
+
+## la lanterna del pozzo (effetti/lanterne.gd) davanti al viso: si gira ancora un poco, quanto basta a scansarla
+func scansa_lanterna(piedi: Vector3, testa: Vector3, voluta: Vector3) -> Vector3:
+	for giro: float in [0.0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6]:
+		var q := piedi + (voluta - piedi).rotated(Vector3.UP, giro)
+		if LANTERNA_POZZO.intersects_segment(testa, q) == null and LANTERNA_POZZO.intersects_segment(testa + Vector3.DOWN * 0.12, q) == null:
+			return q
+	return voluta
 
 
 ## mentre lei cammina dal pozzo la camera non va dall'altra parte del ferro, né ci passa per arrivarci girandole
