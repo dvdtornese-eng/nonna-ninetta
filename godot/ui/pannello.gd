@@ -203,10 +203,12 @@ func segna_scheda(vista: StringName) -> void:
 	if vista == &"cucina" and _vista_accesa != vista and stato == &"pieno" and not largo():
 		metti_stato(&"ridotto", false, false)
 	# la mappa sul telefono si apre tutta; toccato un posto il foglio scende (scopri_scena) e si vede la nonna che va
-	if vista == &"mappa" and _vista_accesa != vista and not largo() and stato != &"pieno":
+	# e così «In tavola» col testo molto grande: a metà del piatto restava una striscia
+	var tutta := vista == &"mappa" or (vista == &"fine" and Grandezza.fattore() > 1.2)
+	if tutta and _vista_accesa != vista and not largo() and stato != &"pieno":
 		_alzato_per_mappa = true
 		metti_stato(&"pieno", false, false)
-	elif vista != &"mappa" and _alzato_per_mappa:
+	elif not tutta and _alzato_per_mappa:
 		_alzato_per_mappa = false
 		if stato == &"pieno":
 			metti_stato(&"ridotto", false, false)

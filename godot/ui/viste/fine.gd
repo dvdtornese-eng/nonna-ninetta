@@ -63,8 +63,9 @@ func _disegna() -> void:
 	var altra := Pezzi.bottone("Un'altra ricetta", func() -> void: _lascia(&"archivio"), &"Pieno", &"libro")
 	altra.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var vai_quaderno := func() -> void: _lascia(&"quaderno")
-	# sugli schermi stretti il quaderno è la sola icona, sennò i due tasti andavano su due righe e coprivano il piatto
-	var quaderno := Pezzi.bottone_icona(&"quaderno", "Il quaderno", vai_quaderno, &"Velato") if get_viewport_rect().size.x < 360.0 \
+	# sugli schermi stretti e col testo ingrandito il quaderno è la sola icona, sennò i due tasti andavano su due righe e
+	# coprivano il piatto
+	var quaderno := Pezzi.bottone_icona(&"quaderno", "Il quaderno", vai_quaderno, &"Velato") if get_viewport_rect().size.x < 360.0 or Grandezza.fattore() > 1.0 \
 		else Pezzi.bottone("Il quaderno", vai_quaderno, &"Velato", &"quaderno")
 	_piede = Pezzi.riga([quaderno, altra])
 	ViaRicette.fissa(self, _piede)

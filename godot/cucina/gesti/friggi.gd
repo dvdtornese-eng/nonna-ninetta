@@ -8,6 +8,8 @@ const COLORI := [Color(1.12, 1.14, 1.22), Color(1.02, 0.98, 0.9), Color(0.82, 0.
 const COLORI_TRIA := [Color(1.1, 1.36, 2.3), Color(1.13, 1.26, 1.85), Color(0.93, 0.76, 0.6)]
 const RIPOSO_SCHIUMA := Vector3(0.115, 0.074, 0.145)  ## appoggiata all'orlo, davanti a destra: ciò che cuoce resta in vista
 const GIRO_SCHIUMA := 68.0  ## il manico esce di lato, verso la mano destra (gradi)
+const GIRO_CORICATO := 100.0  ## telefono coricato: il manico gira appena indietro, così il pugno resta nello schermo
+const ALTO_CORICATO := 0.22  ## e la camera si scosta: stretta in altezza stava addosso, restava sospesa la sola manica
 
 var PEZZI := 7
 var quale: StringName = &"pittula"
@@ -28,10 +30,17 @@ var _schiuma := PackedVector4Array()
 var _in_mano: MeshInstance3D  ## il prossimo pezzo, fra le dita
 
 
+func _coricato() -> bool:
+	if not is_inside_tree():
+		return false
+	var s := get_viewport().get_visible_rect().size
+	return s.y < 500.0 and s.x > s.y * 1.5
+
+
 func prepara() -> void:
 	istruzione = "Tocca l'olio: cala i pezzi"
 	raggio = 0.22
-	alto = 0.17
+	alto = ALTO_CORICATO if _coricato() else 0.17
 	piano = 0.055
 	elevazione = 58.0
 	Forme.ombra(self, 0.46, 0.46, Vector3(0, -0.012, 0), 0.6)
@@ -99,7 +108,7 @@ func prepara() -> void:
 	var impugnatura := Forme.pezzo(_schiumarola, Forme.lastra(0.02, 0.078, 0.018, 0.009, 0.006), Forme.legno(false), Vector3(0, 0.083, 0.192))
 	impugnatura.rotation.x = deg_to_rad(-27.0)
 	_schiumarola.position = RIPOSO_SCHIUMA
-	_schiumarola.rotation.y = deg_to_rad(GIRO_SCHIUMA)
+	_schiumarola.rotation.y = deg_to_rad(GIRO_CORICATO if _coricato() else GIRO_SCHIUMA)
 	_in_mano = Forme.pezzo(self, _mm.mesh, Cibo.materiale(0.6))
 	_in_mano.visible = false
 	_bolle = Forme.nuvola(self, 24, 0.45, 0.006, Color(1.0, 0.9, 0.55, 0.8), Vector3.ZERO, 0.02, 60.0)
