@@ -11,6 +11,8 @@ var finestre: Dictionary = {}  ## stanza -> OmniLight3D
 var ambiente: Environment
 var viso: OmniLight3D  ## un chiarore davanti al volto della nonna, la sera
 const SOLO_LEI := 1 << 9  ## lo strato di disegno delle maglie della nonna, per il chiarore che è solo suo
+const SOTTO_TERRA := -100.0  ## la casa sta molto sotto il mondo: chi è lì sotto è dentro
+const RIEMPIE_VISO := 0.4  ## quanto in più dà il chiarore sul viso, in casa di sera
 const TUTTI := 0xFFFFF
 var _vestita: Node3D  ## la nonna che ha già quello strato
 var aria := Color(0.4, 0.3, 0.22)  ## la luce diffusa, per gli shader
@@ -57,16 +59,20 @@ func viso_su(nonna: Node3D) -> void:
 	# chiaro, così il vestito e la pelle tengono i loro colori invece di diventare bruni
 	var accanto := Ambiente.lampade_k * (1.0 - _lontana(nonna))
 	var cam := nonna.get_viewport().get_camera_3d() if nonna.is_inside_tree() else null
-	if cam != null and accanto > 0.0:
+	# in casa di sera la lampada sta in alto e scava mezzo viso e le orbite: il chiarore passa dalla parte di chi
+	# guarda, ad altezza del viso, e fa da riempimento morbido
+	var riempie := Ambiente.lampade_k if nonna.global_position.y < SOTTO_TERRA else 0.0
+	if cam != null and maxf(accanto, riempie) > 0.0:
 		var verso := cam.global_position - nonna.global_position
 		verso.y = 0.0
 		dove = dove.lerp(nonna.global_position + verso.normalized() * 0.85 + Vector3(0.0, 1.6, 0.0), accanto)
+		dove = dove.lerp(nonna.global_position + verso.normalized() * 0.9 + Vector3(0.0, 1.45, 0.0), riempie * (1.0 - accanto))
 	viso.global_position = dove
-	viso.light_color = Color(1.0, 0.82, 0.62).lerp(Color(0.96, 0.87, 0.8), accanto)
-	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.65 + accanto * 0.15
-	viso.omni_range = 1.7 + accanto * 0.5
-	# accanto al camino il chiarore vale solo per lei: sennò sbiancava lo stipite che ha a fianco
-	if accanto > 0.01:
+	viso.light_color = Color(1.0, 0.82, 0.62).lerp(Color(0.96, 0.87, 0.8), maxf(accanto, riempie * 0.6))
+	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.65 + accanto * 0.15 + riempie * RIEMPIE_VISO
+	viso.omni_range = 1.7 + maxf(accanto, riempie) * 0.5
+	# in casa e accanto al camino il chiarore vale solo per lei: sennò sbiancava lo stipite, il tavolo e il muro
+	if maxf(accanto, riempie) > 0.01:
 		if nonna != _vestita:
 			_vestita = nonna
 			for m: VisualInstance3D in nonna.find_children("*", "MeshInstance3D", true, false):

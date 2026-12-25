@@ -134,7 +134,7 @@ func _chiome_nude() -> void:
 	for nome: String in ["fico", "mandorlo", "melograno"]:
 		var coda := "_0" if nome == "melograno" else ""
 		var tronco: Array = _maglie[nome + "_tronco" + coda]
-		var parti := Spogli.nuda(tronco[0], _ritocca(nome + "_foglie" + coda), seme, 4 if _leggera else 2)
+		var parti := Spogli.nuda(tronco[0], _ritocca(nome + "_foglie" + coda), seme, 5 if _leggera else 3)
 		_maglie[nome + "_branche"] = [parti[0], tronco[1]]
 		_maglie[nome + "_rami"] = [parti[1], _maglie[nome + "_foglie" + coda][1]]
 		seme += 1
