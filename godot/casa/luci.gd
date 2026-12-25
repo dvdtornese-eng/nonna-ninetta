@@ -59,19 +59,20 @@ func viso_su(nonna: Node3D) -> void:
 	# chiaro, così il vestito e la pelle tengono i loro colori invece di diventare bruni
 	var accanto := Ambiente.lampade_k * (1.0 - _lontana(nonna))
 	var cam := nonna.get_viewport().get_camera_3d() if nonna.is_inside_tree() else null
-	# in casa di sera la lampada sta in alto e scava mezzo viso e le orbite: il chiarore passa dalla parte di chi
-	# guarda, ad altezza del viso, e fa da riempimento morbido
-	var riempie := Ambiente.lampade_k if nonna.global_position.y < SOTTO_TERRA else 0.0
+	# di sera il chiarore passa dalla parte di chi guarda, ad altezza del viso: in casa la lampada in alto scavava
+	# mezzo viso e le orbite, fuori il lato verso la camera restava al solo blu della notte e lei pareva un fantasma
+	var riempie := Ambiente.lampade_k
+	var dentro := 1.0 if nonna.global_position.y < SOTTO_TERRA else 0.0
 	if cam != null and maxf(accanto, riempie) > 0.0:
 		var verso := cam.global_position - nonna.global_position
 		verso.y = 0.0
 		dove = dove.lerp(nonna.global_position + verso.normalized() * 0.85 + Vector3(0.0, 1.6, 0.0), accanto)
 		dove = dove.lerp(nonna.global_position + verso.normalized() * 0.9 + Vector3(0.0, 1.45, 0.0), riempie * (1.0 - accanto))
 	viso.global_position = dove
-	viso.light_color = Color(1.0, 0.82, 0.62).lerp(Color(0.96, 0.87, 0.8), maxf(accanto, riempie * 0.6))
-	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.65 + accanto * 0.15 + riempie * RIEMPIE_VISO
+	viso.light_color = Color(1.0, 0.82, 0.62).lerp(Color(0.96, 0.87, 0.8), maxf(accanto, riempie * dentro * 0.6))
+	viso.light_energy = 0.1 + Ambiente.lampade_k * 0.65 + accanto * 0.15 + riempie * dentro * RIEMPIE_VISO
 	viso.omni_range = 1.7 + maxf(accanto, riempie) * 0.5
-	# in casa e accanto al camino il chiarore vale solo per lei: sennò sbiancava lo stipite, il tavolo e il muro
+	# di sera il chiarore vale solo per lei: sennò sbiancava lo stipite, il tavolo e il muro
 	if maxf(accanto, riempie) > 0.01:
 		if nonna != _vestita:
 			_vestita = nonna
