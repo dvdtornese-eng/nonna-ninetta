@@ -12,7 +12,12 @@ const PAROLE := {
 	&"pasticciotto": "pasticciott", &"pittula": "pittul", &"sagne": "sagn[ae]\\b", &"gnocchi": "gnocch", &"tria": "tria\\b",
 	&"orecchietta": "orecchiett", &"lievito": "lievito", &"pane": "(pane\\b|puccia|pucce)", &"grano": "grano\\b",
 	&"uovo": "uov[ao]\\b", &"arancia": "aranci[ao]?\\b",
+	# il mare: senza queste il pesce non si vedeva mai (né in pentola né nel piatto)
+	&"pesce": "(pesc[ei]\\b|cernia)", &"triglia": "trigli", &"baccala": "baccal", &"polpo": "polp[oi]\\b", &"seppia": "sepp(ia|ie)\\b",
+	&"gambero": "gamber", &"cozza": "cozz[ae]\\b",
 }
+
+const PESCI: Array[StringName] = [&"pesce", &"triglia", &"baccala", &"polpo", &"seppia", &"gambero", &"cozza"]
 
 static var _regole: Dictionary = {}
 static var _maglie: Dictionary = {}
@@ -118,7 +123,7 @@ static func veste(nome: StringName) -> StandardMaterial3D:
 static func ruvido(nome: StringName) -> float:
 	if nome in [&"carne", &"carne_cotta"]:  # umida e lucida di sugo, non laccata
 		return 0.45
-	if nome in [&"pomodoro", &"peperone", &"melanzana", &"alloro", &"carciofo_cotto", &"cipolla_cotta"]:
+	if nome in PESCI or nome in [&"pomodoro", &"peperone", &"melanzana", &"alloro", &"carciofo_cotto", &"cipolla_cotta"]:
 		return 0.32
 	return 0.72 if nome in [&"tria", &"sagne", &"gnocchi", &"orecchietta", &"frisa", &"pane", &"lievito"] else 0.5
 
@@ -423,7 +428,7 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 			return nastro(8, asse, traverso, Color("d5391f"), Color("a81c12"), 0.5)
 		&"carne", &"carne_cotta":
 			return (load("res://cucina/cibo_cotto.gd") as GDScript).call(&"carne", nome == &"carne_cotta")
-		&"patata_rosolata", &"cipolla_cotta", &"spicchio_cotto", &"cozza", &"fetta_patata", &"fetta_zucchina":
+		&"patata_rosolata", &"cipolla_cotta", &"spicchio_cotto", &"cozza", &"fetta_patata", &"fetta_zucchina", &"pesce", &"triglia", &"baccala", &"polpo", &"seppia", &"gambero":
 			return (load("res://cucina/cibo_cotto.gd") as GDScript).call(nome)
 		&"carciofo_cotto":
 			return maglia(&"spicchio_cotto", variante)

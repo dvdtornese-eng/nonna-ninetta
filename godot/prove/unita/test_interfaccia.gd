@@ -1202,6 +1202,11 @@ func test_in_tavola_la_foto_se_non_c_e_il_piatto() -> void:
 	assert_false(portata.call(&"ha_il_suo_piatto", {"titolo": "Puddhiche cu l'oe", "categoria": "pane", "ingredienti": [{"nome": "farina"}]}))
 	assert_false(portata.call(&"ha_il_suo_piatto", {"titolo": "Torta di mele", "categoria": "dolci", "ingredienti": [{"nome": "mele"}]}))
 	assert_true(portata.call(&"ha_il_suo_piatto", {"titolo": "Ciceri e tria", "ingredienti": []}))
+	assert_true(portata.call(&"ha_il_suo_piatto", {"titolo": "Polpette di carne al sugo"}))
+	# giro 12: piatti che erano minestre di ceci, sughi senza pesce o dischi rossi
+	for titolo: String in ["Pesce lesso", "Zuppa inglese", "Zuppa di pesce alla gallipolina", "Gnocchetti ai ricci di mare",
+			"Orecchiette con il polpo", "Riso con le fave fresche", "Pappardelle col sugo di coniglio", "Vitello tonnato", "Frittata di spinaci"]:
+		assert_false(portata.call(&"ha_il_suo_piatto", {"titolo": titolo, "ingredienti": [{"nome": "cipolla"}]}), titolo)
 
 
 ## Dentro il sito, sul telefono, in alto a destra c'è la ✕ del Portale: lì sotto non deve finire nessun tasto del gioco

@@ -22,6 +22,9 @@ const TESTA_IN_AL := {&"pozzo": 0.37}
 ## la camera del luogo sulla striscia, rispetto alla nonna: al pozzo da poco più a sud, sennò il puteale le copriva
 ## le gambe, e non troppo alta, sennò lei diventa una figurina; alla dispensa dall'altro lato, perché da vicino lei
 ## usciva di lato e davanti c'era solo il formaggio
+## schermo in piedi col foglio giù (la parte libera è più alta che larga): in dispensa la camera di luoghi.gd le stava
+## addosso, testa sotto i tasti e braccio a tutto schermo
+const POSTO_IN_PIEDI := {&"dispensa": Vector3(-0.4, 1.7, -1.8)}
 const POSTO_AL := {&"pozzo": Vector3(3.0, 2.3, 0.45), &"dispensa": Vector3(-0.4, 1.7, -1.8)}
 ## la camera del luogo scelta qui al posto di quella di luoghi.gd, su ogni schermo: al focolare lo stipite del camino
 ## copriva la pentola e un terzo della vista. Di fianco: da dietro di lei si vedeva solo la schiena (né viso né mani).

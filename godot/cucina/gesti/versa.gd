@@ -9,7 +9,7 @@ const MISURE := {&"ciotola": [0.064, 0.112, 0.042, R * 0.6, 0.0], &"pentola": [0
 	&"stampo": [0.1, 0.12, 0.034, R * 0.5, 0.0], &"cassetta": [0.098, 0.11, 0.036, R * 0.4, 0.0], &"vaso": [0.059, 0.059, 0.1, 0.025, 0.05], &"bottiglia": [0.034, 0.034, 0.11, 0.008, 0.09]}
 
 ## che cosa può stare già nella pentola o nel vaso
-const DENTRO := [&"carne", &"uovo", &"arancia", &"pomodoro", &"cipolla", &"patata", &"carciofo", &"fave", &"ceci", &"grano", &"cicoria", &"peperone", &"aglio", &"sedano", &"alloro"]
+const DENTRO := [&"carne", &"uovo", &"arancia", &"pomodoro", &"cipolla", &"patata", &"carciofo", &"fave", &"ceci", &"grano", &"cicoria", &"peperone", &"aglio", &"sedano", &"alloro", &"pesce", &"triglia", &"baccala", &"polpo", &"seppia", &"gambero", &"cozza"]
 
 var verso_che: StringName = &"ciotola"
 var _colonna: MeshInstance3D  ## nei vasi e nelle bottiglie il liquido si vede di fianco
@@ -260,7 +260,7 @@ func _riempi() -> void:
 	# il grosso lo dice la ricetta, come per l'ammollo
 	if verso_che in [&"pentola", &"vaso"]:
 		var grosso := Cibo.quali(testo_passo(), DENTRO).filter(func(n: StringName) -> bool: return not n in [&"aglio", &"alloro", &"sedano"])
-		if not grosso.is_empty() or _di_carne() or not ha_parola(BAGNA):
+		if not grosso.is_empty() or _di_carne() or _di_mare() != &"" or not ha_parola(BAGNA):
 			_gia_dentro()
 			return
 	if not ha_parola(BAGNA):
@@ -309,14 +309,23 @@ func _di_carne() -> bool:
 	return verso_che == &"pentola" and Cibo.dice(ricetta_nome, Cibo.PAROLE[&"carne"])
 
 
+## Il pesce della ricetta («zuppa di pesce»): è in pentola anche quando il passo non lo nomina
+func _di_mare() -> StringName:
+	var q := Cibo.quali(ricetta_nome, Cibo.PESCI)
+	return q[0] if verso_che == &"pentola" and not q.is_empty() else &""
+
+
 ## Nella pentola e nel vaso c'è già quello che il passo nomina («sulla carne», «nel coccio con le cipolle»)
 func _gia_dentro() -> void:
 	var k := 0
 	var nomi := Cibo.quali(testo_passo(), DENTRO)
 	if _di_carne() and not &"carne" in nomi:
 		nomi.push_front(&"carne")
+	var mare := _di_mare()
+	if mare != &"" and not nomi.any(func(n: StringName) -> bool: return n in Cibo.PESCI):
+		nomi.push_front(mare)
 	for nome: StringName in nomi.slice(0, 3):
-		var quanti: int = {&"carne": 5, &"uovo": 3, &"arancia": 2, &"fave": 24, &"ceci": 40, &"grano": 60, &"aglio": 3, &"alloro": 2}.get(nome, 8)
+		var quanti: int = {&"carne": 5, &"uovo": 3, &"arancia": 2, &"fave": 24, &"ceci": 40, &"grano": 60, &"aglio": 3, &"alloro": 2, &"pesce": 4, &"triglia": 3, &"baccala": 5}.get(nome, 8)
 		if verso_che == &"vaso":
 			quanti = mini(quanti, 5)
 		var n := Cibo.mucchio(self, nome, quanti)

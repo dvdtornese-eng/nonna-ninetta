@@ -14,6 +14,7 @@ var _fuori := 0
 const COSE := [
 	[&"tarallo", "tarall"], [&"spaghetti", "spaghett|linguine|vermicell"], [&"maccheroni", "maccheron"],
 	[&"tagliatelle", "tagliatell"], [&"frisa", "fris(a|e)\\b"], [&"uovo", "uov(a|o)\\b"], [&"polpo", "polp[oi]\\b"],
+	[&"pesce", "pesc[ei]\\b|cernia|trigli|baccal"],
 	[&"carne", "carne|gallina|pollo|vitell|lesso\\b"], [&"cipollina", "cipolline"], [&"fagiolino", "fagiolin"],
 	[&"carciofo", "carciof"], [&"cardo", "cardon"], [&"foglie", "spinac|cavol|cicori|bietol|rap[ae]\\b|verdur|lattug|zangun"],
 	[&"patata", "patat"], [&"pasta", "pasta\\b|tria\\b|sagn"], [&"sedano", "odori|sedano"],
@@ -21,7 +22,7 @@ const COSE := [
 ## [quanti, grandezza]
 const MISURE := {&"tarallo": [6, 1.0], &"spaghetti": [6, 1.0], &"maccheroni": [10, 1.0], &"tagliatelle": [9, 1.2], &"frisa": [3, 0.52],
 	&"uovo": [6, 1.0], &"polpo": [1, 1.6], &"carne": [6, 1.3], &"cipollina": [9, 1.0], &"fagiolino": [9, 1.0], &"carciofo": [8, 1.2],
-	&"cardo": [9, 1.0], &"foglie": [9, 0.62], &"patata": [8, 1.25], &"pasta": [10, 1.0], &"sedano": [6, 0.7]}
+	&"cardo": [9, 1.0], &"foglie": [9, 0.62], &"patata": [8, 1.25], &"pasta": [10, 1.0], &"sedano": [6, 0.7], &"pesce": [3, 1.3]}
 
 
 static func che_cosa(testo: String, nome: String, ingredienti_ricetta: String) -> StringName:
@@ -111,6 +112,8 @@ static func _maglia(quale_cosa: StringName) -> ArrayMesh:
 			return _polpo()
 		&"carne":
 			return Cibo.maglia(&"carne")
+		&"pesce":
+			return Cibo.maglia(&"pesce")
 		&"cipollina":
 			return Cibo._palla(Vector3(0.015, 0.012, 0.015), Color("d8c49c"), Color("f6efdc"), 0.05, 93, 14)
 		&"fagiolino":
