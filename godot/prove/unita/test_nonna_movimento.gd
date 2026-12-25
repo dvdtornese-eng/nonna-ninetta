@@ -110,6 +110,32 @@ func test_piedi_fermi_dal_gesto_di_partenza_a_quello_di_arrivo() -> void:
 		assert_false(nonna._piedi.passetto(), "ferma, non resta con un piede alzato")
 
 
+## parole, saluti e piatto sono gesti delle braccia sopra la camminata: le gambe restano sue (25/12: muovendo anche
+## quelle pattinava per più di un metro)
+func test_parlando_salutando_o_col_piatto_non_pattina() -> void:
+	var voce: Object = Suoni.voce
+	Suoni.voce = null
+	for c: Array in [[&"belvedere", &"pozzo", "parla"], [&"belvedere", &"pozzo", "saluta"], [&"focolare", &"sala", "piatto"]]:
+		nonna.salta(c[0], &"wait")
+		_aspetta(1.5)
+		if c[2] == "piatto":
+			nonna.servi(c[1])
+		else:
+			nonna.vai_a(c[1], &"wait")
+		var giri := [0]
+		var intanto := func() -> bool:
+			giri[0] += 1
+			if c[2] == "parla" and not nonna.sta_parlando():
+				nonna.di("Camminando ti racconto di quando andavo al pozzo con mia madre a prendere l'acqua fresca.")
+			elif c[2] == "saluta" and giri[0] % 150 == 60:
+				nonna.saluta()
+			return _arrivata()
+		var m := _misura(60 * 100, intanto)
+		assert_true(_arrivata(), "%s → %s arriva" % [c[0], c[1]])
+		assert_lte(m[0], SCIVOLO, "%s camminando: i piedi non scivolano" % c[2])
+	Suoni.voce = voce
+
+
 func test_salutando_e_guardando_le_mani_i_piedi_restano() -> void:
 	for c: Array in [[&"pozzo", 6.0], [&"uliveto", 1.0], [&"belvedere", 1.0], [&"orto", 0.3]]:
 		nonna.salta(c[0], Luoghi.ATTO_GIRO[c[0]])

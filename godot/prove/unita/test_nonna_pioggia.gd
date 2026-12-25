@@ -130,6 +130,25 @@ func test_il_fazzoletto_copre_i_capelli() -> void:
 	assert_lt(float(fuori) / provati, 0.03, "%d punti su %d bucano la stoffa" % [fuori, provati])
 
 
+## con la pioggia il riposo non lo fa al belvedere: rientra, si siede al fuoco e dopo il suo minuto riprende
+func test_il_riposo_di_pioggia_va_al_fuoco_e_finisce() -> void:
+	var voce: Object = Suoni.voce
+	Suoni.voce = null
+	seed(7)
+	_nasce(&"pioggia")
+	nonna.pause.semina(11)
+	nonna.salta(&"belvedere", &"wait")
+	nonna._fermo = Nonna.RIPOSO_DOPO
+	var strada := _finche(func() -> bool: return nonna._seduta.k >= 1.0, 150.0)
+	assert_eq(nonna.stato, &"Riposo")
+	assert_eq(nonna.luogo, &"focolare", "rientra e va al fuoco")
+	assert_eq(nonna._seduta.k, 1.0, "seduta dopo %.0f s" % strada)
+	var seduta := _finche(func() -> bool: return nonna.stato != &"Riposo", Nonna.RIPOSO_DURA + 40.0)
+	assert_between(seduta, Nonna.RIPOSO_DURA - 10.0, Nonna.RIPOSO_DURA + 20.0, "riposa il suo minuto e poco più")
+	assert_eq(nonna.stato, &"AttivitaQuotidiana", "poi torna alle sue cose")
+	Suoni.voce = voce
+
+
 ## quando piove si siede sullo sgabello accanto al fuoco, e si rialza per tornare ai suoi lavori
 func test_al_fuoco_si_siede() -> void:
 	_nasce(&"pioggia")

@@ -126,7 +126,7 @@ func avanza(dt: float, anim: RefCounted) -> void:
 			scelta[f.clip] = {"q": q, "t": clampf(float(s.t) - float(f.da), 0.0, anim.durata(f.clip))}
 	for c: StringName in scelta:
 		if scelta[c].q > 0.0:
-			anim.strati.append({"nome": c, "t": scelta[c].t, "peso": w * float(scelta[c].q)})
+			anim.strati.append({"nome": c, "t": scelta[c].t, "peso": w * float(scelta[c].q), "alto": not s.tutto})
 	if not s.base.is_empty():
 		s.base.vel = 1.0 - minf(liscio(s.t / 0.3), liscio((float(s.dur) - float(s.t)) / 0.3))
 	if s.t >= s.dur:

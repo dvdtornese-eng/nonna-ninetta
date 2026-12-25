@@ -6,6 +6,7 @@ const Penetrazioni := preload("res://nonna/penetrazioni.gd")
 const Pause := preload("res://nonna/pause.gd")
 const DT := 1.0 / 30.0
 
+var _tempo_di_prima: StringName
 var casa: Node3D
 var nonna: Nonna
 var pen: Node
@@ -14,6 +15,8 @@ var pen: Node
 func before_each() -> void:
 	seed(7)
 	Gioco.in_cucina = false
+	_tempo_di_prima = Ambiente.tempo
+	Ambiente.imposta(Ambiente.stagione, &"sereno", Ambiente.festa)  # con la pioggia riposa al fuoco: test_nonna_pioggia
 	nonna = (load("res://nonna/nonna.tscn") as PackedScene).instantiate()
 	add_child(nonna)
 	nonna.set_process(false)
@@ -24,6 +27,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	nonna.free()
+	Ambiente.imposta(Ambiente.stagione, _tempo_di_prima, Ambiente.festa)
 
 
 ## la fa vivere «secondi»; rende la fila delle clip (senza ripetizioni), il più lungo Idle di seguito e quanta parte

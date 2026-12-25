@@ -162,7 +162,7 @@ func strato(dt: float) -> void:
 	else:
 		_braccia = _peso
 	if _braccia > 0.0:
-		_anim.strati.append({"nome": &"Porta", "t": _t, "peso": _braccia})
+		_anim.strati.append({"nome": &"Porta", "t": _t, "peso": _braccia, "alto": true})
 
 
 ## Dopo che le ossa sono a posto: il piatto segue le mani, o scende sul suo posto in tavola
