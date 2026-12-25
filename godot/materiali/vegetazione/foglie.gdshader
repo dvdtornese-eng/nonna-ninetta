@@ -95,7 +95,8 @@ void fragment() {
 	float sotto = clamp(-(INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y * 1.8, 0.0, 1.0);
 	BACKLIGHT = nudo ? vec3(0.0) : ALBEDO * (riga_ulivo ? vec3(0.28, 0.34, 0.3) : vec3(0.55, 0.58, 0.2)) * (1.0 + sotto);
 	// niente nero sotto la chioma: un poco di cielo senza direzione (si spegne di notte)
-	EMISSION = ALBEDO * (cielo + 0.3 * sotto) * ora_giorno;
+	// i rametti nudi sono fili: senza un poco di luce in più quelli in ombra diventavano macchie nere
+	EMISSION = ALBEDO * (cielo + 0.3 * sotto + (nudo ? 0.22 : 0.0)) * ora_giorno;
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}

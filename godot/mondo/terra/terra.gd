@@ -8,6 +8,7 @@ const Muretti := preload("res://mondo/terra/muretti.gd")
 const ORIZZONTE := 900.0  ## metri: fin dove arriva la campagna
 const EXT := 14.0  ## di quanto il terreno della masseria esce dal plastico
 const RIQUADRO := 16.0  ## metri di lato dei gruppi di pietre di copertura
+const SASSO_DI_CIMA := Vector3(0.86, 1.6, 0.92)  ## quanto si ingrossano i sassi di copertura del modello
 const VISTA_COPERTURE := 26.0  ## oltre, le pietre di copertura non si disegnano
 const VISTA_MASSI := 34.0  ## in leggera i massi sul ciglio oltre questa distanza non si disegnano
 const LATO_EDIFICI := 48.0  ## metri: edifici e muretti a pochi pezzi grandi (ogni pezzo è una chiamata)
@@ -186,13 +187,12 @@ func _raccogli(nodo: GeometryInstance3D) -> void:
 ## terreno: si disegnano solo quelle vicine. Da lontano la cima dipinta del muro basta. Non fanno ombra: la fa il muro.
 func _raggruppa_coperture(muri: Node3D, teste: Array[Transform3D]) -> void:
 	var riquadri: Dictionary[Vector2i, Array] = {}  ## riquadro → [punti, normali, uv, uv2, colori, indici]
-	var sassi: Array = []  ## le maglie delle pietre, per le testate
 	var materiale: Material = null
+	var bozze: Array = []  ## le pietre squadrate per le testate
 	var caso := RandomNumberGenerator.new()
 	caso.seed = 7
 	for mm: MultiMeshInstance3D in muri.find_children("copertura*", "MultiMeshInstance3D", true, false):
 		var dati := mm.multimesh.mesh.surface_get_arrays(0)
-		sassi.append(dati)
 		materiale = mm.multimesh.mesh.surface_get_material(0)
 		var buf := mm.multimesh.buffer
 		var passo := 12
@@ -200,11 +200,16 @@ func _raggruppa_coperture(muri: Node3D, teste: Array[Transform3D]) -> void:
 			var k := i * passo
 			var t := mm.transform * Transform3D(Basis(Vector3(buf[k], buf[k + 4], buf[k + 8]), Vector3(buf[k + 1], buf[k + 5], buf[k + 9]),
 				Vector3(buf[k + 2], buf[k + 6], buf[k + 10])), Vector3(buf[k + 3], buf[k + 7], buf[k + 11]))
-			_posa_pietra(riquadri, dati, t, caso.randf())
+			# più alte e più corte delle lastre del modello: sassi appoggiati, non piatti che si incrociano
+			_posa_pietra(riquadri, dati, t * Transform3D(Basis.from_scale(SASSO_DI_CIMA), Vector3.ZERO), caso.randf())
 		mm.queue_free()
-	# le testate dei muri, con gli stessi sassi: stanno negli stessi pezzi, nessuna chiamata in più
-	for i in teste.size() if not sassi.is_empty() else 0:  # in leggera i sassi non ci sono (vedi `con_pietre`)
-		_posa_pietra(riquadri, sassi[(i * 5 + 2) % sassi.size()], teste[i], caso.randf(), true)
+	# le testate dei muri, di bozze piene (le lastre di copertura ingrossate parevano cocci infilati uno nell'altro):
+	# stanno negli stessi pezzi, nessuna chiamata in più. In leggera i sassi non ci sono (vedi `con_pietre`)
+	if materiale != null:
+		for i in 4:
+			bozze.append(Muretti.bozza(i))
+		for i in teste.size():
+			_posa_pietra(riquadri, bozze[i % bozze.size()], teste[i], caso.randf())
 	for cella in riquadri:
 		var r: Array = riquadri[cella]
 		var a: Array = []
@@ -231,8 +236,8 @@ func _raggruppa_coperture(muri: Node3D, teste: Array[Transform3D]) -> void:
 
 
 ## Una pietra aggiunta al pezzo del suo riquadro, al posto `t`; `suo` è il numero che la fa diversa dalle altre.
-## Con `bozza` la luce la gira tonda: le lastre ingrossate delle testate, a spigoli vivi, parevano cubetti
-func _posa_pietra(riquadri: Dictionary[Vector2i, Array], dati: Array, t: Transform3D, suo: float, bozza := false) -> void:
+## La luce la gira tonda: a spigoli vivi le lastre parevano cocci
+func _posa_pietra(riquadri: Dictionary[Vector2i, Array], dati: Array, t: Transform3D, suo: float) -> void:
 	var cella := Vector2i(floori(t.origin.x / RIQUADRO), floori(t.origin.z / RIQUADRO))
 	if not riquadri.has(cella):
 		riquadri[cella] = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
@@ -241,14 +246,14 @@ func _posa_pietra(riquadri: Dictionary[Vector2i, Array], dati: Array, t: Transfo
 	var v: PackedVector3Array = dati[Mesh.ARRAY_VERTEX]
 	var quanti := v.size()
 	r[0].append_array(t * v)
-	var giro := t.basis.inverse().transposed()  # le pietre delle testate sono allungate: le normali vanno così
+	var giro := t.basis.inverse().transposed()  # le pietre sono stirate: le normali vanno così
 	var normali: PackedVector3Array = dati[Mesh.ARRAY_NORMAL]
 	var girate := PackedVector3Array()
 	girate.resize(quanti)
 	for j in quanti:
 		var n := normali[j]
-		if bozza:  # la normale dell'uovo che avvolge il sasso (misure medie 40 × 16 × 29 cm), mischiata alla sua
-			n = (n * 0.6 + Vector3(v[j].x / 0.04, v[j].y / 0.0064, v[j].z / 0.021).normalized()).normalized()
+		# la normale dell'uovo che avvolge il sasso (misure medie 40 × 16 × 29 cm), mischiata alla sua
+		n = (n * 0.6 + Vector3(v[j].x / 0.04, v[j].y / 0.0064, v[j].z / 0.021).normalized()).normalized()
 		girate[j] = (giro * n).normalized()
 	r[1].append_array(girate)
 	r[2].append_array(dati[Mesh.ARRAY_TEX_UV])
