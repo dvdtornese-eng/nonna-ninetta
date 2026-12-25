@@ -146,6 +146,9 @@ func mani_arrivate() -> bool:
 func mani(trasformazione: Transform3D, campo: float, durata: float) -> void:
 	var da := _campo_ora if _campo_ora > 0.0 else _campo
 	_mani.rimetti()
+	# in casa, se la strada passa per un muro (lo stipite del camino) si stacca secco invece di attraversarlo
+	if Gioco.nonna and Gioco.nonna.dentro and ostacoli.colpisce(global_position, trasformazione.origin, ostacoli.maglie_casa()):
+		durata = 0.0
 	_mani.inizia(global_transform, trasformazione, da, campo if campo > 0.0 else _campo, 0.0 if Preferenze.calmo() else durata)
 	_arrivo.chiudi()
 	_dito.lascia()

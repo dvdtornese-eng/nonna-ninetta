@@ -55,7 +55,8 @@ func prepara() -> void:
 	_schiuma.resize(12)
 	Forme.pezzo(self, Forme.tornio([Vector2(R * 1.0, 0.038), Vector2(R * 0.5, 0.039), Vector2(0.001, 0.039)], 40), _olio).name = "Pelo"
 	# che cosa si frigge lo dicono le parole del passo
-	quale = cibo([&"patata", &"tria", &"pittula", &"melanzana", &"zucchina", &"peperone", &"carne"], &"pittula")
+	quale = cibo([&"patata", &"tria", &"pittula", &"melanzana", &"zucchina", &"peperone", &"carne", &"cipolla", &"aglio", &"carciofo",
+		&"pesce", &"triglia", &"baccala", &"gambero", &"seppia", &"polpo"], &"pittula")
 	if ha_parola(["panzerott", "calzon", "raviol"]):
 		quale = &"pittula"
 		_forma = Vector3(1.45, 0.55, 0.8)
@@ -69,6 +70,11 @@ func prepara() -> void:
 	elif quale == &"patata":
 		_forma = Vector3.ONE * 1.15
 		PEZZI = 9
+	elif quale in [&"cipolla", &"aglio"]:  # il soffritto: tanti pezzetti
+		PEZZI = 18
+	elif quale in Cibo.PESCI:
+		_forma = Vector3.ONE * 1.2
+		PEZZI = 5
 	_quanti()
 	var tutti := Cibo.mucchio(self, &"tria_fritta" if quale == &"tria" else quale, PEZZI)
 	tutti.name = "Pezzi"
