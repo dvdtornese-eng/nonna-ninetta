@@ -15,8 +15,9 @@ import maglie_atti, pesi_gonna, scene_focolare, scene_forno, scene_pentola, scen
 
 # gesti del gioco three.js da rifare anche qui: nel GLB di partenza l'avambraccio di Sala si rovescia (gesti.srotola);
 # in cantina si accovacciava a palla contro la botte, nell'orto la mano le spuntava da dentro il grembiule, al forno
-# sportello e braccio destro attraversavano la lastra di pietra (23/12)
-RIFATTE = scene_sala.SCENE + scene_cantina.SCENE + scene_orto.SCENE + scene_pozzo.SCENE + scene_forno.SCENE
+# sportello e braccio destro attraversavano la lastra di pietra (23/12); al focolare il mestolo restava di traverso
+# davanti al viso senza arrivare alla bocca (25/12)
+RIFATTE = scene_sala.SCENE + scene_cantina.SCENE + scene_orto.SCENE + scene_pozzo.SCENE + scene_forno.SCENE + scene_focolare.SCENE
 # oggetti fermi di quelle scene che nel GLB di partenza stanno nel posto sbagliato: si riscrivono anche loro
 # (i due cespi già nel cesto dell'orto ne bucavano il fianco e il fondo)
 FERMI = {"og_cicoria_c1", "og_cicoria_c2"}
