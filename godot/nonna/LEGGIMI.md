@@ -142,6 +142,7 @@ richiesta. La prova è `test_e_il_modello_di_davide` in `prove/unita/test_nonna_
   Prove: `Gioco.nonna.viso.forza(palpebre, bocca, forma, sorriso, sopracciglia, stupore)`, `forza(-1)` per liberarlo.
 - A testa china rispetto a chi guarda (`viso.china`): niente sorriso né sopracciglia, palpebre un poco giù e occhi sul
   lavoro. Alzati da sotto in su, di sera, facevano paura. Nell'orto e al tagliere la testa si alza (`ALZA_*` in nonna.gd).
+  Nell'orto, guardata di spalle o di fianco, gira anche un poco il capo dalla parte di chi guarda (`SBIRCIA_DA`).
 - La luce è la `light()` di `viso.gdshader`: la stessa della luce standard (Burley e GGX) con il confine dell'ombra
   sfumato. Nel rendering Compatibility la luce che porta le ombre si somma in sRGB e il confine netto ritagliava sul viso
   macchie a poligoni (le «cuciture»): non erano la mappa delle normali né le ombre proiettate. All'aperto aggiunge
