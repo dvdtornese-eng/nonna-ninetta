@@ -20,13 +20,13 @@ static func illustrazione(m: Dictionary) -> bool:
 
 
 ## La foto grande con la didascalia e l'attribuzione per intero; null se la ricetta non ha immagini
-static func foto_grande(r: Dictionary) -> Control:
+static func foto_grande(r: Dictionary, quota: float = 0.0) -> Control:
 	var m := foto_di(r)
 	if m.is_empty():
 		return null
 	var c := VBoxContainer.new()
 	c.add_theme_constant_override(&"separation", 4)
-	_con_credito(c, _immagine(url_foto(m, false), r, str(m.get("alt", m.get("titolo", "")))), m)
+	_con_credito(c, _immagine(url_foto(m, false), r, str(m.get("alt", m.get("titolo", ""))), quota), m)
 	return c
 
 
@@ -145,7 +145,7 @@ static func riquadro_avviso(testo: String, titolo: String = "Attenzione: uova cr
 	return box
 
 
-static func _immagine(url: String, r: Dictionary, alt: String) -> FotoRete:
+static func _immagine(url: String, r: Dictionary, alt: String, meno: float = 0.0) -> FotoRete:
 	var f := FotoRete.new()
 	f.imposta(url, r)
 	f.accessibility_name = alt
@@ -154,6 +154,8 @@ static func _immagine(url: String, r: Dictionary, alt: String) -> FotoRete:
 	f.resized.connect(func() -> void:
 		var schermo := f.get_viewport_rect().size
 		var quota := FOTO_QUOTA_TABLET if Misure.foglio_largo(schermo) else FOTO_QUOTA_SCHERMO
+		if meno > 0.0 and schermo.x < 600.0:  # chi la vuole più bassa, sul telefono
+			quota = meno
 		f.custom_minimum_size.y = floorf(minf(f.size.x * FOTO_PROPORZIONE, schermo.y * quota)))
 	return f
 

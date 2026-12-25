@@ -25,7 +25,9 @@ const SI_SPALMA := "(ungi|ungile|distendi|spalm|farcisc|riemp|stampo|forma scann
 const IN_PENTOLA := "((nella|in) (padella|pignata|pentola)|nel (sugo|tegame)|a (metà|fine) cottura|cottura del sugo|^spegni, aggiung|sul fuoco|^aggiungi qua|legateli)"
 ## passi che nessun gesto racconta: meglio nessun «Lo faccio io» che le orecchiette al posto di un tappo
 const SENZA_GESTO := {&"shape": "(tura\\b|tappi|legate la carne|stecca\\b|battete|spianali|avvolgetele|dallo staccio|buchi del ferro)",
-	&"pick": "(setaccio|filtra)"}
+	&"pick": "(setaccio|filtra)",
+	# arrotolare il rotolo nel canovaccio non è stendere col mattarello
+	&"roll": "^(?!.*(stendi|mattarello|sfoglia)).*arrotol"}
 const DA_TOGLIERE := {&"SPIANATOIA": [&"SPIANATOIA"], &"TAGLIERE": [&"TAGLIERE", &"tagliere"], &"PENTOLA": [&"pentola"], &"FORNO": []}
 ## la traccia del dito: un giro dura CICLO_TRACCIA_S, di cui MOSSA_S in movimento; torna dopo FERMO_S senza toccare
 const CICLO_TRACCIA_S := 2.2

@@ -159,6 +159,50 @@ static func con_pietre(muro: Mesh, pietre: Array[Transform3D]) -> ArrayMesh:
 	return nuova
 
 
+## Una pietra squadrata dagli spigoli smussati, grande come un sasso di copertura (le trasformazioni delle testate
+## sono fatte per quello): un cubo con ogni faccia in quattro, tirato verso la palla, 48 triangoli. Torna le sue
+## liste come quelle di una maglia.
+static func bozza(seme: int) -> Array:
+	var caso := RandomNumberGenerator.new()
+	caso.seed = 40 + seme
+	var scosse: Dictionary[Vector3i, float] = {}  # stesso punto, stessa scossa: fra le facce non si aprono fessure
+	var punti := PackedVector3Array()
+	var normali := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var colori := PackedColorArray()
+	var indici := PackedInt32Array()
+	var assi: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
+	for n: Vector3 in assi:
+		var a := Vector3(n.y, n.z, n.x)
+		var b := n.cross(a)
+		var base := punti.size()
+		for j in 3:
+			for i in 3:
+				var c := n + a * (i - 1.0) + b * (j - 1.0)
+				var chiave := Vector3i(c.round())
+				if not scosse.has(chiave):
+					scosse[chiave] = caso.randf_range(0.86, 1.14)
+				var p := c.lerp(c.normalized() * 1.25, 0.45) * scosse[chiave] * Vector3(0.2, 0.05, 0.135)
+				punti.append(p)
+				normali.append((n + c.normalized() * 1.2).normalized())
+				# stesa faccia per faccia: proiettata solo dall'alto, sui fianchi si tirava in righe
+				uv.append(Vector2(2.0 * p.x, 1.0 + 2.0 * p.z) if n.y != 0.0 else Vector2(2.0 * (p.z if n.x != 0.0 else p.x), 1.0 + 2.0 * p.y))
+				colori.append(Color(0.55, 0.55, 0.54) if n.y > -0.5 else Color(0.48, 0.47, 0.46))
+		for j in 2:
+			for i in 2:
+				var v := base + j * 3 + i
+				# davanti è il giro orario
+				indici.append_array([v, v + 3, v + 1, v + 1, v + 3, v + 4])
+	var dati: Array = []
+	dati.resize(Mesh.ARRAY_MAX)
+	dati[Mesh.ARRAY_VERTEX] = punti
+	dati[Mesh.ARRAY_NORMAL] = normali
+	dati[Mesh.ARRAY_TEX_UV] = uv
+	dati[Mesh.ARRAY_COLOR] = colori
+	dati[Mesh.ARRAY_INDEX] = indici
+	return dati
+
+
 ## Le testate: le facce chiuse ai due capi di ogni muro (muri.py), quelle con tutta la tessitura sulla stessa riga.
 ## Torna [verso di uscita, mezzeria a terra, mezza larghezza, altezza] per ognuna.
 static func tagli(intera: Mesh) -> Array:

@@ -451,6 +451,8 @@ func _voluta() -> Vector3:
 	out.y = maxf(out.y, maxf(Quote.altezza(out.x, out.z) + 0.7, p.y + 0.4))
 	if nonna.in_cammino:
 		out = ostacoli.scansa_arco(p, nonna.testa(), out, _pos)
+	else:
+		out = ostacoli.scansa_lanterna(p, nonna.testa(), out)
 	out = ostacoli.guarda_oltre(p, out)
 	out.y = maxf(out.y, Quote.altezza(out.x, out.z) + 0.5)
 	return ostacoli.scoperta(p, Gioco.nonna.testa(), out)
@@ -491,8 +493,11 @@ func _in_casa(p: Vector3, off: Vector3) -> Vector3:
 		out = Stanze.nella_stanza(p + _girata(off, k), p.x)
 		if imbardata == 0.0 and alzo == 0.0 and zoom == 1.0:
 			break
-		# si devono vedere sia il viso sia le mani
-		if _vede_in_casa(testa, out) and _vede_in_casa(busto, out):
+		# si devono vedere sia il viso sia le mani, e ai lati niente muri vicini: al focolare girando la vista lo
+		# stipite si prendeva un terzo dello schermo, nero
+		var lato := (out - testa).cross(Vector3.UP).normalized() * 0.5
+		if _vede_in_casa(testa, out) and _vede_in_casa(busto, out) \
+				and _vede_in_casa(out.lerp(testa + lato, 0.6), out) and _vede_in_casa(out.lerp(testa - lato, 0.6), out):
 			break
 	return ostacoli.stacca(testa, out, true)
 

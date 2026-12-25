@@ -7,7 +7,7 @@ extends RefCounted
 const G := preload("res://mondo/verde/geometrie.gd")
 const C := preload("res://mondo/verde/costruttore.gd")
 const RAMETTI := Rect2(0.25, 0.75, 0.25, 0.25) ## la casella dei rametti in foglie.webp (atlante.py), piede in basso
-const BRUNO := Color(0.66, 0.66, 0.65) ## rametti grigio-bruni (il colore vivo lo toglie foglie.gdshader)
+const BRUNO := Color(0.76, 0.72, 0.66) ## rametti grigio-bruni (il colore vivo lo toglie foglie.gdshader)
 
 
 ## Al posto dei ceppi del modello, sottili e storti, tre forme di alberello (una per fila di posti del modello)
@@ -80,26 +80,34 @@ static func nuda(tronco: Mesh, foglie: Mesh, seme: int, passo: int) -> Array:
 			if d < meglio:
 				meglio = d
 				piede = p
-		var gomito := piede.lerp(mezzo, 0.5) + Vector3(r.randf_range(-0.2, 0.2), r.randf_range(0.12, 0.3), r.randf_range(-0.2, 0.2))
-		var branca := C.curva(PackedVector3Array([piede, gomito, piede.lerp(mezzo, 0.92)]), 5)
+		# due gomiti, uno di qua e uno di là: con uno solo le branche lunghe restavano travi dritte
+		var fine_branca := piede.lerp(mezzo, 0.92)
+		var lungo := piede.distance_to(fine_branca)
+		var traverso := (fine_branca - piede).cross(Vector3.UP).normalized() * lungo * r.randf_range(0.1, 0.17) * (1.0 if r.randf() < 0.5 else -1.0)
+		var gomito := piede.lerp(fine_branca, 0.3) + traverso + Vector3.UP * lungo * r.randf_range(0.14, 0.22)
+		var altro := piede.lerp(fine_branca, 0.68) - traverso + Vector3.UP * lungo * r.randf_range(0.0, 0.1)
+		var branca := C.curva(PackedVector3Array([piede, gomito, altro, fine_branca]), 8)
 		legno.tubo(branca, 0.065, 0.014, 5, Color.WHITE)  # in punta sottile: mozza pareva un palo
 		for k in range(0, mazzo.size(), passo):
 			var fine := mazzo[k]
-			var vicino := 1
-			for i in range(2, branca.size()):
+			var vicino := 2
+			for i in range(3, branca.size()):
 				if branca[i].distance_squared_to(fine) < branca[vicino].distance_squared_to(fine):
 					vicino = i
 			# non tutti dallo stesso nodo e non dritti: partivano a raggiera, come spuntoni
-			var da := branca[maxi(1, vicino - r.randi_range(0, 2))]
-			var punta := da.lerp(fine, 0.8)
-			var nodo := da.lerp(punta, 0.45) + Vector3(r.randf_range(-0.09, 0.09), r.randf_range(0.04, 0.13), r.randf_range(-0.09, 0.09))
-			legno.tubo(PackedVector3Array([da, nodo, punta]), 0.024, 0.009, 3, Color.WHITE)
-			var su := ((punta - nodo).normalized() + Vector3.UP * 0.4).normalized()
+			var da := branca[maxi(1, vicino - r.randi_range(0, 3))]
+			var punta := da.lerp(fine, 0.72)
+			var storta := Vector3(r.randf_range(-0.1, 0.1), r.randf_range(0.05, 0.14), r.randf_range(-0.1, 0.1))
+			var nodo := da.lerp(punta, 0.35) + storta
+			var secondo := da.lerp(punta, 0.7) + Vector3(-storta.x * 0.6, storta.y * 0.7, -storta.z * 0.6)
+			legno.tubo(PackedVector3Array([da, nodo, secondo, punta]), 0.018, 0.005, 3, Color.WHITE)
+			var su := ((punta - secondo).normalized() + Vector3.UP * 0.6).normalized()
 			var lato := su.cross(Vector3(r.randf_range(-1, 1), 0.2, r.randf_range(-1, 1))).normalized()
-			var mezza := r.randf_range(0.13, 0.19)
+			var mezza := r.randf_range(0.17, 0.25)
 			# due carte in croce col piede sulla punta del ramo, così di taglio non resta un moncone
 			for verso: Vector3 in [lato, lato.cross(su)]:
-				carte.carta(punta + su * mezza * 0.9, verso * mezza * 0.85, su * mezza, verso.cross(su), RAMETTI, BRUNO)
+				# la luce la prendono dal cielo: con la normale della carta, quelli girati dall'altra parte erano neri
+				carte.carta(punta + su * mezza * 0.9, verso * mezza * 0.85, su * mezza, Vector3.UP + verso.cross(su) * 0.25, RAMETTI, BRUNO)
 	# lo shader della corteccia vuole il fronte fuori, come nei tronchi del modello: i tubi di `costruttore` l'hanno dentro
 	for i in range(0, legno.idx.size(), 3):
 		var b := legno.idx[i + 1]

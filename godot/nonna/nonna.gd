@@ -43,6 +43,7 @@ const SBIECO := deg_to_rad(25.0)  ## non si pianta di fronte: resta un poco di t
 const VOLTA_DOPO := 5.0  ## s di lavoro prima di voltarsi la prima volta
 const VOLTA_OGNI := 12.0
 const VOLTA_STA := 3.0
+const ALZA_NELL_ORTO := 0.5  ## chinata sulla cicoria, da sopra di lei restava solo la crocchia (collaudo, giro 13)
 const ALZA_AL_TAGLIO := 0.75  ## rad (ne arrivano quattro quinti: 34°)
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
 const RIPOSO_DURA := 75.0  ## s al belvedere: «un minuto», poi riprende il giro (prima ci restava per sempre)
@@ -749,7 +750,7 @@ func _guarda(dt: float) -> void:
 	if _anim.corrente() in [&"Tocca", &"Prendi", &"Versa"]:
 		china = Luoghi.TESTA_CHINA.get(_cammino.atto, 0.0)
 	# al tagliere la clip la tiene così china che di lei, dall'alto, si vedeva solo la crocchia (collaudo, giro 8)
-	china -= ALZA_AL_TAGLIO * _anim.peso(&"Taglia")
+	china -= ALZA_AL_TAGLIO * _anim.peso(&"Taglia") + ALZA_NELL_ORTO * _anim.peso(&"Orto")
 	var cenno: bool = _saluto.attivo() and _saluto.in_corso.nome == &"Cenno" and _saluto.in_corso.t < _saluto.in_corso.dur - 0.35
 	_sguardo.applica(dt, vuole, occupata, occhio, annuisce, china, cenno, _curiosa)
 
