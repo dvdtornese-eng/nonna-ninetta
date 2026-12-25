@@ -214,3 +214,16 @@ func test_i_difetti_del_giro_14() -> void:
 	add_child_autofree(frigge)
 	frigge.call(&"prepara")
 	assert_eq(frigge.get("quale"), &"cipolla", "non una pittula")
+
+
+## Giro 15: col telefono coricato il pugno sul manico cadeva fuori dallo schermo (restava la manica sospesa)
+func test_friggere_col_telefono_coricato() -> void:
+	for caso: Array in [[Vector2i(750, 342), true], [Vector2i(390, 844), false], [Vector2i(1280, 800), false]]:
+		var finestra := SubViewport.new()
+		finestra.size = caso[0]
+		add_child_autofree(finestra)
+		for percorso: String in ["res://cucina/gesti/friggi.gd", "res://cucina/gesti/cucchiaio.gd"]:
+			var g: Node3D = load(percorso).new()
+			finestra.add_child(g)
+			g.prepara()
+			assert_eq(g.alto > 0.2, caso[1], "%s %s" % [percorso, caso[0]])

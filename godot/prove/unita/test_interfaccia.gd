@@ -1230,3 +1230,17 @@ func test_posto_per_la_croce_del_sito() -> void:
 			guida.queue_free()
 		await wait_process_frames(2)
 	Avvio._letti.erase("immersa")
+
+
+## Giro 15: col testo molto grande «In tavola» si apre tutta (il piatto era una striscia), poi torna a metà
+func test_in_tavola_col_testo_molto_grande() -> void:
+	var prima: Variant = Preferenze.scelte.get("testo", "normale")
+	Preferenze.scelte.testo = "molto"
+	await _apri_a(Vector2i(390, 664))
+	_ui.apri(&"fine", "")  # senza ricetta: il piatto in 3D qui, fuori da un riquadro, darebbe solo un avviso del motore
+	await wait_process_frames(5)
+	assert_eq(_ui.pannello.stato, &"pieno")
+	_ui.apri(&"casa")
+	await wait_process_frames(5)
+	assert_eq(_ui.pannello.stato, &"ridotto")
+	Preferenze.scelte.testo = prima

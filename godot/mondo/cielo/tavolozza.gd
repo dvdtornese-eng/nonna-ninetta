@@ -45,8 +45,9 @@ const SOLE_NETTO := 0.2  ## quanto in più dà il sole alto e sereno
 const RIEMPIMENTO_NETTO := 0.4  ## e quanto resta del riempimento del cielo (0,6 senza sole netto)
 const OMBRA_AZZURRA := Color("c4d6ff")  ## il riempimento delle ombre di giorno (ARCHITETTURA §4: ombre azzurre)
 ## La notte fuori va letta anche da uno schermo piccolo, o il cortile e la nonna si perdono nel blu
-const NOTTE_RIEMPIMENTO := 1.45  ## quanto si alza il riempimento a notte fonda
+const NOTTE_RIEMPIMENTO := 1.2  ## quanto si alza il riempimento a notte fonda (di più, la nonna pareva un fantasma)
 const NOTTE_LUNA := 1.25  ## e la luce della luna
+const NOTTE_COPERTO := 0.6  ## quanto il cielo coperto alza il riempimento di notte
 
 ## La tavolozza di adesso: le voci di NOMI più sole_dir, luna_dir, sole_vis, notte, copertura, coltre, velatura,
 ## squarcio e i conti per luce, ambiente e nebbia
@@ -172,10 +173,11 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	d.amb_colore = colore.lerp(notturno, buio)
 	d.amb_cielo = lerpf(0.55 - 0.25 * dorata, 0.3, buio)
 	# di giorno meno riempimento, così la calce tiene la grana; di notte di più, o fuori non si vede la nonna
-	d.amb_energia = float(d.ambiente) * lerpf(lerpf(lerpf(0.6, RIEMPIMENTO_NETTO, netto), 0.8, crepuscolo), 1.0 + 0.95 * velo, buio)
+	d.amb_energia = float(d.ambiente) * lerpf(lerpf(lerpf(0.6, RIEMPIMENTO_NETTO, netto), 0.8, crepuscolo), 1.0 + NOTTE_COPERTO * velo, buio)
 	# nell'ora dorata il cielo è carico e rimanda meno: un poco in più, sennò la terra si spegne col sole basso
 	d.amb_energia *= 1.0 + 0.3 * crepuscolo * (1.0 - buio)
-	d.amb_energia *= lerpf(1.0, NOTTE_RIEMPIMENTO, buio * limpido)
+	# il coperto il riempimento lo alza già: lo schiarimento non ci si somma, sennò col nuvolo lei sbiancava
+	d.amb_energia *= lerpf(1.0, maxf(1.0, NOTTE_RIEMPIMENTO / (1.0 + NOTTE_COPERTO * velo)), buio)
 	d.luce_energia *= lerpf(1.0, NOTTE_LUNA, buio * limpido)
 
 	var foschia := foschia_mattina() * (1.0 - velo)
@@ -191,7 +193,7 @@ static func _luce_e_aria(d: Dictionary) -> void:
 	# sotto 1 la velatura sale presto e poi piano: gli ulivi a cento metri stanno già dietro quelli a dieci
 	d.nebbia_curva = lerpf(0.65, 0.85, velo)
 	d.nebbia_sole = 0.25 * crepuscolo * (1.0 - velo)
-	d.saturazione = 1.14 - 0.16 * velo - 0.2 * buio - 0.05 * crepuscolo
+	d.saturazione = 1.14 - 0.16 * velo - 0.12 * buio - 0.05 * crepuscolo
 	d.bagliore = lerpf(0.4, 0.8, Ambiente.lampade_k)  # oltre 0,8 le luci si sciolgono in un alone
 	d.gradazione = _gradazione(netto, dorata, buio, velo)
 
