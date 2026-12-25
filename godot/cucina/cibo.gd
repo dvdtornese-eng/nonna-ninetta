@@ -219,6 +219,7 @@ static func nastro(passi: int, asse: Callable, traverso: Callable, costa: Color,
 				st.set_color(v[2])
 				st.add_vertex(p.call(v[0], v[1]))
 	st.generate_normals()
+	st.index()  # senza indici, unito a un pezzo che li ha il nastro spariva (le code dei pesci, la costa del sedano)
 	return st.commit()
 
 
@@ -336,12 +337,8 @@ static func gnocco(k: float, seme: int = 0) -> ArrayMesh:
 static func _sedano() -> ArrayMesh:
 	var asse := func(t: float) -> Vector3: return Vector3(sin(t * PI) * 0.008, 0.004, (t - 0.5) * 0.1)
 	var traverso := func(t: float) -> Vector3: return Vector3(0.0095 * (1.0 - t * 0.4), 0, 0)
-	# il nastro non ha indici e le foglie sì: unendoli così com'erano la costa spariva
-	var costa := SurfaceTool.new()
-	costa.create_from(nastro(12, asse, traverso, Color("d6e3a0"), Color("8fb14c"), 0.9), 0)
-	costa.index()
 	var st := SurfaceTool.new()
-	st.append_from(costa.commit(), 0, Transform3D.IDENTITY)
+	st.append_from(nastro(12, asse, traverso, Color("d6e3a0"), Color("8fb14c"), 0.9), 0, Transform3D.IDENTITY)
 	for k in 5:
 		var giro := (k - 2) * 0.5
 		var lunga := 0.032 - 0.004 * absi(k - 2)
@@ -376,6 +373,16 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 			return _palla(Vector3(0.015, 0.0065, 0.011), Color("cdbb6e"), Color("e9dd9e"), 0.12, 2, 12)
 		&"ceci":
 			return _palla(Vector3(0.0095, 0.0085, 0.009), Color("bd8432"), Color("f0cd82"), 0.34, 3, 12)
+		&"fagiolo":  # borlotto: un ovale schiacciato, chiaro chiazzato di rosso
+			return _palla(Vector3(0.0125, 0.0068, 0.0076), Color("6e2c22"), Color("c9906e"), 0.08, 6, 11)
+		&"ditalino":  # la pasta corta: un cannellino bucato, coricato
+			var tubo := [Vector2(-1, 1), Vector2(1, 1), Vector2(1, 0.58), Vector2(-1, 0.58), Vector2(-1, 1)]
+			var punto := func(i: int, a: float) -> Vector3:
+				var q: Vector2 = tubo[i]
+				return Vector3(q.x * 0.0078, sin(a) * q.y * 0.0075, cos(a) * q.y * 0.0075)
+			var tinta := func(p: Vector3) -> Color:
+				return Color("f2dc98") if absf(p.x) < 0.0075 else Color("d9b866")
+			return _solido(tubo.size(), 14, punto, tinta)
 		&"grano":
 			return _palla(Vector3(0.0068, 0.004, 0.0045), Color("b98a43"), Color("dcb66e"), 0.1, 4, 7)
 		&"pomodoro":

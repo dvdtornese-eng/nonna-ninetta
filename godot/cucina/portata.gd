@@ -37,7 +37,8 @@ const PIATTI := [
 	["latte br", "b7772c", [], "", &"piatto"],
 	["composta", "c4702e", [], "", &"coccio"],
 	["acetosa", "6f8426", [[&"crostino", 14, 0.42]], "", &"coccio"],
-	["fagi(uo|o)li\\b", "8e5a30", [[&"ceci", 34, 1.2]], "", &"coccio"],
+	["pasta e fagi", "8e5a30", [[&"fagiolo", 26, 1.1], [&"ditalino", 24, 1.1]], "", &"coccio"],
+	["fagi(uo|o)li\\b", "8e5a30", [[&"fagiolo", 30, 1.15], [&"crostino", 10, 0.42]], "", &"coccio"],
 	["uova stracciate", "e8b93a", [], "", &"piatto"],
 	["(fiorentina|bistecca)", "", [[&"bistecca", 1, 1.25]], "", &"piatto"],
 	["risotto.*milanese", "e3ad1e", [[&"grano", 110, 1.0]], "formaggio", &"piatto"],
@@ -223,9 +224,12 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 		var base := Basis(Vector3.UP, i * 4.1) * Basis(Vector3.RIGHT, sin(i * 5.3) * 0.28)
 		dove.y = su(riga, largo * k) + 0.004 + 0.0018 * (i % 3)
 		match nome:
-			&"ceci":
+			&"ceci", &"fagiolo":
 				if riga[1] != "":  # a galla nel brodo, non annegati
 					dove.y += 0.004
+			&"ditalino", &"crostino":
+				# il secondo mucchio sta fra i pezzi del primo, non sopra
+				dove = Vector3(cos(a + 2.0) * largo * k, dove.y + 0.004, sin(a + 2.0) * largo * k)
 			&"tria_fritta":
 				# i riccioli croccanti stanno in cima, raccolti nel mezzo
 				dove = Vector3(cos(a) * 0.05 * k, su(riga, 0.05 * k) + 0.013 + 0.003 * (i % 2), sin(a) * 0.05 * k)
