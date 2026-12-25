@@ -206,6 +206,24 @@ static func spicchio_cotto() -> ArrayMesh:
 	return st.commit()
 
 
+## La fiorentina: una fetta alta col suo filo di grasso, l'osso a T e i segni della brace
+static func bistecca() -> ArrayMesh:
+	var punto := func(i: int, a: float) -> Vector3:
+		var t := -PI / 2.0 + PI * i / 30.0
+		var k := 1.0 + 0.12 * sin(a * 2.0 + 0.7) + 0.06 * sin(a * 3.0)
+		var piano := pow(maxf(0.0, cos(t)), 0.45) * k
+		return Vector3(cos(a) * piano * 0.06, signf(sin(t)) * pow(absf(sin(t)), 0.35) * 0.009, sin(a) * piano * 0.045)
+	var tinta := func(p: Vector3) -> Color:
+		var bordo := Vector2(p.x / 0.06, p.z / 0.045).length() / (1.0 + 0.12 * sin(atan2(p.z / 0.045, p.x / 0.06) * 2.0 + 0.7))
+		if bordo > 0.9:
+			return Color("e2c394")
+		if (absf(p.x + 0.008) < 0.0048 and absf(p.z) < 0.031) or (absf(p.z + 0.028) < 0.0045 and absf(p.x + 0.008) < 0.026):
+			return Color("eee4cc")
+		var riga := fposmod(p.x + p.z * 0.7, 0.022)
+		return Color("3a190b") if riga < 0.006 else Color("8a4020").lerp(Color("6c2c14"), clampf(sin(p.x * 300.0) * sin(p.z * 380.0), 0.0, 1.0))
+	return Cibo._solido(30, 60, punto, tinta)
+
+
 # ---------------------------------------------------------------- il mare
 
 

@@ -20,7 +20,8 @@ func _chiuso() -> void:
 
 
 func _comincia(azione: String) -> void:
-	_mani.comincia({"azione": azione, "testo": "Prova"}, _chiuso)
+	# impiattando, il filo d'olio si disegna solo se il passo lo nomina
+	_mani.comincia({"azione": azione, "testo": "Prova con un filo d'olio" if azione == "plate" else "Prova"}, _chiuso)
 
 
 ## Fa girare a mano i fotogrammi finché il gesto si chiude, per al massimo `secondi`

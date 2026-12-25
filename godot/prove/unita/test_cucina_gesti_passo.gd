@@ -227,3 +227,18 @@ func test_friggere_col_telefono_coricato() -> void:
 			finestra.add_child(g)
 			g.prepara()
 			assert_eq(g.alto > 0.2, caso[1], "%s %s" % [percorso, caso[0]])
+
+
+## Giro 16: ai purceddhruzzi e al caffè in ghiaccio compariva un disco di sugo rosso con «un filo d'olio»
+func test_niente_sugo_ne_olio_dove_non_c_entrano() -> void:
+	var portata: GDScript = load("res://cucina/portata.gd")
+	for nome: String in ["purceddhruzzi", "budino di riso", "latte brûlé", "composta di cotogne", "zuppa di acetosa",
+			"uova stracciate", "pasta e fagioli alla leccese", "bistecca alla fiorentina", "un piatto nuovo della nonna"]:
+		var riga: Array = portata.call(&"riga_di", nome, "servite.", "zucchero, uova")
+		assert_ne(str(riga[1]), "b9522a", nome)
+		assert_ne(str(riga[3]), "olio", nome)
+		assert_false(str(riga[1]) == "" and (riga[2] as Array).is_empty(), nome + ": il piatto non resta vuoto")
+	assert_false(portata.call(&"ha_il_suo_piatto", {"titolo": "Budino di riso"}), "in tavola resta la foto")
+	assert_true(portata.call(&"ha_il_suo_piatto", {"titolo": "Purceddhruzzi"}))
+	assert_false(CucinaMani.si_puo({"azione": "plate", "testo": "Servi subito.", "ricetta": "Caffè in ghiaccio"}))
+	assert_true(CucinaMani.si_puo({"azione": "plate", "testo": "Servi subito.", "ricetta": "Pittule"}))

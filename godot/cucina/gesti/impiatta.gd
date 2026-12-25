@@ -38,7 +38,9 @@ func prepara() -> void:
 	if _paletta:
 		istruzione = "Paletta sul piatto: tieni premuto"
 	sopra_cosa = p[3]
-	if sopra_cosa == "" and ha_parola(["olio"]) and not (p[0] in ["pittul", "pasticciott"]):
+	# l'olio nominato per friggere non è un filo a crudo
+	if sopra_cosa == "" and ha_parola(["olio"]) and not (p[0] in ["pittul", "pasticciott"]) \
+			and not Cibo.dice(testo_passo(), "(fritt\\w* [^.]*olio|olio bollente|olio caldo)"):
 		sopra_cosa = "olio"
 	Forme.ombra(self, 0.42, 0.42, Vector3(0, -0.008, 0), 0.55)
 	Portata.stoviglia(self, p[4])
@@ -84,7 +86,8 @@ func _fai_paletta() -> void:
 	manico.rotation.x = deg_to_rad(-13.0)
 	var primo: StringName = Portata.COTTI.get(_riga[2][0][0], _riga[2][0][0])
 	var uno := Forme.pezzo(_mestolo, Cibo.maglia(primo), Cibo.veste(primo), Vector3(0, -0.003, -0.004))
-	uno.scale = Vector3.ONE * (0.55 if primo == &"frisa" else 1.15)
+	var sta: float = {&"frisa": 0.55, &"bistecca": 0.75}.get(primo, 0.5 if _riga[0] == "purc?edd" else 1.15)
+	uno.scale = Vector3.ONE * sta
 	uno.rotation.y = 0.5
 	_nel_mestolo = uno
 	# i pezzi del piatto, per farli scendere uno alla volta al loro posto
@@ -95,7 +98,7 @@ func _fai_paletta() -> void:
 
 ## Dal piatto caldo sale il vapore (la frisa e i carciofi canditi si mangiano freddi)
 func _fuma() -> void:
-	if calmo or _riga[0] in ["fris", "carciof"]:
+	if calmo or _riga[0] in ["fris", "carciof", "purc?edd", "composta", "latte br", "vitello tonnato"]:
 		return
 	var vapore := Forme.nuvola(self, 9, 2.2, 0.07, Color(1, 0.97, 0.92, 0.15), Vector3(0, 0.015, 0), 0.05, 16.0, true)
 	vapore.emission_sphere_radius = 0.055
@@ -114,7 +117,10 @@ func _prepara_sopra() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = goccia
+	mm.use_colors = sopra_cosa == "confettini"
 	mm.instance_count = 270
+	if mm.use_colors:
+		Portata.variopinti(mm, mat)
 	mm.visible_instance_count = 0
 	_olio = MultiMeshInstance3D.new()
 	_olio.multimesh = mm
