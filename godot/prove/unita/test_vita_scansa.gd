@@ -43,7 +43,14 @@ func _nuovo() -> void:
 	animali = (load("res://animali/animali.tscn") as PackedScene).instantiate()
 	add_child_autofree(animali)
 	animali.set_process(false)
-	seed(5)
+	_dadi(5)
+
+
+## I dadi della nonna (le pause) e quelli di tutti: con questi la corsa si ripete uguale
+func _dadi(seme: int) -> void:
+	nonna.pause.semina(seme)
+	nonna.pause.scorda()
+	seed(seme)
 
 
 func _b(specie: StringName, quale: int = 0) -> Bestia:
@@ -182,15 +189,17 @@ func _addosso(giorno: int) -> void:
 
 
 ## La nonna vera, con le sue strade: in tutto il giro nessuno le resta davanti ai piedi a farsi portare.
-## Più giorni: le bestie nascono in posti decisi dal giorno
+## Più giorni: le bestie nascono in posti decisi dal giorno. I semi del 17 e del 24 sono i due casi trovati in cui un
+## pulcino le finiva sotto i piedi (30 e 32 cm): le tagliava la strada, o fra muro e fratelli non sapeva da che parte
 func test_nel_giro_dell_aia_nessuno_le_sta_fra_i_piedi() -> void:
 	var oggi: Variant = Ambiente.data.get("day", 1)
-	for giorno: int in [5, 17, 24]:
+	for caso: Vector2i in [Vector2i(5, 5), Vector2i(17, 404), Vector2i(24, 109)]:  # giorno, seme
 		animali.free()
 		nonna.free()
-		Ambiente.data["day"] = giorno
+		Ambiente.data["day"] = caso.x
 		_nuovo()
-		_giro_dell_aia(giorno)
+		_dadi(caso.y)
+		_giro_dell_aia(caso.x)
 	Ambiente.data["day"] = oggi
 
 

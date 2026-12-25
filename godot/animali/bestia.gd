@@ -30,6 +30,7 @@ var largo := 0.3  ## spazio che lascia alla nonna
 var vel_scanso := 2.4  ## m/s al massimo per togliersi di mezzo: oltre, le zampe non starebbero al passo
 var in_scanso := 0.0  ## s per cui resta in piedi perché lei sta passando
 const SALTO_VIA := 2.4  ## m/s di chi ha la gonna già addosso (oltre, le zampe non starebbero al passo)
+const DRITTO := 0.15  ## m: chi è di lato meno di così rispetto alla sua strada le sta dritto davanti
 
 var _resta := 0.0
 var _strada := PackedVector2Array()
@@ -284,15 +285,26 @@ func scansata(lei: Vector2, dt: float) -> Vector2:
 			lato = -lato
 		# se da quella parte non c'è posto per togliersi, si passa dall'altra
 		var serve := maxf(GONNA + largo - absf(via.dot(lato)), manca)
-		if not c_e_posto(piano() + lato * serve) and c_e_posto(piano() - lato * serve):
-			lato = -lato
-		elif meglio_di_la(lei, lato):
-			lato = -lato
+		if _fa_in_tempo(via, lato):
+			if not c_e_posto(piano() + lato * serve) and c_e_posto(piano() - lato * serve):
+				lato = -lato
+			elif meglio_di_la(lei, lato) and c_e_posto(piano() - lato * serve):  # un animale si sposta, un muro no
+				lato = -lato
 		via = lato
 	elif via.length() < 0.001:
 		via = Vector2.RIGHT
 	# se ce l'ha già addosso salta via: il cane, che si toglie piano quanto lei cammina, altrimenti le restava dentro
 	return via.normalized() * minf(manca, (maxf(vel_scanso, SALTO_VIA) if addosso(lei) else vel_scanso) * dt)
+
+
+## Passare dall'altra parte vuol dire attraversarle la strada: si fa solo se le è quasi dritto davanti (un lato vale
+## l'altro) o se ci riesce prima che lei arrivi. Sennò un pulcino appena sfiorato le finiva sotto i piedi
+func _fa_in_tempo(via: Vector2, lato: Vector2) -> bool:
+	var di_lato := via.dot(lato)
+	if di_lato < DRITTO:
+		return true
+	var lei_arriva := (via.dot(nonna_va.normalized()) - GONNA - Ingombro.raggio(self)) / nonna_va.length()
+	return lei_arriva > (di_lato + GONNA + largo) / vel_scanso
 
 
 ## La gonna lo tocca già
