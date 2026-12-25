@@ -50,6 +50,7 @@ func test_si_siede_sul_sedile_e_si_rialza() -> void:
 		var piede := _osso(lato + "Foot")
 		assert_between(piede.y - nonna.global_position.y, 0.05, 0.16, "piede %s a terra" % lato)
 		assert_gt(piede.z, 33.05, "piede %s davanti al sedile" % lato)
+	assert_lt(nonna.camera_seduta(Vector3.RIGHT).x, -2.0, "da seduta la si guarda dall'altro capo del sedile")
 	nonna.attivita()
 	nonna.vai_a(&"pozzo", &"water")
 	var da := nonna.global_position
@@ -63,6 +64,7 @@ func test_si_siede_sul_sedile_e_si_rialza() -> void:
 		if sedile.has_point(Vector2(nonna.global_position.x, nonna.global_position.z)):
 			dentro += 1
 		piu_lontano = maxf(piu_lontano, nonna.global_position.distance_to(da))
+	assert_eq(nonna.camera_seduta(Vector3.RIGHT), Vector3.RIGHT, "in piedi, la vista di sempre")
 	assert_eq(dentro, 0, "tornando sulla strada non attraversa il sedile")
 	assert_gt(piu_lontano, 3.0, "poi va per la sua strada")
 	assert_almost_eq(_osso("Hips").y - nonna.global_position.y, ritta, 0.08, "di nuovo ritta")

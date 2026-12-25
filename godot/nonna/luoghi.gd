@@ -39,6 +39,9 @@ const CAMERA_GESTO := {
 	&"tavola": Vector3(-1.35, 1.6, -1.85), &"sala": Vector3(2.3, 1.9, -1.25), &"forno": Vector3(1.65, 1.6, -0.65), &"focolare": Vector3(2.5, 1.75, 0.5), &"dispensa": Vector3(-0.45, 1.75, 1.2),
 	&"tagliere": Vector3(0.5, 1.5, -1.65), &"cantina": Vector3(1.7, 2.1, 1.7),
 }
+## quando si siede a riposare la si guarda dall'altro capo del sedile: da quello di sempre il vaso e il bracciolo le
+## coprivano le gambe e di lei restava il grembiule bianco, come una bolla (collaudo, giro 12)
+const CAMERA_SEDUTA := {&"belvedere": Vector3(-2.4, 1.9, 1.0)}
 const SNODI_DENTRO := {
 	&"k_sud": Vector2(0, 1.7), &"k_se": Vector2(1.9, 1.4), &"k_ne": Vector2(1.9, -0.65), &"k_so": Vector2(-1.8, 1.5),
 	&"k_no": Vector2(-1.8, -0.65), &"k_n": Vector2(0, -0.65), &"arco_est": Vector2(3, 0), &"sala_ovest": Vector2(4.6, 0),

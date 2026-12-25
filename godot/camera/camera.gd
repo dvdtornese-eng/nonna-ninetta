@@ -436,6 +436,7 @@ func _voluta() -> Vector3:
 			off = Veduta.POSTO_AL.get(nonna.luogo, off)
 		elif _in_colonna():
 			off = Veduta.POSTO_IN_COLONNA.get(nonna.luogo, off)
+		off = nonna.camera_seduta(off)
 	if not nonna.dentro:
 		# e si sta un poco più indietro, quanto serve perché ci stiano 1,35 m di altezza (al più un terzo in più)
 		var serve := 1.35 / (_quota_libera() * 2.0 * tan(deg_to_rad(_campo_schermo) / 2.0))

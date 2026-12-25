@@ -64,12 +64,13 @@ class Focolare(Scena):
         t_su = T_GIRA + GIRI * PERIODO                                     # 6,75: smette di girare
         presa, asse = giro(2 * np.pi * GIRI + 0.6)
         Dx.k(t_su + 0.42, **impugna(presa + (0.01, 0.15, -0.03), unita(asse + (-0.25, 0, 0.05)), (0.3, 0.1, 0.95)), **pugno)   # lo sfila dritto
-        # davanti alla bocca: il manico di traverso verso la sua destra, la paletta col cavo in su
-        di_traverso = unita((-0.95, -0.04, 0.31))
-        def alla_bocca(paletta, osso):
-            m = impugna(np.asarray(paletta, float) + LUNGO * di_traverso, di_traverso, (0.0, 1.0, 0.0))
+        # davanti alla bocca: il manico un poco di lato e in giù, la punta verso le labbra (tutto di traverso, da davanti,
+        # pareva un flauto: collaudo di Godot, giro 12), la paletta col cavo in su
+        di_traverso = unita((-0.55, -0.2, 0.81))
+        def alla_bocca(paletta, osso, manico=di_traverso):
+            m = impugna(np.asarray(paletta, float) + LUNGO * manico, manico, (0.0, 1.0, 0.0))
             return dict(m, sp=osso, polo=(-0.6, -0.75, 0.1), dita=0.86, pollice=0.8, allarga=0.0)
-        soffia = alla_bocca((0.005, 1.45, 0.30), "Spine2"); beve = alla_bocca((0.0, 1.476, 0.146), "Head"); pensa = alla_bocca((-0.02, 1.33, 0.30), "Spine2")
+        soffia = alla_bocca((0.0, 1.455, 0.22), "Spine2"); beve = alla_bocca((0.0, 1.49, 0.14), "Head"); pensa = alla_bocca((-0.02, 1.33, 0.30), "Spine2", unita((-0.95, -0.04, 0.31)))
         Dx.k(t_su + 1.05, arco=(-0.03, 0.02, 0.05), **soffia).k(9.0, **soffia)
         Dx.k(9.4, **beve).k(9.95, **beve)
         Dx.k(10.45, **pensa).k(11.35, **pensa)
@@ -84,8 +85,8 @@ class Focolare(Scena):
         coppa = dict(sp="Spine2", f=(-0.78, 0.08, 0.62), n=(0.05, 0.96, -0.28), polo=(0.75, -0.65, 0.0), dita=0.38, pollice=0.3, allarga=0.0)
         Sx.k(0, **gr("Left")).k(0.85, **gr("Left"))
         Sx.k(1.75, arco=(0.12, -0.02, 0.03), **fianco).k(t_su + 0.25, **fianco)
-        Sx.k(t_su + 1.15, arco=(0.08, -0.03, 0.08), pos=(0.015, 1.36, 0.29), **coppa).k(9.0, pos=(0.015, 1.36, 0.29), **coppa)
-        Sx.k(9.4, pos=(0.03, 1.385, 0.19), **coppa).k(9.95, pos=(0.03, 1.385, 0.19), **coppa)
+        Sx.k(t_su + 1.15, arco=(0.08, -0.03, 0.08), pos=(0.015, 1.36, 0.23), **coppa).k(9.0, pos=(0.015, 1.36, 0.23), **coppa)
+        Sx.k(9.4, pos=(0.02, 1.395, 0.18), **coppa).k(9.95, pos=(0.02, 1.395, 0.18), **coppa)
         Sx.k(10.45, pos=(0.02, 1.25, 0.28), **coppa).k(11.1, pos=(0.02, 1.25, 0.28), **coppa)
         Sx.k(11.95, arco=(0.06, 0, 0.04), **gr("Left")).k(13.55, **gr("Left"))
         for i, t in enumerate((13.82, 14.08, 14.34, 14.6)):            # si puliscono nel grembiule
