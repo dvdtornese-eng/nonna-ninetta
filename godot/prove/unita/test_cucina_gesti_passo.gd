@@ -238,6 +238,15 @@ func test_niente_sugo_ne_olio_dove_non_c_entrano() -> void:
 		assert_ne(str(riga[1]), "b9522a", nome)
 		assert_ne(str(riga[3]), "olio", nome)
 		assert_false(str(riga[1]) == "" and (riga[2] as Array).is_empty(), nome + ": il piatto non resta vuoto")
+	var pasta: Array = portata.call(&"riga_di", "pasta e fagioli alla leccese", "", "")
+	assert_eq((pasta[2] as Array).map(func(c: Array) -> StringName: return c[0]), [&"fagiolo", &"ditalino"], "fagioli e pasta corta")
+	# nessun pezzo perso nell'unione: l'osso della fiorentina e le code dei pesci non si disegnavano
+	for n: StringName in [&"fagiolo", &"ditalino", &"bistecca", &"pesce", &"triglia", &"sedano"]:
+		var a: Array = load("res://cucina/cibo.gd").call(&"maglia", n).surface_get_arrays(0)
+		var usati := {}
+		for i: int in a[Mesh.ARRAY_INDEX]:
+			usati[i] = true
+		assert_eq(usati.size(), (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), n)
 	assert_false(portata.call(&"ha_il_suo_piatto", {"titolo": "Budino di riso"}), "in tavola resta la foto")
 	assert_true(portata.call(&"ha_il_suo_piatto", {"titolo": "Purceddhruzzi"}))
 	assert_false(CucinaMani.si_puo({"azione": "plate", "testo": "Servi subito.", "ricetta": "Caffè in ghiaccio"}))
