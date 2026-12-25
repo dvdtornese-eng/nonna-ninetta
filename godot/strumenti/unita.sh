@@ -13,6 +13,7 @@ esito() {
   if [ -n "${TUTTO:-}" ]; then cat "$1"; return "$2"; fi
   grep -E 'SCRIPT ERROR|Parse Error' -A1 "$1" | head -10
   if grep -q 'Run Summary' "$1"; then
+    [ "$2" -eq 0 ] || grep -E '^ +addosso a ' "$1" | head -10  # i difetti rari: chi, dove e quando (test_vita_scansa)
     sed -n '/Run Summary/,$p' "$1" | grep -vE '^$|^[=-]+$|^= Run Summary|^Totals|^Scripts|^Asserts|is now available' | head -60
     return "$2"
   fi
