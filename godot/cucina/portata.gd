@@ -72,7 +72,7 @@ static func riga_di(nome: String, testo: String, ingredienti: String) -> Array:
 
 ## cose che nessun piatto di qui sa mostrare: con questi nomi in tavola si porta la foto anche se la riga c'è
 ## (le orecchiette col polpo senza polpo, il riso con le fave fatto crema)
-const SOLO_IN_FOTO := "(pesce|polp[oi]\\b|sepp|ricci di mare|frutti di mare|gamber|cozz|asparag|riso\\b|frittata)"
+const SOLO_IN_FOTO := "(pesce|polp[oi]\\b|sepp|ricci di mare|frutti di mare|gamber|cozz|asparag|riso\\b|frittata|pasticcio di macch|olive)"
 
 
 ## Vero solo se il piatto in tre dimensioni è davvero quello della ricetta (riga di PIATTI dal nome); per tutte le
