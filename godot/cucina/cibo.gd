@@ -13,7 +13,7 @@ const PAROLE := {
 	&"orecchietta": "orecchiett", &"lievito": "lievito", &"pane": "(pane\\b|puccia|pucce)", &"grano": "grano\\b",
 	&"uovo": "uov[ao]\\b", &"arancia": "aranci[ao]?\\b",
 	# il mare: senza queste il pesce non si vedeva mai (né in pentola né nel piatto)
-	&"pesce": "(pesc[ei]\\b|cernia)", &"triglia": "trigli", &"baccala": "baccal", &"polpo": "polp[oi]\\b", &"seppia": "sepp(ia|ie)\\b",
+	&"pesce": "((?<!colla di )pesc[ei]\\b|cernia)", &"triglia": "trigli", &"baccala": "baccal", &"polpo": "polp[oi]\\b", &"seppia": "sepp(ia|ie)\\b",
 	&"gambero": "gamber", &"cozza": "cozz[ae]\\b",
 }
 

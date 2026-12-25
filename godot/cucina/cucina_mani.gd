@@ -138,6 +138,9 @@ static func quale(passo: Dictionary, contesto: Array) -> Array:
 			return ["cucchiaio", &"fry"]
 		if Cibo.dice(testo, "(disco di|stampin)") or Cibo.dice(tutto, "pasticciott"):
 			return ["stampini", azione]
+	# quello che si gira in tavola si gira al tavolo: la ciotola finiva sopra la brace
+	if azione == &"stir" and str(passo.get("luogo", "")) == "tavola":
+		return ["mescola", &"knead"]
 	return [str(GESTI[azione]), azione]
 
 
@@ -241,7 +244,7 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	gesto.prepara()
 	if _posto == &"POZZO":
 		_pila()
-	if quale_gesto[0] in ["mescola", "assaggia", "friggi", "cucchiaio", "riscalda", "lessa"] and gesto.in_casa:
+	if quale_gesto[0] in ["mescola", "assaggia", "friggi", "cucchiaio", "riscalda", "lessa"] and gesto.in_casa and _posto == &"PENTOLA":
 		_accendi()
 	if not gesto.calmo:
 		# gli oggetti arrivano con un piccolo rimbalzo, dal piano in su

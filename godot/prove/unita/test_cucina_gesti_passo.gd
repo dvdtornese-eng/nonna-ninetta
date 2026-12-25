@@ -199,3 +199,18 @@ func test_i_difetti_del_giro_13() -> void:
 	add_child_autofree(mescola)
 	mescola.call(&"prepara")
 	assert_eq(mescola.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return (n as MeshInstance3D).mesh is TorusMesh).size(), 0, "la ciotola non ha i manici del tegame")
+
+
+## Giro 14: a freddo niente fuoco sotto, il pesce nell'assaggio del cacciucco, le bottiglie nella caldaia
+func test_i_difetti_del_giro_14() -> void:
+	assert_eq(CucinaMani.quale({"azione": "stir", "testo": "Mescolate ogni cosa insieme.", "luogo": "tavola"}, ["", ""]), ["mescola", &"knead"])
+	var versa: GDScript = load("res://cucina/gesti/versa.gd")
+	assert_eq(versa.call(&"dove_finisce", "metti le bottiglie in una caldaia e versa acqua fino al collo.", "focolare"), &"pentola")
+	var cibo: GDScript = load("res://cucina/cibo.gd")
+	assert_eq(cibo.call(&"quali", "tenete in molle la colla di pesce", cibo.get("PESCI")), [] as Array[StringName])
+	var frigge: Node3D = load("res://cucina/gesti/friggi.gd").new()
+	frigge.set("ricetta_nome", "cacciucco")
+	frigge.set("passo", {"testo": "Tritate fine mezza cipolla e mettetela a soffriggere.", "azione": "fry", "luogo": "focolare"})
+	add_child_autofree(frigge)
+	frigge.call(&"prepara")
+	assert_eq(frigge.get("quale"), &"cipolla", "non una pittula")
