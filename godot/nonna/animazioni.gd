@@ -15,7 +15,7 @@ var scheletro: Skeleton3D
 var clip: Dictionary = {}  ## StringName → Animation
 ## {nome, t, vel, quota 0..1, fusione s, cicli}: dal più vecchio al più nuovo
 var pila: Array[Dictionary] = []
-## strati sopra la pila: {nome, t, peso 0..1}
+## strati sopra la pila: {nome, t, peso 0..1, alto = solo dalla vita in su: le gambe restano alla pila}
 var strati: Array[Dictionary] = []
 
 var _tracce: Array[Dictionary] = []
@@ -40,9 +40,10 @@ func prepara(modello: Node3D, sk: Skeleton3D) -> void:
 			var via := a.track_get_path(i)
 			var chiave := "%s#%d" % [via, tipo]
 			if not per_chiave.has(chiave):
-				var t := {"tipo": tipo, "osso": -1, "nodo": null, "idx": {}, "mossa": {}, "nome": String(via)}
+				var t := {"tipo": tipo, "osso": -1, "nodo": null, "idx": {}, "mossa": {}, "nome": String(via), "gambe": false}
 				if via.get_subname_count() > 0:
 					t.osso = sk.find_bone(via.get_subname(0))
+					t.gambe = _di_gamba(String(via.get_subname(0)))
 					var r := sk.get_bone_rest(t.osso)
 					t.riposo = r.origin if tipo == T_POS else (r.basis.get_rotation_quaternion() if tipo == T_ROT else r.basis.get_scale())
 				else:
@@ -64,6 +65,11 @@ func prepara(modello: Node3D, sk: Skeleton3D) -> void:
 					mossa = true
 					break
 			t.mossa[nome] = mossa
+
+
+## bacino, cosce, stinchi e piedi: ciò che la porta a spasso
+static func _di_gamba(osso: String) -> bool:
+	return ["Hips", "Leg", "Foot", "Toe"].any(func(parte: String) -> bool: return osso.contains(parte))
 
 
 func _uguali(a: Variant, b: Variant) -> bool:
@@ -169,7 +175,7 @@ func applica() -> void:
 				q = q * q * (3.0 - 2.0 * q)
 				v = (v as Quaternion).slerp(w, q) if tipo == T_ROT else (v as Vector3).lerp(w, q)
 		for s: Dictionary in strati:
-			if s.peso <= 0.001 or not t.mossa.get(s.nome, false):
+			if s.peso <= 0.001 or not t.mossa.get(s.nome, false) or (t.gambe and s.get("alto", false)):
 				continue
 			var w: Variant = _leggi(t, s.nome, s.t)
 			v = (v as Quaternion).slerp(w, s.peso) if tipo == T_ROT else (v as Vector3).lerp(w, s.peso)
