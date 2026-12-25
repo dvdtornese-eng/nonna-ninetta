@@ -50,6 +50,18 @@ func test_gli_occhi_vanno_dalla_parte_giusta_e_non_escono() -> void:
 	assert_true(absf(largo.x) <= Viso.IRIDE_MAX.x and absf(largo.y) <= Viso.IRIDE_MAX.y, "dentro le palpebre")
 
 
+func test_a_testa_china_non_guarda_da_sotto_in_su() -> void:
+	assert_gt(Viso.verso_occhi(Vector3(0.0, 0.15, 1.0)).y, 0.0005, "poco più su: li alza")
+	assert_lt(Viso.verso_occhi(Vector3(0.0, 0.6, 1.0)).y, 0.0, "molto più su (testa china): restano sul lavoro")
+	assert_eq(Viso.quanto_china(Vector3(0.0, 0.1, 1.0)), 0.0)
+	assert_eq(Viso.quanto_china(Vector3(0.0, 0.8, 1.0)), 1.0)
+	viso.umore(&"sorriso")
+	viso._china_meta = 1.0
+	for i in 120:
+		viso.avanza(DT, 0.0, false)
+	assert_lt(viso.sorriso, 0.05, "e niente ghigno")
+
+
 func test_gli_occhi_seguono_chi_gioca_sulla_nonna_vera() -> void:
 	var n := _nonna()
 	var sk: Skeleton3D = n._scheletro

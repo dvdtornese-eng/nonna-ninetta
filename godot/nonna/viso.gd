@@ -14,13 +14,16 @@ const ESPRESSIONI := {
 	&"": [0.0, 0.0, 0.0],
 	&"cordiale": [0.45, 0.14, 0.0],
 	&"sorriso": [1.0, 0.25, 0.0],
-	&"concentrata": [0.0, -1.0, 0.0],
+	&"concentrata": [0.0, -0.6, 0.0],
 	&"sorpresa": [0.1, 0.9, 0.65],
 }
 const FORME: Array[float] = [-0.9, 0.0, 0.85]  ## o, a, e
 const SILLABA_MAX_S := 0.26  ## la bocca cambia forma almeno così spesso, anche se la voce non si ferma
 const IN_MEZZO := Vector3(-0.0014, 1.5704, 0.075)  ## fra i due occhi, nel modello non scalato
 const IRIDE_MAX := Vector2(0.0042, 0.0016)  ## m, oltre l'iride finirebbe sotto le palpebre
+## rad: da quanto chi guarda sta sopra dove punta il viso la testa conta come china, e da quanto lo è del tutto
+const CHINA_DA := 0.22
+const CHINA_PIENA := 0.45
 
 var palpebre := 0.0
 var bocca := 0.0
@@ -29,6 +32,9 @@ var sorriso := 0.0
 var sopracciglia := 0.0
 var stupore := 0.0
 var occhi := Vector2.ZERO  ## spostamento dell'iride (m)
+## 0 di faccia, 1 a testa china: da sotto in su, con gli occhi alzati e il sorriso, faceva paura (collaudo, giro 13)
+var china := 0.0
+var _china_meta := 0.0
 
 var _materiali: Array[ShaderMaterial] = []
 var _corpo: MeshInstance3D
@@ -86,6 +92,7 @@ func forza(chiusi: float, labbra: float = 0.0, forma_labbra: float = 0.0, ride: 
 		sopracciglia = ciglia
 		stupore = spalanca
 		occhi = iride
+		china = 0.0
 		_scrivi()
 
 
@@ -113,6 +120,12 @@ func segui(scheletro: Skeleton3D, testa: int, punto: Vector3) -> void:
 	var nel_modello := _corpo.global_transform.affine_inverse() * (mondo * scheletro.get_bone_global_rest(testa)
 			* (mondo * scheletro.get_bone_global_pose(testa)).affine_inverse() * punto)
 	_mira = verso_occhi(nel_modello - IN_MEZZO)
+	_china_meta = quanto_china(nel_modello - IN_MEZZO)
+
+
+## Quanto il viso è chino rispetto a «dir», la direzione di chi guarda nel riferimento della testa
+static func quanto_china(dir: Vector3) -> float:
+	return 0.0 if dir.z <= 0.0 else smoothstep(CHINA_DA, CHINA_PIENA, atan2(dir.y, Vector2(dir.x, dir.z).length()))
 
 
 ## Dove va l'iride per guardare in «dir» (riferimento della testa a riposo: +Z avanti, +X alla sua sinistra).
@@ -122,7 +135,9 @@ static func verso_occhi(dir: Vector3) -> Vector2:
 	var su := atan2(dir.y, Vector2(dir.x, dir.z).length())
 	if absf(lato) > 1.2 or absf(su) > 0.9:
 		return Vector2.ZERO
-	return Vector2(sin(lato) * 0.0085, sin(su) * 0.005).clamp(-IRIDE_MAX, IRIDE_MAX)
+	# a testa china non alza gli occhi da sotto le sopracciglia: li tiene sul lavoro
+	var c := quanto_china(dir)
+	return Vector2(sin(lato) * 0.0085 * (1.0 - c), lerpf(sin(su) * 0.005, -0.001, c)).clamp(-IRIDE_MAX, IRIDE_MAX)
 
 
 ## voce: volume 0..1 di quello che si sta sentendo (0 = nessuna voce)
@@ -135,8 +150,9 @@ func avanza(dt: float, voce: float, calmo: bool) -> void:
 	var meta: Array = ESPRESSIONI.get(espressione_corrente(), ESPRESSIONI[&""])
 	# la sorpresa scatta, le altre arrivano piano
 	var k := 1.0 - exp(-dt * (16.0 if _lampo == &"sorpresa" and _lampo_s > 0.0 else 4.5))
-	sorriso = lerpf(sorriso, meta[0], k)
-	sopracciglia = lerpf(sopracciglia, meta[1], k)
+	china = lerpf(china, _china_meta, k)
+	sorriso = lerpf(sorriso, meta[0] * (1.0 - china), k)
+	sopracciglia = lerpf(sopracciglia, meta[1] * (1.0 - china), k)
 	stupore = lerpf(stupore, meta[2], k)
 	_guizzo_s -= dt
 	if _guizzo_s <= 0.0:
@@ -186,12 +202,13 @@ static func _quanto_chiusi(t: float) -> float:
 
 
 func _scrivi() -> void:
-	var valori := [palpebre, bocca, forma, sorriso, sopracciglia, stupore, occhi]
+	var socchiuse := maxf(palpebre, 0.3 * china)  # guardando il lavoro le palpebre scendono un poco
+	var valori := [socchiuse, bocca, forma, sorriso, sopracciglia, stupore, occhi]
 	if valori == _scritto:
 		return
 	_scritto = valori
 	for m in _materiali:
-		m.set_shader_parameter(&"palpebre", palpebre)
+		m.set_shader_parameter(&"palpebre", socchiuse)
 		m.set_shader_parameter(&"bocca", bocca)
 		m.set_shader_parameter(&"forma", forma)
 		m.set_shader_parameter(&"sorriso", sorriso)
