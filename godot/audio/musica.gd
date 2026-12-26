@@ -28,6 +28,7 @@ const RESPIRO_S := 12.0  ## fra un brano e l'altro, in «auto», restano solo i 
 
 signal canzone_scelta()
 
+var _caso := RandomNumberGenerator.new()  ## suo: non sposta le scelte del gioco (le prove fissano il seme)
 var corrente := ""
 var tua := {}  ## la canzone di chi gioca: {"url": blob:…, "nome"}. Sta solo in questo dispositivo, fino alla chiusura
 var _scelta_js: JavaScriptObject  ## la richiamata del selettore va tenuta viva
@@ -143,7 +144,7 @@ func _scelta() -> String:
 	for i in range(_ultimi.size() - 1, -1, -1):  # prima il più recente
 		if lista.size() > 1:
 			lista.erase(_ultimi[i])
-	return lista.pick_random()
+	return lista[_caso.randi() % lista.size()]
 
 
 func _suona(k: String, dissolvi: float = DISSOLVI_S) -> void:

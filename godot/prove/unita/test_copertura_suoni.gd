@@ -212,3 +212,25 @@ func test_le_frasi_fisse_non_fanno_clic() -> void:
 		if _massimo(x, 0, BORDO) > CLIC or _massimo(x, x.size() - BORDO, x.size()) > CLIC:
 			guai.append(k)
 	assert_eq(guai, [] as Array[String], "frasi che cominciano o finiscono di colpo")
+
+
+## Le prove (e il giocatore finto) fissano il seme del caso comune: suoni ed effetti, che dipendono dall'orologio
+## vero e dal carico della macchina, devono pescare da un generatore loro, sennò spostano le scelte degli animali.
+func test_audio_ed_effetti_non_pescano_dal_caso_del_gioco() -> void:
+	var comune := RegEx.create_from_string(
+		"(?<![.\\w])(randf|randi|randfn|randf_range|randi_range|randomize|seed)\\(|\\.(pick_random|shuffle)\\(")
+	var colpevoli: Array[String] = []
+	for cartella: String in ["res://audio", "res://effetti"]:
+		for file in DirAccess.get_files_at(cartella):
+			if file.ends_with(".gd"):
+				for trovato in comune.search_all(FileAccess.get_file_as_string(cartella.path_join(file))):
+					colpevoli.append("%s: %s" % [file, trovato.get_string()])
+	assert_eq(colpevoli, [] as Array[String])
+	# e per davvero: un suono pescato dal sacchetto e una particella non muovono il caso comune
+	seed(5)
+	var atteso := randf()
+	seed(5)
+	Suoni.effetti._sacco.erase(&"prova_del_caso")
+	Suoni.effetti._variante(&"prova_del_caso", 4)
+	Suoni.effetti._tono(&"passo_pietra")
+	assert_eq(randf(), atteso, "i suoni hanno spostato il caso del gioco")
