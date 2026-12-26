@@ -2,7 +2,7 @@
 animali/ricette.gd cercano (il cane tiene quelli del modello di prima: la ricetta non cambia)."""
 import numpy as np
 
-from forme import NUDO, PELO, Animale, capsula, ellissoide, rgb, rumore, sfuma, sulla_pelle, tinta, unit, vicino
+from forme import NUDO, PELO, Animale, capsula, ellissoide, rgb, rumore, sfuma, sulla_pelle, tinta, unit, vicino, campo_di
 
 LATI = (("L", 1), ("R", -1))
 
@@ -43,6 +43,8 @@ def asino():
         a.osso("post_giu_" + l, "post_su_" + l, (0.165 * x, 0.68, -0.29))
         a.osso("post_cannone_" + l, "post_giu_" + l, (0.15 * x, 0.46, -0.51))
         a.osso("post_pie_" + l, "post_cannone_" + l, (0.15 * x, 0.14, -0.46))
+    # la mandibola si apre per ragliare e per masticare: il perno sta dietro, sotto l'orecchio
+    a.osso("mascella", "testa", (0, 1.31, 0.86))
 
     morello, chiaro = rgb(66, 51, 42), rgb(198, 186, 170)
 
@@ -120,7 +122,46 @@ def asino():
             c = sfuma(c, rgb(34, 24, 22), vicino(V, (0.04 * x, 1.236, 1.128), 0.019, 0.006, (0.8, 1.15, 1)))
         c = sfuma(c, rgb(128, 108, 100), vicino(V, (0, 1.185, 1.11), 0.05, 0.02, (1.4, 0.8, 1)))
         return c
-    a.pezzo(testa, 0.02, testa_c, 0.035, flusso=0.45)
+
+    piena = campo_di([q[0] for q in testa], 0.035)
+
+    def linea(p):  # quanto un punto sta sopra la linea della bocca
+        return p[:, 1] - (1.2 + (1.04 - p[:, 2]) * 0.42)
+
+    def sotto(dietro):  # il boccone sotto la linea, da «dietro» in avanti: negativo dentro
+        return lambda p: np.maximum(linea(p), dietro - p[:, 2])
+    ritaglio = sotto(1.02)
+
+    def labbra_c(V, N, verso):
+        # dentro la bocca, scuro di sopra e di fondo, la lingua di sotto
+        c = testa_c(V, N)
+        taglio = np.clip(1.0 - np.abs(linea(V)) / 0.014, 0, 1) * (V[:, 2] > 1.0)
+        faccia = np.clip(verso * N[:, 1] * 2.5 - 0.6, 0, 1)
+        return sfuma(c, rgb(128, 62, 66) if verso > 0 else rgb(74, 30, 32), taglio * faccia)
+
+    lo, hi = np.min([q[0][1] for q in testa], 0), np.max([q[0][2] for q in testa], 0)
+    sopra = (lambda p: np.maximum(piena(p), -ritaglio(p)), lo, hi)
+    a.pezzo([(sopra, "testa")], 0.0192, lambda V, N: labbra_c(V, N, -1.0), 0.035, flusso=0.45)
+    # un filo più stretta dietro l'angolo delle labbra: lì resta nascosta dentro la guancia
+    mandibola = (lambda p: np.maximum(piena(p) + 0.004, sotto(0.95)(p)), np.array((-0.09, 1.13, 0.94)), np.array((0.09, 1.25, 1.14)))
+    a.pezzo([(mandibola, "mascella")], 0.0124, lambda V, N: labbra_c(V, N, 1.0), 0.02, flusso=0.45)
+    # la guancia in fondo alla bocca: di sopra segue la testa, di sotto la mandibola, e aprendo si stende invece di
+    # lasciare un buco da cui si vede il cielo
+    guancia = a.pezzo([(ellissoide((0, 1.222, 0.975), (0.036, 0.04, 0.046)), "testa")], 0.012,
+                      lambda V, N: sfuma(pelo(V, N) * 0.85, rgb(74, 30, 32), np.clip((V[:, 2] - 0.985) * 60, 0, 1)), 0.01, flusso=0.45)
+    giu_ = np.clip((0.04 - linea(guancia["V"])) / 0.08, 0, 1)
+    guancia["J"][:] = 0
+    guancia["P"][:] = 0.0
+    guancia["J"][:, 0], guancia["J"][:, 1] = a.indice("testa"), a.indice("mascella")
+    guancia["P"][:, 0], guancia["P"][:, 1] = 1.0 - giu_, giu_
+    # i denti davanti, nascosti a bocca chiusa: si vedono quando raglia
+    avorio = rgb(214, 200, 168)
+    for i in range(6):
+        x = (i - 2.5) * 0.0115
+        z = 1.11 - (x * x) * 9.0
+        y = 1.2 + (1.04 - z) * 0.42
+        a.filo([(x, y + 0.008, z), (x, y - 0.012, z + 0.002)], [0.0052, 0.0042], "testa", avorio, NUDO, 4)
+        a.filo([(x, y - 0.012, z - 0.012), (x, y + 0.007, z - 0.009)], [0.005, 0.004], "mascella", avorio, NUDO, 4)
 
     for l, x in LATI:
         o, verso = occhi[x]
@@ -137,7 +178,7 @@ def asino():
         # la bocca: un taglio scuro dal mento alla guancia
         punti = [(0.0, 1.167, 1.118), (0.035 * x, 1.17, 1.105), (0.06 * x, 1.183, 1.075), (0.064 * x, 1.2, 1.04)]
         punti = [sulla_pelle(testa, 0.035, (0, 1.215, 1.035), np.array(q) - (0, 1.215, 1.035)) for q in punti]
-        a.filo(punti, [0.0028, 0.0034, 0.003, 0.0012], "testa", rgb(40, 28, 26))
+        a.filo(punti, [0.0028, 0.0034, 0.003, 0.0012], "testa", rgb(40, 28, 26))  # il labbro di sopra
     for x in (1, -1):
         l = "L" if x > 0 else "R"
 
