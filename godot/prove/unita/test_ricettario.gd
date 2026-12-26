@@ -434,6 +434,42 @@ class ManiFinte:
 			f.call()
 
 
+class ManiDiSeguito:
+	extends ManiFinte
+	var avanti := Callable()
+	var passi_fatti: Array = []
+
+	func comincia(passo: Dictionary, finito: Callable) -> void:
+		passi_fatti.append(passo)
+		fatto = finito
+
+	func poi(a: Callable) -> void:
+		avanti = a
+
+
+func test_avanti_dal_gesto_apre_il_gesto_del_passo_dopo() -> void:
+	_con_ricette()
+	Ricettario.rete = &"ok"
+	var mani := ManiDiSeguito.new()
+	mani.add_to_group(&"cucina_mani")
+	add_child_autofree(mani)
+	var v: Vista = (load("res://ui/viste/cucina.tscn") as PackedScene).instantiate()
+	add_child_autofree(v)
+	v.mostra("ciceri-e-tria")
+	v.vai_al_passo(0)
+	await wait_process_frames(2)
+	(v.get("_mani_tasto") as Button).pressed.emit()
+	assert_false(mani.passi_fatti[0].has("di_seguito"), "il passo l'ha appena letto")
+	# come fa la cucina delle mani col suo «Avanti»: lascia il gesto, poi chiama
+	var f := mani.avanti
+	mani.lascia()
+	f.call()
+	await wait_process_frames(2)
+	assert_eq(mani.passi_fatti.size(), 2)
+	assert_string_contains(str(mani.passi_fatti[1].get("di_seguito", "")), "Passo 2 di ")
+	assert_eq((v.get("_mani_tasto") as Button).text, "Fai tu, nonna")
+
+
 func test_lo_faccio_io_e_sveglia_del_timer() -> void:
 	_con_ricette()
 	Ricettario.rete = &"ok"

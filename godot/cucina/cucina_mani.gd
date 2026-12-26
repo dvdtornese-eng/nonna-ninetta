@@ -61,6 +61,8 @@ static var attiva: CucinaMani
 
 var gesto: GestoMani
 var _finito := Callable()
+var _avanti := Callable()  ## c'è un passo dopo: a gesto riuscito il tasto ci porta (vedi `poi`)
+var _resta: Button  ## «Torna alla ricetta», quando il tasto grande dice «Avanti»
 var _strato: CanvasLayer
 var _penombra: CanvasLayer  ## i bordi scuriti: l'occhio resta sul lavoro
 var _area: Control
@@ -209,6 +211,7 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	_finito = finito
 	_chiude = -1.0
 	_tastiera = false
+	_avanti = Callable()
 	# prima la ricetta aperta: «Servilo caldo.» sta in più d'una
 	var contesto := Cibo.contesto(passo, [Ricettario.ricetta(Ricettario.aperta)] + Ricettario.ricette)
 	var quale_gesto := quale(passo, contesto)
@@ -380,10 +383,17 @@ func prova_gira(largo: int, alta: int) -> void:
 	get_window().size = Vector2i(largo, alta)
 
 
+## Chi ha chiesto il gesto dice come si va al passo dopo: a gesto riuscito si va di seguito, senza tornare al foglio
+func poi(avanti: Callable) -> void:
+	_avanti = avanti
+
+
 ## Torna alla ricetta, a gesto compiuto o no
 func lascia() -> void:
 	if not gesto:
 		return
+	_avanti = Callable()
+	_resta = null
 	set_process(false)
 	set_process_input(false)
 	gesto.queue_free()
@@ -584,6 +594,14 @@ func _fai_targa() -> void:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		colonna.add_child(l)
 	_scrivi(parole(gesto.istruzione, Preferenze.tocco))
+	# arrivati di seguito con «Avanti»: il passo non è stato letto sul foglio, lo dice la targhetta
+	if gesto.passo.has("di_seguito"):
+		var letto := Pezzi.testo(str(gesto.passo.di_seguito), &"Piccolo")
+		letto.max_lines_visible = 3
+		letto.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		letto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		letto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		colonna.add_child(letto)
 	_area.add_child(_targa)
 	if not gesto.calmo:
 		_targa.modulate.a = 0.0
@@ -641,6 +659,8 @@ func _disponi() -> void:
 	_giri += 1
 	if _giri % 6 == 1:  # cerca fra tutti i tasti del pannello: basta dieci volte al secondo
 		_esci.visible = not _gia_nel_pannello(pannello)
+		if is_instance_valid(_resta):
+			_resta.visible = _esci.visible
 	if r == _libero and sotto == _sotto:
 		return
 	_libero = r
@@ -658,12 +678,21 @@ func _disponi() -> void:
 		_targa.position = Vector2(12 + sicuri.x, cima + 6.0)
 		_misura_targa()
 		_esci.position = Vector2(r.size.x - 192 - sicuri.z, r.size.y - 48 - sotto)
+		_posa_resta()
 		return
 	# stretta quanto basta a lasciare libero il tasto dell'aiuto nell'angolo
 	_larga_targa = clampf(r.size.x - 112.0, 240.0, 330.0)
 	_targa.position = Vector2((r.size.x - _larga_targa) / 2.0, cima)
 	_misura_targa()
 	_esci.position = Vector2((r.size.x - 180) / 2.0, r.size.y - 48 - sotto)
+	_posa_resta()
+
+
+## Il tasto secondario sta sopra quello grande
+func _posa_resta() -> void:
+	if is_instance_valid(_resta):
+		_resta.size = Vector2(180, 44)
+		_resta.position = _esci.position - Vector2(0, 52)
 
 
 ## Larga com'è stabilito e alta quanto il testo chiede (l'andata a capo si sa solo un fotogramma dopo)
@@ -825,14 +854,20 @@ func _passo_accenno(delta: float) -> void:
 
 
 func _compiuto() -> void:
-	_chiude = 2.2
+	var da_tastiera := _tastiera
+	_chiude = INF if _avanti.is_valid() else 2.2  # con «Avanti» si aspetta chi gioca
 	_giu = false
 	_colpo = 0.0
 	gesto.rilascia()
 	_tastiera = false
 	var frase: String = gesto.frase_fine if gesto.frase_fine else FRASI[randi() % FRASI.size()]
 	_scrivi(frase)
-	_esci.text = "Torna alla ricetta"
+	if _avanti.is_valid():
+		_fai_avanti()
+		if da_tastiera:
+			_esci.grab_focus()
+	else:
+		_esci.text = "Torna alla ricetta"
 	_luccichio()
 	_pulsa(1.09)
 	if not gesto.calmo:
@@ -842,6 +877,29 @@ func _compiuto() -> void:
 	if Gioco.nonna:
 		ViaRicette.nonna_dice(frase, {"stato": &"Spiegazione", "perche": "gesto compiuto"})
 	Ponte.annuncia(frase)
+
+
+func _fai_avanti() -> void:
+	var prima := _esci
+	_esci = Pezzi.bottone("Avanti", _vai_avanti, &"Pieno")
+	_esci.custom_minimum_size = prima.custom_minimum_size
+	_esci.visible = prima.visible
+	prima.hide()
+	prima.queue_free()
+	_area.add_child(_esci)
+	_resta = Pezzi.bottone("Torna alla ricetta", lascia, &"Velato")
+	_resta.custom_minimum_size = Vector2(180, 44)
+	_resta.visible = _esci.visible
+	_area.add_child(_resta)
+	_sotto = -1.0  # i tasti si rimettono a posto
+
+
+## Si lascia questo gesto e chi l'ha chiesto passa al passo dopo, col suo gesto se ne ha uno
+func _vai_avanti() -> void:
+	var f := _avanti
+	lascia()
+	if f.is_valid():
+		f.call()
 
 
 ## Il segno della riuscita: faville dorate e qualche stella chiara (niente punti). Nascono su un giro fuori dal

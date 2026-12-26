@@ -226,7 +226,7 @@ func _trova_mani() -> Node:
 	return n if n and n.has_method(&"si_puo") and n.has_method(&"comincia") and n.has_method(&"lascia") else null
 
 
-func _tocco_mani() -> void:
+func _tocco_mani(di_seguito := false) -> void:
 	if _mani:
 		_lascia_mani()
 		return
@@ -235,7 +235,13 @@ func _tocco_mani() -> void:
 		return
 	if _mani_tasto:
 		_mani_tasto.text = "Fai tu, nonna"
-	_mani.call(&"comincia", _ricetta.passi[_passo], _mani_finito)
+	var passi: Array = _ricetta.passi
+	var p: Dictionary = passi[_passo]
+	if di_seguito:  # non l'ha letto sul foglio: va nella targhetta del gesto
+		p = p.merged({"di_seguito": "Passo %d di %d. %s" % [_passo + 1, passi.size(), p.testo]})
+	_mani.call(&"comincia", p, _mani_finito)
+	if _mani and _passo < passi.size() - 1 and _mani.has_method(&"poi"):
+		_mani.call(&"poi", _mani_avanti)
 
 
 ## L'olio si sente per tutto il passo della frittura, anche dopo il gesto con le mani (che finendo lo spegne)
@@ -243,11 +249,25 @@ func _frigge(p: Dictionary) -> void:
 	Suoni.continuo(&"friggere", 0.35 if str(p.get("azione", "")) == "fry" else 0.0)
 
 
+## Il passo si guarda al momento: con «Avanti», intanto è già quello dopo
+func _rifrigge() -> void:
+	if is_inside_tree() and _passo < (_ricetta.get("passi", []) as Array).size():
+		_frigge(_ricetta.passi[_passo])
+
+
+## «Avanti» a gesto riuscito: il passo dopo, e subito il suo gesto se ne ha uno
+func _mani_avanti() -> void:
+	if not is_inside_tree() or _passo >= (_ricetta.passi as Array).size() - 1:
+		return
+	avanti()
+	if _mani_tasto:
+		_tocco_mani.call_deferred(true)
+
+
 ## Gesto compiuto o lasciato: si torna al passo com'era
 func _mani_finito() -> void:
 	_mani = null
-	if is_inside_tree() and _passo < (_ricetta.get("passi", []) as Array).size():
-		_frigge.call_deferred(_ricetta.passi[_passo])
+	_rifrigge.call_deferred()
 	if is_instance_valid(_mani_tasto):
 		_mani_tasto.text = "Lo faccio io"
 
