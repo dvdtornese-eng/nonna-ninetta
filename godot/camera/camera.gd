@@ -349,7 +349,7 @@ func _passo_primo(dt: float) -> void:
 func _passo_entrata(dt: float) -> void:
 	var u := _arrivo.avanza(dt)
 	_pos = (Gioco.nonna.global_position + Arrivo.da(_libero)).lerp(_voluta(), u)
-	_campo = lerpf(_campo_schermo, _campo_voluto(), u)
+	_campo = lerpf(_campo_schermo, _campo_voluto(), maxf(u, Arrivo.stretto_da(_libero)))
 	var testa := Gioco.nonna.testa()
 	_sguarda = Arrivo.tenendola(_pos, testa, testa.lerp(_mira(), u * u * u), riquadro_libero(), get_viewport().get_visible_rect().size.y, _campo)
 	_applica()

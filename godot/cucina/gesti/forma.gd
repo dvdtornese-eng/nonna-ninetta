@@ -149,7 +149,8 @@ func _prepara_pezzi() -> void:
 		if tipo == &"sagne":
 			m.rotation.y = sin(i * 7.7) * 0.18
 		elif tipo == &"gnocchi":
-			m.rotation.y = PI / 2.0 + Cibo.caso(i, 15) * 0.55
+			m.rotation.y = PI / 2.0 + Cibo.caso(i, 15) * 0.85
+			m.rotation.x = Cibo.caso(i, 5) * 0.2  # non tutti appoggiati dritti
 		else:
 			m.rotation.y = Cibo.caso(i, 15) * 0.3
 		m.scale = Cibo.misura(i, 0.8) * float({&"sagne": 1.12, &"gnocchi": 1.55, &"salame": 1.25, &"cappelletto": 1.55}.get(tipo, 1.2))

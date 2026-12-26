@@ -356,7 +356,7 @@ func test_scendendo_non_esce_mai_dall_inquadratura_e_alla_fine_e_intera() -> voi
 		if caso[0].x == 390:  # il primo schermo del telefono: non un puntino già alla partenza
 			camera.passo_camera(DT)
 			var giu := camera.unproject_position(nonna.global_position).y
-			assert_gt(giu - camera.unproject_position(nonna.global_position + Vector3.UP * 1.6).y, 36.0, "si riconosce da subito")
+			assert_gt(giu - camera.unproject_position(nonna.global_position + Vector3.UP * 1.6).y, 80.0, "si riconosce da subito")
 		var fuori := 0
 		for i in 6 * 30:
 			camera.passo_camera(DT)

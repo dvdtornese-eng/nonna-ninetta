@@ -13,6 +13,7 @@ uniform vec3 colore_ruvido : source_color = vec3(0.85, 0.78, 0.63);
 uniform vec3 colore_liscio : source_color = vec3(0.87, 0.74, 0.50);
 uniform vec3 colore_farina : source_color = vec3(0.93, 0.89, 0.79); // nella carne è il pangrattato
 uniform float macinato = 0.0; // 1 = carne trita: grana grossa, poche briciole chiare
+uniform float lavoro = 0.0; // quante volte è stata piegata: le pieghe si richiudono e ne nascono altre
 
 varying vec3 posto;
 varying float incavato;
@@ -26,10 +27,20 @@ float rumore(vec3 p) {
 		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 
-// la piega: una linea curva che attraversa il dorso
+// una piega: una linea curva che attraversa il dorso, girata di un angolo
+float piega_una(vec3 n, float giro, float avanti) {
+	vec2 r = vec2(cos(giro) * n.x - sin(giro) * n.z, sin(giro) * n.x + cos(giro) * n.z);
+	float d = r.y - avanti + 0.55 * r.x * r.x + 0.1 * r.x;
+	return exp(-d * d * 190.0) * smoothstep(0.25, 0.8, n.y) * smoothstep(0.85, 0.35, abs(r.x));
+}
+
+// mentre una si richiude l'altra, da un altro verso, si forma; e resta il segno di quella di prima
 float piega_a(vec3 n) {
-	float d = n.z - 0.12 + 0.55 * n.x * n.x + 0.1 * n.x;
-	return exp(-d * d * 190.0) * smoothstep(0.25, 0.8, n.y) * smoothstep(0.85, 0.35, abs(n.x));
+	float k = floor(lavoro), f = fract(lavoro);
+	float vecchia = piega_una(n, k * 2.4, 0.12) * (1.0 - 0.65 * smoothstep(0.4, 1.0, f));
+	float nuova = piega_una(n, (k + 1.0) * 2.4, 0.12) * smoothstep(0.3, 0.9, f);
+	float segno = piega_una(n, k * 2.4 - 1.9, -0.3) * 0.45 * step(1.0, lavoro);
+	return max(max(vecchia, nuova), segno);
 }
 
 vec3 deforma(vec3 n) {
@@ -40,7 +51,9 @@ vec3 deforma(vec3 n) {
 	p.xz *= 1.06 + 0.14 * (1.0 - abs(n.y));
 	// cruda è fatta di pezzi che si stanno attaccando: bozzi, grumi e briciole; lavorata è tonda
 	float crudo = 1.0 - liscio;
-	p += n * raggio * (rumore(n * 2.3 + 1.0) - 0.5) * mix(0.2, 0.06, liscio);
+	// i bozzi larghi si spostano mentre si lavora: non è una palla di plastica sempre uguale
+	p += n * raggio * (rumore(n * 2.3 + vec3(1.0, lavoro * 0.45, 0.0)) - 0.5) * mix(0.2, 0.11, liscio);
+	p += n * raggio * (rumore(n * 9.0 + 7.0) - 0.5) * 0.025;
 	p += n * raggio * (rumore(n * 6.0) - 0.5) * 0.12 * crudo;
 	p += n * raggio * (rumore(n * 15.0) - 0.5) * 0.05 * crudo;
 	p += n * raggio * (rumore(n * 14.0 + 2.0) - 0.5) * 0.09 * macinato;
@@ -89,7 +102,7 @@ void fragment() {
 	float brandelli = rumore(posto * 15.0);
 	float crudo = 1.0 - liscio;
 	vec3 c = mix(colore_ruvido, colore_liscio, liscio);
-	c *= 1.0 + (grana - 0.5) * mix(mix(0.18, 0.045, liscio), 0.5, macinato);
+	c *= 1.0 + (grana - 0.5) * mix(mix(0.2, 0.11, liscio), 0.5, macinato);
 	c *= 1.0 + (rumore(posto * 19.0 + 3.0) - 0.5) * 0.55 * macinato;
 	// fra un pezzo e l'altro l'impasto crudo ha ombre
 	c *= 1.0 - smoothstep(0.45, 0.2, brandelli) * 0.14 * crudo;
@@ -98,11 +111,16 @@ void fragment() {
 	// farina ancora da assorbire
 	float bianco = smoothstep(0.5, 0.75, chiazze) * crudo * 0.9 + smoothstep(0.72, 0.85, rumore(posto * 24.0 + 9.0)) * 0.3 * (1.0 - liscio * 0.7);
 	c = mix(c, colore_farina, clamp(bianco * (1.0 - 0.75 * macinato), 0.0, 1.0));
+	// la spolverata che resta anche sulla pasta finita, a chiazze, e i granelli della semola
+	float spolvero = smoothstep(0.45, 0.75, rumore(posto * 5.0 + 11.0)) * smoothstep(0.4, 0.72, rumore(posto * 58.0)) * smoothstep(-0.1, 0.5, posto.y);
+	c = mix(c, colore_farina, spolvero * 0.8 * (1.0 - macinato));
+	float granello = rumore(posto * 80.0 + 5.0);
+	c *= 1.0 + (smoothstep(0.74, 0.86, granello) * 0.16 - smoothstep(0.26, 0.14, granello) * 0.12) * (1.0 - macinato);
 	c = mix(c, vec3(0.19, 0.33, 0.07), smoothstep(0.76, 0.82, rumore(posto * 27.0 + 17.0)) * macinato); // prezzemolo
-	c *= 1.0 - incavato * 0.3 - solco_piega * 0.12;
+	c *= 1.0 - incavato * 0.3 - solco_piega * 0.2;
 	ALBEDO = c;
 	// liscia sì, ma è pasta: un velo di lucido, mai vetro
-	ROUGHNESS = mix(0.98, 0.7, liscio) + (grana - 0.5) * 0.12;
+	ROUGHNESS = mix(mix(0.98, 0.74, liscio), 1.0, spolvero) + (grana - 0.5) * 0.14;
 	SPECULAR = 0.2;
 	// la luce che entra un poco nella pasta: il bordo si scalda invece di spegnersi
 	float taglio = 1.0 - max(dot(NORMAL, VIEW), 0.0);

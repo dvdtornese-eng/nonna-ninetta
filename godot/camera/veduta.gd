@@ -5,6 +5,7 @@ extends RefCounted
 ## in basso per lasciare al fumetto il posto sopra.
 
 const PICCOLA := 500.0  ## punti: una parte libera alta meno di così è una striscia
+const STRETTA := 660.0  ## col foglio di casa basso un telefono alto passa i 500: stretto com'è, resta una striscia
 const ALTA := 1.8  ## m che ci devono stare, alla distanza della testa
 const TESTA_IN := 0.45  ## dove cade la testa nella striscia (0 = bordo alto)
 ## schermo largo: al focolare e al forno la camera le sta vicina e col campo di sempre restava senza piedi e con la testa sotto
@@ -59,7 +60,7 @@ static func colonna(libero: Rect2, schermo: Vector2) -> bool:
 
 
 static func striscia(libero: Rect2) -> bool:
-	return libero.has_area() and libero.size.y < PICCOLA
+	return libero.has_area() and (libero.size.y < PICCOLA or (libero.size.x < PICCOLA and libero.size.y < STRETTA))
 
 
 ## il campo visivo (gradi, su tutto lo schermo) con cui nella parte libera stanno «alta» metri a quella distanza;

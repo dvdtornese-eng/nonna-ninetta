@@ -22,8 +22,7 @@ const QUOTA_TABLET := 0.42  ## il foglio a metà sul tablet in piedi: più basso
 const PAGINE_DA_LEGGERE: Array[StringName] = [&"archivio", &"ricetta", &"quaderno", &"proponi"]
 const QUOTA_LETTURA := 0.7
 ## In Casa (la schermata d'arrivo), sul telefono in piedi, il foglio sta basso: si arriva alla masseria, non a un menu
-const QUOTA_CASA := 0.38
-const MINIMO_CASA := 312.0  ## schede, saluto, «cosa preparo?» e la riga «Le ricette / La mappa», interi
+const MINIMO_CASA := 240.0  ## di solito chiede di più la testa del foglio: schede, saluto, data e «cosa preparo?»
 const LISTA_MINIMA := 88.0  ## punti di lista che a metà foglio restano sempre (due righe col testo più grande)
 const SCIVOLA := 48.0  ## punti di cui la colonna scivola uscendo di scena
 
@@ -380,13 +379,13 @@ func altezza_di(quale: StringName) -> float:
 			var serve := _margini.get_combined_minimum_size().y + LISTA_MINIMA if is_node_ready() else 0.0
 			var quota := 0.55
 			var minimo := 340.0
-			if Misure.foglio_largo(_schermo):
+			if _vista_accesa == &"casa" and _schermo.y > _schermo.x and not Misure.foglio_largo(_schermo):
+				quota = 0.0  # alto quanto chiede («serve»), non una parte dello schermo: il resto si tira su
+				minimo = MINIMO_CASA
+			elif Misure.foglio_largo(_schermo):
 				quota = QUOTA_TABLET
 			elif _vista_accesa in PAGINE_DA_LEGGERE:
 				quota = QUOTA_LETTURA
-			elif _vista_accesa == &"casa" and _schermo.y > _schermo.x:
-				quota = QUOTA_CASA
-				minimo = MINIMO_CASA
 			return minf(maxf(maxf(minimo, serve), roundf(_schermo.y * quota)), _schermo.y - _tastiera)
 	return _schermo.y - _tastiera  # fin sopra la tacca: sennò resta una striscia grigia (il 3D è fermo)
 
