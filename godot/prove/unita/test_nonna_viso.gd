@@ -50,6 +50,12 @@ func test_gli_occhi_vanno_dalla_parte_giusta_e_non_escono() -> void:
 	assert_true(absf(largo.x) <= Viso.IRIDE_MAX.x and absf(largo.y) <= Viso.IRIDE_MAX.y, "dentro le palpebre")
 
 
+## in su l'iride sale poco, il resto lo fa la testa: di più restava il bianco sotto (collaudo, giro 19)
+func test_in_su_non_rivolta_gli_occhi() -> void:
+	for alza: float in [0.05, 0.1, 0.15, 0.2, 0.25, 0.3]:
+		assert_lte(Viso.verso_occhi(Vector3(0.0, tan(alza), 1.0)).y, Viso.IRIDE_SU + 0.00001, "a %.2f rad" % alza)
+
+
 func test_a_testa_china_non_guarda_da_sotto_in_su() -> void:
 	assert_gt(Viso.verso_occhi(Vector3(0.0, 0.15, 1.0)).y, 0.0005, "poco più su: li alza")
 	assert_lt(Viso.verso_occhi(Vector3(0.0, 0.6, 1.0)).y, 0.0, "molto più su (testa china): restano sul lavoro")
