@@ -8,6 +8,9 @@ extends Node3D
 ## alla porta sul muro a destra dell'arco
 const POZZO := Vector3(-0.76, 1.86, 0.0)
 const PORTA := Vector3(14.95, 2.45, -7.08)
+## la luce del pozzo non sta dentro il vetro: sta dal lato della nonna e di chi guarda (lei è a sud del pozzo,
+## la camera a est), sennò di sera il fianco che si vede resta al freddo del cielo e pare un fantasma
+const LUCE := Vector3(0.75, 2.0, 1.15)
 ## da dove parte il braccetto di ferro, rispetto al vetro (m): verso il montante e verso il muro
 const BRACCI := [Vector3(0.2, 0.2, 0.0), Vector3(0.0, 0.2, -0.22)]
 const COLORE := Color(1.0, 0.52, 0.18)
@@ -41,8 +44,7 @@ func _ready() -> void:
 	luce.omni_range = RAGGIO
 	luce.omni_attenuation = CADUTA
 	luce.shadow_enabled = false
-	# un palmo davanti al vetro, verso chi guarda: dentro la lanterna il ferro non prenderebbe luce
-	luce.position = POZZO + Vector3(0.0, 0.0, 0.16)
+	luce.position = LUCE
 	add_child(luce)
 	aggiorna(0.0)
 
