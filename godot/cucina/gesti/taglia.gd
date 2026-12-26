@@ -62,12 +62,7 @@ func prepara() -> void:
 	Forme.pezzo(self, Forme.lastra(0.48, largo_tagliere, 0.035, 0.035, 0.008), Forme.legno(), Vector3(0.02, -0.0175, 0))
 	Forme.ombra(self, 0.58, largo_tagliere + 0.1, Vector3(0.02, -0.034, 0))
 	_ombra = Forme.ombra(self, _lungo * 1.3, _fondo * 2.6, Vector3(-0.01, 0.001, 0), 0.5)
-	var mat := Forme.materiale(Color.WHITE, 0.42)
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	if quale in [&"torta", &"biscotto", &"cialda", &"pasta_cruda"]:  # da forno e impasti: opachi e con la grana
-		mat = Cibo.granoso()
+	var mat := Cose.veste(quale)
 	var passo_x := _lungo / FETTE
 	if _forma == Cose.RICCI:  # tre ricci: si aprono uno alla volta, da destra
 		for k in 3:

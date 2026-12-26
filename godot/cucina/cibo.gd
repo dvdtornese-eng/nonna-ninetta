@@ -379,11 +379,11 @@ static func _ricciolo(variante: int) -> ArrayMesh:
 static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 	match nome:
 		&"fave":
-			return _palla(Vector3(0.015, 0.0065, 0.011), Color("cdbb6e"), Color("e9dd9e"), 0.12, 2, 12)
+			return _palla(Vector3(0.015, 0.0065, 0.011), Color("cdbb6e"), Color("e9dd9e"), 0.12, 2, 20)
 		&"ceci":
-			return _palla(Vector3(0.0095, 0.0085, 0.009), Color("bd8432"), Color("f0cd82"), 0.34, 3, 12)
+			return _palla(Vector3(0.0095, 0.0085, 0.009), Color("bd8432"), Color("f0cd82"), 0.3, 3, 20)
 		&"fagiolo":  # borlotto: un ovale schiacciato, chiaro chiazzato di rosso
-			return _palla(Vector3(0.0125, 0.0068, 0.0076), Color("6e2c22"), Color("c9906e"), 0.08, 6, 11)
+			return _palla(Vector3(0.0125, 0.0068, 0.0076), Color("6e2c22"), Color("c9906e"), 0.08, 6, 18)
 		&"ditalino":  # la pasta corta: un cannellino bucato, coricato
 			var tubo := [Vector2(-1, 1), Vector2(1, 1), Vector2(1, 0.58), Vector2(-1, 0.58), Vector2(-1, 1)]
 			var punto := func(i: int, a: float) -> Vector3:
@@ -393,7 +393,7 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 				return Color("f2dc98") if absf(p.x) < 0.0075 else Color("d9b866")
 			return _solido(tubo.size(), 14, punto, tinta)
 		&"grano":
-			return _palla(Vector3(0.0068, 0.004, 0.0045), Color("b98a43"), Color("dcb66e"), 0.1, 4, 7)
+			return _palla(Vector3(0.0068, 0.004, 0.0045), Color("b98a43"), Color("dcb66e"), 0.1, 4, 14)
 		&"pomodoro":
 			var r := _rumore(5, 40.0)
 			var punto := func(i: int, a: float) -> Vector3:
@@ -449,9 +449,9 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 		&"carciofo_cotto":
 			return maglia(&"spicchio_cotto", variante)
 		&"polpetta":  # tonda, rosolata, macchiata di prezzemolo e velata di sugo
-			return _palla(Vector3(0.0185, 0.017, 0.0185), Color("5c230e"), Color("b05a24"), 0.22, 47, 14, 0.1)
+			return _palla(Vector3(0.0185, 0.017, 0.0185), Color("5c230e"), Color("b05a24"), 0.2, 47, 24, 0.08)
 		&"patata":
-			return _palla(Vector3(0.022, 0.015, 0.017), Color("d9ae45"), Color("f4da85"), 0.38, 13, 9)
+			return _palla(Vector3(0.022, 0.015, 0.017), Color("d9ae45"), Color("f4da85"), 0.3, 13, 20)
 		&"carciofo":
 			var tinta_r := _rumore(17, 90.0)
 			var punto := func(i: int, a: float) -> Vector3:
@@ -536,8 +536,8 @@ static func _fai(nome: StringName, variante: int = 0) -> ArrayMesh:
 				return Color("f0dba8").lerp(Color("cf9a4c"), clampf(r.get_noise_3dv(p) * 1.6 + 0.2, 0.0, 0.85))
 			return _solido(13, 48, punto, tinta)
 		&"lievito":
-			return _palla(Vector3(0.012, 0.007, 0.01), Color("c9ab78"), Color("e8d5a8"), 0.55, 37, 9)
-	return _palla(Vector3(0.014, 0.012, 0.014), Color("b98a43"), Color("dcb66e"), 0.2, 41, 10)
+			return _palla(Vector3(0.012, 0.007, 0.01), Color("c9ab78"), Color("e8d5a8"), 0.45, 37, 18)
+	return _palla(Vector3(0.014, 0.012, 0.014), Color("b98a43"), Color("dcb66e"), 0.2, 41, 18)
 
 
 ## Il pasticciotto leccese: ovale di frolla col fianco dello stampo, l'orlo cotto più scuro che sborda e la
@@ -683,6 +683,17 @@ static func granoso() -> StandardMaterial3D:
 		m.metallic_specular = 0.2
 		_materiali[&"granoso"] = m
 	return _materiali[&"granoso"]
+
+
+## La buccia degli agrumi: pori fitti e piccolissimi, veri punto per punto (nei vertici venivano macchie)
+static func bucciato() -> StandardMaterial3D:
+	if not _materiali.has(&"bucciato"):
+		var m := materiale(0.4).duplicate() as StandardMaterial3D
+		m.albedo_texture = Forme.grana("pori")
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 13.0
+		_materiali[&"bucciato"] = m
+	return _materiali[&"bucciato"]
 
 
 ## Il carciofo intero: il cuore e tre giri di foglie

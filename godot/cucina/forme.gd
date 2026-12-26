@@ -93,6 +93,7 @@ const GRANE := {
 	"sfoglia": [Color("d2c29e"), Color.WHITE, Vector2.ONE, 0.13, 256],
 	"frolla": [Color("dccca6"), Color.WHITE, Vector2.ONE, 0.12, 128],
 	"crosta": [Color("cfc0a4"), Color.WHITE, Vector2.ONE, 0.16, 128],
+	"pori": [Color("d8d2c6"), Color.WHITE, Vector2.ONE, 0.17, 128],
 	"tela": [Color("d8d0c0"), Color.WHITE, Vector2.ONE, 0.4, 128],
 	"calce": [Color("e4ddd0"), Color.WHITE, Vector2.ONE, 0.05, 128],
 }
