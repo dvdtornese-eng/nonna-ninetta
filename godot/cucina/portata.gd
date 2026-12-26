@@ -32,7 +32,7 @@ const PIATTI := [
 	["coniglio alla genovese", "6e2c14", [[&"carne", 5, 1.0], [&"cipolla_cotta", 16, 1.1], [&"patata_rosolata", 9, 0.95]], "", &"piatto"],
 	["agnello.*patat", "", [[&"carne", 5, 1.05], [&"patata_rosolata", 10, 1.0], [&"pomodoro", 5, 0.75]], "", &"piatto"],
 	# dolci, minestre e secondi che cadevano nel mucchio generico: in tavola c'era un disco di sugo rosso
-	["purc?edd", "", [[&"purceddhruzzo", 46, 0.42]], "confettini", &"piatto"],  # la piramide di Natale
+	["purc?edd", "", [[&"purceddhruzzo", 109, 0.5]], "confettini", &"piatto"],  # la piramide di Natale
 	["budino di riso", "d9a441", [], "", &"piatto"],
 	["latte br", "b7772c", [], "", &"piatto"],
 	["composta", "c4702e", [], "", &"coccio"],
@@ -47,6 +47,10 @@ const PIATTI := [
 	["vitello tonnato", "d9c79a", [[&"alloro", 2, 0.5]], "", &"piatto"],
 ]
 ## Quello che in tavola arriva sempre cotto: nel piatto e sulla paletta si usa la maglia di dopo il fuoco
+## La piramide dei purceddhruzzi: [quanti, raggio, quota] di ogni giro, dal basso; fuori la buccia, dentro il ripieno senza buchi
+const PIRAMIDE := [
+	[22, 0.08, 0.012], [13, 0.055, 0.013], [6, 0.029, 0.014], [18, 0.066, 0.028], [10, 0.042, 0.029], [3, 0.016, 0.03],
+	[13, 0.05, 0.044], [6, 0.024, 0.045], [9, 0.034, 0.06], [3, 0.012, 0.06], [5, 0.019, 0.075], [1, 0.0, 0.089]]
 const COTTI := {&"carne": &"carne_cotta", &"carciofo": &"carciofo_cotto", &"purceddhruzzo": &"pittula", &"crostino": &"patata_rosolata"}
 ## sopra → [istruzione, colore dei granelli, misura]
 const SOPRA := {
@@ -178,8 +182,8 @@ static func stoviglia(padre: Node3D, quale: StringName, sotto: bool = true) -> v
 
 ## Quota della superficie del mucchio a distanza `r` dal centro (senza mucchio: il fondo del piatto)
 static func su(riga: Array, r: float) -> float:
-	if riga[0] == "purc?edd":  # il fianco della piramide
-		return maxf(0.002, 0.044 - r * 0.62)
+	if riga[0] == "purc?edd":  # il fianco della piramide: sommata l'alzata dei condimenti (0,022) sfiora le palline
+		return maxf(-0.015, 0.08 - r * 0.96)
 	if str(riga[1]) == "":
 		return 0.012 if riga[4] == &"coccio" else 0.008
 	if riga[4] == &"coccio":
@@ -256,18 +260,17 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 				dove = Vector3(0, su(riga, 0.0) + 0.012, 0)
 				base = Basis(Vector3.UP, 0.5)
 			&"purceddhruzzo":
-				# a piramide, come si portano a Natale: quattro giri sempre più stretti, lucidi di miele
-				var giri := [22, 14, 7, 3]
+				# a piramide, come si portano a Natale, lucidi di miele
 				var g := 0
 				var j := i
-				while j >= giri[g]:
-					j -= giri[g]
+				while j >= PIRAMIDE[g][0]:
+					j -= int(PIRAMIDE[g][0])
 					g += 1
-				var lato := sqrt((j + 0.5) / giri[g]) * (0.068 - g * 0.017)
-				var ang := j * 2.39996 + g
-				dove = Vector3(cos(ang) * lato, 0.014 + g * 0.014, sin(ang) * lato)
+				var lato: float = PIRAMIDE[g][1] + 0.0025 * Cibo.caso(i, 24)
+				var ang: float = j * TAU / PIRAMIDE[g][0] + g * 0.7 + 0.1 * Cibo.caso(i, 29)
+				dove = Vector3(cos(ang) * lato, PIRAMIDE[g][2] + 0.0025 * Cibo.caso(i, 30), sin(ang) * lato)
 				base = Basis(Vector3.UP, i * 4.1) * Basis(Vector3.RIGHT, Cibo.caso(i, 23) * 0.9)
-				mm.set_instance_color(i, Color(1.0, 0.8, 0.48).darkened(0.12 * absf(Cibo.caso(i, 28))))
+				mm.set_instance_color(i, Color(1.0, 0.76, 0.4).darkened(0.14 * absf(Cibo.caso(i, 28))))
 			&"pittula":
 				# il mucchio delle pittule: sei sotto, tre sopra
 				var giu := i < 6
@@ -303,6 +306,13 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 		if nome in [&"pasticciotto", &"pasticciotto_aperto"]:
 			# la cottura sta già nei colori della frolla: fra uno e l'altro solo un filo
 			mm.set_instance_color(i, Cibo.tinta(i, 0.3))
+	if nome == &"purceddhruzzo":
+		var lucido := n.material_override.duplicate() as StandardMaterial3D
+		lucido.roughness = 0.16
+		lucido.metallic_specular = 0.75
+		n.material_override = lucido
+		# il miele colato ai piedi
+		Forme.pezzo(padre, Forme.tornio([Vector2(0.102, 0.003), Vector2(0.095, 0.0056), Vector2(0.001, 0.0066)], 40), Forme.materiale(Color("b9741a"), 0.08))
 	return n
 
 

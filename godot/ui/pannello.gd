@@ -23,6 +23,7 @@ const PAGINE_DA_LEGGERE: Array[StringName] = [&"archivio", &"ricetta", &"quadern
 const QUOTA_LETTURA := 0.7
 ## In Casa (la schermata d'arrivo), sul telefono in piedi, il foglio sta basso: si arriva alla masseria, non a un menu
 const MINIMO_CASA := 240.0  ## di solito chiede di più la testa del foglio: schede, saluto, data e «cosa preparo?»
+const SCHERMO_BASSO := 600.0  ## punti d'altezza sotto i quali, col telefono in piedi, la scena conta più del foglio
 const LISTA_MINIMA := 88.0  ## punti di lista che a metà foglio restano sempre (due righe col testo più grande)
 const SCIVOLA := 48.0  ## punti di cui la colonna scivola uscendo di scena
 
@@ -386,6 +387,8 @@ func altezza_di(quale: StringName) -> float:
 				quota = QUOTA_TABLET
 			elif _vista_accesa in PAGINE_DA_LEGGERE:
 				quota = QUOTA_LETTURA
+			elif _schermo.y < SCHERMO_BASSO and _schermo.y > _schermo.x:
+				minimo = MINIMO_CASA  # riquadro basso (nel sito, con le barre del telefono): sennò la nonna spariva sotto i tasti
 			return minf(maxf(maxf(minimo, serve), roundf(_schermo.y * quota)), _schermo.y - _tastiera)
 	return _schermo.y - _tastiera  # fin sopra la tacca: sennò resta una striscia grigia (il 3D è fermo)
 

@@ -61,6 +61,8 @@ func _fai_vedere_shader() -> bool:
 	for nome: String in SHADER:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://cucina/%s.gdshader" % nome)
+		if nome == "pasta":  # lui la misura della maglia non la guarda: senza, è una palla di 10 cm davanti agli occhi
+			m.set_shader_parameter(&"raggio", 0.0002)
 		var n := MeshInstance3D.new()
 		n.mesh = piano
 		n.material_override = m

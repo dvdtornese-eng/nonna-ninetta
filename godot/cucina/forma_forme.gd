@@ -173,22 +173,40 @@ static func forchetta() -> ArrayMesh:
 	return st.commit()
 
 
-## La grattugia di latta: la piastra con le file di punte rialzate e il manico
-static func grattugia() -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.append_from(_indicizzata(Forme.lastra(0.07, 0.105, 0.005, 0.008, 0.0015)), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.0025, -0.008)))
+
+
+## La grattugia di latta col manico di legno: lamiera chiara coi due bordi rialzati, i denti lucidi col foro scuro.
+## Dà [maglia, materiale] per ogni parte
+static func grattugia() -> Array:
+	var lamiera := SurfaceTool.new()
+	lamiera.append_from(_indicizzata(Forme.lastra(0.07, 0.105, 0.004, 0.008, 0.0012)), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.002, -0.008)))
+	var bordo := _indicizzata(Forme.lastra(0.0065, 0.108, 0.008, 0.003, 0.0012))
+	for lato: float in [-1.0, 1.0]:
+		lamiera.append_from(bordo, 0, Transform3D(Basis.IDENTITY, Vector3(lato * 0.034, 0.004, -0.008)))
+	lamiera.append_from(_indicizzata(Forme.lastra(0.018, 0.022, 0.005, 0.004, 0.0012)), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.0035, 0.053)))
+	var denti := SurfaceTool.new()
+	var fori := SurfaceTool.new()
 	var punta := CylinderMesh.new()
-	punta.top_radius = 0.0011
-	punta.bottom_radius = 0.0036
-	punta.height = 0.0036
-	punta.radial_segments = 6
+	punta.top_radius = 0.0022
+	punta.bottom_radius = 0.0042
+	punta.height = 0.0026
+	punta.radial_segments = 7
 	punta.rings = 0
-	for i in 9:
-		for j in 5:
-			var x := (j - 2) * 0.0125 + (0.0035 if i % 2 == 1 else -0.0025)
-			st.append_from(punta, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.0065, -0.052 + i * 0.0108)))
-	st.append_from(_indicizzata(Forme.lastra(0.014, 0.08, 0.006, 0.006, 0.0015)), 0, Transform3D(Basis.IDENTITY, Vector3(0, 0.0045, 0.084)))
-	return st.commit()
+	var buco := CylinderMesh.new()
+	buco.top_radius = 0.0017
+	buco.bottom_radius = 0.0017
+	buco.height = 0.0004
+	buco.radial_segments = 7
+	buco.rings = 0
+	for i in 8:
+		for j in 4:
+			var x := (j - 1.5) * 0.0135 + (0.0033 if i % 2 == 1 else -0.0033)
+			var z := -0.05 + i * 0.0122
+			denti.append_from(punta, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.0053, z)))
+			fori.append_from(buco, 0, Transform3D(Basis.IDENTITY, Vector3(x, 0.0068, z)))
+	return [[lamiera.commit(), Forme.materiale(Color("aeb6bd"), 0.36, 0.55)], [denti.commit(), Forme.materiale(Color("e4e8ea"), 0.24, 0.45)],
+		[fori.commit(), Forme.materiale(Color("3c4146"), 0.6, 0.2)],
+		[Forme.lastra(0.022, 0.07, 0.014, 0.01, 0.004), Forme.legno(), Vector3(0, 0.0045, 0.094)]]
 
 
 ## Unendo maglie con e senza indici, quelle senza sparirebbero

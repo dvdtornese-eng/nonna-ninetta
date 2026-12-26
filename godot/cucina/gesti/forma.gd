@@ -5,6 +5,7 @@ extends GestoMani
 
 const Pezzetti := preload("res://cucina/forma_forme.gd")
 const CORSA := 0.1  ## metri di trascinamento per finire un pezzo
+const PENDE := 17.0  ## gradi di cui sale il manico della forchetta o della grattugia
 
 var tipo: StringName = &"orecchietta"
 var PEZZI := 12
@@ -28,6 +29,7 @@ func prepara() -> void:
 	alto = 0.15
 	piano = 0.015
 	elevazione = 62.0
+	centro = Vector3(0, 0.03, -0.045)  # i pezzi un poco più in basso: in alto c'è la foto della cucina, che copre anche le mani
 	spianatoia(0.56, 0.42)
 	tipo = cibo([&"orecchietta", &"sagne", &"gnocchi"], &"orecchietta")
 	var detto := quale_forma(testo_passo())
@@ -185,9 +187,15 @@ func _maglia_pezzo(k: float, i: int) -> ArrayMesh:
 func _fai_forchetta() -> void:
 	_forchetta = Node3D.new()
 	add_child(_forchetta)
-	var latta := Forme.materiale(Color("b9bfc4"), 0.34, 0.55) if _grattugia else Forme.acciaio()
-	var attrezzo := Forme.pezzo(_forchetta, Pezzetti.grattugia() if _grattugia else Pezzetti.forchetta(), latta)
+	var attrezzo := Node3D.new()
+	_forchetta.add_child(attrezzo)
+	if _grattugia:
+		for p: Array in Pezzetti.grattugia():
+			Forme.pezzo(attrezzo, p[0], p[1], p[2] if p.size() > 2 else Vector3.ZERO)
+	else:
+		Forme.pezzo(attrezzo, Pezzetti.forchetta(), Forme.acciaio())
 	attrezzo.scale = Vector3.ONE * (1.25 if _grattugia else 1.45)  # lo gnocco sta nel mezzo e l'attrezzo gli esce intorno
+	attrezzo.rotation.x = -deg_to_rad(PENDE)  # il manico alzato: la mano passa sopra il pezzo della fila davanti
 
 
 ## Un disco spesso: sopra e sotto, con abbastanza anelli per incavarsi bene
@@ -294,8 +302,8 @@ func _mani_al_lavoro(delta: float) -> void:
 	var p := posto(maxi(0, i))
 	# sulla fila di dietro il braccio sale e va indietro, su quella davanti resta basso e viene avanti: così non
 	# passa sopra i pezzi accanto
-	var giro := 104.0 if p.z < -0.02 else 66.0
-	var china := 24.0 if p.z < -0.02 else 6.0
+	var giro := 94.0 if p.z < -0.02 else 66.0
+	var china := 12.0 if p.z < -0.02 else 6.0
 	if tipo == &"sagne":
 		# i due capi fra le dita: la destra rigira il polso mentre il nastro si attorciglia
 		var rollio := -10.0 + 34.0 * sin(_fatti[maxi(0, i)] * PI * 5.0)
@@ -310,7 +318,9 @@ func _mani_al_lavoro(delta: float) -> void:
 	if not _forchetta:
 		scosta(-_lato, delta)
 	elif _forchetta.visible:
-		impugna(-1, _forchetta.position + Vector3(0, 0.012, 0.162 if not _grattugia else 0.125), Vector3(0, 0, -1), Vector3(1.0, -0.3, -0.2), delta, 20.0)
+		var manico := 0.125 if _grattugia else 0.162
+		impugna(-1, _forchetta.position + Vector3(0, 0.012 + manico * sin(deg_to_rad(PENDE)), manico),
+			Vector3(0, sin(deg_to_rad(PENDE)), -cos(deg_to_rad(PENDE))), Vector3(1.0, -0.3, -0.2), delta, 20.0)
 	else:
 		scosta(-1, delta)
 

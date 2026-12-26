@@ -49,6 +49,7 @@ vec3 deforma(vec3 n) {
 	float su = n.y > 0.0 ? 0.56 : 0.24;
 	p.y = p.y * su + raggio * 0.23;
 	p.xz *= 1.06 + 0.14 * (1.0 - abs(n.y));
+	p.xz *= vec2(1.14, 0.93);  // l'impasto lavorato è un poco lungo, non un sasso tondo
 	// cruda è fatta di pezzi che si stanno attaccando: bozzi, grumi e briciole; lavorata è tonda
 	float crudo = 1.0 - liscio;
 	// i bozzi larghi si spostano mentre si lavora: non è una palla di plastica sempre uguale
@@ -57,7 +58,7 @@ vec3 deforma(vec3 n) {
 	p += n * raggio * (rumore(n * 6.0) - 0.5) * 0.12 * crudo;
 	p += n * raggio * (rumore(n * 15.0) - 0.5) * 0.05 * crudo;
 	p += n * raggio * (rumore(n * 14.0 + 2.0) - 0.5) * 0.09 * macinato;
-	p.y *= 1.0 - piega_a(n) * 0.11 * (0.35 + 0.65 * liscio);  // in proporzione, vedi sotto
+	p.y *= 1.0 - piega_a(n) * 0.19 * (0.5 + 0.5 * liscio);  // in proporzione, vedi sotto
 	// spinta: si allunga e una piega si solleva dietro
 	float solco = 0.0;
 	float lungo = length(spinta);
@@ -117,11 +118,11 @@ void fragment() {
 	float granello = rumore(posto * 80.0 + 5.0);
 	c *= 1.0 + (smoothstep(0.74, 0.86, granello) * 0.16 - smoothstep(0.26, 0.14, granello) * 0.12) * (1.0 - macinato);
 	c = mix(c, vec3(0.19, 0.33, 0.07), smoothstep(0.76, 0.82, rumore(posto * 27.0 + 17.0)) * macinato); // prezzemolo
-	c *= 1.0 - incavato * 0.3 - solco_piega * 0.2;
+	c *= 1.0 - incavato * 0.3 - solco_piega * 0.3;
 	ALBEDO = c;
 	// liscia sì, ma è pasta: un velo di lucido, mai vetro
-	ROUGHNESS = mix(mix(0.98, 0.74, liscio), 1.0, spolvero) + (grana - 0.5) * 0.14;
-	SPECULAR = 0.2;
+	ROUGHNESS = mix(mix(0.95, 0.56, liscio), 1.0, spolvero) + (grana - 0.5) * 0.12;
+	SPECULAR = mix(0.22, 0.34, liscio);
 	// la luce che entra un poco nella pasta: il bordo si scalda invece di spegnersi
 	float taglio = 1.0 - max(dot(NORMAL, VIEW), 0.0);
 	EMISSION = colore_liscio * vec3(0.55, 0.3, 0.14) * pow(taglio, 2.0) * 0.12;
