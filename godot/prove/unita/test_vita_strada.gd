@@ -131,6 +131,24 @@ func test_chi_gli_cammina_addosso_non_sposta_il_cane_seduto() -> void:
 	assert_lt(Ingombro.dentro(cane, gallina).length(), 0.02, "e lei non gli entra dentro")
 
 
+## Gallo e gallina con la meta l'uno alle spalle dell'altra: si fermano invece di camminare sul posto
+func test_chi_non_avanza_lascia_perdere() -> void:
+	var a := _b(&"gallo")
+	var b := _b(&"gallina")
+	a.metti(8.4, 1.4, -2.0)
+	b.metti(7.9, 1.1, 1.2)
+	for chi: Bestia in [a, b]:
+		chi.cambia(&"cammina", 60.0)
+	a.vai(Vector2(8.05, 1.2), 0.3)
+	b.vai(Vector2(8.25, 1.3), 0.3)
+	var coppia: Array[Bestia] = [a, b]
+	for i in int(4.0 / PASSO):
+		for chi in coppia:
+			chi._muovi(PASSO)
+		Ingombro.separa(coppia, PASSO)
+	assert_false(a.in_cammino() or b.in_cammino(), "nessuno dei due insiste")
+
+
 ## I posti dove il gatto di casa dorme, si lava e passeggia stanno fuori dalle corsie di lei
 func test_le_corsie_della_cucina_non_passano_sul_posto_del_gatto() -> void:
 	var g := _b(&"gatto", 1) as Gatto

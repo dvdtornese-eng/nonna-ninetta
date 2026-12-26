@@ -31,9 +31,13 @@ var vel_scanso := 2.4  ## m/s al massimo per togliersi di mezzo: oltre, le zampe
 var in_scanso := 0.0  ## s per cui resta in piedi perché lei sta passando
 const SALTO_VIA := 2.4  ## m/s di chi ha la gonna già addosso (oltre, le zampe non starebbero al passo)
 const DRITTO := 0.15  ## m: chi è di lato meno di così rispetto alla sua strada le sta dritto davanti
+const BLOCCATA_S := 1.5  ## s di passi senza avvicinarsi dopo i quali lascia perdere (un dietrofront ne chiede 1,3)
 
 var _resta := 0.0
 var _strada := PackedVector2Array()
+var _tappa := Vector2.INF  ## la tappa a cui sta andando, per accorgersi se non avanza
+var _tappa_minimo := 0.0  ## m: la minor distanza raggiunta da quella tappa
+var _tappa_ferma := 0.0
 var _yaw := 0.0
 var _t := 0.0
 
@@ -70,6 +74,8 @@ func in_cammino() -> bool:
 func vai(a: Vector2, veloce: float = -1.0) -> void:
 	if calmo or recinto == null:
 		return
+	if _strada.is_empty():
+		_tappa = Vector2.INF  # camminata nuova: il conto di chi non avanza riparte
 	_strada = recinto.percorso(piano(), a)
 	if veloce > 0.0:
 		vel_voluta = veloce
@@ -167,6 +173,8 @@ func _muovi(dt: float) -> void:
 		var d := meta - piano()
 		if d.length() < 0.06 + velocita * dt:
 			_strada.remove_at(0)
+		elif _bloccata(meta, d.length(), dt):
+			_strada.clear()
 		else:
 			var verso := atan2(d.x, d.y)
 			var scarto := angle_difference(_yaw, verso)
@@ -201,6 +209,20 @@ func _muovi(dt: float) -> void:
 	rotation.y = _yaw
 	_fai_largo(dt)
 	position.y = _quota(position.x, position.z)
+
+
+## In due che si puntano addosso, o con la meta sotto un'altra bestia, camminavano sul posto anche mezzo minuto
+func _bloccata(meta: Vector2, lontano: float, dt: float) -> bool:
+	if meta != _tappa or lontano < _tappa_minimo - 0.05:
+		_tappa = meta
+		_tappa_minimo = lontano
+		_tappa_ferma = 0.0
+	elif pronta_a_muovere():
+		_tappa_ferma += dt
+	if _tappa_ferma <= BLOCCATA_S:
+		return false
+	_tappa = Vector2.INF
+	return true
 
 
 ## La nonna non si attraversa: se lei arriva addosso (lei non schiva nessuno) l'animale si toglie, anche da fermo.
