@@ -15,8 +15,8 @@ func prepara(testo: String) -> void:
 	if carne:
 		chiara = Color("a9503f")
 	# dall'orlo di fuori al pozzo: `tornio` vuole le facce in su percorse verso il centro
-	var profilo := [Vector2(0.14, 0.0005), Vector2(0.126, 0.004), Vector2(0.11, 0.013), Vector2(0.096, 0.025), Vector2(0.083, 0.032),
-		Vector2(0.07, 0.028), Vector2(0.058, 0.014), Vector2(0.05, 0.0005)]
+	var profilo := [Vector2(0.13, 0.0005), Vector2(0.122, 0.008), Vector2(0.11, 0.022), Vector2(0.096, 0.035), Vector2(0.082, 0.039),
+		Vector2(0.069, 0.032), Vector2(0.058, 0.016), Vector2(0.05, 0.0005)]
 	var colore := func(i: int, a: float) -> Color:
 		var k := 0.5 + 0.5 * sin(a * 13.0 + i * 2.1) * sin(a * 29.0 + i * 5.3)
 		return chiara.darkened(0.1 * k).lightened(0.05 if i >= 3 and i <= 5 else 0.0)
@@ -27,7 +27,8 @@ func prepara(testo: String) -> void:
 	if carne:  # il macinato è un mucchio di granelli, non una fontana col pozzo
 		_anello = _macinato()
 	else:
-		_anello = Forme.pezzo(self, _grinzoso(Forme.tornio(profilo, 72, colore), 0.006), m)
+		_anello = Forme.pezzo(self, _grinzoso(Forme.tornio(profilo, 72, colore), 0.008), m)
+		_granelli_sopra(_anello, profilo, chiara)
 	# il fondo del pozzo: un velo sottile, sennò si vedeva il legno come in un anello
 	var fondo := Forme.pezzo(_dentro, Forme.tornio([Vector2(0.062, 0.0012), Vector2(0.035, 0.0026), Vector2(0.0005, 0.003)], 24,
 		func(_i: int, _a: float) -> Color: return chiara.darkened(0.05)), m)
@@ -43,6 +44,39 @@ func prepara(testo: String) -> void:
 		Forme.granelli(self, 320, 0.2, 0.15, chiara, 0.0042, 7)
 
 
+## I granelli sul dorso della fontana: senza, liscia e pallida, da sopra pareva un disco di carta
+static func _granelli_sopra(padre: Node3D, profilo: Array, chiara: Color) -> void:
+	var caso := RandomNumberGenerator.new()
+	caso.seed = 17
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var grano := SphereMesh.new()
+	grano.radius = 0.5
+	grano.height = 1.0
+	grano.radial_segments = 5
+	grano.rings = 2
+	mm.mesh = grano
+	mm.instance_count = 520
+	for i in mm.instance_count:
+		var t := caso.randf() * (profilo.size() - 1)
+		var k := mini(int(t), profilo.size() - 2)
+		var p: Vector2 = (profilo[k] as Vector2).lerp(profilo[k + 1], t - k)
+		var a := caso.randf() * TAU
+		var r := p.x + caso.randf_range(-0.004, 0.006)
+		var largo := caso.randf_range(0.0025, 0.0065)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(largo, largo * 0.55, largo)), Vector3(cos(a) * r, p.y + 0.0012, sin(a) * r)))
+		mm.set_instance_color(i, chiara.darkened(caso.randf_range(0.0, 0.16)).lightened(caso.randf_range(0.0, 0.12)))
+	var m := Forme.materiale(Color.WHITE, 0.95).duplicate() as StandardMaterial3D
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	padre.add_child(n)
+
+
 ## La farina non è tornita: cresta a sbuffi e orlo che si sfrangia
 static func _grinzoso(maglia: ArrayMesh, quanto: float) -> ArrayMesh:
 	var a := maglia.surface_get_arrays(0)
@@ -52,7 +86,7 @@ static func _grinzoso(maglia: ArrayMesh, quanto: float) -> ArrayMesh:
 	r.frequency = 26.0
 	for i in v.size():
 		var p := v[i]
-		var k := 1.0 + r.get_noise_3d(p.x, 0.0, p.z) * 0.11
+		var k := 1.0 + r.get_noise_3d(p.x, 0.0, p.z) * 0.065
 		v[i] = Vector3(p.x * k, maxf(0.0003, p.y * (1.0 + r.get_noise_3dv(p * 2.3) * 0.7) + r.get_noise_3dv(p * 5.0) * quanto * minf(1.0, p.y * 90.0)), p.z * k)
 	a[Mesh.ARRAY_VERTEX] = v
 	var st := SurfaceTool.new()
@@ -140,9 +174,10 @@ func _pozza(colore: Color, r: float, dove: Vector3) -> void:
 
 ## Quanto è già entrata nell'impasto: 0 intatta, 1 sparita
 func assorbi(k: float) -> void:
-	var anello := 1.0 - smoothstep(0.02, 0.3, k)
+	var anello := 1.0 - smoothstep(0.02, 0.17, k)
 	_anello.visible = anello > 0.02
-	_anello.scale = Vector3(lerpf(0.45, 1.0, anello), maxf(0.02, anello), lerpf(0.45, 1.0, anello))
+	# stringendosi resta un mucchietto e finisce sotto la palla: spianato, pareva un disco di carta
+	_anello.scale = Vector3(lerpf(0.2, 1.0, anello), lerpf(0.35, 1.0, anello), lerpf(0.2, 1.0, anello))
 	var cose := 1.0 - smoothstep(0.0, 0.13, k)
 	_dentro.visible = cose > 0.03
 	_dentro.scale = Vector3(lerpf(0.5, 1.0, cose), maxf(0.02, cose), lerpf(0.5, 1.0, cose))

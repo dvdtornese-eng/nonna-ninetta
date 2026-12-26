@@ -144,7 +144,10 @@ func _mani_a_posto(delta: float) -> void:
 		elif premuto:
 			porta_mano(lato, &"conca", &"palmo", Vector3((0.115 * k + 0.012) * lato, 0.045, 0.035), ManiNonna.base_mano(lato, 40.0, 0.0, -48.0), delta, 9.0)
 		else:
-			porta_mano(lato, &"conca", &"palmo", Vector3((0.122 * k + 0.03) * lato, 0.042, 0.07), ManiNonna.base_mano(lato, 30.0, 2.0, -40.0), delta, 8.0)
+			# a dito alzato non stanno ferme in disparte: tengono la pasta e la rincalzano piano, una per volta
+			var piano_piano := 0.0 if calmo else maxf(0.0, sin(Time.get_ticks_msec() * 0.0024 + lato * PI / 2.0))
+			porta_mano(lato, &"conca", &"palmo", Vector3((0.122 * k + 0.012 - 0.012 * piano_piano) * lato, 0.044 + 0.008 * piano_piano, 0.04),
+				ManiNonna.base_mano(lato, 36.0, 2.0, -46.0), delta, 8.0, 0.5 * piano_piano)
 
 
 func _process(delta: float) -> void:
@@ -162,6 +165,6 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter(&"premi", _premi)
 	_mat.set_shader_parameter(&"dito", _verso / maxf(g, 0.01))
 	_mat.set_shader_parameter(&"spinta", _spinta)
-	_mat.set_shader_parameter(&"liscio", smoothstep(0.1, 0.95, fatto))
+	_mat.set_shader_parameter(&"liscio", smoothstep(0.05, 0.75, fatto))
 	_mat.set_shader_parameter(&"lavoro", _pieghe)
 	_mani_a_posto(delta)
