@@ -76,7 +76,7 @@ static func pioggia(padre: Node3D, q: float, r: RandomNumberGenerator) -> MultiM
 	var a_caso := func() -> Color: return Color(r.randf(), r.randf(), r.randf(), r.randf())
 	var pezzi: Array = []
 	# prima ciò che sta a terra: le strisce, quasi sempre più vicine, si disegnano sopra
-	for i in int(300 * q):
+	for i in int(390 * q):
 		pezzi.append([Vector3.ZERO, a_caso.call(), Color(A_TERRA, 0, 0)])
 	var passo := 0.55 / q
 	for c: Array in CORNICI:
@@ -85,7 +85,7 @@ static func pioggia(padre: Node3D, q: float, r: RandomNumberGenerator) -> MultiM
 			var z := float(c[3]) + 0.04
 			pezzi.append([Vector3(x, c[2], z), Color(r.randf(), r.randf(), Quote.altezza(x, z + 0.1)), Color(DAI_CORNICIONI, 0, 0)])
 			x += passo * r.randf_range(0.6, 1.4)
-	for i in int(1100 * q):
+	for i in int(6000 * q):  # tante gocce corte e tenui
 		pezzi.append([Vector3.ZERO, a_caso.call(), Color(IN_ARIA, 0, 0)])
 	var p := Quote.PLASTICO
 	var m := nuvola(padre, "pioggia", pezzi.size(), {"quote": _tessitura_quote(), "plastico": Vector4(p.position.x, p.position.y, p.size.x, p.size.y)},
