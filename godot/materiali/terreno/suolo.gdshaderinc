@@ -470,7 +470,9 @@ void fragment() {
 	buia = mix(buia, vec3(lumin(buia)) * vec3(0.92, 0.94, 1.08), 0.55);
 	ALBEDO = mix(c, buia, ora_notte);
 	ROUGHNESS = ruvido;
-	SPECULAR = mix(0.18, 0.34, max(pozza, bagnato * 0.6)) * (1.0 - 0.4 * ora_notte);
+	// basso: col sole in faccia al tramonto il lastrico e la ghiaia bagnati diventavano bianchi come brina (a 0,34
+	// il riflesso di taglio arriva al 94 per cento, a 0,08 al 5 per cento). Lo specchio delle pozze è fatto in fondo.
+	SPECULAR = 0.08 * (1.0 - 0.4 * ora_notte);
 	AO = ao * mix(1.0, 0.94, ora_notte);
 	if (lampade > 0.01) {
 		float chiaro = 0.0;

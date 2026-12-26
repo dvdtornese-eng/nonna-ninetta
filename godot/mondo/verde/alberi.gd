@@ -11,7 +11,7 @@ const OMBRA := preload("res://materiali/vegetazione/ombra.gdshader")
 const ALTO := 1.5 ## m: il punto dell'albero da cui si misura la distanza (lo stesso negli shader)
 
 var vicino := Vector2(11.0, 14.0) ## fascia modello intero → leggero, m
-var medio := Vector2(30.0, 36.0) ## fascia modello → impostore, m
+var medio := Vector2(32.0, 34.0) ## fascia modello → impostore, m: stretta, perché a camera ferma dentro la fascia l'albero resta a retino
 var pale := Vector2(15.0, 19.0) ## fascia fico d'India intero → semplificato, m
 var _tipi: Array[Dictionary] = []
 var _materiali: Array[ShaderMaterial] = []

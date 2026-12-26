@@ -45,8 +45,9 @@ void fragment() {
 		NORMAL = -NORMAL;
 	}
 	ALBEDO = notte_bagnato(c, bagnato);
-	ROUGHNESS = mix(mix(0.9, 0.62, step(0.5, fresco)), 0.35, bagnato);
-	SPECULAR = mix(0.08, 0.35, bagnato);
+	ROUGHNESS = mix(mix(0.9, 0.62, step(0.5, fresco)), 0.6, bagnato);
+	// poco riflesso anche da bagnata: col sole basso di fronte le lame diventavano bianche (RIFLESSO, comune.gdshaderinc)
+	SPECULAR = RIFLESSO;
 	BACKLIGHT = ALBEDO * vec3(0.5, 0.5, 0.2) * h;
 	EMISSION = ALBEDO * 0.07 * ora_giorno;
 }

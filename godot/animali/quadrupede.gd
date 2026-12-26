@@ -26,6 +26,8 @@ var voglio := {
 	"inarca": 0.0,  ## stiracchiata: schiena giù davanti
 	"gratta": 0.0,  ## una zampa dietro gratta il fianco
 	"bruca": 0.0,  ## la bocca mastica
+	"bocca": 0.0,  ## 1 spalancata (solo chi ha la mandibola: l'asino)
+	"pompa": 0.0,  ## i fianchi che si gonfiano (il raglio)
 	"allunga": 0.0,  ## il collo si distende (frazione in più fra le sue ossa): per arrivare all'erba
 	"testa_inclina": 0.0,  ## la testa piegata di lato (curiosità, fusa)
 	"scrolla": 0.0,  ## scrollata di testa (mosche, piacere)
@@ -67,12 +69,13 @@ var _abbassa_passo := 0.0
 ## di quanto il terreno sale da dietro a davanti (rad). Il corpo lo segue: restando in bolla, in salita le zampe davanti
 ## si accovacciavano (30-39° di ginocchio). Solo per chi lo chiede nella ricetta («segue_pendio»)
 var _pendio := 0.0
+var _gonfio := Vector3.ONE  ## il fianco col fiato: scala della prima vertebra della schiena
 var _z := Vector2.ZERO  ## dove stanno a riposo gli zoccoli: x dietro, y davanti
-var _ruolo: PackedInt32Array = []  ## 0 niente, 1 collo, 2 testa, 3 coda, 4 orecchio, 5 palpebra, 6 schiena, 7 bacino
+var _ruolo: PackedInt32Array = []  ## 0 niente, 1 collo, 2 testa, 3 coda, 4 orecchio, 5 palpebra, 6 schiena, 7 bacino, 8 mandibola
 var _quanto: PackedInt32Array = []  ## posto nella catena
 var _lato: PackedFloat32Array = []
 
-enum { R_NIENTE, R_COLLO, R_TESTA, R_CODA, R_ORECCHIO, R_PALPEBRA, R_SCHIENA, R_BACINO }
+enum { R_NIENTE, R_COLLO, R_TESTA, R_CODA, R_ORECCHIO, R_PALPEBRA, R_SCHIENA, R_BACINO, R_MASCELLA }
 
 
 ## ricetta: {collo:[...], testa:"", coda:[...], orecchie:[L,R], palpebre:[L,R], schiena:[...], bacino:"",
@@ -113,6 +116,7 @@ func prepara(modello: Node3D, ricetta: Dictionary) -> void:
 			_segna(elenco[j], ruolo, j, 0.0)
 	_segna(ricetta.get("testa", ""), R_TESTA, 0, 0.0)
 	_segna(ricetta.get("bacino", ""), R_BACINO, 0, 0.0)
+	_segna(ricetta.get("mascella", ""), R_MASCELLA, 0, 0.0)
 	for j in ricetta.get("orecchie", []).size():
 		_segna(ricetta.orecchie[j], R_ORECCHIO, 0, 1.0 if j == 0 else -1.0)
 	for j in ricetta.get("palpebre", []).size():
@@ -207,7 +211,7 @@ func aggiorna(dt: float) -> void:
 	var serve := _quanto_scendere()
 	_abbassa_passo = lerpf(_abbassa_passo, serve, 1.0 - exp(-(40.0 if serve > _abbassa_passo else 8.0) * dt))
 	for k: String in voglio:
-		var r := morbido * (3.0 if k == "occhi" else 1.0)
+		var r := morbido * (3.0 if k in ["occhi", "bocca", "pompa"] else 1.0)
 		var meta: float = voglio[k]
 		if vezzo_peso > 0.0 and vezzo.has(k):
 			meta = lerpf(meta, vezzo[k], vezzo_peso)
@@ -275,9 +279,10 @@ func _posa() -> void:
 				var k := 1.0 if _quanto[i] == 0 else -1.6
 				locale = Basis(Vector3.RIGHT, _adesso.inarca * 0.22 * k) * Basis(Vector3.UP, sin(andatura.fase * TAU) * 0.035 * minf(velocita * 3.0, 1.0) + curva)
 				if _quanto[i] == 0:
-					# chi dorme ha il fiato lungo: il fianco si vede salire e scendere
+					# chi dorme ha il fiato lungo: il fianco si vede salire e scendere; ragliando l'asino li pompa
 					var fiato := respiro * (1.0 + 2.0 * sdr)
-					locale = locale.scaled(Vector3(1.0 + fiato * 0.012, 1.0 + fiato * 0.008, 1.0))
+					var pompa: float = _adesso.pompa
+					_gonfio = Vector3(1.0 + fiato * 0.012 + pompa * 0.085, 1.0 + fiato * 0.008 + pompa * 0.05, 1.0)
 			R_COLLO:
 				var parti: float = 1.0 / _cfg.collo.size()
 				# chi ha il collo lungo lo abbassa quasi tutto dalle spalle: a parti uguali si arrotolava a ricciolo
@@ -288,6 +293,9 @@ func _posa() -> void:
 				var mastica: float = _adesso.bruca * sin(_t * 9.0) * 0.05 + _adesso.bruca * sin(_t * 2.1) * 0.08
 				var scuote: float = _adesso.gratta * sin(_t * 22.0) * 0.18 + _adesso.scrolla * sin(_t * 19.0) * 0.45
 				locale = Basis(Vector3.UP, _adesso.testa_gira) * Basis(Vector3.RIGHT, _adesso.testa + mastica) * Basis(Vector3.BACK, scuote + _adesso.testa_inclina)
+			R_MASCELLA:
+				var mastica: float = _adesso.bruca * maxf(0.0, sin(_t * 9.0)) * 0.14
+				locale = Basis(Vector3.RIGHT, _adesso.bocca * 0.45 + mastica)
 			R_CODA:
 				var j := _quanto[i]
 				var onda: float = sin(_t * _adesso.coda_ritmo - j * 0.9) * _adesso.coda_onda
@@ -460,6 +468,11 @@ func _scrivi() -> void:
 		if _ruolo[i] == R_PALPEBRA:
 			scheletro.set_bone_pose_scale(i, Vector3.ONE * clampf(1.0 - _adesso.occhi, 0.02, 1.0))
 		scheletro.set_bone_pose_rotation(i, locale.get_rotation_quaternion())
+		# il fiato gonfia solo il fianco: chi ci sta attaccato (petto e collo) si rimette della sua misura
+		if _ruolo[i] == R_SCHIENA and _quanto[i] == 0:
+			scheletro.set_bone_pose_scale(i, _gonfio)
+		elif p >= 0 and _ruolo[p] == R_SCHIENA and _quanto[p] == 0:
+			scheletro.set_bone_pose_scale(i, Vector3.ONE / _gonfio)
 		if _ruolo[i] == R_TESTA or _ruolo[i] == R_COLLO:
 			scheletro.set_bone_pose_position(i, scheletro.get_bone_rest(i).origin * (1.0 + _stira(i)))
 		if p < 0:

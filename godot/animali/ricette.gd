@@ -12,7 +12,7 @@ static func asino() -> Dictionary:
 		gambe.append({"ossa": ["ant_su_" + l, "ant_giu_" + l, "ant_pie_" + l], "polo": 1.0, "fase": FASI["ant_" + l], "davanti": true})
 		gambe.append({"ossa": ["post_su_" + l, "post_giu_" + l, "post_cannone_" + l, "post_pie_" + l], "polo": 1.0, "fase": FASI["post_" + l], "davanti": false})
 	return {"bacino": "anca", "schiena": ["schiena", "petto"], "collo": ["collo1", "collo2"], "testa": "testa",
-		"coda": ["coda1", "coda2", "coda3"], "orecchie": ["orecchio_L", "orecchio_R"], "gambe": gambe,
+		"mascella": "mascella", "coda": ["coda1", "coda2", "coda3"], "orecchie": ["orecchio_L", "orecchio_R"], "gambe": gambe,
 		# l'asino non si sdraia né si siede: se mai lo farà servono i posti «sdraiato_*» e «seduto_*» come cane e gatto
 		"centro": Vector3(0, 1.0, 0), "corpo_h": 1.0, "perno_z": 0.36, "collo_pesi": [0.8, 0.2], "elastiche": 0.07, "giu_max": 0.04,
 		# il suo prato è in pendenza

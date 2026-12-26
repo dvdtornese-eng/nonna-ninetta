@@ -186,7 +186,7 @@ func _monta_alberi() -> void:
 	_alberi.name = "Alberi"
 	if _leggera:
 		_alberi.vicino = Vector2(9.0, 11.0)
-		_alberi.medio = Vector2(20.0, 24.0)
+		_alberi.medio = Vector2(21.0, 23.0)
 		_alberi.pale = Vector2(10.0, 13.0)
 	var ombre: Array[Transform3D] = []
 	var ulivi: Array[Transform3D] = []
