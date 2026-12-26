@@ -483,7 +483,7 @@ static func _strati(x0: float, x1: float, i: int, nome: StringName) -> ArrayMesh
 		var y := _colmo(nome, q) * u
 		var z := _misure_strati(nome, x) * q
 		if torta:  # fatta in casa: il bordo va e viene, il sopra è un poco gonfio e gibboso
-			z *= 1.0 + 0.026 * sin(x * 240.0 + (1.9 if q > 0.0 else 0.0)) + 0.014 * sin(x * 530.0)
+			z *= 1.0 + 0.02 * sin(x * 230.0 + (1.9 if q > 0.0 else 0.0)) + 0.014 * sin(x * 95.0 + q)
 			if u > 0.9:
 				var r2 := minf(1.0, (x * x + z * z) / (d[1] * d[1] / 4.0))
 				y *= 1.0 + 0.09 * (1.0 - r2) + 0.045 * sin(x * 150.0 + q * 9.0) * cos(q * 5.0)
@@ -508,13 +508,15 @@ static func _strati(x0: float, x1: float, i: int, nome: StringName) -> ArrayMesh
 				_quadro(st, col, punto.call(x, q0, f[0]), punto.call(x, q0, f[1]), punto.call(x, q1, f[1]), punto.call(x, q1, f[0]))
 	for q: float in [-1.0, 1.0]:
 		if torta:  # il fianco cotto, più scuro in basso, seguendo il bordo
+			var fianco := _colore_fianco.bind(meta, float(d[7]))
+			st.set_smooth_group(0)
 			for a in 3:
 				var xa := lerpf(x0, x1, a / 3.0)
 				var xb := lerpf(x0, x1, (a + 1) / 3.0)
-				for fascia in 2:
-					var colore := Color("8a4a18" if fascia == 0 else "ad6a24").darkened(0.14 * _caso(i * 13 + a, fascia + 5))
-					_quadro(st, colore, punto.call(xa, q, fascia * 0.5), punto.call(xb, q, fascia * 0.5),
-						punto.call(xb, q, fascia * 0.5 + 0.5), punto.call(xa, q, fascia * 0.5 + 0.5))
+				for fascia in 3:
+					_quadro_sfumato(st, fianco, punto.call(xa, q, fascia / 3.0), punto.call(xb, q, fascia / 3.0),
+						punto.call(xb, q, (fascia + 1) / 3.0), punto.call(xa, q, (fascia + 1) / 3.0))
+			st.set_smooth_group(-1)
 		else:
 			_quadro(st, crosta, punto.call(x0, q, 0.0), punto.call(x1, q, 0.0), punto.call(x1, q, 1.0), punto.call(x0, q, 1.0))
 	if nome == &"biscotto":
@@ -523,20 +525,39 @@ static func _strati(x0: float, x1: float, i: int, nome: StringName) -> ArrayMesh
 	return _chiudi(st)
 
 
-## La crosta della torta: dorata a chiazze, bruciacchiata sull'orlo
+## La crosta della torta: dorata a chiazze, bruciacchiata sull'orlo. Il colore sta nei vertici, sullo stesso rumore
+## continuo per tutta la torta: un colore per quadro pareva un'immagine ingrandita
 static func _crosta_torta(st: SurfaceTool, punto: Callable, x: Vector2, q: Vector2, meta: float, mezzo: float) -> void:
+	var colore := _colore_sopra.bind(meta, mezzo)
+	st.set_smooth_group(0)
 	for a in 3:
 		for b in 2:
 			var xa := lerpf(x.x, x.y, a / 3.0)
 			var xb := lerpf(x.x, x.y, (a + 1) / 3.0)
 			var qa := lerpf(q.x, q.y, b / 2.0)
 			var qb := lerpf(q.x, q.y, (b + 1) / 2.0)
-			var p: Vector3 = punto.call((xa + xb) / 2.0, (qa + qb) / 2.0, 1.0)
-			var chiazza := _chiazze.get_noise_2d(p.x + meta, p.z) * 2.2
-			var colore := Color("c4822e").darkened(clampf(chiazza, 0.0, 1.0) * 0.38).lightened(clampf(-chiazza, 0.0, 1.0) * 0.18)
-			colore = colore.lerp(Color("763810"), smoothstep(0.7, 0.98, Vector2(p.x + meta, p.z).length() / mezzo))
-			colore = colore.darkened(0.08 * _caso(int((xa + 1.0) * 4000.0) + b * 7, int((qa + 1.0) * 100.0)))
-			_quadro(st, colore, punto.call(xa, qa, 1.0), punto.call(xb, qa, 1.0), punto.call(xb, qb, 1.0), punto.call(xa, qb, 1.0))
+			_quadro_sfumato(st, colore, punto.call(xa, qa, 1.0), punto.call(xb, qa, 1.0), punto.call(xb, qb, 1.0), punto.call(xa, qb, 1.0))
+	st.set_smooth_group(-1)
+
+
+static func _colore_sopra(p: Vector3, meta: float, mezzo: float) -> Color:
+	var x := p.x + meta
+	var n := clampf(_chiazze.get_noise_2d(x, p.z) * 2.2, -1.0, 1.0)
+	var colore := Color("c4822e").lerp(Color("8a4a16"), maxf(0.0, n) * 0.75).lerp(Color("dca048"), maxf(0.0, -n) * 0.6)
+	return colore.lerp(Color("763810"), smoothstep(0.66, 0.99, Vector2(x, p.z).length() / mezzo))
+
+
+static func _colore_fianco(p: Vector3, meta: float, alta: float) -> Color:
+	var n := _chiazze.get_noise_2d(p.x + meta + p.z, p.y * 2.0)
+	var colore := Color("743c12").lerp(Color("aa6822"), clampf(p.y / alta, 0.0, 1.0))
+	return colore.darkened(clampf(n * 0.5, 0.0, 0.2)).lightened(clampf(-n * 0.3, 0.0, 0.12))
+
+
+## Come _quadro, ma ogni vertice ha il suo colore
+static func _quadro_sfumato(st: SurfaceTool, colore: Callable, a: Vector3, b: Vector3, e: Vector3, f: Vector3) -> void:
+	for v: Vector3 in [a, b, e, a, e, f]:
+		st.set_color(colore.call(v))
+		st.add_vertex(v)
 
 
 ## Nel filone, mandorle, candito e conserva: le stesse dalle due parti di ogni taglio
