@@ -20,7 +20,9 @@ const ESPRESSIONI := {
 const FORME: Array[float] = [-0.9, 0.0, 0.85]  ## o, a, e
 const SILLABA_MAX_S := 0.26  ## la bocca cambia forma almeno così spesso, anche se la voce non si ferma
 const IN_MEZZO := Vector3(-0.0014, 1.5704, 0.075)  ## fra i due occhi, nel modello non scalato
-const IRIDE_MAX := Vector2(0.0042, 0.0016)  ## m, oltre l'iride finirebbe sotto le palpebre
+const IRIDE_MAX := Vector2(0.0042, 0.0016)  ## m di lato e in giù, oltre l'iride finirebbe sotto le palpebre
+## m in su: di più restava il bianco sotto l'iride, occhi rivoltati (collaudo, giro 19). Il resto lo fa la testa
+const IRIDE_SU := 0.0006
 ## rad: da quanto chi guarda sta sopra dove punta il viso la testa conta come china, e da quanto lo è del tutto
 const CHINA_DA := 0.22
 const CHINA_PIENA := 0.45
@@ -137,7 +139,11 @@ static func verso_occhi(dir: Vector3) -> Vector2:
 		return Vector2.ZERO
 	# a testa china non alza gli occhi da sotto le sopracciglia: li tiene sul lavoro
 	var c := quanto_china(dir)
-	return Vector2(sin(lato) * 0.0085 * (1.0 - c), lerpf(sin(su) * 0.005, -0.001, c)).clamp(-IRIDE_MAX, IRIDE_MAX)
+	return _nell_occhio(Vector2(sin(lato) * 0.0085 * (1.0 - c), lerpf(sin(su) * 0.005, -0.001, c)))
+
+
+static func _nell_occhio(iride: Vector2) -> Vector2:
+	return iride.clamp(-IRIDE_MAX, Vector2(IRIDE_MAX.x, IRIDE_SU))
 
 
 ## voce: volume 0..1 di quello che si sta sentendo (0 = nessuna voce)
@@ -158,7 +164,7 @@ func avanza(dt: float, voce: float, calmo: bool) -> void:
 	if _guizzo_s <= 0.0:
 		_guizzo_s = randf_range(0.6, 2.4)
 		_guizzo = Vector2(randf_range(-0.0009, 0.0009), randf_range(-0.0004, 0.0004))
-	var dove := Vector2.ZERO if calmo else (_mira + _guizzo).clamp(-IRIDE_MAX, IRIDE_MAX)
+	var dove := Vector2.ZERO if calmo else _nell_occhio(_mira + _guizzo)
 	occhi = occhi.lerp(dove, 1.0 - exp(-dt * 28.0))  # gli occhi vanno a scatti, non scivolano
 	_scrivi()
 

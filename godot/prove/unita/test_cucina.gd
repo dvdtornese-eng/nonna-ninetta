@@ -147,6 +147,29 @@ func test_finito_il_gesto_la_nonna_torna_al_posto_del_passo() -> void:
 	assert_eq(nonna.luogo, &"pozzo", "poi torna al pozzo")
 
 
+## Giro 19: finito un gesto servivano «Avanti» e di nuovo «Lo faccio io»
+func test_con_un_passo_dopo_il_tasto_dice_avanti() -> void:
+	var avanti := [0]
+	_comincia("pour")
+	_mani.poi(func() -> void: avanti[0] += 1)
+	_mani.tasto(true)
+	var t := 0.0
+	while _mani.gesto.fatto < 1.0 and t < 30.0:
+		_mani._process(PASSO_S)
+		_mani.gesto.call(&"_process", PASSO_S)
+		t += PASSO_S
+	_fino_alla_fine(5.0)
+	assert_not_null(_mani.gesto, "non se ne va da solo: aspetta chi gioca")
+	var tasti: Dictionary = {}
+	for b: Button in _mani.find_children("*", "Button", true, false):
+		tasti[b.text] = b
+	assert_true(tasti.has("Avanti") and tasti.has("Torna alla ricetta"), str(tasti.keys()))
+	(tasti["Avanti"] as Button).pressed.emit()
+	assert_null(_mani.gesto)
+	assert_eq(avanti[0], 1)
+	assert_eq(_chiusi, 1)
+
+
 ## Il pomodoro tagliato ha le logge coi semi, non gli anelli della cipolla
 func test_il_pomodoro_tagliato_non_sembra_una_cipolla() -> void:
 	var taglia := load("res://cucina/taglio_forme.gd")

@@ -170,7 +170,7 @@ void fragment() {
 		if (contorno < 1.0) {
 			float arco = max(1.0 - dx * dx, 0.0);
 			float alto_aperto = hh * pow(arco, 0.62) * (0.76 + 0.55 * stupore + 0.16 * min(sopracciglia, 0.0));  // concentrata li stringe un poco
-			float basso_aperto = -OCCHIO.y * pow(arco, 0.75) * (0.86 + 0.2 * stupore) + sorriso * 0.0031 * arco;  // ridendo sale la palpebra di sotto
+			float basso_aperto = -OCCHIO.y * pow(arco, 0.75) * (0.86 + 0.2 * stupore) + sorriso * 0.0021 * arco;  // ridendo sale la palpebra di sotto
 			float chiusa = -OCCHIO.y * 0.45 * arco;  // dove si incontrano le palpebre
 			float alto = mix(alto_aperto, chiusa, palpebre);
 			float basso = mix(basso_aperto, chiusa, smoothstep(0.55, 1.0, palpebre));
@@ -195,29 +195,31 @@ void fragment() {
 			if (dentro > 0.0) {
 				vec2 iride_in = vec2(x - occhi.x, y - occhi.y + 0.0003);
 				float d = length(iride_in);
-				vec3 bulbo = mix(vec3(0.71, 0.65, 0.61), vec3(0.50, 0.38, 0.34), smoothstep(0.4, 1.0, abs(dx)));
-				vec3 iride = mix(vec3(0.29, 0.17, 0.09), vec3(0.20, 0.12, 0.07), smoothstep(0.0022, 0.0038, d));
-				iride = mix(iride, vec3(0.39, 0.25, 0.13), (1.0 - smoothstep(0.0, 0.0022, abs(d - 0.0029))) * smoothstep(0.001, -0.002, iride_in.y) * 0.7);
-				iride = mix(iride, vec3(0.10, 0.06, 0.045), smoothstep(0.0036, 0.0046, d));
+				vec3 bulbo = mix(vec3(0.79, 0.74, 0.70), vec3(0.58, 0.46, 0.41), smoothstep(0.4, 1.0, abs(dx)));
+				vec3 iride = mix(vec3(0.37, 0.23, 0.12), vec3(0.28, 0.17, 0.09), smoothstep(0.0022, 0.0038, d));
+				iride = mix(iride, vec3(0.48, 0.32, 0.17), (1.0 - smoothstep(0.0, 0.0022, abs(d - 0.0029))) * smoothstep(0.001, -0.002, iride_in.y) * 0.7);
+				iride = mix(iride, vec3(0.16, 0.10, 0.07), smoothstep(0.0036, 0.0046, d));
 				iride = mix(vec3(0.035, 0.022, 0.018), iride, smoothstep(0.0018 - sfuma, 0.0018 + sfuma, d));
 				vec3 occhio = mix(iride, bulbo, smoothstep(0.0048 - sfuma, 0.0048 + sfuma, d));
-				occhio *= mix(0.52, 1.0, smoothstep(0.0, 0.0032, alto - y));  // l'ombra della palpebra
+				occhio *= mix(0.68, 1.0, smoothstep(0.0, 0.0024, alto - y));  // l'ombra della palpebra: di più, da lontano, era un buco nero
 				occhio *= mix(0.85, 1.0, smoothstep(0.0, 0.0015, y - basso));
 				// il riflesso: si sposta meno dell'iride, come su una superficie tonda
 				float raggio = max(0.00095, punto * 0.8);
 				float luce = 1.0 - smoothstep(raggio * 0.55, raggio + sfuma * 0.5, length(vec2(x - occhi.x * 0.55 - 0.0017, y - occhi.y * 0.55 - 0.0013)));
 				float luce2 = 1.0 - smoothstep(0.0003, 0.0009, length(vec2(x - occhi.x + 0.0019, y - occhi.y + 0.0018)));
-				occhio = mix(occhio, vec3(0.97, 0.96, 0.92), clamp(luce + luce2 * 0.3, 0.0, 1.0));
+				// da lontano il punto si allarga per restare visibile: allora si attenua, sennò è un bottone bianco
+				float forza = 0.00095 * 0.00095 / (raggio * raggio);
+				occhio = mix(occhio, vec3(0.97, 0.96, 0.92), clamp(luce * forza + luce2 * 0.3, 0.0, 1.0));
 				albedo = mix(albedo, occhio, dentro);
-				brillio = vec3(0.55, 0.53, 0.5) * luce * dentro;
+				brillio = vec3(0.38, 0.37, 0.35) * luce * forza * dentro;
 				ruvido = mix(ruvido, 0.25, dentro);
 				liscia = max(liscia, dentro);
 			}
 			// l'orlo delle palpebre: ciglia sopra (più folte verso fuori), un filo sotto
 			float fuori = destro ? dx : -dx;
-			float spesso = 0.00045 + 0.0005 * smoothstep(-0.6, 0.9, fuori) + 0.00015 * palpebre;
+			float spesso = 0.00035 + 0.0004 * smoothstep(-0.6, 0.9, fuori) + 0.00015 * palpebre;
 			float ciglia = (1.0 - smoothstep(spesso, spesso + sfuma * 1.6, abs(y - alto - 0.0002))) * smoothstep(1.13, 0.82, abs(dx));
-			albedo = mix(albedo, vec3(0.15, 0.10, 0.08), ciglia * 0.88);
+			albedo = mix(albedo, vec3(0.18, 0.12, 0.095), ciglia * 0.82);
 			float sotto_ciglia = (1.0 - smoothstep(0.0002, 0.0006 + sfuma, abs(y - basso + 0.0002))) * smoothstep(1.02, 0.7, abs(dx));
 			albedo = mix(albedo, vec3(0.36, 0.24, 0.20), sotto_ciglia * 0.45 * (1.0 - palpebre));
 			liscia = max(liscia, ciglia);
