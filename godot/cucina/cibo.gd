@@ -685,6 +685,17 @@ static func granoso() -> StandardMaterial3D:
 	return _materiali[&"granoso"]
 
 
+## La buccia degli agrumi: pori fitti e piccolissimi, veri punto per punto (nei vertici venivano macchie)
+static func bucciato() -> StandardMaterial3D:
+	if not _materiali.has(&"bucciato"):
+		var m := materiale(0.4).duplicate() as StandardMaterial3D
+		m.albedo_texture = Forme.grana("pori")
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 13.0
+		_materiali[&"bucciato"] = m
+	return _materiali[&"bucciato"]
+
+
 ## Il carciofo intero: il cuore e tre giri di foglie
 static func carciofo_intero() -> ArrayMesh:
 	if not _maglie.has(&"carciofo_intero"):

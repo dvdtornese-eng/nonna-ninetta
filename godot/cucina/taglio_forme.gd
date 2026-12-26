@@ -14,6 +14,9 @@ const FILE := 4  ## e passi per il lungo dentro ogni fetta
 const ANELLI := [0.0, 0.28, 0.47, 0.56, 0.73, 0.82, 0.91, 1.0]  ## le corone della faccia, dal cuore alla buccia
 const SEME := Color("f6dc92")
 
+## gli occhi della patata: [quanto lungo la cosa (-0,5…0,5), angolo]
+const OCCHI := [[-0.34, 1.25], [-0.16, 2.35], [0.02, 0.85], [0.21, 1.95], [0.34, 1.35], [-0.27, 0.45], [0.11, 2.85], [0.39, 0.55]]
+
 enum {TONDA, LUNGA, FOGLIE, PEZZO, ROTOLO, STRATI, SAGOMA, MUCCHIO, RICCI}
 
 ## nome: [forma, lunghezza, raggio, buccia, polpa, cuore, largo, alto]
@@ -87,6 +90,15 @@ static func _rumore_fine(seme: int, frequenza: float, ottave: int = 1) -> FastNo
 ## Un numero fisso fra 0 e 1 per quel posto
 static func _caso(i: int, sale: int) -> float:
 	return Cibo.caso(i, sale) * 0.5 + 0.5
+
+
+## Il materiale giusto: impasti e dolci opachi con la grana, agrumi e cotogne coi pori, melanzana e cotognata lucide
+static func veste(nome: StringName) -> StandardMaterial3D:
+	if nome in [&"torta", &"biscotto", &"cialda", &"pasta_cruda"]:
+		return Cibo.granoso()
+	if nome in [&"arancia", &"limone", &"cotogna"]:
+		return Cibo.bucciato()
+	return Cibo.materiale(0.22 if nome in [&"melanzana", &"cotognata"] else 0.42)
 
 
 static func forma(nome: StringName) -> int:
@@ -372,29 +384,31 @@ static func _colore_fuori(nome: StringName, p: Vector3, a: float) -> Color:
 	match nome:
 		&"cipolla":  # le vene sottili da punta a coda sulla buccia ramata
 			return _muovi(base, sin(a * 13.0 + n * 0.8), 0.07)
-		&"pomodoro":  # la buccia liscia, che verso il picciolo vira all'arancio
-			return buccia.lerp(Color("d9661c"), clampf(-x / 0.13 * 1.5 - 0.25 + n * 0.18, 0.0, 0.6)).lightened(maxf(0.0, g) * 0.04)
-		&"mela", &"fico":  # chiazze gialle o verdi sfumate, a fiammate, coi puntini chiari
-			var macchia := Color("c9a02a") if nome == &"mela" else Color("6d7a36")
-			# fiammate per il lungo: il rumore stirato da un capo all'altro
-			var fiamma := clampf(_macchie.get_noise_3dv(p * Vector3(0.35, 1.5, 1.5)) * 2.2, -1.0, 1.0)
-			return _muovi(buccia.lerp(macchia, smoothstep(-0.45, 0.9, fiamma) * (0.7 if nome == &"mela" else 0.45)), n, 0.04).lerp(Color("e8d39a"), punti * 0.16)
-		&"patata":  # la terra e gli occhi
-			return _muovi(base, g, 0.04).darkened(smoothstep(0.45, 0.95, g) * 0.2)
-		&"arancia", &"limone":  # la buccia a pori
-			return _muovi(base, -g, 0.06)
-		&"cotogna", &"noce_verde":
-			return base.lerp(Color("8a7a2a") if nome == &"cotogna" else Color("9ab054"), punti * 0.3)
-		&"peperone", &"peperone_giallo":
-			return _muovi(base, sin(a * 4.0 + x * 20.0), 0.06)
+		&"pomodoro":  # la buccia liscia, unita: solo verso il picciolo vira all'arancio
+			return buccia.lerp(Color("d9661c"), clampf(-x / 0.13 * 1.5 - 0.25, 0.0, 0.55))
+		&"mela", &"fico":  # strisce sottili dal picciolo al fondo, ora più ora meno marcate
+			var striscia := pow(maxf(0.0, sin(a * 15.0 + n * 1.2)), 3.0) * (0.75 + 0.25 * n)
+			return buccia.lerp(Color("d9a92e") if nome == &"mela" else Color("7f8a48"), striscia * 0.34)
+		&"patata":  # pochi occhi piccoli sulla buccia unita
+			var occhio := 0.0
+			for o: Array in OCCHI:
+				var lontano := Vector2((x - float(o[0]) * float(d[1])) * 1.5, angle_difference(a, float(o[1])) * float(d[2])).length()
+				occhio = maxf(occhio, smoothstep(0.0085, 0.002, lontano))
+			return _muovi(buccia, n, 0.025).darkened(occhio * 0.3)
+		&"arancia", &"limone", &"cotogna":  # quasi unita: i pori li mette il materiale (vedi veste)
+			return _muovi(buccia, n, 0.022)
+		&"noce_verde":
+			return base.lerp(Color("9ab054"), punti * 0.3)
+		&"peperone", &"peperone_giallo":  # unito, appena più cupo attorno al picciolo
+			return buccia.darkened(0.12 * smoothstep(-0.025, -0.075, x))
 		&"zucca":  # scura nei solchi fra una costa e l'altra
 			return base.darkened(0.22 * (1.0 - absf(cos(a * 5.0)))).lightened(punti * 0.08)
-		&"zucchina", &"ortaggio":  # rigata per il lungo e picchiettata di chiaro
-			return _muovi(base, sin(a * 10.0 + n * 1.5), 0.09).lerp(Color("b5cc74"), punti * 0.32)
-		&"carota":  # le grinze di traverso
-			return base.darkened(smoothstep(0.3, 1.0, sin(x * 260.0 + n * 2.5)) * 0.09)
-		&"cetriolo":
-			return base.lerp(Color("8aab52"), punti * 0.35)
+		&"zucchina", &"cetriolo", &"ortaggio":  # righe chiare sottili per il lungo (l'ortaggio più tenue)
+			var riga := pow(maxf(0.0, cos(a * 11.0)), 5.0)
+			var chiara := Color("b5cc74") if nome != &"cetriolo" else Color("8fb058")
+			return _muovi(buccia, n, 0.025).lerp(chiara, riga * (0.22 if nome == &"ortaggio" else 0.36))
+		&"carota":  # anellini sottili di traverso
+			return buccia.darkened(pow(maxf(0.0, sin(x * 420.0)), 6.0) * 0.1)
 		&"cardo":  # le coste
 			return _muovi(base, cos(a * 10.0), 0.14)
 		&"aglio":  # bianco, venato di viola fra uno spicchio e l'altro; il collo è paglia
@@ -403,13 +417,11 @@ static func _colore_fuori(nome: StringName, p: Vector3, a: float) -> Color:
 		&"verza":  # le nervature chiare sul verde
 			var costa := 1.0 - smoothstep(0.15, 0.65, absf(sin(a * 2.0 + x * 22.0 + sin(a * 3.0) * 0.6)))  # poche coste lunghe, di traverso
 			return base.darkened(clampf(sin(a * 3.0 - x * 35.0) * 0.2, 0.0, 0.2)).lerp(Color("cfe0a0"), costa * 0.8)
-		&"seppia":  # bianca, col dorso marezzato di bruno
-			var dorso := smoothstep(0.15, 0.75, sopra) * clampf(0.45 + n, 0.0, 1.0)
-			return polpa.lerp(Color("a98e7a"), dorso * 0.75).darkened(punti * 0.08)
-		&"baccala":  # la pelle grigia a chiazze col suo sale, sotto la polpa
-			var pelle := _muovi(buccia.darkened(0.26 * clampf(1.0 - absf(cos(a) + 0.35) * 2.2, 0.0, 1.0)), n, 0.16)
-			pelle = pelle.lerp(Color("f4f1ea"), punti * 0.5)
-			return _muovi(polpa.darkened(0.05), g, 0.04).lerp(pelle, smoothstep(-0.3, 0.05, sopra))
+		&"seppia":  # bianca, con un rosa appena accennato sul dorso
+			return polpa.darkened(0.04).lerp(Color("e2bcb6"), smoothstep(-0.1, 0.9, sopra) * 0.6)
+		&"baccala":  # grigio argento, che schiarisce verso la pancia; sotto, la polpa
+			var argento := Color("c9cdcd").lerp(buccia.darkened(0.06), smoothstep(-0.1, 0.9, sopra))
+			return polpa.darkened(0.05).lerp(_muovi(argento, n, 0.03), smoothstep(-0.45, -0.15, sopra))
 		&"pesce":  # dorso scuro a onde, fianco d'argento
 			var pelle := buccia.darkened(0.3 * smoothstep(0.3, 0.95, sopra)).lerp(Color("c9d4d8"), smoothstep(0.55, 0.0, absf(sopra - 0.1)) * 0.6)
 			pelle = pelle.darkened(smoothstep(0.2, 1.0, sin(x * 190.0 + sin(a * 5.0) * 1.6)) * smoothstep(0.1, 0.8, sopra) * 0.12)
@@ -424,19 +436,17 @@ static func _colore_fuori(nome: StringName, p: Vector3, a: float) -> Color:
 		&"salume":  # magro e grasso a venature per il lungo, coi lardelli
 			var riga := smoothstep(0.45, 0.85, sin(a * 8.0 + n * 1.8)) * smoothstep(-0.15, 0.2, sopra)
 			return base.lerp(Color("f1e3d2"), maxf(riga, punti * 0.55))
-		&"pollo":  # la pelle dorata coi suoi pori, la carne sotto
-			var pelle := buccia.lerp(Color("cf8468"), smoothstep(-0.1, 0.6, n) * 0.45).lerp(Color("eec68c"), smoothstep(0.0, 0.6, -n) * 0.7)
-			return polpa.lerp(pelle.darkened(punti * 0.14), smoothstep(-0.45, -0.15, sopra))
+		&"pollo":  # rosa pallido, unito
+			return polpa.lerp(_muovi(buccia.lerp(Color("eec1a6"), 0.4), n, 0.03), smoothstep(-0.45, -0.15, sopra))
 		&"rigaglie":  # scure, con le pellicine chiare
 			return buccia.lerp(Color("8c3830"), smoothstep(-0.1, 0.6, n) * 0.85).lerp(Color("b4877a"), punti * 0.3)
 		&"polpo":  # la pelle a macchie, e sotto le ventose chiare
 			var ventosa := smoothstep(0.2, 0.8, sin(x * 520.0)) * smoothstep(-0.55, -0.8, sopra)
 			return _muovi(buccia, n, 0.18).lerp(Color("e3bfc0"), ventosa)
-		&"melanzana":
-			return buccia.lightened(maxf(0.0, n) * 0.09 + punti * 0.04)
-		&"sfoglia", &"sfoglia_verde":  # il velo di farina a chiazze (e, verde, i pezzetti d'erba)
-			var c := buccia.lightened(smoothstep(-0.1, 0.7, n) * 0.2 + punti * 0.14)
-			return c.lerp(Color("4f7a22"), smoothstep(0.25, 0.95, -g) * 0.38) if nome == &"sfoglia_verde" else c.darkened(smoothstep(0.4, 0.9, -g) * 0.07)
+		&"melanzana":  # unita: il lucido lo dà il materiale
+			return buccia
+		&"sfoglia", &"sfoglia_verde":  # quasi unita, con un velo di farina
+			return buccia.lightened(smoothstep(0.0, 0.9, n) * 0.09)
 	return base
 
 
@@ -639,12 +649,16 @@ static func _sopra_sfumato(st: SurfaceTool, punto: Callable, x: Vector2, q: Vect
 	st.set_smooth_group(-1)
 
 
-## Cotognata, cialda, biscotti: appena mossi a chiazze; la cotognata coi granelli di zucchero
+## Cialda, biscotti e pasta appena mossi a chiazze
 static func _colore_lastra(p: Vector3, nome: StringName, meta: float, sopra: Color) -> Color:
 	var q := Vector3(p.x + meta, p.y, p.z)
+	if nome == &"cotognata":  # soda e lucida: unita, coi bordi un filo più scuri
+		var d: Array = COSE[nome]
+		var bordo := maxf(smoothstep(0.7, 1.0, absf(q.x) / (float(d[1]) / 2.0)), smoothstep(0.65, 1.0, absf(q.z) / (float(d[2]) * float(d[6]))))
+		return sopra.darkened(bordo * 0.14)
 	var c := _muovi(sopra, clampf(_macchie.get_noise_3dv(q) * 2.0, -1.0, 1.0), 0.09)
 	var g := clampf(_grana.get_noise_3dv(q) * 2.0, -1.0, 1.0)
-	return c.lerp(Color("e8a070"), smoothstep(0.5, 0.85, g) * 0.5) if nome == &"cotognata" else _muovi(c, g, 0.03)
+	return _muovi(c, g, 0.03)
 
 
 static func _colore_sopra(p: Vector3, meta: float, mezzo: float) -> Color:
