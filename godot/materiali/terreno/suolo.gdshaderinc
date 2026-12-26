@@ -449,14 +449,16 @@ void fragment() {
 	float ruvido = 0.96;
 	if (bagnato > 0.01) {
 		float conca = texture(rumore, xz / 8.0 + 0.7).r * 0.82 + n_vicino * 0.18;
-		conca += (b.z * (1.0 - c2.a) + b.w * 0.12) * 0.22 - fuori * 0.1;
+		// le fughe si riempiono per prime, ma di poco: sennò il contorno della pozza le ricalcava a seghetto
+		conca += (b.z * (1.0 - c2.a) + b.w * 0.12) * 0.1 - fuori * 0.1;
 		float quanto = bagnato * (1.0 - b.y * 0.8) * (1.0 - riva);
-		pozza = smoothstep(0.762, 0.792, conca) * quanto;
-		float orlo = smoothstep(0.685, 0.768, conca) * (1.0 - pozza) * quanto * (1.0 - 0.6 * fuori);
+		// bordo lungo: dal lastrico fradicio al velo d'acqua allo specchio, senza un taglio
+		pozza = smoothstep(0.728, 0.808, conca) * quanto;
+		float orlo = smoothstep(0.64, 0.765, conca) * (1.0 - pozza) * quanto * (1.0 - 0.6 * fuori);
 		c *= mix(vec3(1.0), vec3(0.74, 0.68, 0.64) + 0.12 * b.y, bagnato);
 		c *= 1.0 - 0.22 * orlo;
 		// sott'acqua si vede il fondo, più scuro: il chiaro lo fa il cielo riflesso (in fondo)
-		c = mix(c, c * 0.68 + vec3(0.012, 0.016, 0.022), pozza);
+		c = mix(c, c * 0.68 + vec3(0.008, 0.01, 0.012), pozza);
 		ruvido = mix(ruvido, mix(0.66, 0.5, b.z), bagnato);
 		ruvido = mix(ruvido, 0.28, orlo);
 		ruvido = mix(ruvido, 0.07, pozza);
@@ -515,12 +517,21 @@ void fragment() {
 		// sull'orizzonte, il profilo scuro di ciò che sta intorno. Il grigio tutto uguale pareva vernice.
 		vec3 occhio = normalize(CAMERA_POSITION_WORLD - v_mondo);
 		vec3 r = reflect(-occhio, nw);
+		// l'acqua non è mai ferma sotto la pioggia: il riflesso trema a onde larghe
+		r.xz += (textureLod(rumore, xz / 3.2 + TIME * 0.012, 1.0).rg - 0.5) * 0.14;
 		float su = clamp(r.y, 0.0, 1.0);
-		float f = 0.3 + 0.62 * pow(1.0 - clamp(dot(occhio, nw), 0.0, 1.0), 2.0);
-		float nube = textureLod(rumore, r.xz / (su + 0.2) * 0.21 + xz / 23.0 + TIME * 0.004, 0.0).r;
-		vec3 cielo = mix(cielo_basso, cielo_alto, su) * (0.62 + 0.8 * smoothstep(0.32, 0.72, nube));
+		float f = 0.19 + 0.55 * pow(1.0 - clamp(dot(occhio, nw), 0.0, 1.0), 2.0);
+		float nube = textureLod(rumore, r.xz / (su + 0.2) * 0.3 + xz / 17.0 + TIME * 0.004, 0.0).r;
+		vec3 cielo = mix(cielo_basso, cielo_alto, su) * (0.6 + 0.7 * smoothstep(0.28, 0.78, nube));
+		cielo = mix(cielo, vec3(lumin(cielo)), 0.35);  // l'acqua bassa non tinge d'azzurro
 		float profilo = 0.04 + 0.22 * smoothstep(0.35, 0.7, textureLod(rumore, vec2(atan(r.z, r.x) * 0.477, 0.31), 0.0).r);
 		cielo *= mix(0.68, 1.0, smoothstep(profilo - 0.05, profilo + 0.05, su));
+		// il pozzo (al centro del mondo, raggio 53 cm, alto fino a 1,26) si specchia nelle pozze che ha intorno
+		float passo_r = -dot(v_mondo.xz, r.xz) / max(dot(r.xz, r.xz), 0.001);
+		float pozzo = smoothstep(0.66, 0.46, length(v_mondo.xz + r.xz * passo_r))
+				* smoothstep(1.4, 1.15, v_mondo.y + r.y * passo_r) * step(0.0, passo_r);
+		cielo = mix(cielo, vec3(0.62, 0.46, 0.27) * lumin(cielo_basso) * 0.55, pozzo);
+		f = mix(f, 0.55, pozzo * 0.8);
 		ALBEDO *= 1.0 - pozza * f;
 		SPECULAR = mix(SPECULAR, 0.1, pozza);
 		EMISSION = mix(EMISSION, EMISSION + cielo * f, pozza);
