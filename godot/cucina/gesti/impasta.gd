@@ -14,6 +14,7 @@ var _premi := 0.0  ## quanto è schiacciata adesso
 var _verso := Vector2.ZERO
 var _spinta := Vector2.ZERO
 var _lavoro := 0.0  ## metri di dito sulla pasta
+var _pieghe := 0.0  ## quante volte è stata piegata, per come la disegna pasta.gdshader
 var _ballo := 0.0  ## la mano va e viene col movimento, non striscia
 
 
@@ -101,6 +102,7 @@ func muovi(p: Vector3) -> void:
 		return
 	_spinta = (_spinta + d * 20.0).limit_length(1.0)
 	_lavoro += d.length()
+	_pieghe += d.length() / 0.16
 	_ballo += d.length()
 	avanza(d.length() / 2.8)
 	if _lavoro > 0.22:
@@ -161,4 +163,5 @@ func _process(delta: float) -> void:
 	_mat.set_shader_parameter(&"dito", _verso / maxf(g, 0.01))
 	_mat.set_shader_parameter(&"spinta", _spinta)
 	_mat.set_shader_parameter(&"liscio", smoothstep(0.1, 0.95, fatto))
+	_mat.set_shader_parameter(&"lavoro", _pieghe)
 	_mani_a_posto(delta)

@@ -7,7 +7,8 @@ const DURA_S := 5.0
 const DA := Vector3(24.0, 20.0, 30.0)  ## da dove parte la discesa, rispetto a lei
 ## sul telefono si parte più vicini e dal lato da cui poi si guarda (ponente): da lontano aveva lei ridotta a un puntino
 ## di spalle, ed era il primo sguardo del gioco
-const DA_PICCOLO := Vector3(-11.0, 7.5, 8.0)
+const DA_PICCOLO := Vector3(-9.5, 5.5, 5.5)
+const STRETTO_DA_SUBITO := 0.6  ## e col campo già stretto per questa parte: lei si vede dal primo fotogramma
 const POSTO := Vector3(-9.0, 4.2, -1.0)
 ## col telefono in piedi da più in basso: stretti su di lei, dall'alto restavano solo le pietre per terra
 const POSTO_IN_PIEDI := Vector3(-9.0, 2.9, -1.0)
@@ -16,7 +17,7 @@ const LATO_PICCOLO := 500.0  ## punti: con un lato della parte libera più corto
 const ALTA := 3.4  ## m che devono stare nella parte libera in altezza
 const LARGA := 2.6  ## m che devono starci in larghezza
 ## col telefono in piedi si stringe un poco (lei non resti una figurina) senza perdere il cortile
-const ALTA_IN_PIEDI := 2.6
+const ALTA_IN_PIEDI := 2.9  ## col foglio di casa basso sotto i suoi piedi resta un poco di cortile
 const LARGA_IN_PIEDI := 2.0
 const DI_LATO := 0.14  ## di quanta larghezza lei sta a destra del centro: a sinistra resta la masseria
 const Veduta := preload("res://camera/veduta.gd")
@@ -29,6 +30,11 @@ var _saltata := false  ## si è già aperta una ricetta: niente discesa dall'alt
 ## Da dove comincia la discesa per quella parte libera
 static func da(libero: Rect2) -> Vector3:
 	return DA_PICCOLO if libero.has_area() and minf(libero.size.x, libero.size.y) < LATO_PICCOLO else DA
+
+
+## Quanto il campo è già stretto quando la discesa comincia (0 = quello dello schermo, 1 = quello della ripresa)
+static func stretto_da(libero: Rect2) -> float:
+	return STRETTO_DA_SUBITO if libero.has_area() and minf(libero.size.x, libero.size.y) < LATO_PICCOLO else 0.0
 
 
 ## La ripresa per quella parte libera: {posto, mira, campo}; campo 0 = quello normale

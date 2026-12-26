@@ -316,19 +316,28 @@ static func sagna(giri: float, seme: int = 0) -> ArrayMesh:
 ## tozzo, bitorzoluto e infarinato
 static func gnocco(k: float, seme: int = 0) -> ArrayMesh:
 	var bozzi := _rumore(61 + seme, 70.0)
+	# fatti a mano: chi più lungo, chi più grosso, col taglio di sbieco, un poco curvo e rigato a modo suo
+	var grosso := 1.0 + 0.18 * caso(seme, 12)
+	var sbieco := 0.5 * caso(seme, 11)
+	var curva := 0.004 * caso(seme, 10)
+	var fitte := 19.0 + 4.0 * caso(seme, 9)
+	var fase := 1.4 * caso(seme, 8)
+	var scuro := caso(seme, 6)
 	var punto := func(i: int, a: float) -> Vector3:
 		var t := i / 16.0 * 2.0 - 1.0
-		var r := 0.0125 * sqrt(maxf(0.002, 1.0 - pow(absf(t), 4.0)))
-		var p := Vector3(t * 0.019 * (1.0 + 0.16 * caso(seme, 13)), sin(a) * r, cos(a) * r)
-		p *= 1.0 + bozzi.get_noise_3dv(p) * 0.22
+		var r := 0.0125 * grosso * sqrt(maxf(0.002, 1.0 - pow(absf(t), 4.0)))
+		var p := Vector3(t * 0.019 * (1.0 + 0.24 * caso(seme, 13)), sin(a) * r, cos(a) * r)
+		p.x += p.z * sbieco * smoothstep(0.5, 1.0, absf(t))
+		p.z += curva * (t * t * 2.0 - 0.6)
+		p *= 1.0 + bozzi.get_noise_3dv(p) * 0.26
 		if p.y > 0.0:
-			p.y *= 1.0 + 0.1 * k + k * 0.24 * sin(t * 19.0)
+			p.y *= 1.0 + 0.1 * k + k * 0.24 * sin(t * fitte + fase)
 		else:
 			p.y *= 0.8 - 0.35 * k * (1.0 - absf(t))
 		return p
 	var tinta := func(p: Vector3) -> Color:
-		var solco := maxf(0.0, -sin(p.x / 0.019 * 19.0)) * k * (0.3 if p.y > 0.0 else 0.0)
-		var c := Color("ecd99c").darkened(clampf(0.12 - p.y * 16.0, 0.0, 0.25) + solco + 0.08 * absf(caso(seme, 14)))
+		var solco := maxf(0.0, -sin(p.x / 0.019 * fitte + fase)) * k * (0.3 if p.y > 0.0 else 0.0)
+		var c := Color("ecd99c").lerp(Color("dfbd6a") if scuro > 0.0 else Color("f6ecc6"), absf(scuro) * 0.7).darkened(clampf(0.12 - p.y * 16.0, 0.0, 0.25) + solco + 0.08 * absf(caso(seme, 14)))
 		return c.lerp(Color("fbf5e2"), clampf(bozzi.get_noise_3dv(p * 2.6) * 2.4, 0.0, 0.7))  # la farina rimasta addosso
 	return _solido(17, 16, punto, tinta)
 

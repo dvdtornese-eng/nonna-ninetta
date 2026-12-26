@@ -1111,7 +1111,11 @@ func test_le_pagine_da_leggere_hanno_piu_foglio() -> void:
 		assert_almost_eq(p.size.y, roundf(844 * Pannello.QUOTA_LETTURA), 1.0, str(vista))
 	_ui.apri(&"casa")
 	await wait_process_frames(6)
-	assert_almost_eq(p.size.y, roundf(844 * Pannello.QUOTA_CASA), 1.0, "a casa la scena torna grande")
+	assert_between(p.size.y, Pannello.MINIMO_CASA, 290.0, "a casa la scena torna grande")
+	var cosa: Array = p.contenuto.find_children("*", "Button", true, false).filter(
+		func(b: Button) -> bool: return b.text == "Nonna, cosa preparo?")
+	assert_eq(cosa.size(), 1)
+	assert_lte((cosa[0] as Button).get_global_rect().end.y, p.get_global_rect().end.y, "il tasto si vede intero")
 
 
 ## «Nonna, cosa preparo?» si usa anche senza scrivere: un tocco su un'idea la chiede

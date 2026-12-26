@@ -63,6 +63,7 @@ var gesto: GestoMani
 var _finito := Callable()
 var _avanti := Callable()  ## c'è un passo dopo: a gesto riuscito il tasto ci porta (vedi `poi`)
 var _resta: Button  ## «Torna alla ricetta», quando il tasto grande dice «Avanti»
+var _letto: Label  ## il testo del passo nella targhetta, arrivando di seguito
 var _strato: CanvasLayer
 var _penombra: CanvasLayer  ## i bordi scuriti: l'occhio resta sul lavoro
 var _area: Control
@@ -595,13 +596,14 @@ func _fai_targa() -> void:
 		colonna.add_child(l)
 	_scrivi(parole(gesto.istruzione, Preferenze.tocco))
 	# arrivati di seguito con «Avanti»: il passo non è stato letto sul foglio, lo dice la targhetta
+	_letto = null
 	if gesto.passo.has("di_seguito"):
-		var letto := Pezzi.testo(str(gesto.passo.di_seguito), &"Piccolo")
-		letto.max_lines_visible = 3
-		letto.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		letto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		letto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		colonna.add_child(letto)
+		_letto = Pezzi.testo(str(gesto.passo.di_seguito), &"Piccolo")
+		_letto.max_lines_visible = 4
+		_letto.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_letto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_letto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		colonna.add_child(_letto)
 	_area.add_child(_targa)
 	if not gesto.calmo:
 		_targa.modulate.a = 0.0
@@ -669,12 +671,15 @@ func _disponi() -> void:
 	_area.size = r.size
 	_ombra_dito.size = r.size
 	_esci.custom_minimum_size = Vector2(180, 48)
+	var lungo := is_instance_valid(_letto)
+	if lungo:  # sdraiato la targhetta ha tutta l'altezza: il passo ci sta per intero
+		_letto.max_lines_visible = 8 if di_lato(r.size) else 4
 	# mai sotto la tacca, anche se la barra in alto è nascosta
 	var cima := maxf(8.0, sicuri.y + 8.0 - r.position.y)
 	if di_lato(r.size):
 		# telefono sdraiato: la targhetta in una colonna a sinistra, il tasto in basso a destra;
 		# in mezzo resta solo il lavoro, che così si vede grande
-		_larga_targa = minf(230.0, r.size.x * 0.27)
+		_larga_targa = minf(250.0, r.size.x * 0.32) if lungo else minf(230.0, r.size.x * 0.27)
 		_targa.position = Vector2(12 + sicuri.x, cima + 6.0)
 		_misura_targa()
 		_esci.position = Vector2(r.size.x - 192 - sicuri.z, r.size.y - 48 - sotto)
