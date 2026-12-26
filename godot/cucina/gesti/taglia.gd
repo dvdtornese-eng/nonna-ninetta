@@ -66,6 +66,8 @@ func prepara() -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if quale in [&"torta", &"biscotto", &"cialda", &"pasta_cruda"]:  # da forno e impasti: opachi e con la grana
+		mat = Cibo.granoso()
 	var passo_x := _lungo / FETTE
 	if _forma == Cose.RICCI:  # tre ricci: si aprono uno alla volta, da destra
 		for k in 3:

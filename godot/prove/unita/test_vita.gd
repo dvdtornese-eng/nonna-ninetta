@@ -200,3 +200,12 @@ func test_le_lanterne_si_accendono_la_sera_con_una_sola_luce() -> void:
 	assert_true(l.luce.visible, "di notte accesa")
 	assert_false(l.luce.shadow_enabled)
 	assert_eq(l.get_children().filter(func(c: Node) -> bool: return c is OmniLight3D).size(), 1, "oltre al sole una sola luce nostra")
+
+
+func test_la_luce_del_pozzo_sta_dal_lato_di_chi_guarda() -> void:
+	var lanterne := preload("res://effetti/lanterne.gd")
+	var lei: Vector3 = lanterne.AL_POZZO
+	assert_lt(lanterne.posto(Vector3(-9.0, 2.9, -1.0)).x, lei.x - 0.5, "all'apertura, da ponente")
+	assert_gt(lanterne.posto(Vector3(9.0, 3.0, 0.7)).x, lei.x + 0.5, "poi, da levante")
+	var sopra: Vector3 = lanterne.posto(lei + Vector3(0.0, 8.0, 0.0))
+	assert_almost_eq(Vector2(sopra.x, sopra.z), Vector2(lei.x, lei.z), Vector2(0.01, 0.01), "a piombo resta sopra di lei")

@@ -26,20 +26,42 @@ static func _pallina(k: float, seme: int, c: Color, schiacciata: bool) -> ArrayM
 	return Cibo._palla(mezzi, c.darkened(0.14), c.lightened(0.1), lerpf(0.42, 0.06, k), 101 + seme, 16)
 
 
-## Un salametto che si allunga e si fa tondo rotolandolo
+## Un salame che rotolandolo si allunga e da storto si fa tondo; in quello di cioccolato spuntano i biscotti, tondi
 static func _rotolino(k: float, seme: int, c: Color) -> ArrayMesh:
-	var lungo := lerpf(0.026, 0.062, k)
-	var r := lerpf(0.022, 0.016, k)
-	var bozzi := Cibo._rumore(111 + seme, 60.0)
+	var lungo := lerpf(0.036, 0.068, k)
+	var r := lerpf(0.027, 0.022, k)
+	var forma := Cibo._rumore(111 + seme, 38.0)
+	forma.fractal_octaves = 1  # bozzi larghi e morbidi: quelli fitti facevano un bordo a punte
+	var velo := Cibo._rumore(131 + seme, 60.0)
+	var dolce := c.v < 0.45  # scuro: è di cioccolato (gli altri rotoli sono di pasta)
+	# i pezzi di biscotto (posto e raggio): di misura fissa, allungando il salame si allontanano fra loro
+	var pezzi: Array[Vector4] = []
+	for i in (36 if dolce else 0):
+		var n := seme * 50 + i
+		var t := Cibo.caso(n, 21) * 0.9
+		var a := Cibo.caso(n, 22) * PI
+		var rr := r * sqrt(maxf(0.004, 1.0 - pow(absf(t), 5.0)))
+		pezzi.append(Vector4(t * lungo, sin(a) * rr, cos(a) * rr, 0.0056 + 0.0022 * Cibo.caso(n, 23)))
+	var quanto_biscotto := func(p: Vector3) -> float:
+		var q := 0.0
+		for b in pezzi:
+			if absf(p.x - b.x) < b.w:
+				q = maxf(q, smoothstep(b.w, b.w * 0.55, p.distance_to(Vector3(b.x, b.y, b.z))))
+		return q
 	var punto := func(i: int, a: float) -> Vector3:
-		var t := i / 16.0 * 2.0 - 1.0
-		var rr := r * sqrt(maxf(0.004, 1.0 - pow(absf(t), 6.0)))
+		var t := i / 48.0 * 2.0 - 1.0
+		var rr := r * sqrt(maxf(0.004, 1.0 - pow(absf(t), 5.0)))
 		var p := Vector3(t * lungo, sin(a) * rr, cos(a) * rr)
-		return p * (1.0 + bozzi.get_noise_3dv(p) * lerpf(0.34, 0.06, k))
+		var sotto: float = quanto_biscotto.call(p) * 0.07
+		return p * (1.0 + forma.get_noise_3dv(p) * lerpf(0.2, 0.06, k) + sotto)
 	var tinta := func(p: Vector3) -> Color:
-		var n := bozzi.get_noise_3dv(p * 3.0)
-		return c.lightened(0.5) if n > 0.33 else c.darkened(clampf(0.1 - n, 0.0, 0.25))
-	return Cibo._solido(17, 16, punto, tinta)
+		var n := velo.get_noise_3dv(p)
+		if not dolce:
+			return c.lerp(c.lightened(0.3), clampf(n * 1.6, 0.0, 1.0)).darkened(clampf(-n * 0.3, 0.0, 0.2))
+		var cacao := c.lerp(c.lightened(0.2), clampf(n * 1.8, 0.0, 1.0)).darkened(clampf(-n * 0.35, 0.0, 0.2))
+		var biscotto := Color("c89c60").darkened(clampf(-n * 0.5, 0.0, 0.25))
+		return cacao.lerp(biscotto, quanto_biscotto.call(p / (1.0 + forma.get_noise_3dv(p) * lerpf(0.2, 0.06, k))))
+	return Cibo._solido(49, 40, punto, tinta)
 
 
 ## Il bastoncino di pasta che si chiude ad anello: stessa lunghezza, sempre più curvo
