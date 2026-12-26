@@ -338,3 +338,31 @@ func test_il_nome_lungo_sta_intero_nella_carta() -> void:
 
 func test_nella_scritta_disegno_la_i_non_apre_un_buco() -> void:
 	assert_lt(DisegnoTratti.avanzo("I"), DisegnoTratti.avanzo("E") * 0.5)
+
+
+## Giro 17: coi luoghi veri «Sannicola · 1» copriva «Salento · 72»
+func test_nella_carta_i_tasti_non_si_coprono_coi_luoghi_veri() -> void:
+	var luoghi: Array = []
+	for l: Array in [["Arnesano", 40.34, 18.09, 1], ["Casarano", 40.01, 18.16, 1], ["Galatina", 40.17, 18.17, 3],
+			["Gallipoli", 40.06, 17.99, 6], ["Lecce", 40.35, 18.17, 9], ["Parabita", 40.05, 18.13, 1],
+			["Porto Cesareo", 40.26, 17.90, 1], ["Salento", 40.35, 18.17, 72], ["Sannicola", 40.09, 18.07, 1], ["Taranto", 40.46, 17.25, 1]]:
+		luoghi.append({"chiave": str(l[0]).to_lower(), "nome": l[0], "lat": l[1], "lon": l[2], "quante": l[3]})
+	for largo: int in [288, 322, 354, 600]:
+		var finestra := SubViewport.new()
+		finestra.size = Vector2i(800, 600)
+		add_child_autofree(finestra)
+		var carta := CartaSalento.new()
+		carta.theme = load("res://ui/tema.tres")
+		finestra.add_child(carta)
+		carta.size = Vector2(largo, 0)
+		await wait_process_frames(2)
+		carta.metti(luoghi)
+		carta.size = Vector2(largo, carta.custom_minimum_size.y)
+		await wait_process_frames(2)
+		var presi: Array[Rect2] = []
+		for b: Button in carta.get_children():
+			var r := Rect2(b.position, b.size)
+			assert_true(Rect2(Vector2.ZERO, carta.size).grow(0.5).encloses(r), "%s nella carta a %d" % [b.text, largo])
+			for altro: Rect2 in presi:
+				assert_false(r.intersects(altro), "%s libero a %d (%s su %s, carta %s)" % [b.text, largo, r, altro, carta.size])
+			presi.append(r)

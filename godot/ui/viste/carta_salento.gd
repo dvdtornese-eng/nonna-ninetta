@@ -34,14 +34,20 @@ func metti(punti: Array) -> void:
 		b.accessibility_name = "%s: %d %s" % [p.nome, p.quante, "ricetta" if p.quante == 1 else "ricette"]
 		add_child(b)
 		_tasti.append(b)
+	_misura()
 	_posa()
+
+
+## Sul telefono stretto, con tanti luoghi, la carta si allunga: sennò i tasti non ci stanno senza coprirsi
+func _misura() -> void:
+	var h := roundf(maxf(clampf(size.x * 0.76, 210.0, 420.0), minf(_punti.size() * 44.0, 460.0)))
+	if not is_equal_approx(custom_minimum_size.y, h):
+		custom_minimum_size.y = h
 
 
 func _notification(che: int) -> void:
 	if che == NOTIFICATION_RESIZED:
-		var h := roundf(clampf(size.x * 0.76, 210.0, 420.0))
-		if not is_equal_approx(custom_minimum_size.y, h):
-			custom_minimum_size.y = h
+		_misura()
 		_posa()
 		queue_redraw()
 
@@ -50,27 +56,48 @@ func _notification(che: int) -> void:
 func punto(lon: float, lat: float) -> Vector2:
 	var k := minf(size.x / ((EST - OVEST) * 0.766), size.y / (NORD - SUD))
 	var disegno := Vector2((EST - OVEST) * 0.766, NORD - SUD) * k
-	return (size - disegno) / 2.0 + Vector2((lon - OVEST) * 0.766, NORD - lat) * k
+	# il posto in più (carta allungata) va quasi tutto in basso: i luoghi fitti sono a sud
+	return (size - disegno) * Vector2(0.5, 0.3) + Vector2((lon - OVEST) * 0.766, NORD - lat) * k
 
 
 func _posa() -> void:
 	if size.x < 10.0:
 		return
+	var dove: Array = _punti.map(func(q: Dictionary) -> Vector2: return punto(q.lon, q.lat))
+	# chi ha più ricette sceglie il posto per primo («Salento» finiva coperto da un luogo con una sola)
+	var ordine: Array = range(_tasti.size())
+	ordine.sort_custom(func(a: int, b: int) -> bool:  # a pari ricette, prima i tasti più larghi: dopo non trovano posto
+		return _punti[a].quante > _punti[b].quante or (_punti[a].quante == _punti[b].quante and _tasti[a].get_combined_minimum_size().x > _tasti[b].get_combined_minimum_size().x))
 	var presi: Array[Rect2] = []
-	for i in _tasti.size():
+	var fili: Array = []
+	for i: int in ordine:
 		var b := _tasti[i]
 		var m := b.get_combined_minimum_size()
-		var p := punto(_punti[i].lon, _punti[i].lat)
-		# il tasto di fianco al suo punto, verso il mare aperto a sinistra o a destra; se copre un altro, scende o sale
-		var x := p.x - m.x - 10.0 if p.x > size.x * 0.45 else p.x + 10.0
-		var r := Rect2(Vector2(clampf(x, 4.0, maxf(4.0, size.x - m.x - 4.0)), clampf(p.y - m.y / 2.0, 4.0, maxf(4.0, size.y - m.y - 4.0))), m)
-		for tentativo in 6:
-			if not presi.any(func(o: Rect2) -> bool: return o.grow(1).intersects(r)):
-				break
-			var passo := (m.y + 3.0) * (1 + tentativo / 2) * (1.0 if tentativo % 2 == 0 else -1.0)
-			r.position.y = clampf(p.y - m.y / 2.0 + passo, 4.0, maxf(4.0, size.y - m.y - 4.0))
-		presi.append(r)
-		b.position = r.position.round()
+		var p: Vector2 = dove[i]
+		# di fianco al suo punto, verso il mare aperto; se copre un altro si provano l'altro lato, il centro, i bordi
+		var fianco := p.x - m.x - 10.0 if p.x > size.x * 0.45 else p.x + 10.0
+		var massimo := Vector2(maxf(4.0, size.x - m.x - 4.0), maxf(4.0, size.y - m.y - 4.0))
+		var meglio := Rect2()
+		var costo := INF
+		for x: float in [fianco, p.x + 10.0, p.x - m.x - 10.0, p.x - m.x / 2.0, 4.0, massimo.x]:
+			for k in range(-20, 21):
+				var r := Rect2(Vector2(clampf(x, 4.0, massimo.x), clampf(p.y - m.y / 2.0 + k * (m.y + 3.0) / 4.0, 4.0, massimo.y)), m)
+				var c := r.get_center().distance_to(p) + (0.0 if x == fianco else 8.0)
+				for f: Array in fili:  # i fili non si incrociano: ogni tasto resta leggibile col suo punto
+					if Geometry2D.segment_intersects_segment(p, r.get_center(), f[0], f[1]) != null:
+						c += 35.0
+				for o in presi:  # coprire un altro tasto è il guaio peggiore
+					if o.grow(1).intersects(r):
+						c += 10000.0 + o.grow(1).intersection(r).get_area()
+				for j in dove.size():  # poi coprire il punto di un luogo
+					if r.has_point(dove[j]):
+						c += 300.0
+				if c < costo:
+					costo = c
+					meglio = r
+		presi.append(meglio)
+		fili.append([p, meglio.get_center()])
+		b.position = meglio.position.round()
 		b.size = m
 	queue_redraw()
 
