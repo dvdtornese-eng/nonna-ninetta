@@ -19,6 +19,10 @@ const LARGA := 2.6  ## m che devono starci in larghezza
 ## col telefono in piedi si stringe un poco (lei non resti una figurina) senza perdere il cortile
 const ALTA_IN_PIEDI := 2.9  ## col foglio di casa basso sotto i suoi piedi resta un poco di cortile
 const LARGA_IN_PIEDI := 2.0
+## telefono basso (nel sito, con le barre del Portale: 390x461) la striscia libera è di un centinaio di punti: si stringe
+## ancora, lei dalla testa ai piedi e poco intorno
+const ALTA_STRISCIOLINA := 2.0
+const STRISCIOLINA := Vector2(130.0, 300.0)  ## punti liberi in altezza: sotto il primo tutta stretta, sopra il secondo no
 const DI_LATO := 0.14  ## di quanta larghezza lei sta a destra del centro: a sinistra resta la masseria
 const Veduta := preload("res://camera/veduta.gd")
 
@@ -34,18 +38,24 @@ static func da(libero: Rect2) -> Vector3:
 
 ## Quanto il campo è già stretto quando la discesa comincia (0 = quello dello schermo, 1 = quello della ripresa)
 static func stretto_da(libero: Rect2) -> float:
-	return STRETTO_DA_SUBITO if libero.has_area() and minf(libero.size.x, libero.size.y) < LATO_PICCOLO else 0.0
+	if not libero.has_area() or minf(libero.size.x, libero.size.y) >= LATO_PICCOLO:
+		return 0.0
+	return 1.0 if libero.size.y < STRISCIOLINA.y * 0.75 else STRETTO_DA_SUBITO
 
 
 ## La ripresa per quella parte libera: {posto, mira, campo}; campo 0 = quello normale
-static func ripresa(libero: Rect2, schermo_alto: float, piedi: Vector3) -> Dictionary:
+static func ripresa(libero: Rect2, schermo: Vector2, piedi: Vector3) -> Dictionary:
 	if not libero.has_area() or minf(libero.size.x, libero.size.y) >= LATO_PICCOLO:
 		return {"posto": POSTO, "mira": MIRA, "campo": 0.0}
-	var in_piedi := libero.size.x < schermo_alto * 0.75
-	var alta := maxf(ALTA_IN_PIEDI if in_piedi else ALTA, (LARGA_IN_PIEDI if in_piedi else LARGA) * libero.size.y / libero.size.x)
-	var mira := piedi + Vector3(0, 1.3, -DI_LATO * alta * libero.size.x / libero.size.y)
+	# in piedi anche quando lo schermo è poco più alto che largo, se la parte libera lo prende da un lato all'altro
+	var in_piedi := libero.size.x < schermo.y * 0.75 or libero.size.x >= schermo.x - 1.0 and libero.size.x < LATO_PICCOLO
+	var minima := ALTA
+	if in_piedi:
+		minima = lerpf(ALTA_STRISCIOLINA, ALTA_IN_PIEDI, clampf(inverse_lerp(STRISCIOLINA.x, STRISCIOLINA.y, libero.size.y), 0.0, 1.0))
+	var alta := maxf(minima, (LARGA_IN_PIEDI if in_piedi else LARGA) * libero.size.y / libero.size.x)
+	var mira := piedi + Vector3(0, minf(1.3, alta * 0.5), -DI_LATO * alta * libero.size.x / libero.size.y)
 	var posto := POSTO_IN_PIEDI if in_piedi else POSTO
-	var campo := Veduta.campo(alta, posto.distance_to(mira), libero.size.y / maxf(1.0, schermo_alto))
+	var campo := Veduta.campo(alta, posto.distance_to(mira), libero.size.y / maxf(1.0, schermo.y))
 	return {"posto": posto, "mira": mira, "campo": minf(campo, Veduta.CAMPO_MASSIMO)}
 
 
