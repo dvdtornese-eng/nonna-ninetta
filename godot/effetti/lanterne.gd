@@ -8,9 +8,12 @@ extends Node3D
 ## alla porta sul muro a destra dell'arco
 const POZZO := Vector3(-0.76, 1.86, 0.0)
 const PORTA := Vector3(14.95, 2.45, -7.08)
-## la luce del pozzo non sta dentro il vetro: sta dal lato della nonna e di chi guarda (lei è a sud del pozzo,
-## la camera a est), sennò di sera il fianco che si vede resta al freddo del cielo e pare un fantasma
-const LUCE := Vector3(0.75, 2.0, 1.15)
+## la luce del pozzo non sta dentro il vetro: sta un passo da dove lavora la nonna, verso chi guarda, e gira con
+## la camera (all'apertura da ponente, poi da levante), sennò di sera il fianco che si vede resta al freddo del
+## cielo e pare un fantasma
+const AL_POZZO := Vector3(0.0, 0.0, 0.7)  ## dove sta lei (nonna/luoghi.gd)
+const PASSO_M := 0.9
+const ALTA_M := 2.0
 ## da dove parte il braccetto di ferro, rispetto al vetro (m): verso il montante e verso il muro
 const BRACCI := [Vector3(0.2, 0.2, 0.0), Vector3(0.0, 0.2, -0.22)]
 const COLORE := Color(1.0, 0.52, 0.18)
@@ -44,7 +47,6 @@ func _ready() -> void:
 	luce.omni_range = RAGGIO
 	luce.omni_attenuation = CADUTA
 	luce.shadow_enabled = false
-	luce.position = LUCE
 	add_child(luce)
 	aggiorna(0.0)
 
@@ -53,11 +55,21 @@ func _ready() -> void:
 func aggiorna(secondi: float) -> void:
 	var k := Ambiente.lampade_k
 	var calmo := Preferenze.calmo()
+	var occhio := get_viewport().get_camera_3d() if is_inside_tree() else null
+	luce.position = posto(occhio.global_position if occhio else AL_POZZO + Vector3.RIGHT)
 	var f := 1.0 if calmo else 1.0 + 0.06 * sin(secondi * 9.3) * sin(secondi * 3.7) + 0.03 * sin(secondi * 23.0)
 	luce.light_energy = ENERGIA * k * f
 	luce.visible = k > 0.01
 	_mat.set_shader_parameter(&"accesa", k * f)
 	_mat.set_shader_parameter(&"moto", 0.0 if calmo else 1.0)
+
+
+## Dove sta la luce per chi guarda da «occhio»: con la camera quasi a piombo resta sopra di lei, senza salti
+static func posto(occhio: Vector3) -> Vector3:
+	var verso := (occhio - AL_POZZO) * Vector3(1, 0, 1)
+	if verso.length() > 1.0:
+		verso = verso.normalized()
+	return AL_POZZO + verso * PASSO_M + Vector3(0.0, ALTA_M, 0.0)
 
 
 ## Il vetro (un tubo a otto facce) e il quadro della fiamma in una maglia sola: UV2.x = 1 segna la fiamma.
