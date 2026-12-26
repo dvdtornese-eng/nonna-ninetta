@@ -82,3 +82,29 @@ func test_resta_accanto_al_sedile() -> void:
 	assert_gt(m.strada, 0.6, "e la sua strada")
 	assert_lt(m.ciglio, 33.6, "lontano dal ciglio")
 	assert_gt(passi, 1.0, "fa i suoi passi, non è una statua")
+
+
+## Girando la visuale al belvedere gli si arriva addosso, con lui fra chi guarda e la nonna: il suo muso riempiva mezzo
+## schermo. Allora si rimette a brucare e la testa scende sotto la visuale
+func test_col_muso_davanti_a_chi_guarda_si_rimette_a_brucare() -> void:
+	var a := animali.bestie.filter(func(b: Bestia) -> bool: return b.specie == &"asino")[0] as Asino
+	nonna.position = Vector3(5.0, 0.0, 31.5)
+	var cam := Camera3D.new()
+	add_child_autofree(cam)
+	cam.current = true
+	var testa := func() -> float: return a.corpo.posizione_osso(&"testa").y - a.position.y
+	a.cambia(&"guarda", 100.0)
+	cam.position = Vector3(7.8, 0.9, 30.7)  # la visuale di sempre
+	_passa(a, 3.0)
+	assert_gt(testa.call(), 1.1, "da lontano sta a testa alta")
+	cam.position = Vector3(2.0, 1.0, 31.6)  # girando, addosso a lui
+	_passa(a, 3.0)
+	assert_lt(testa.call(), 0.8, "con la visuale addosso bruca")
+	cam.position = Vector3(7.8, 0.9, 30.7)
+	_passa(a, 3.0)
+	assert_gt(testa.call(), 1.1, "e poi rialza la testa")
+
+
+func _passa(a: Bestia, quanto: float) -> void:
+	for i in int(quanto / PASSO):
+		a.aggiorna(PASSO)

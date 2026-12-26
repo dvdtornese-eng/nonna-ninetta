@@ -7,6 +7,9 @@ extends Bestia
 ## della nonna e le sue strade (le cassette delle olive a ovest, il sedile a sud)
 const CASA := Rect2(2.0, 31.0, 0.75, 0.5)
 const ORIENTATO := 1.5  ## rad: il muso verso chi guarda dal belvedere, sennò finisce dietro la nonna
+## brucare davvero: il muso arriva all'erba davanti agli zoccoli, col collo teso in avanti e le gambe quasi dritte
+const BRUCA := {&"collo": 2.1, &"testa": -1.05, &"bruca": 1.0, &"abbassa": 0.04, &"allunga": 0.55, &"collo_gira": 0.0, &"testa_gira": 0.0}
+const VICINO := 2.3  ## m dal muso: la visuale più vicina di così, e con la nonna dietro, lo trova che bruca
 
 ## vezzi: ritto a guardare, con la testa nell'erba, di notte ([s minimi, massimi])
 const IN_GUARDIA := {&"scrolla": Vector2(0.8, 1.1), &"zampa": Vector2(0.9, 1.2), &"mosche": Vector2(1.4, 2.4), &"fianco": Vector2(2.2, 3.2),
@@ -66,6 +69,8 @@ func entra() -> void:
 	v.bruca = 0.0
 	v.abbassa = 0.0
 	v.orecchie = 0.0
+	v.bocca = 0.0
+	v.pompa = 0.0
 	v.collo_gira = 0.0
 	v.testa_gira = 0.0
 	v.coda_alza = 0.0
@@ -126,17 +131,21 @@ func _scena(dt: float) -> void:
 	corpo.alzata = 0.0 if calmo else balzo(t, 0.16, 0.45)
 	v.collo_gira = 0.0 if raglio else a * 0.55
 	v.testa_gira = 0.0 if raglio else a * 0.4
-	# il raglio: collo su, la testa che va su e giù; i cenni: sì, sì
-	v.collo = -0.45 if raglio else (-0.1 + (0.35 * maxf(0.0, sin((t - 4.4) * 7.0)) if cenni else 0.0))
-	v.testa = -0.75 + sin(t * 11.0) * 0.25 if raglio else -0.15
+	# il raglio: collo teso in avanti, muso un po' alzato, bocca spalancata sull'«i» e socchiusa sull'«oh», con i
+	# fianchi che pompano; i cenni: sì, sì
+	var fiato := sin((t - 0.55) * 7.5)
+	v.collo = 0.55 if raglio else (-0.1 + (0.35 * maxf(0.0, sin((t - 4.4) * 7.0)) if cenni else 0.0))
+	v.testa = -0.8 - 0.1 * fiato if raglio else -0.15
+	v.bocca = 0.75 + 0.25 * fiato if raglio else 0.0
+	v.pompa = 0.5 - 0.5 * fiato if raglio else 0.0
 	v.orecchie = 0.8 if raglio else -0.25
 	v.beccheggio = 0.0
-	v.allunga = 0.0
+	v.allunga = 0.3 if raglio else 0.0
 	v.bruca = 0.0
 	v.abbassa = 0.0
 	if scatto:  # la testa in alto di colpo, orecchie dritte, il petto che si alza
-		v.collo = -0.7
-		v.testa = -0.9
+		v.collo = -0.4
+		v.testa = -0.45
 		v.orecchie = -0.5
 		v.beccheggio = 0.2
 	v.coda_alza = 0.4 if raglio else 0.1
@@ -195,9 +204,31 @@ func anima(dt: float) -> void:
 			a = angolo_verso(n, 1.4)
 		v.collo_gira = a * 0.6
 		v.testa_gira = a * 0.45
-	_vezzo(dt)
+	if _addosso_a_chi_guarda():
+		# si rimette a brucare: la testa scende sotto la visuale. Sopra la posa dello stato, che poi torna com'era
+		vezzi.smetti()
+		corpo.vezzo = BRUCA
+		corpo.vezzo_peso = 1.0
+		corpo.scosse = {}
+	else:
+		_vezzo(dt)
 	corpo.velocita = velocita
 	corpo.aggiorna(dt)
+
+
+## Girando la visuale gli si può arrivare addosso: col muso alzato fra chi guarda e la nonna, da vicino, riempiva mezzo
+## schermo e la copriva
+func _addosso_a_chi_guarda() -> bool:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var n := dov_e_la_nonna()
+	# nel suo primo piano lo si guarda apposta: resta com'è
+	if camera == null or n == Vector3.INF or (Gioco.camera != null and Gioco.camera.guarda_animale()):
+		return false
+	var da := Vector2(camera.global_position.x, camera.global_position.z)
+	var muso := Ingombro.estremi(self)[1]
+	var lei := Vector2(n.x, n.z)
+	return da.distance_to(muso) < VICINO and da.distance_to(muso) < da.distance_to(lei) \
+			and absf((muso - da).angle_to(lei - da)) < 0.7
 
 
 func _si_puo() -> Dictionary:
