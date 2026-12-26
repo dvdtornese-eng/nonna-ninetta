@@ -206,22 +206,32 @@ static func spicchio_cotto() -> ArrayMesh:
 	return st.commit()
 
 
-## La fiorentina: una fetta alta col suo filo di grasso, l'osso a T e i segni della brace
+## La fiorentina: una fetta alta col suo filo di grasso, i segni della brace e l'osso a T appoggiato sopra
 static func bistecca() -> ArrayMesh:
+	var orlo := func(a: float) -> float: return 1.0 + 0.12 * sin(a * 2.0 + 0.7) + 0.06 * sin(a * 3.0)
 	var punto := func(i: int, a: float) -> Vector3:
-		var t := -PI / 2.0 + PI * i / 30.0
-		var k := 1.0 + 0.12 * sin(a * 2.0 + 0.7) + 0.06 * sin(a * 3.0)
-		var piano := pow(maxf(0.0, cos(t)), 0.45) * k
-		return Vector3(cos(a) * piano * 0.06, signf(sin(t)) * pow(absf(sin(t)), 0.35) * 0.009, sin(a) * piano * 0.045)
+		# giri fitti fino in mezzo alla faccia di sopra: con un giro solo i colori si spalmavano a spicchi (pareva una crostata)
+		var q := i / 3.0 * 0.95 if i < 4 else (1.0 if i < 6 else 0.96 * (1.0 - (i - 6) / 19.0))
+		var y := -0.009 if i < 4 else (-0.004 if i == 4 else (0.005 if i == 5 else 0.009))
+		var k: float = q * orlo.call(a)
+		return Vector3(cos(a) * k * 0.06, y, sin(a) * k * 0.045)
 	var tinta := func(p: Vector3) -> Color:
-		var bordo := Vector2(p.x / 0.06, p.z / 0.045).length() / (1.0 + 0.12 * sin(atan2(p.z / 0.045, p.x / 0.06) * 2.0 + 0.7))
-		if bordo > 0.9:
+		var piatto := Vector2(p.x / 0.06, p.z / 0.045)
+		if piatto.length() / float(orlo.call(piatto.angle())) > 0.88:
 			return Color("e2c394")
-		if (absf(p.x + 0.008) < 0.0048 and absf(p.z) < 0.031) or (absf(p.z + 0.028) < 0.0045 and absf(p.x + 0.008) < 0.026):
-			return Color("eee4cc")
 		var riga := fposmod(p.x + p.z * 0.7, 0.022)
 		return Color("3a190b") if riga < 0.006 else Color("8a4020").lerp(Color("6c2c14"), clampf(sin(p.x * 300.0) * sin(p.z * 380.0), 0.0, 1.0))
-	return Cibo._solido(30, 60, punto, tinta)
+	var st := SurfaceTool.new()
+	st.append_from(Cibo._solido(26, 60, punto, tinta), 0, Transform3D.IDENTITY)
+	# l'osso: il gambo lungo e la testa di traverso, pezzi a parte coi bordi netti
+	var osso := Color("efe5cd")
+	var gambo := func(t: float) -> Vector3: return Vector3(-0.008, 0.0099, lerpf(-0.027, 0.026, t))
+	var largo_gambo := func(t: float) -> Vector3: return Vector3(0.0036 - 0.0018 * t, 0, 0)
+	st.append_from(Cibo.nastro(8, gambo, largo_gambo, osso, osso.darkened(0.16)), 0, Transform3D.IDENTITY)
+	var testa := func(t: float) -> Vector3: return Vector3(lerpf(-0.03, 0.016, t), 0.01, -0.027)
+	var largo_testa := func(t: float) -> Vector3: return Vector3(0, 0, 0.0044 - 0.0014 * sin(PI * t))
+	st.append_from(Cibo.nastro(8, testa, largo_testa, osso, osso.darkened(0.16)), 0, Transform3D.IDENTITY)
+	return st.commit()
 
 
 # ---------------------------------------------------------------- il mare
