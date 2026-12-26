@@ -136,6 +136,34 @@ func test_galline_e_gallo_non_scivolano() -> void:
 			assert_gt(passi, 5, "%s a %.2f m/s: le zampe si alzano davvero" % [specie, v])
 
 
+func _nel_muro(b: Bestia) -> bool:
+	var e := Ingombro.estremi(b)
+	for k in 7:
+		var p := e[0].lerp(e[1], k / 6.0)
+		if Recinto.ostacolo(p.x, p.y):
+			return true
+	return false
+
+
+## Il 30/12 il cane finiva la sua camminata col muso nel muro e ci restava
+func test_il_cane_col_muso_nel_muro_si_volta() -> void:
+	var c := _b(&"cane") as Cane
+	nonna.position = Vector3(40.0, 0.2, 40.0)
+	c.calmo = true
+	var contro := false
+	for i in 24:
+		if not contro:
+			c.metti(9.39, -0.17, i * PI / 12.0)
+			contro = _nel_muro(c)
+	assert_true(contro, "in quel posto c'è un verso contro il muro")
+	c.corpo.pianta()
+	c.cambia(&"ferma", 0.05)
+	for k in int(3.0 / PASSO):
+		c.aggiorna(PASSO)
+	assert_false(_nel_muro(c), "si è voltato: muso e coda fuori dai muri")
+	c.calmo = false
+
+
 func test_nessuno_attraversa_gli_altri_la_nonna_o_i_muri() -> void:
 	var tra := 0
 	var lei := 0

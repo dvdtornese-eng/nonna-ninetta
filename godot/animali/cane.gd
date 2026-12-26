@@ -22,6 +22,7 @@ var _alzarsi := 0.0  ## s che restano seduto, alzandosi da steso (prima il davan
 var _pausa_incontro := 0.0
 var _tocchi := 0
 var _curioso := 0.0  ## s che restano con la testa piegata
+var _volta_a := NAN  ## verso dove si gira, sul posto, per tirare muso o coda fuori da un muro
 
 
 func prepara() -> void:
@@ -47,6 +48,13 @@ func altezza_corpo() -> float:
 
 
 func scegli() -> void:
+	# arrivato col muso o la coda in un muro (le caselle del suo prato sono di 25 cm): prima di mettersi a fare altro
+	# si volta, sul posto, dalla parte più vicina dove ci sta tutto
+	var giro := _giro_fuori_dal_muro()
+	if giro != 0.0 and corpo.in_piedi():
+		cambia(&"ferma", absf(giro) / giro_max + 0.3)
+		_volta_a = _yaw + giro
+		return
 	if Ambiente.notte_k > 0.6:
 		if piano().distance_to(CUCCIA) > 0.8 and not calmo:
 			cambia(&"gira", 1.0)
@@ -65,7 +73,24 @@ func scegli() -> void:
 		cambia(&"guardia", randf_range(4.0, 9.0))
 
 
+## Di quanto girarsi perché il corpo stia tutto fuori dai muri (0: ci sta già, o non c'è verso)
+func _giro_fuori_dal_muro() -> float:
+	var c: Array = Ingombro.CORPI[specie]
+	for i in 13:
+		for verso: float in [1.0, -1.0]:
+			var a := _yaw + verso * i * PI / 12.0
+			var avanti := Vector2(sin(a), cos(a))
+			var libero := true
+			for k in 7:
+				var p := piano() + avanti * lerpf(c[0], c[1], k / 6.0)
+				libero = libero and not Recinto.ostacolo(p.x, p.y)
+			if libero:
+				return verso * i * PI / 12.0
+	return 0.0
+
+
 func entra() -> void:
+	_volta_a = NAN
 	var v := corpo.voglio
 	var era_steso: bool = v.sdraiato > 0.5
 	_da = 0.0
@@ -166,6 +191,9 @@ func anima(dt: float) -> void:
 	var v := corpo.voglio
 	corpo.morbido = 12.0 if stato == &"scansa" else 4.0
 	var d := distanza_nonna()
+	if not is_nan(_volta_a):
+		_yaw += clampf(angle_difference(_yaw, _volta_a), -giro_max * dt, giro_max * dt)
+		rotation.y = _yaw
 	_pausa_incontro = maxf(0.0, _pausa_incontro - dt)
 	corpo.alzata = 0.0
 	if fermo_per > 0.0 and stato == &"tocco":
