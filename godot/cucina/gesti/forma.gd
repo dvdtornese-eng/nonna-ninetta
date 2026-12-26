@@ -144,8 +144,8 @@ func _prepara_pezzi() -> void:
 		Forme.ombra(self, largo, {&"sagne": 0.045, &"tarallo": 0.072}.get(tipo, 0.055), posto(i) + Vector3(0, 0.001, 0), 0.5)
 		if ostia:
 			Forme.pezzo(self, ostia, carta, posto(i))
-		var alzato: float = {&"sagne": 0.0, &"gnocchi": 0.012, &"cappelletto": 0.001, &"salame": 0.018, &"tarallo": 0.008}.get(tipo, 0.015)
-		var m := Forme.pezzo(self, _maglia_pezzo(0.0, i), Cibo.materiale(0.75), posto(i) + Vector3(0, alzato, 0))
+		var alzato: float = {&"sagne": 0.0, &"gnocchi": 0.012, &"cappelletto": 0.001, &"salame": 0.023, &"tarallo": 0.008}.get(tipo, 0.015)
+		var m := Forme.pezzo(self, _maglia_pezzo(0.0, i), Cibo.granoso() if tipo == &"salame" else Cibo.materiale(0.75), posto(i) + Vector3(0, alzato, 0))
 		if tipo == &"sagne":
 			m.rotation.y = sin(i * 7.7) * 0.18
 		elif tipo == &"gnocchi":

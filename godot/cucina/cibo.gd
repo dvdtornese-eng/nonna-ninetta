@@ -673,6 +673,18 @@ static func crosta() -> StandardMaterial3D:
 	return _materiali[&"crosta"]
 
 
+## Dolci da forno e impasti rustici: il colore dei vertici con sopra una grana fitta, e niente lucido (erano di plastica)
+static func granoso() -> StandardMaterial3D:
+	if not _materiali.has(&"granoso"):
+		var m := materiale(0.92).duplicate() as StandardMaterial3D
+		m.albedo_texture = Forme.grana("crosta")
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3.ONE * 15.0
+		m.metallic_specular = 0.2
+		_materiali[&"granoso"] = m
+	return _materiali[&"granoso"]
+
+
 ## Il carciofo intero: il cuore e tre giri di foglie
 static func carciofo_intero() -> ArrayMesh:
 	if not _maglie.has(&"carciofo_intero"):

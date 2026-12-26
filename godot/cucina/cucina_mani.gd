@@ -67,6 +67,8 @@ var _letto: Label  ## il testo del passo nella targhetta, arrivando di seguito
 var _strato: CanvasLayer
 var _penombra: CanvasLayer  ## i bordi scuriti: l'occhio resta sul lavoro
 const QUANTO_FONDO := 0.36  ## quanta altezza dello schermo prende la cucina sfocata, in alto
+## lo sfondo dei passi che non si fanno in cucina (gli altri hanno il camino)
+const FONDI := {"cantina": "cantina", "sala": "sala", "orto": "orto", "uliveto": "orto", "pozzo": "orto", "belvedere": "orto"}
 var _area: Control
 var _anello: Control
 var _targa: PanelContainer  ## la targhetta col filo di quanto manca e la scritta del gesto
@@ -342,12 +344,13 @@ func _fai_penombra() -> void:
 
 
 ## Oltre il tavolo si vedevano pavimento e muro chiari, a quadri, che parevano quelli di un bagno e tiravano
-## l'occhio. In alto ci sta la cucina della masseria fuori fuoco (una foto del gioco sfocata: camino, rami, forno),
+## l'occhio. In alto ci sta la masseria fuori fuoco (foto del gioco sfocate: camino e rami, cantina, sala, orto),
 ## come in una foto col fuoco sul tavolo, con un filo d'ombra dove si unisce al piano
 func _sfuma_il_fondo(scuro: Color) -> void:
 	var foto := TextureRect.new()
 	foto.name = "Cucina"
-	foto.texture = load("res://cucina/fondo_cucina.webp")
+	# il passo dice dove siamo: in cantina, in sala o fuori, dietro non c'è il camino
+	foto.texture = load("res://cucina/fondo_%s.webp" % FONDI.get(str(gesto.passo.get("luogo", "")), "cucina"))
 	foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	foto.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	foto.mouse_filter = Control.MOUSE_FILTER_IGNORE

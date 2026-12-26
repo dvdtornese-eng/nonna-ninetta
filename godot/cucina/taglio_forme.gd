@@ -69,6 +69,7 @@ const COSE := {
 
 static var _fatte: Dictionary = {}  ## le fette già fatte, per cosa: rifarle costa un decimo di secondo
 static var _pezzetti: Dictionary = {}
+static var _chiazze := Cibo._rumore(5, 38.0)  ## la doratura della torta, larga un paio di centimetri
 
 
 ## Un numero fisso fra 0 e 1 per quel posto
@@ -477,15 +478,26 @@ static func _strati(x0: float, x1: float, i: int, nome: StringName) -> ArrayMesh
 		fasce = [[0.0, 0.24, Color("dcae62")], [0.24, 0.84, polpa], [0.84, 1.0, crosta]]
 	var st := _inizia()
 	var meta := (x0 + x1) / 2.0
+	var torta := nome == &"torta"
 	var punto := func(x: float, q: float, u: float) -> Vector3:
-		return Vector3(x - meta, _colmo(nome, q) * u, _misure_strati(nome, x) * q)
+		var y := _colmo(nome, q) * u
+		var z := _misure_strati(nome, x) * q
+		if torta:  # fatta in casa: il bordo va e viene, il sopra è un poco gonfio e gibboso
+			z *= 1.0 + 0.026 * sin(x * 240.0 + (1.9 if q > 0.0 else 0.0)) + 0.014 * sin(x * 530.0)
+			if u > 0.9:
+				var r2 := minf(1.0, (x * x + z * z) / (d[1] * d[1] / 4.0))
+				y *= 1.0 + 0.09 * (1.0 - r2) + 0.045 * sin(x * 150.0 + q * 9.0) * cos(q * 5.0)
+		return Vector3(x - meta, y, z)
 	for c in COLONNE:
 		var q0 := -1.0 + 2.0 * c / COLONNE
 		var q1 := -1.0 + 2.0 * (c + 1) / COLONNE
 		# il sopra appena mosso, a chiazze: a scacchi pareva una tovaglia
 		var chiaro := sopra.darkened(0.035 * (0.5 + 0.5 * sin(c * 1.9 + i * 0.7))).lightened(0.025 * _caso(c * 31 + i, 4))
 		# il sopra
-		_quadro(st, chiaro, punto.call(x0, q0, 1.0), punto.call(x1, q0, 1.0), punto.call(x1, q1, 1.0), punto.call(x0, q1, 1.0))
+		if torta:
+			_crosta_torta(st, punto, Vector2(x0, x1), Vector2(q0, q1), meta, d[1] / 2.0)
+		else:
+			_quadro(st, chiaro, punto.call(x0, q0, 1.0), punto.call(x1, q0, 1.0), punto.call(x1, q1, 1.0), punto.call(x0, q1, 1.0))
 		# le due facce del taglio (ai due capi c'è la crosta, non il dentro)
 		for faccia: Array in [[x0, i == 0], [x1, i == FETTE - 1]]:
 			var x: float = faccia[0]
@@ -495,11 +507,36 @@ static func _strati(x0: float, x1: float, i: int, nome: StringName) -> ArrayMesh
 					col = crosta
 				_quadro(st, col, punto.call(x, q0, f[0]), punto.call(x, q0, f[1]), punto.call(x, q1, f[1]), punto.call(x, q1, f[0]))
 	for q: float in [-1.0, 1.0]:
-		_quadro(st, crosta, punto.call(x0, q, 0.0), punto.call(x1, q, 0.0), punto.call(x1, q, 1.0), punto.call(x0, q, 1.0))
+		if torta:  # il fianco cotto, più scuro in basso, seguendo il bordo
+			for a in 3:
+				var xa := lerpf(x0, x1, a / 3.0)
+				var xb := lerpf(x0, x1, (a + 1) / 3.0)
+				for fascia in 2:
+					var colore := Color("8a4a18" if fascia == 0 else "ad6a24").darkened(0.14 * _caso(i * 13 + a, fascia + 5))
+					_quadro(st, colore, punto.call(xa, q, fascia * 0.5), punto.call(xb, q, fascia * 0.5),
+						punto.call(xb, q, fascia * 0.5 + 0.5), punto.call(xa, q, fascia * 0.5 + 0.5))
+		else:
+			_quadro(st, crosta, punto.call(x0, q, 0.0), punto.call(x1, q, 0.0), punto.call(x1, q, 1.0), punto.call(x0, q, 1.0))
 	if nome == &"biscotto":
 		for faccia: Array in [[x0, i, -1.0], [x1, i + 1, 1.0]]:
 			_mandorle_dentro(st, nome, faccia[0] - meta + 0.0004 * faccia[2], faccia[0], faccia[1])
 	return _chiudi(st)
+
+
+## La crosta della torta: dorata a chiazze, bruciacchiata sull'orlo
+static func _crosta_torta(st: SurfaceTool, punto: Callable, x: Vector2, q: Vector2, meta: float, mezzo: float) -> void:
+	for a in 3:
+		for b in 2:
+			var xa := lerpf(x.x, x.y, a / 3.0)
+			var xb := lerpf(x.x, x.y, (a + 1) / 3.0)
+			var qa := lerpf(q.x, q.y, b / 2.0)
+			var qb := lerpf(q.x, q.y, (b + 1) / 2.0)
+			var p: Vector3 = punto.call((xa + xb) / 2.0, (qa + qb) / 2.0, 1.0)
+			var chiazza := _chiazze.get_noise_2d(p.x + meta, p.z) * 2.2
+			var colore := Color("c4822e").darkened(clampf(chiazza, 0.0, 1.0) * 0.38).lightened(clampf(-chiazza, 0.0, 1.0) * 0.18)
+			colore = colore.lerp(Color("763810"), smoothstep(0.7, 0.98, Vector2(p.x + meta, p.z).length() / mezzo))
+			colore = colore.darkened(0.08 * _caso(int((xa + 1.0) * 4000.0) + b * 7, int((qa + 1.0) * 100.0)))
+			_quadro(st, colore, punto.call(xa, qa, 1.0), punto.call(xb, qa, 1.0), punto.call(xb, qb, 1.0), punto.call(xa, qb, 1.0))
 
 
 ## Nel filone, mandorle, candito e conserva: le stesse dalle due parti di ogni taglio
