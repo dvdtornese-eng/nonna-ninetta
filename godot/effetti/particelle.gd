@@ -6,6 +6,7 @@ extends MultiMeshInstance3D
 const PASSI := 20  ## float per istanza nel buffer: 12 trasformazione, 4 colore, 4 dati
 const ATLANTE := "res://effetti/tessiture/atlante.png"
 
+var _caso := RandomNumberGenerator.new()  ## suo: non sposta le scelte del gioco (le prove fissano il seme)
 var massimo := 0
 var vive := 0
 ## colore della luce all'aperto e in casa: tinge tutto ciò che non brilla da sé
@@ -96,14 +97,14 @@ func nasci(r: Ricetta, p: Vector3, v: Vector3, terra: float = -1.0e9, scala: flo
 	_pos[i] = p
 	_vel[i] = v
 	_eta[i] = 0.0
-	_vita[i] = randf_range(r.vita.x, r.vita.y)
-	var s := scala * randf_range(0.8, 1.2)
+	_vita[i] = _caso.randf_range(r.vita.x, r.vita.y)
+	var s := scala * _caso.randf_range(0.8, 1.2)
 	_m0[i] = r.misura.x * s
 	_m1[i] = r.misura.y * s
-	_ang[i] = randf() * TAU
-	_giro[i] = randf_range(-r.giro, r.giro)
+	_ang[i] = _caso.randf() * TAU
+	_giro[i] = _caso.randf_range(-r.giro, r.giro)
 	_terra[i] = terra
-	_col[i] = r.colore.lerp(r.colore2, randf()) if tinta.a <= 0.0 else tinta.darkened(randf() * 0.18)
+	_col[i] = r.colore.lerp(r.colore2, _caso.randf()) if tinta.a <= 0.0 else tinta.darkened(_caso.randf() * 0.18)
 	_tipo[i] = r
 
 

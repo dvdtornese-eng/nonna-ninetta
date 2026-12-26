@@ -21,6 +21,7 @@ const Cibo := preload("res://cucina/cibo.gd")
 ## l'unico in scena: chi vuole un effetto preciso (la cucina) passa da qui e controlla che non sia null
 static var attivo: Effetti
 
+var _caso := RandomNumberGenerator.new()  ## suo: non sposta le scelte del gioco (le prove fissano il seme)
 var particelle := Particelle.new()
 var _fuori := Node3D.new()
 var _dentro := Node3D.new()
@@ -205,7 +206,7 @@ func _process(delta: float) -> void:
 		g.acc += dt * g.ritmo * _q
 		while g.acc >= 1.0:
 			g.acc -= 1.0
-			var v := g.verso + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * g.sparso
+			var v := g.verso + Vector3(_caso.randf_range(-1, 1), _caso.randf_range(-1, 1), _caso.randf_range(-1, 1)) * g.sparso
 			particelle.nasci(Famiglie.di(g.tipo), g.da, v, g.terra)
 	if _in_casa:
 		_focolare(dt)
@@ -218,9 +219,9 @@ func _addosso(dt: float, piedi: Vector3) -> void:
 	_acc_addosso += dt * 14.0 * _q
 	while _acc_addosso >= 1.0:
 		_acc_addosso -= 1.0
-		var alta := randf_range(1.38, 1.62)  # fra le spalle e la cima della testa (m)
-		var p := piedi + Vector3(randf_range(-0.2, 0.2), alta, randf_range(-0.16, 0.16))
-		particelle.nasci(Famiglie.di(&"goccia"), p, Vector3(randf_range(-0.35, 0.35), randf_range(0.3, 0.8), randf_range(-0.35, 0.35)), p.y - 0.3, 0.6)
+		var alta := _caso.randf_range(1.38, 1.62)  # fra le spalle e la cima della testa (m)
+		var p := piedi + Vector3(_caso.randf_range(-0.2, 0.2), alta, _caso.randf_range(-0.16, 0.16))
+		particelle.nasci(Famiglie.di(&"goccia"), p, Vector3(_caso.randf_range(-0.35, 0.35), _caso.randf_range(0.3, 0.8), _caso.randf_range(-0.35, 0.35)), p.y - 0.3, 0.6)
 
 
 ## Le scintille e le braci che salgono dal focolare, a colpetti
@@ -232,12 +233,12 @@ func _focolare(dt: float) -> void:
 	_acc_brace += dt * 3.0 * _q
 	while _acc_brace >= 1.0:
 		_acc_brace -= 1.0
-		particelle.nasci(Famiglie.di(&"brace"), p + Vector3(randf_range(-0.14, 0.14), 0.0, randf_range(-0.1, 0.1)), Vector3(randf_range(-0.05, 0.05), randf_range(0.1, 0.3), randf_range(-0.03, 0.05)))
+		particelle.nasci(Famiglie.di(&"brace"), p + Vector3(_caso.randf_range(-0.14, 0.14), 0.0, _caso.randf_range(-0.1, 0.1)), Vector3(_caso.randf_range(-0.05, 0.05), _caso.randf_range(0.1, 0.3), _caso.randf_range(-0.03, 0.05)))
 	_acc_scintille -= dt
 	if _acc_scintille <= 0.0:
-		_acc_scintille = randf_range(0.25, 1.6)
-		for i in randi_range(2, 7):
-			particelle.nasci(Famiglie.di(&"scintilla"), p + Vector3(randf_range(-0.1, 0.1), 0.02, randf_range(-0.06, 0.06)), Vector3(randf_range(-0.25, 0.25), randf_range(0.45, 1.15), randf_range(-0.1, 0.25)))
+		_acc_scintille = _caso.randf_range(0.25, 1.6)
+		for i in _caso.randi_range(2, 7):
+			particelle.nasci(Famiglie.di(&"scintilla"), p + Vector3(_caso.randf_range(-0.1, 0.1), 0.02, _caso.randf_range(-0.06, 0.06)), Vector3(_caso.randf_range(-0.25, 0.25), _caso.randf_range(0.45, 1.15), _caso.randf_range(-0.1, 0.25)))
 
 
 func _getto(tipo: StringName, da: Vector3, verso: Vector3, sparso: float, ritmo: float, durata: float, terra: float, finche := Callable()) -> void:
@@ -270,8 +271,8 @@ func _ferma(tipo: StringName) -> bool:
 func _scoppio(tipo: StringName, p: Vector3, n: int, base: Vector3, sparso: Vector3, terra: float = -1.0e9, attorno: float = 0.02, scala: float = 1.0, tinta := Color(0, 0, 0, 0)) -> void:
 	var r := Famiglie.di(tipo)
 	for i in maxi(1, roundi(n * _q)):
-		var v := base + Vector3(randf_range(-1, 1) * sparso.x, randf_range(-1, 1) * sparso.y, randf_range(-1, 1) * sparso.z)
-		particelle.nasci(r, p + Vector3(randf_range(-1, 1), randf_range(-0.3, 0.3), randf_range(-1, 1)) * attorno, v, terra, scala, tinta)
+		var v := base + Vector3(_caso.randf_range(-1, 1) * sparso.x, _caso.randf_range(-1, 1) * sparso.y, _caso.randf_range(-1, 1) * sparso.z)
+		particelle.nasci(r, p + Vector3(_caso.randf_range(-1, 1), _caso.randf_range(-0.3, 0.3), _caso.randf_range(-1, 1)) * attorno, v, terra, scala, tinta)
 
 
 ## La quota su cui si posano le cose lanciate da «p»: il piano di lavoro in casa, il terreno fuori
@@ -369,9 +370,9 @@ func schizzo(pos: Vector3, colore: Color, forza: float = 1.0, terra: float = NAN
 	var s := sqrt(forza)
 	var r := Famiglie.di(&"goccia")
 	for i in maxi(1, roundi(14.0 * forza * _q)):
-		var a := randf() * TAU
-		var lancio := randf_range(0.15, 0.75) * s
-		particelle.nasci(r, pos, Vector3(cos(a) * lancio, randf_range(0.6, 1.5) * s, sin(a) * lancio), suolo, 0.55 + 0.25 * s, colore)
+		var a := _caso.randf() * TAU
+		var lancio := _caso.randf_range(0.15, 0.75) * s
+		particelle.nasci(r, pos, Vector3(cos(a) * lancio, _caso.randf_range(0.6, 1.5) * s, sin(a) * lancio), suolo, 0.55 + 0.25 * s, colore)
 
 
 ## Pezzetti che cadono e restano sul piano (pane, verdure, formaggio)
@@ -381,8 +382,8 @@ func briciole(pos: Vector3, colore: Color, quante: int = 8, terra: float = NAN) 
 	var suolo := _suolo(pos) if is_nan(terra) else terra
 	var r := Famiglie.di(&"verdura")
 	for i in maxi(1, roundi(quante * _q)):
-		var v := Vector3(randf_range(-0.45, 0.45), randf_range(0.35, 1.0), randf_range(-0.45, 0.45))
-		particelle.nasci(r, pos + Vector3(randf_range(-0.02, 0.02), 0.0, randf_range(-0.02, 0.02)), v, suolo, 0.7, colore)
+		var v := Vector3(_caso.randf_range(-0.45, 0.45), _caso.randf_range(0.35, 1.0), _caso.randf_range(-0.45, 0.45))
+		particelle.nasci(r, pos + Vector3(_caso.randf_range(-0.02, 0.02), 0.0, _caso.randf_range(-0.02, 0.02)), v, suolo, 0.7, colore)
 
 
 func _passo(p: Vector3, dentro: bool) -> void:
