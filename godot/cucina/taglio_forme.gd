@@ -2,12 +2,15 @@ extends RefCounted
 ## Come sono fatte, dentro e fuori, le cose che si tagliano. Ogni cosa sta sdraiata sul tagliere lungo x ed è
 ## divisa in FETTE: corpi tondi (ortaggi, frutta, carne, pesce, sfoglia arrotolata), lastre e dolci a strati,
 ## funghi e carciofi (la fetta ne mostra la sagoma), mucchi di cose piccole che diventano trito.
-## I colori stanno nei vertici: tutto il tagliere è un disegno solo.
+## I colori stanno nei vertici: tutto il tagliere è un disegno solo. Fuori, il colore di ogni vertice viene da
+## funzioni continue (rumore, onde): un colore per spicchio o per quadro, da vicino, erano fasce e quadretti.
 
 const Cibo := preload("res://cucina/cibo.gd")
 
 const FETTE := 18
 const SPICCHI := 30
+const FINI := 3  ## passi di buccia per spicchio: la pelle è tre volte più fitta delle facce tagliate
+const FILE := 4  ## e passi per il lungo dentro ogni fetta
 const ANELLI := [0.0, 0.28, 0.47, 0.56, 0.73, 0.82, 0.91, 1.0]  ## le corone della faccia, dal cuore alla buccia
 const SEME := Color("f6dc92")
 
@@ -69,7 +72,16 @@ const COSE := {
 
 static var _fatte: Dictionary = {}  ## le fette già fatte, per cosa: rifarle costa un decimo di secondo
 static var _pezzetti: Dictionary = {}
-static var _chiazze := Cibo._rumore(5, 38.0)  ## la doratura della torta, larga un paio di centimetri
+static var _chiazze := Cibo._rumore(5, 38.0)  ## chiazze larghe un paio di centimetri (dorature, maturazione)
+# per le bucce: poche ottave, quelle più fitte della maglia farebbero di nuovo i quadretti
+static var _macchie := _rumore_fine(7, 22.0, 2)
+static var _grana := _rumore_fine(9, 40.0)  ## screziature di un centimetro: più fitte di così la maglia le fa a gradini
+
+
+static func _rumore_fine(seme: int, frequenza: float, ottave: int = 1) -> FastNoiseLite:
+	var r := Cibo._rumore(seme, frequenza)
+	r.fractal_octaves = ottave
+	return r
 
 
 ## Un numero fisso fra 0 e 1 per quel posto
@@ -215,8 +227,8 @@ static func _orlo(nome: StringName, x: float, meta: float, a: float, dentro: flo
 		var r := _profilo(t, f == TONDA, r_max)
 		var schiaccia := 1.0
 		if f == FOGLIE:
-			# un mazzo di foglie: bordo frastagliato e basso
-			r *= 0.78 + 0.3 * absf(sin(a * 4.0 + x * 60.0))
+			# un mazzo di foglie: basso, col bordo mosso a onde tonde (a spigoli faceva righe a zigzag)
+			r *= 0.9 + 0.13 * sin(a * 5.0 + x * 44.0) * sin(x * 70.0 - a * 2.0) + 0.06 * sin(a * 9.0 - x * 30.0)
 			schiaccia = 0.6
 		elif nome == &"peperone" or nome == &"peperone_giallo":
 			r *= 1.0 + 0.09 * cos(a * 4.0)
@@ -246,20 +258,12 @@ static func _corpo(x0: float, x1: float, nome: StringName) -> ArrayMesh:
 	var polpa := Color(str(d[4]))
 	var cuore := Color(str(d[5]))
 	var st := _inizia()
-	var pelle := SurfaceTool.new()
-	pelle.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var meta := (x0 + x1) / 2.0
+	var marmo := f == FOGLIE or nome in [&"carne", &"carne_cotta", &"rigaglie"]  # facce a venature, non a tasselli
+	var tinta := _colore_dentro.bind(nome, meta)
 	for j in SPICCHI:
 		var a0 := TAU * j / SPICCHI
 		var a1 := TAU * (j + 1) / SPICCHI
-		for s in 3:
-			var u := lerpf(x0, x1, s / 3.0)
-			var w := lerpf(x0, x1, (s + 1) / 3.0)
-			# il colore e la normale punto per punto: una tinta piatta per riquadro (mela, baccalà) pareva a quadretti
-			for p: Vector2 in [Vector2(u, a0), Vector2(u, a1), Vector2(w, a0), Vector2(w, a0), Vector2(u, a1), Vector2(w, a1)]:
-				pelle.set_color(_colore_fuori(nome, j, p.x, p.y, buccia, polpa))
-				pelle.set_normal(_normale(nome, p.x, meta, p.y))
-				pelle.add_vertex(_orlo(nome, p.x, meta, p.y, 1.0))
 		for x: float in [x0, x1]:
 			for n in ANELLI.size() - 1:
 				var c := colore_faccia(nome, n, j, polpa, cuore, buccia)
@@ -267,12 +271,41 @@ static func _corpo(x0: float, x1: float, nome: StringName) -> ArrayMesh:
 					c = polpa.darkened(0.1) if n == ANELLI.size() - 2 else polpa
 				var k0: float = ANELLI[n]
 				var k1: float = ANELLI[n + 1]
-				_tri(st, c, _orlo(nome, x, meta, a0, k0), _orlo(nome, x, meta, a0, k1), _orlo(nome, x, meta, a1, k1))
-				_tri(st, c, _orlo(nome, x, meta, a0, k0), _orlo(nome, x, meta, a1, k1), _orlo(nome, x, meta, a1, k0))
+				var giro: Array[Vector3] = [_orlo(nome, x, meta, a0, k0), _orlo(nome, x, meta, a0, k1), _orlo(nome, x, meta, a1, k1),
+					_orlo(nome, x, meta, a0, k0), _orlo(nome, x, meta, a1, k1), _orlo(nome, x, meta, a1, k0)]
+				if n == ANELLI.size() - 2:  # l'orlo segue la buccia, che ha più punti dentro lo spicchio
+					var dentro_a := giro[0]
+					var dentro_b := giro[5]
+					var prima := giro[1]
+					giro.clear()
+					for h in FINI:
+						var ora := _orlo(nome, x, meta, lerpf(a0, a1, (h + 1.0) / FINI), k1)
+						giro.append_array([dentro_a if h * 2 < FINI else dentro_b, prima, ora])
+						prima = ora
+					giro.append_array([dentro_a, _orlo(nome, x, meta, lerpf(a0, a1, ceilf(FINI / 2.0) / FINI), k1), dentro_b])
+				for k in giro.size():
+					st.set_color(tinta.call(giro[k]) if marmo and n < ANELLI.size() - 2 else c)
+					st.add_vertex(giro[k])
 	if f == ROTOLO:
 		_spirale(st, nome, x0, x1, meta, cuore)
 	# la buccia porta le sue normali (continue da una fetta all'altra), il taglio le ha piatte: poi si uniscono
-	pelle.index()
+	var pelle := SurfaceTool.new()
+	pelle.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var passi := SPICCHI * FINI
+	for s in FILE + 1:
+		var x := lerpf(x0, x1, float(s) / FILE)
+		for j in passi:
+			var a := TAU * j / passi
+			var v := _orlo(nome, x, meta, a, 1.0)
+			pelle.set_color(_colore_fuori(nome, v + Vector3(meta, 0, 0), a))
+			pelle.set_normal(_normale(nome, x, meta, a))
+			pelle.add_vertex(v)
+	for s in FILE:
+		for j in passi:
+			var qui := s * passi + j
+			var dopo := s * passi + (j + 1) % passi
+			for k: int in [qui, dopo, qui + passi, qui + passi, dopo, dopo + passi]:
+				pelle.add_index(k)
 	var tutta := SurfaceTool.new()
 	tutta.append_from(pelle.commit(), 0, Transform3D.IDENTITY)
 	tutta.append_from(_chiudi(st), 0, Transform3D.IDENTITY)
@@ -319,45 +352,114 @@ static func _spirale(st: SurfaceTool, nome: StringName, x0: float, x1: float, me
 			_quadro(st, c, p[0], p[1], p[3], p[2])
 
 
-static func _colore_fuori(nome: StringName, j: int, x: float, a: float, buccia: Color, polpa: Color) -> Color:
-	var tinta := buccia.lightened(0.05 * float((j * 7) % 3 == 0)).darkened(0.04 * float((j * 5) % 4 == 0))
-	var sopra := sin(a + TAU / SPICCHI / 2.0)
+## Il colore della buccia nel punto `p` (x lungo la cosa), all'angolo `a` (PI/2 è il dorso). Tutto continuo
+static func _colore_fuori(nome: StringName, p: Vector3, a: float) -> Color:
+	var d: Array = COSE[nome]
+	var buccia := Color(str(d[3]))
+	var polpa := Color(str(d[4]))
+	var x := p.x
+	var sopra := sin(a)
+	var n := clampf(_macchie.get_noise_3dv(p) * 2.0, -1.0, 1.0)
+	var g := clampf(_grana.get_noise_3dv(p) * 2.0, -1.0, 1.0)
+	var base := _muovi(buccia, n, 0.08)
+	var punti := smoothstep(0.05, 1.0, g)
+	if d[0] == FOGLIE:  # i gambi chiari da un capo, poi il verde a chiazze con le nervature
+		var chiaro := Color(str(d[5]))
+		var verde := buccia.lerp(polpa, smoothstep(-0.3, 0.7, n) * 0.65)
+		var vena := pow(1.0 - absf(sin(a * 3.0 + x * 38.0 + n * 1.5)), 5.0)
+		verde = verde.lerp(chiaro, vena * 0.55)
+		return chiaro.lerp(verde, smoothstep(0.02, 0.34, x / float(d[1]) + 0.5 + n * 0.08))
 	match nome:
+		&"cipolla":  # le vene sottili da punta a coda sulla buccia ramata
+			return _muovi(base, sin(a * 13.0 + n * 0.8), 0.07)
 		&"pomodoro":  # la buccia liscia, che verso il picciolo vira all'arancio
-			return buccia.lerp(Color("d9661c"), clampf(-x / 0.13 * 1.5 - 0.25, 0.0, 0.55)).lightened(0.03 * sin(j * 1.7 + x * 90.0))
-		&"mela", &"fico":  # chiazze gialle e verdi che sfumano
+			return buccia.lerp(Color("d9661c"), clampf(-x / 0.13 * 1.5 - 0.25 + n * 0.18, 0.0, 0.6)).lightened(maxf(0.0, g) * 0.04)
+		&"mela", &"fico":  # chiazze gialle o verdi sfumate, a fiammate, coi puntini chiari
 			var macchia := Color("c9a02a") if nome == &"mela" else Color("6d7a36")
-			return buccia.lerp(macchia, clampf(0.35 + 0.5 * sin(a * 2.0 + x * 55.0), 0.0, 0.7))
+			# fiammate per il lungo: il rumore stirato da un capo all'altro
+			var fiamma := clampf(_macchie.get_noise_3dv(p * Vector3(0.35, 1.5, 1.5)) * 2.2, -1.0, 1.0)
+			return _muovi(buccia.lerp(macchia, smoothstep(-0.45, 0.9, fiamma) * (0.7 if nome == &"mela" else 0.45)), n, 0.04).lerp(Color("e8d39a"), punti * 0.16)
+		&"patata":  # la terra e gli occhi
+			return _muovi(base, g, 0.04).darkened(smoothstep(0.45, 0.95, g) * 0.2)
+		&"arancia", &"limone":  # la buccia a pori
+			return _muovi(base, -g, 0.06)
+		&"cotogna", &"noce_verde":
+			return base.lerp(Color("8a7a2a") if nome == &"cotogna" else Color("9ab054"), punti * 0.3)
+		&"peperone", &"peperone_giallo":
+			return _muovi(base, sin(a * 4.0 + x * 20.0), 0.06)
 		&"zucca":  # scura nei solchi fra una costa e l'altra
-			return buccia.darkened(0.22 * (1.0 - absf(cos(a * 5.0))))
-		&"seppia":  # bianca, col dorso appena brunito
-			return polpa if sopra < 0.2 else buccia.darkened(0.05 + 0.05 * sin(j * 2.3))
-		&"baccala", &"pesce":  # la pelle col dorso scuro e rigata per il lungo, sotto la polpa: variando anche lungo x pareva a quadretti
-			if sopra < -0.15:
-				return polpa.darkened(0.05)
-			var dorso := buccia.darkened(0.26 * clampf(1.0 - absf(cos(a) + 0.35) * 2.2, 0.0, 1.0))
-			return dorso.darkened(0.03 + 0.03 * sin(j * 2.3))
-		&"carne":  # il suo velo di grasso, di dietro, e una vena per il lungo
-			return Color("ecdcc4") if (cos(a) < -0.45 and sopra > 0.1) or j == 4 else tinta
-		&"salume":  # magro e grasso a strisce per il lungo
-			return Color("f1e3d2") if sopra > 0.0 and posmod(j, 4) == 1 else tinta
-		&"pollo":  # la pelle sopra coi suoi pori, la carne sotto
-			if sopra < -0.3:
-				return polpa
-			return buccia.lerp(Color("cf8468"), clampf(sin(x * 45.0 - a * 3.0) * 0.45, 0.0, 0.35)).lerp(Color("eec68c"), clampf(sin(x * 70.0 + a * 2.0) * 0.6, 0.0, 0.5))
+			return base.darkened(0.22 * (1.0 - absf(cos(a * 5.0)))).lightened(punti * 0.08)
+		&"zucchina", &"ortaggio":  # rigata per il lungo e picchiettata di chiaro
+			return _muovi(base, sin(a * 10.0 + n * 1.5), 0.09).lerp(Color("b5cc74"), punti * 0.32)
+		&"carota":  # le grinze di traverso
+			return base.darkened(smoothstep(0.3, 1.0, sin(x * 260.0 + n * 2.5)) * 0.09)
+		&"cetriolo":
+			return base.lerp(Color("8aab52"), punti * 0.35)
+		&"cardo":  # le coste
+			return _muovi(base, cos(a * 10.0), 0.14)
 		&"aglio":  # bianco, venato di viola fra uno spicchio e l'altro; il collo è paglia
-			var vena := buccia.lerp(Color("a8708f"), 0.75 * pow(1.0 - absf(cos(a * 3.0)), 3.0))
+			var vena := buccia.lerp(Color("a8708f"), (0.6 + 0.2 * n) * pow(1.0 - absf(cos(a * 3.0)), 3.0))
 			return vena.lerp(Color("c6a96e"), smoothstep(0.02, 0.045, x))
 		&"verza":  # le nervature chiare sul verde
 			var costa := 1.0 - smoothstep(0.15, 0.65, absf(sin(a * 2.0 + x * 22.0 + sin(a * 3.0) * 0.6)))  # poche coste lunghe, di traverso
-			return buccia.darkened(clampf(sin(a * 3.0 - x * 35.0) * 0.2, 0.0, 0.2)).lerp(Color("cfe0a0"), costa * 0.85)
-		&"cardo":  # le coste
-			return buccia.darkened(0.2) if posmod(j, 3) == 0 else buccia.lightened(0.08)
-		&"polpo":  # sotto, le ventose chiare
-			return Color("e3bfc0") if sopra < -0.55 and posmod(floori(x * 110.0), 2) == 0 else tinta
-		&"sfoglia", &"sfoglia_verde":  # il velo di farina
-			return buccia.lightened(0.08 + 0.08 * sin(j * 2.9))  # per il lungo: a tasselli pareva a quadretti
-	return tinta
+			return base.darkened(clampf(sin(a * 3.0 - x * 35.0) * 0.2, 0.0, 0.2)).lerp(Color("cfe0a0"), costa * 0.8)
+		&"seppia":  # bianca, col dorso marezzato di bruno
+			var dorso := smoothstep(0.15, 0.75, sopra) * clampf(0.45 + n, 0.0, 1.0)
+			return polpa.lerp(Color("a98e7a"), dorso * 0.75).darkened(punti * 0.08)
+		&"baccala":  # la pelle grigia a chiazze col suo sale, sotto la polpa
+			var pelle := _muovi(buccia.darkened(0.26 * clampf(1.0 - absf(cos(a) + 0.35) * 2.2, 0.0, 1.0)), n, 0.16)
+			pelle = pelle.lerp(Color("f4f1ea"), punti * 0.5)
+			return _muovi(polpa.darkened(0.05), g, 0.04).lerp(pelle, smoothstep(-0.3, 0.05, sopra))
+		&"pesce":  # dorso scuro a onde, fianco d'argento
+			var pelle := buccia.darkened(0.3 * smoothstep(0.3, 0.95, sopra)).lerp(Color("c9d4d8"), smoothstep(0.55, 0.0, absf(sopra - 0.1)) * 0.6)
+			pelle = pelle.darkened(smoothstep(0.2, 1.0, sin(x * 190.0 + sin(a * 5.0) * 1.6)) * smoothstep(0.1, 0.8, sopra) * 0.12)
+			return polpa.darkened(0.05).lerp(_muovi(pelle, n, 0.1), smoothstep(-0.3, 0.05, sopra))
+		&"carne":  # il rosso marezzato, il velo di grasso di dietro e una vena per il lungo
+			var muscolo := _muovi(buccia, n, 0.12).lerp(Color("e0bca8"), punti * 0.3)
+			var velo := smoothstep(-0.35, -0.65, cos(a)) * smoothstep(0.0, 0.3, sopra)
+			var vena := 1.0 - smoothstep(0.05, 0.22, absf(angle_difference(a, 0.94 + n * 0.25)))
+			return muscolo.lerp(Color("ecdcc4"), maxf(velo, vena))
+		&"carne_cotta":  # rosolata a chiazze
+			return buccia.lerp(Color("4e2814"), smoothstep(-0.1, 0.7, n) * 0.65).lerp(Color("a8704a"), smoothstep(0.1, 0.8, -n) * 0.5).darkened(punti * 0.12)
+		&"salume":  # magro e grasso a venature per il lungo, coi lardelli
+			var riga := smoothstep(0.45, 0.85, sin(a * 8.0 + n * 1.8)) * smoothstep(-0.15, 0.2, sopra)
+			return base.lerp(Color("f1e3d2"), maxf(riga, punti * 0.55))
+		&"pollo":  # la pelle dorata coi suoi pori, la carne sotto
+			var pelle := buccia.lerp(Color("cf8468"), smoothstep(-0.1, 0.6, n) * 0.45).lerp(Color("eec68c"), smoothstep(0.0, 0.6, -n) * 0.7)
+			return polpa.lerp(pelle.darkened(punti * 0.14), smoothstep(-0.45, -0.15, sopra))
+		&"rigaglie":  # scure, con le pellicine chiare
+			return buccia.lerp(Color("8c3830"), smoothstep(-0.1, 0.6, n) * 0.85).lerp(Color("b4877a"), punti * 0.3)
+		&"polpo":  # la pelle a macchie, e sotto le ventose chiare
+			var ventosa := smoothstep(0.2, 0.8, sin(x * 520.0)) * smoothstep(-0.55, -0.8, sopra)
+			return _muovi(buccia, n, 0.18).lerp(Color("e3bfc0"), ventosa)
+		&"melanzana":
+			return buccia.lightened(maxf(0.0, n) * 0.09 + punti * 0.04)
+		&"sfoglia", &"sfoglia_verde":  # il velo di farina a chiazze (e, verde, i pezzetti d'erba)
+			var c := buccia.lightened(smoothstep(-0.1, 0.7, n) * 0.2 + punti * 0.14)
+			return c.lerp(Color("4f7a22"), smoothstep(0.25, 0.95, -g) * 0.38) if nome == &"sfoglia_verde" else c.darkened(smoothstep(0.4, 0.9, -g) * 0.07)
+	return base
+
+
+## Un colore schiarito o scurito secondo `v` (-1…1), al più di `quanto`
+static func _muovi(c: Color, v: float, quanto: float) -> Color:
+	return c.lightened(v * quanto) if v > 0.0 else c.darkened(-v * quanto)
+
+
+## Il dentro delle foglie e della carne: venature sfumate (a tasselli sorteggiati pareva un mosaico)
+static func _colore_dentro(p: Vector3, nome: StringName, meta: float) -> Color:
+	var d: Array = COSE[nome]
+	var q := p + Vector3(meta, 0, 0)
+	var n := clampf(_macchie.get_noise_3dv(q * 1.6) * 2.0, -1.0, 1.0)
+	var g := clampf(_grana.get_noise_3dv(q) * 2.0, -1.0, 1.0)
+	var polpa := Color(str(d[4]))
+	var cuore := Color(str(d[5]))
+	if d[0] == FOGLIE:
+		var verde := polpa.lerp(Color(str(d[3])), smoothstep(0.0, 0.7, -n))
+		return verde.lerp(cuore, smoothstep(0.1, 0.6, g))
+	var fibra := polpa.lerp(cuore, smoothstep(-0.4, 0.4, n))
+	if nome == &"rigaglie":
+		return _muovi(fibra, g, 0.1)
+	return fibra.lerp(Color("ecd5c2"), smoothstep(0.45, 0.8, g) * 0.85)
 
 
 ## Il colore della corona `n` (0 il cuore, 6 la buccia) allo spicchio `j` di 30
@@ -491,13 +593,11 @@ static func _strati(x0: float, x1: float, i: int, nome: StringName) -> ArrayMesh
 	for c in COLONNE:
 		var q0 := -1.0 + 2.0 * c / COLONNE
 		var q1 := -1.0 + 2.0 * (c + 1) / COLONNE
-		# il sopra appena mosso, a chiazze: a scacchi pareva una tovaglia
-		var chiaro := sopra.darkened(0.035 * (0.5 + 0.5 * sin(c * 1.9 + i * 0.7))).lightened(0.025 * _caso(c * 31 + i, 4))
 		# il sopra
 		if torta:
-			_crosta_torta(st, punto, Vector2(x0, x1), Vector2(q0, q1), meta, d[1] / 2.0)
+			_sopra_sfumato(st, punto, Vector2(x0, x1), Vector2(q0, q1), _colore_sopra.bind(meta, d[1] / 2.0))
 		else:
-			_quadro(st, chiaro, punto.call(x0, q0, 1.0), punto.call(x1, q0, 1.0), punto.call(x1, q1, 1.0), punto.call(x0, q1, 1.0))
+			_sopra_sfumato(st, punto, Vector2(x0, x1), Vector2(q0, q1), _colore_lastra.bind(nome, meta, sopra))
 		# le due facce del taglio (ai due capi c'è la crosta, non il dentro)
 		for faccia: Array in [[x0, i == 0], [x1, i == FETTE - 1]]:
 			var x: float = faccia[0]
@@ -525,10 +625,9 @@ static func _strati(x0: float, x1: float, i: int, nome: StringName) -> ArrayMesh
 	return _chiudi(st)
 
 
-## La crosta della torta: dorata a chiazze, bruciacchiata sull'orlo. Il colore sta nei vertici, sullo stesso rumore
-## continuo per tutta la torta: un colore per quadro pareva un'immagine ingrandita
-static func _crosta_torta(st: SurfaceTool, punto: Callable, x: Vector2, q: Vector2, meta: float, mezzo: float) -> void:
-	var colore := _colore_sopra.bind(meta, mezzo)
+## Il sopra di una lastra o di un dolce. Il colore sta nei vertici, sullo stesso rumore continuo per tutto il
+## pezzo: un colore per quadro pareva un'immagine ingrandita
+static func _sopra_sfumato(st: SurfaceTool, punto: Callable, x: Vector2, q: Vector2, colore: Callable) -> void:
 	st.set_smooth_group(0)
 	for a in 3:
 		for b in 2:
@@ -538,6 +637,14 @@ static func _crosta_torta(st: SurfaceTool, punto: Callable, x: Vector2, q: Vecto
 			var qb := lerpf(q.x, q.y, (b + 1) / 2.0)
 			_quadro_sfumato(st, colore, punto.call(xa, qa, 1.0), punto.call(xb, qa, 1.0), punto.call(xb, qb, 1.0), punto.call(xa, qb, 1.0))
 	st.set_smooth_group(-1)
+
+
+## Cotognata, cialda, biscotti: appena mossi a chiazze; la cotognata coi granelli di zucchero
+static func _colore_lastra(p: Vector3, nome: StringName, meta: float, sopra: Color) -> Color:
+	var q := Vector3(p.x + meta, p.y, p.z)
+	var c := _muovi(sopra, clampf(_macchie.get_noise_3dv(q) * 2.0, -1.0, 1.0), 0.09)
+	var g := clampf(_grana.get_noise_3dv(q) * 2.0, -1.0, 1.0)
+	return c.lerp(Color("e8a070"), smoothstep(0.5, 0.85, g) * 0.5) if nome == &"cotognata" else _muovi(c, g, 0.03)
 
 
 static func _colore_sopra(p: Vector3, meta: float, mezzo: float) -> Color:
@@ -606,6 +713,8 @@ static func _sagoma(x0: float, x1: float, nome: StringName) -> ArrayMesh:
 	var mezzo := signf(meta) * tutta / 4.0  # il centro del corpo di questa fetta
 	var lungo_z := 0.15 if nome == &"fungo" else 0.14
 	var st := _inizia()
+	var dorso := SurfaceTool.new()
+	dorso.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var punto := func(x: float, s: float, u: float) -> Vector3:
 		var rr := _raggio_sagoma(nome, s, r)
 		var lx := x - mezzo
@@ -641,14 +750,45 @@ static func _sagoma(x0: float, x1: float, nome: StringName) -> ArrayMesh:
 		# la buccia sopra e sotto, fra le due facce
 		var fuori := pelle if testa >= (0.54 if nome == &"fungo" else 0.2) else polpa.darkened(0.08)
 		if not (vuoto.call(meta, s0) and vuoto.call(meta, s1)):
-			for u: float in [0.0, 1.0]:
-				st.set_smooth_group(0)
-				var rigo := 0.08 * float(k % 3 == 0 and nome == &"fungo")  # sul carciofo le fasce parevano quadretti
-				_quadro(st, fuori.darkened(rigo), punto.call(x0, s0, u), punto.call(x1, s0, u), punto.call(x1, s1, u), punto.call(x0, s1, u))
-				st.set_smooth_group(-1)
+			for su: float in [-1.0, 1.0]:
+				for t in 3:
+					var xa := lerpf(x0, x1, t / 3.0)
+					var xb := lerpf(x0, x1, (t + 1) / 3.0)
+					# sopra e sotto girano in versi opposti: sennò il dorso si illumina dal di dentro e pare di vetro
+					var giro := [[xa, s0], [xb, s1], [xb, s0], [xa, s0], [xa, s1], [xb, s1]] if su > 0.0 else [[xa, s0], [xb, s0], [xb, s1], [xa, s0], [xb, s1], [xa, s1]]
+					for v: Array in giro:
+						_vertice_sagoma(dorso, nome, fuori, v[0], v[1], su, meta, mezzo, lungo_z)
 	if nome == &"carciofo":
 		_squame(st, punto, x0, x1, mezzo, r, pelle)
-	return _chiudi(st)
+	else:  # il piede del gambo è chiuso: aperto, ci si guardava dentro
+		var rr := _raggio_sagoma(nome, 0.0, r)
+		for t in 3:
+			var xa := clampf(lerpf(x0, x1, t / 3.0), mezzo - rr, mezzo + rr)
+			var xb := clampf(lerpf(x0, x1, (t + 1) / 3.0), mezzo - rr, mezzo + rr)
+			if xb > xa:
+				_quadro(st, polpa.darkened(0.06), punto.call(xa, 0.0, 0.0), punto.call(xb, 0.0, 0.0), punto.call(xb, 0.0, 1.0), punto.call(xa, 0.0, 1.0))
+	dorso.index()
+	var tutto := SurfaceTool.new()
+	tutto.append_from(dorso.commit(), 0, Transform3D.IDENTITY)
+	tutto.append_from(_chiudi(st), 0, Transform3D.IDENTITY)
+	return tutto.commit()
+
+
+## Un punto del dorso di un fungo o carciofo: tondo di traverso (senza uscire dal raggio), colore e normale suoi
+static func _vertice_sagoma(st: SurfaceTool, nome: StringName, colore: Color, x: float, s: float, su: float, meta: float, mezzo: float, lungo_z: float) -> void:
+	var r: float = COSE[nome][2]
+	var rr := _raggio_sagoma(nome, s, r)
+	var lx := clampf(x - mezzo, -rr, rr)
+	var h := sqrt(maxf(0.0, rr * rr - lx * lx))
+	var p := Vector3(mezzo + lx - meta, rr + h * su, lungo_z * (0.5 - s) + (0.006 if mezzo > 0.0 else -0.006))
+	var pende := (_raggio_sagoma(nome, minf(s + 0.01, 0.999), r) - _raggio_sagoma(nome, maxf(s - 0.01, 0.0), r)) / 0.02
+	var normale := Vector3(lx, h * su, pende / lungo_z * (rr + h * su))
+	var q := p + Vector3(meta, 0, 0)
+	var n := clampf(_macchie.get_noise_3dv(q) * 2.0, -1.0, 1.0)
+	var g := clampf(_grana.get_noise_3dv(q) * 2.0, -1.0, 1.0)
+	st.set_color(_muovi(colore, n, 0.14).lightened(smoothstep(0.45, 0.85, g) * 0.1))
+	st.set_normal(normale.normalized() if normale.length() > 0.00001 else Vector3(0, su, 0))
+	st.add_vertex(p)
 
 
 ## Le foglie del carciofo, a punta e una sopra l'altra, sul dorso della parte che sta fra x0 e x1; e il fondo del gambo
