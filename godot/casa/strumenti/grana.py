@@ -27,6 +27,11 @@ R=R+(np.array(tagli,np.float32)-128)/255
 # G: farina a chiazze e granelli
 m=np.clip((rumore(5,5)*0.7+rumore(17,17)*0.3-0.56)*4,0,1)
 G=m*(0.35+0.65*(rumore(200,200)>0.45))+(rumore(256,256)>0.83)*0.45*np.clip(m*3+0.15,0,1)
+# i granelli si ammorbidiscono: netti, la compressione (che tratta i tre canali insieme) faceva a quadretti anche le venature
+def sfoca(c,r):
+    t=Image.fromarray((np.clip(np.tile(c,(3,3)),0,1)*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r))
+    return np.array(t,np.float32)[N:2*N,N:2*N]/255
+G=sfoca(G,1.4)
 # B: pietra: macchie, pori, graffi
 B=0.5+(rumore(6,6)-0.5)*0.3+(rumore(24,24)-0.5)*0.3+(rumore(96,96)-0.5)*0.22+(rumore(256,256)-0.5)*0.2
 B=B-(rumore(180,180)>0.82)*0.14
