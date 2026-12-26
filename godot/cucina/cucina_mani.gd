@@ -66,6 +66,7 @@ var _resta: Button  ## «Torna alla ricetta», quando il tasto grande dice «Ava
 var _letto: Label  ## il testo del passo nella targhetta, arrivando di seguito
 var _strato: CanvasLayer
 var _penombra: CanvasLayer  ## i bordi scuriti: l'occhio resta sul lavoro
+const QUANTO_FONDO := 0.36  ## quanta altezza dello schermo prende la cucina sfocata, in alto
 var _area: Control
 var _anello: Control
 var _targa: PanelContainer  ## la targhetta col filo di quanto manca e la scritta del gesto
@@ -341,11 +342,22 @@ func _fai_penombra() -> void:
 
 
 ## Oltre il tavolo si vedevano pavimento e muro chiari, a quadri, che parevano quelli di un bagno e tiravano
-## l'occhio: in alto sfumano nel bruno della stanza, come in una foto col fuoco sul tavolo
+## l'occhio. In alto ci sta la cucina della masseria fuori fuoco (una foto del gioco sfocata: camino, rami, forno),
+## come in una foto col fuoco sul tavolo, con un filo d'ombra dove si unisce al piano
 func _sfuma_il_fondo(scuro: Color) -> void:
+	var foto := TextureRect.new()
+	foto.name = "Cucina"
+	foto.texture = load("res://cucina/fondo_cucina.webp")
+	foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	foto.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foto.anchor_right = 1.0
+	foto.anchor_bottom = QUANTO_FONDO
+	foto.clip_contents = true
+	_penombra.add_child(foto)
 	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.24, 0.3, 0.4])
-	g.colors = PackedColorArray([Color(scuro, 0.97), Color(scuro, 0.9), Color(scuro, 0.55), Color(scuro, 0.0)])
+	g.offsets = PackedFloat32Array([0.0, 0.24, 0.32, 0.42])
+	g.colors = PackedColorArray([Color(scuro, 0.22), Color(scuro, 0.14), Color(scuro, 0.24), Color(scuro, 0.0)])
 	var t := GradientTexture2D.new()
 	t.width = 4
 	t.height = 128

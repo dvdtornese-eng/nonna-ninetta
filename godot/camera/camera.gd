@@ -324,7 +324,7 @@ func _in_colonna() -> bool:
 
 
 func _ripresa() -> Dictionary:
-	return Arrivo.ripresa(_libero, get_viewport().get_visible_rect().size.y, Gioco.nonna.global_position)
+	return Arrivo.ripresa(_libero, get_viewport().get_visible_rect().size, Gioco.nonna.global_position)
 
 
 ## Sopra la vista della nonna si sfuma quella sull'animale; se lei parte, si torna da lei

@@ -14,11 +14,11 @@ uniform sampler2D quote : filter_linear, repeat_disable;  // altezze del terreno
 uniform vec4 plastico;  // x, z, larghezza, lunghezza
 uniform vec3 colore : source_color = vec3(0.82, 0.87, 0.95);
 
-const float LATO_ARIA = 13.0;   // m: stretto, così le strisce vicine sono fitte e la pioggia si vede
-const float ALTO_ARIA = 9.0;    // m
+const float LATO_ARIA = 17.0;   // m: arriva oltre il pozzo, così ci sono gocce vicine e lontane
+const float ALTO_ARIA = 10.0;   // m
 const float LATO_TERRA = 12.0;  // m
 const vec3 CONTRO_CIELO = vec3(0.86, 0.88, 0.94);  // in aria un filo più scura: sul cielo coperto si stacca
-const float ALFA_ARIA = 0.75;
+const float ALFA_ARIA = 0.55;    // tenue: la pioggia la fa il numero, non la singola goccia
 const float ALFA_TERRA = 0.65;
 
 varying flat float che;
@@ -46,9 +46,11 @@ void vertex() {
 		float dist = length(verso);
 		vec3 fianco = normalize(cross(asse, verso));
 		// mai più sottile di circa un punto dello schermo
-		float largo = max(0.015, dist * 0.0033);
-		p += asse * VERTEX.y * (0.65 + d.w * 0.35) + fianco * VERTEX.x * largo;
-		a_ = smoothstep(0.6, 2.2, dist) * (1.0 - smoothstep(LATO_ARIA * 0.3, LATO_ARIA * 0.5, length(verso.xz)));
+		float largo = max(0.014, dist * 0.0031);
+		// corte: lunghe e nette parevano graffi. Le veloci, più lunghe e chiare, paiono vicine; le lente, lontane
+		p += asse * VERTEX.y * mix(0.14, 0.4, d.w) + fianco * VERTEX.x * largo;
+		// a un passo dall'occhio si spengono: lì anche una goccia corta attraversa mezzo schermo
+		a_ = smoothstep(1.4, 4.0, dist) * (1.0 - smoothstep(LATO_ARIA * 0.38, LATO_ARIA * 0.5, length(verso.xz))) * mix(0.45, 1.0, d.w);
 		POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 	} else if (che > 0.25) {
 		float alto = p.y - d.z;
@@ -87,7 +89,7 @@ void vertex() {
 			// la corona: una goccia che rimbalza subito dopo il colpo, rivolta a chi guarda
 			float s = min(t / 0.35, 1.0);
 			vec4 vista = VIEW_MATRIX * vec4(xz.x, y + 0.09 * sin(s * 3.14159), xz.y, 1.0);
-			POSITION = PROJECTION_MATRIX * vec4(vista.xyz + vec3(VERTEX.xy * vec2(0.035, 0.06), 0.0), 1.0);
+			POSITION = PROJECTION_MATRIX * vec4(vista.xyz + vec3(VERTEX.xy * vec2(0.055, 0.085), 0.0), 1.0);
 			n = 8.0;
 			a_ = t < 0.35 ? ALFA_TERRA : 0.0;
 		} else {
@@ -104,7 +106,7 @@ void vertex() {
 void fragment() {
 	if (che > 0.75) {
 		ALBEDO = colore * CONTRO_CIELO;
-		ALPHA = ALFA_ARIA * a_ * sin(UV.y * 3.14159) * (1.0 - abs(UV.x - 0.5) * 2.0);
+		ALPHA = ALFA_ARIA * a_ * sin(UV.y * 3.14159) * min(1.0, (1.0 - abs(UV.x - 0.5) * 2.0) * 1.8);
 	} else {
 		ALBEDO = colore;
 		ALPHA = texture(atlante, cella).a * a_;

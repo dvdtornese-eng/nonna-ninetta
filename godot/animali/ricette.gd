@@ -14,7 +14,9 @@ static func asino() -> Dictionary:
 	return {"bacino": "anca", "schiena": ["schiena", "petto"], "collo": ["collo1", "collo2"], "testa": "testa",
 		"coda": ["coda1", "coda2", "coda3"], "orecchie": ["orecchio_L", "orecchio_R"], "gambe": gambe,
 		# l'asino non si sdraia né si siede: se mai lo farà servono i posti «sdraiato_*» e «seduto_*» come cane e gatto
-		"centro": Vector3(0, 1.0, 0), "corpo_h": 1.0, "perno_z": 0.36, "collo_pesi": [0.8, 0.2], "elastiche": 0.07, "giu_max": 0.04}
+		"centro": Vector3(0, 1.0, 0), "corpo_h": 1.0, "perno_z": 0.36, "collo_pesi": [0.8, 0.2], "elastiche": 0.07, "giu_max": 0.04,
+		# il suo prato è in pendenza
+		"segue_pendio": true}
 
 
 static func gatto() -> Dictionary:

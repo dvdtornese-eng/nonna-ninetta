@@ -64,6 +64,10 @@ var _padre: PackedInt32Array = []
 var _adesso := {}
 var _t := 0.0
 var _abbassa_passo := 0.0
+## di quanto il terreno sale da dietro a davanti (rad). Il corpo lo segue: restando in bolla, in salita le zampe davanti
+## si accovacciavano (30-39° di ginocchio). Solo per chi lo chiede nella ricetta («segue_pendio»)
+var _pendio := 0.0
+var _z := Vector2.ZERO  ## dove stanno a riposo gli zoccoli: x dietro, y davanti
 var _ruolo: PackedInt32Array = []  ## 0 niente, 1 collo, 2 testa, 3 coda, 4 orecchio, 5 palpebra, 6 schiena, 7 bacino
 var _quanto: PackedInt32Array = []  ## posto nella catena
 var _lato: PackedFloat32Array = []
@@ -126,6 +130,7 @@ func prepara(modello: Node3D, ricetta: Dictionary) -> void:
 		# quanto è lunga a riposo dall'anca a dove arriva la cinematica inversa
 		gamba.riposo = _rp[ossa[0]].distance_to(_rp[ossa[2]] if ossa.size() > 2 else fine)
 		gambe.append(andatura.aggiungi(fine, float(g.fase), gamba))
+		_z[1 if gamba.davanti else 0] += fine.z * 2.0 / ricetta.gambe.size()
 	_adesso = voglio.duplicate()
 	for m: MeshInstance3D in modello.find_children("*", "MeshInstance3D", true, false):
 		# la posa muove la maglia oltre il suo riquadro di riposo: allargo perché non sparisca al bordo dello schermo
@@ -144,6 +149,22 @@ func _segna(nome: String, ruolo: int, posto: int, lato: float) -> void:
 func pianta() -> void:
 	andatura.quota = quota
 	andatura.pianta(global_transform)
+	_pendio = _pendenza()
+
+
+func _pendenza() -> float:
+	if not _cfg.get("segue_pendio", false):
+		return 0.0
+	var dietro := global_transform * Vector3(0, 0, _z.x)
+	var davanti := global_transform * Vector3(0, 0, _z.y)
+	return atan2(float(quota.call(davanti.x, davanti.z)) - float(quota.call(dietro.x, dietro.z)), _z.y - _z.x)
+
+
+## Un punto del corpo a riposo dopo che il corpo ha preso la pendenza: gira sul perno e resta alto uguale a metà fra
+## gli zoccoli davanti e quelli dietro (davanti sale quanto dietro scende)
+func _inclinato(punto: Vector3, perno: Vector3) -> Vector3:
+	var alza := (perno.z - (_z.x + _z.y) * 0.5) * sin(_pendio)
+	return perno + Basis(Vector3.RIGHT, -_pendio) * (punto - perno) + Vector3(0, alza, 0)
 
 
 ## Ritta sulle zampe (non sdraiata né seduta): solo così si può camminare senza strisciare
@@ -181,6 +202,7 @@ func aggiorna(dt: float) -> void:
 	andatura.alza = alza_piede
 	_t += dt
 	andatura.avanza(dt, global_transform)
+	_pendio = lerpf(_pendio, _pendenza(), 1.0 - exp(-6.0 * dt))
 	# scende svelto (la gamba non si deve stirare), risale morbido
 	var serve := _quanto_scendere()
 	_abbassa_passo = lerpf(_abbassa_passo, serve, 1.0 - exp(-(40.0 if serve > _abbassa_passo else 8.0) * dt))
@@ -207,7 +229,7 @@ func _quanto_scendere() -> float:
 	var dentro := global_transform.affine_inverse()
 	var giu := 0.0
 	for g in gambe:
-		var anca: Vector3 = _rp[g.ossa[0]]
+		var anca := _inclinato(_rp[g.ossa[0]], _perno())
 		var fine: Vector3 = g.fine
 		var lungo: float = (float(g.l1) + float(g.l2)) * (1.0 + float(_cfg.get("elastiche", 0.0)) * 0.6)
 		if g.tre:
@@ -220,6 +242,10 @@ func _quanto_scendere() -> float:
 	if velocita > 0.01:
 		giu += h * 0.012  # il corpo nel passo dondola in su di altrettanto
 	return clampf(giu, 0.0, float(_cfg.get("giu_max", h * 0.2)))
+
+
+func _perno() -> Vector3:
+	return Vector3(0, (_cfg.get("centro", Vector3(0, 0.5, 0)) as Vector3).y, _cfg.get("perno_z", 0.1))
 
 
 func _posa() -> void:
@@ -236,9 +262,9 @@ func _posa() -> void:
 	var inchino: float = _adesso.inchino
 	giu += inchino * corpo_h * float((_cfg.get("inchino", Vector2.ZERO) as Vector2).x)
 	var beccheggio: float = _adesso.beccheggio + sed * _cfg.get("seduta", 0.55) - inchino * 0.4
-	var perno := Vector3(0, centro.y, _cfg.get("perno_z", 0.1))
-	var corpo := Basis(Vector3.BACK, _adesso.rollio) * Basis(Vector3.RIGHT, -beccheggio - sdr * float(_cfg.get("sdraio_becco", 0.0)))
-	var giu_vero: float = giu + sed * corpo_h * _cfg.get("seduta_giu", 0.12)
+	var perno := _perno()
+	var corpo := Basis(Vector3.BACK, _adesso.rollio) * Basis(Vector3.RIGHT, -beccheggio - _pendio - sdr * float(_cfg.get("sdraio_becco", 0.0)))
+	var giu_vero: float = giu + sed * corpo_h * _cfg.get("seduta_giu", 0.12) - (perno.z - (_z.x + _z.y) * 0.5) * sin(_pendio)
 	var curva: float = _adesso.curva * float(_cfg.get("curva", 0.0))
 	for i in _rp.size():
 		var p := _padre[i]

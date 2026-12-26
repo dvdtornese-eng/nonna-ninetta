@@ -347,7 +347,8 @@ func _arriva() -> void:
 
 func test_scendendo_non_esce_mai_dall_inquadratura_e_alla_fine_e_intera() -> void:
 	var casi := [[Vector2i(390, 844), Rect2(0, 52, 390, 328)], [Vector2i(844, 390), Rect2(0, 52, 436, 338)],
-		[Vector2i(820, 1180), Rect2(0, 52, 408, 1128)], [Vector2i(1280, 800), Rect2(0, 52, 730, 748)]]
+		[Vector2i(820, 1180), Rect2(0, 52, 408, 1128)], [Vector2i(1280, 800), Rect2(0, 52, 730, 748)],
+		[Vector2i(390, 461), Rect2(0, 58, 390, 131)]]  # nel sito con le barre del Portale
 	for caso: Array in casi:
 		get_tree().root.size = caso[0]
 		libero = caso[1]
@@ -356,7 +357,8 @@ func test_scendendo_non_esce_mai_dall_inquadratura_e_alla_fine_e_intera() -> voi
 		if caso[0].x == 390:  # il primo schermo del telefono: non un puntino già alla partenza
 			camera.passo_camera(DT)
 			var giu := camera.unproject_position(nonna.global_position).y
-			assert_gt(giu - camera.unproject_position(nonna.global_position + Vector3.UP * 1.6).y, 80.0, "si riconosce da subito")
+			assert_gt(giu - camera.unproject_position(nonna.global_position + Vector3.UP * 1.6).y,
+				70.0 if caso[0].y == 461 else 80.0, "si riconosce da subito")
 		var fuori := 0
 		for i in 6 * 30:
 			camera.passo_camera(DT)
@@ -367,6 +369,8 @@ func test_scendendo_non_esce_mai_dall_inquadratura_e_alla_fine_e_intera() -> voi
 		var alta := camera.unproject_position(piedi).y - camera.unproject_position(piedi + Vector3.UP * 1.6).y
 		if minf(libero.size.x, libero.size.y) < 500.0:
 			assert_gt(alta, 0.18 * minf(libero.size.x, libero.size.y) * 1.5, "%s: non è un puntino" % caso[0])
+		if caso[0].y == 461:
+			assert_gt(alta, 90.0, "schermo basso: erano 60 punti")
 	get_tree().root.size = Vector2i(390, 844)
 
 
