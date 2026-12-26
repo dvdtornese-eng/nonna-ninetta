@@ -13,6 +13,7 @@ var animali: Node3D
 var nonna: Nonna
 var _ora_prima: float
 var _voce: Object
+var _effetti: bool
 
 
 ## Senza voce: quanto dura una frase lo dice l'orologio vero, e spostava tutti i tiri a sorte venuti dopo (queste prove
@@ -20,12 +21,16 @@ var _voce: Object
 func before_all() -> void:
 	_voce = Suoni.voce
 	Suoni.voce = null
+	# senza effetti: i passi pescano dal dado di tutti (volume e tono), e quanti suonano dipende dall'orologio vero
+	_effetti = Suoni.canali.effetti.on
+	Suoni.canali.effetti.on = false
 	_ora_prima = Ambiente.ora
 	Ambiente.fermo = true
 
 
 func after_all() -> void:
 	Suoni.voce = _voce
+	Suoni.canali.effetti.on = _effetti
 	Ambiente.fermo = false
 	Ambiente.imposta_ora(_ora_prima)
 
@@ -105,6 +110,25 @@ func test_il_cane_seduto_sulla_strada_si_alza_e_se_ne_va() -> void:
 	assert_lt(m[0], STRISCIO_MAX, "non scivola da seduto")
 	assert_lt(m[1], 0.28, "le zampe non restano indietro (un trotto normale: mezzo passo, 25 cm)")
 	assert_lt(m[2], DENTRO_MAX, "lei non lo attraversa")
+
+
+func test_chi_gli_cammina_addosso_non_sposta_il_cane_seduto() -> void:
+	var cane := _b(&"cane") as Cane
+	var gallina := _b(&"gallina")
+	cane.metti(3.6, 0.85, -0.4)
+	cane.cambia(&"guardia", 100.0)
+	cane._pausa_incontro = 100.0
+	for i in int(3.0 / PASSO):
+		cane.anima(PASSO)
+	assert_lt(cane.ritta(), 0.5, "seduto")
+	var dove := cane.piano()
+	gallina.metti(dove.x + 0.7, dove.y, -PI * 0.5)
+	var coppia: Array[Bestia] = [cane, gallina]
+	for i in int(5.0 / PASSO):
+		gallina.scosta((dove - gallina.piano()).limit_length(0.3 * PASSO))  # la sua camminata, dritta su di lui
+		Ingombro.separa(coppia, PASSO)
+	assert_lt(cane.piano().distance_to(dove), STRISCIO_MAX, "resta dov'è")
+	assert_lt(Ingombro.dentro(cane, gallina).length(), 0.02, "e lei non gli entra dentro")
 
 
 ## I posti dove il gatto di casa dorme, si lava e passeggia stanno fuori dalle corsie di lei

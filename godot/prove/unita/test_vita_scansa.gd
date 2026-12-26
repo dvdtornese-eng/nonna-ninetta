@@ -13,6 +13,7 @@ var animali: Node3D
 var nonna: Nonna
 var _ora_prima: float
 var _voce: Object
+var _effetti: bool
 
 
 ## Senza voce: quanto dura una frase lo dice l'orologio vero, e spostava tutti i tiri a sorte venuti dopo (queste prove
@@ -20,12 +21,16 @@ var _voce: Object
 func before_all() -> void:
 	_voce = Suoni.voce
 	Suoni.voce = null
+	# senza effetti: i passi pescano dal dado di tutti, e quanti suonano dipende dall'orologio vero
+	_effetti = Suoni.canali.effetti.on
+	Suoni.canali.effetti.on = false
 	_ora_prima = Ambiente.ora
 	Ambiente.fermo = true
 
 
 func after_all() -> void:
 	Suoni.voce = _voce
+	Suoni.canali.effetti.on = _effetti
 	Ambiente.fermo = false
 	Ambiente.imposta_ora(_ora_prima)
 
