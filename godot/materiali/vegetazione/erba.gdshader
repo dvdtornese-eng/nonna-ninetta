@@ -89,7 +89,7 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ALBEDO = notte_bagnato(c, bagnato);
 	ROUGHNESS = mix(0.93, 0.45, bagnato);
-	SPECULAR = mix(0.06, 0.3, bagnato);
+	SPECULAR = mix(0.06, RIFLESSO, bagnato);
 	BACKLIGHT = ALBEDO * vec3(0.5, 0.5, 0.2) * v_h;
 	EMISSION = ALBEDO * 0.07 * ora_giorno;
 }

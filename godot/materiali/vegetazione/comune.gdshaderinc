@@ -22,6 +22,10 @@ vec3 soffio(vec3 base, vec3 p, float peso, float chioma, float ramo, float fogli
 	return s * peso * quiete;
 }
 
+// quanto riflette il verde. Godot al taglio porta il riflesso a 49,5·0,16·SPECULAR²: con 0,1 è l'8 per cento, con 0,35
+// tutto, e al tramonto in controluce erba e foglie diventavano bianche
+const float RIFLESSO = 0.1;
+
 // rumore fisso sullo schermo: chi fra due livelli di dettaglio disegna quel punto
 float ign(vec2 p) {
 	return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
