@@ -45,6 +45,7 @@ const TUONO_DB := -3.0
 const TUONO_IN_CASA_DB := -4.0  ## in più: il file è già ovattato
 const VICINO_S := 1.5  ## un tuono che arriva prima di così ha lo schiocco; più tardi è solo brontolio
 
+var _caso := RandomNumberGenerator.new()  ## suo: non sposta le scelte del gioco (le prove fissano il seme)
 var _caricati: Dictionary = {}  ## percorso → suono singolo già caricato
 var _cicli: Dictionary = {}  ## nome → Array di lettori
 var _adesso: Dictionary = {}  ## nome → livello lineare attuale
@@ -72,7 +73,7 @@ func _ready() -> void:
 		add_child(q)
 		_in_cielo.append(q)
 	for nome: StringName in SPARSE:
-		_attese[nome] = randf_range(2.0, SPARSE[nome][2])
+		_attese[nome] = _caso.randf_range(2.0, SPARSE[nome][2])
 	for segnale: Signal in [Eventi.fase_cambiata, Eventi.ambiente_cambiato]:
 		segnale.connect(func(_a: Variant = null) -> void: aggiorna())
 
@@ -185,7 +186,7 @@ func _regola(nome: StringName, v: float) -> void:
 		p.volume_db = float(CICLI[nome][0]) + linear_to_db(v)
 		if not p.playing:
 			# non tutti dallo stesso punto, sennò due sorgenti uguali si sommano in modo strano
-			p.play(randf() * maxf(0.0, p.stream.get_length() - 0.5))
+			p.play(_caso.randf() * maxf(0.0, p.stream.get_length() - 0.5))
 
 
 func _crea(nome: StringName) -> Array:
@@ -220,10 +221,10 @@ func _voci_sparse(dt: float) -> void:
 		if _attese[nome] > 0.0:
 			continue
 		var s: Array = SPARSE[nome]
-		_attese[nome] = randf_range(s[1], s[2])
+		_attese[nome] = _caso.randf_range(s[1], s[2])
 		var largo: float = s[4]
-		var dove: Vector3 = s[3] + Vector3(randf_range(-largo, largo), 0, randf_range(-largo, largo))
-		_suono(nome, randi_range(1, s[0]), s[5] + randf_range(-3.0, 1.0), randf_range(0.93, 1.08), dove,
+		var dove: Vector3 = s[3] + Vector3(_caso.randf_range(-largo, largo), 0, _caso.randf_range(-largo, largo))
+		_suono(nome, _caso.randi_range(1, s[0]), s[5] + _caso.randf_range(-3.0, 1.0), _caso.randf_range(0.93, 1.08), dove,
 			s[6] if s.size() > 6 else 0.0)
 
 
@@ -233,9 +234,9 @@ func _onde(dt: float) -> void:
 	if _attesa_onda > 0.0:
 		return
 	var vento := Ambiente.vento_forza
-	_attesa_onda = randf_range(ONDA_S.x, ONDA_S.y) * lerpf(1.3, 0.7, clampf(vento, 0.0, 1.0))
-	_suono(&"onda", randi_range(1, 3), ONDA_DB + randf_range(-4.0, 1.0) + 4.0 * (vento - 0.5), randf_range(0.88, 1.08),
-		Vector3(randf_range(-14.0, 16.0), -2.0, randf_range(35.0, 39.0)), 22.0)
+	_attesa_onda = _caso.randf_range(ONDA_S.x, ONDA_S.y) * lerpf(1.3, 0.7, clampf(vento, 0.0, 1.0))
+	_suono(&"onda", _caso.randi_range(1, 3), ONDA_DB + _caso.randf_range(-4.0, 1.0) + 4.0 * (vento - 0.5), _caso.randf_range(0.88, 1.08),
+		Vector3(_caso.randf_range(-14.0, 16.0), -2.0, _caso.randf_range(35.0, 39.0)), 22.0)
 
 
 func _guarda_l_ora(si: bool) -> void:
@@ -275,12 +276,12 @@ func _tuoni_in_arrivo(delta: float, si: bool) -> void:
 func _scoppia(forza: float, vicino: bool) -> void:
 	var volume := TUONO_DB + linear_to_db(forza)
 	if Suoni.dentro:
-		_suono(&"tuono_casa", 1, volume + TUONO_IN_CASA_DB, randf_range(0.85, 1.0))
+		_suono(&"tuono_casa", 1, volume + TUONO_IN_CASA_DB, _caso.randf_range(0.85, 1.0))
 	elif vicino:
-		_suono(&"tuono", 1, volume, randf_range(0.9, 1.02))
+		_suono(&"tuono", 1, volume, _caso.randf_range(0.9, 1.02))
 		tuono(1.8, forza * 0.4)  # la coda che rotola via: oltre VICINO_S, quindi non ne genera un'altra
 	else:
-		_suono(&"tuono", 2, volume - 2.0, randf_range(0.8, 0.95))
+		_suono(&"tuono", 2, volume - 2.0, _caso.randf_range(0.8, 0.95))
 
 
 ## Un suono singolo, <nome>_<n>.ogg: nel mondo se ha un posto, altrimenti dappertutto. Si prende il lettore usato da più

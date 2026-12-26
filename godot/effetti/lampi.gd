@@ -12,6 +12,7 @@ const PICCO_NOTTE := 0.75  # oltre, la calce si brucia
 const RITARDO := Vector2(0.4, 4.5)  ## s del tuono: vicino, lontano
 const FORZA := Vector2(1.1, 0.45)  ## forza del tuono: vicino, lontano
 
+var _caso := RandomNumberGenerator.new()  ## suo: non sposta le scelte del gioco (le prove fissano il seme)
 var calmo := false
 var in_casa := false
 ## l'ambiente da illuminare: di suo quello del mondo (le prove ne danno uno loro)
@@ -52,15 +53,15 @@ func _process(delta: float) -> void:
 		else:
 			_mostra()
 	if _tra < 0.0:
-		_tra = randf_range(ATTESA_PRIMA.x, ATTESA_PRIMA.y)
+		_tra = _caso.randf_range(ATTESA_PRIMA.x, ATTESA_PRIMA.y)
 	_tra -= dt
 	if _tra <= 0.0:
-		lampo(randf())
+		lampo(_caso.randf())
 
 
 ## Un lampo adesso; `lontano` 0 = sopra la testa, 1 = all'orizzonte
 func lampo(lontano: float) -> void:
-	_tra = randf_range(ATTESA.x, ATTESA.y)
+	_tra = _caso.randf_range(ATTESA.x, ATTESA.y)
 	if calmo:
 		return
 	if not in_casa:

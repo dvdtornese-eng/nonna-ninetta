@@ -11,6 +11,7 @@ const VERSA_MASSIMO_S := 6.0  ## se «versa_fine» non arriva il getto si chiude
 const SECCHIO_MASSIMO_S := 20.0  ## oltre questo, dopo l'ultimo gesto, il secchio non gocciola più
 const LONTANO := 30.0
 
+var _caso := RandomNumberGenerator.new()  ## suo: non sposta le scelte del gioco (le prove fissano il seme)
 var bagnato := 0.0  ## quanto è bagnata la terra, 0…1
 
 var _maglia := MeshInstance3D.new()
@@ -212,10 +213,10 @@ func _spruzzi(dt: float, arrivo: Vector3) -> void:
 	_acc_spruzzi += dt * 35.0 * _forza * _q
 	while _acc_spruzzi >= 1.0:
 		_acc_spruzzi -= 1.0
-		var a := randf() * TAU
-		var v := randf_range(0.2, 0.5)
+		var a := _caso.randf() * TAU
+		var v := _caso.randf_range(0.2, 0.5)
 		Effetti.attivo.particelle.nasci(Famiglie.di(&"goccia"), arrivo + Vector3(cos(a) * 0.015, 0.008, sin(a) * 0.015),
-			Vector3(cos(a) * v, randf_range(0.6, 1.3), sin(a) * v), arrivo.y - 0.004, randf_range(0.35, 0.55))
+			Vector3(cos(a) * v, _caso.randf_range(0.6, 1.3), sin(a) * v), arrivo.y - 0.004, _caso.randf_range(0.35, 0.55))
 
 
 ## Il secchio pieno che sale (o sta sulla cimasa) gocciola dal fondo, e ancora un po' dopo aver versato
@@ -236,10 +237,10 @@ func _gocce_del_secchio(dt: float, secchio: Vector3) -> void:
 	_acc_gocce += dt * ritmo * _q
 	while _acc_gocce >= 1.0:
 		_acc_gocce -= 1.0
-		var a := randf() * TAU
-		var r := _fondo * randf_range(0.6, 1.0)
+		var a := _caso.randf() * TAU
+		var r := _fondo * _caso.randf_range(0.6, 1.0)
 		Effetti.attivo.particelle.nasci(Famiglie.di(&"goccia"), secchio + Vector3(cos(a) * r, 0.01, sin(a) * r),
-			Vector3(0.0, -0.1, 0.0), _gruppo.global_position.y, randf_range(0.75, 1.0))
+			Vector3(0.0, -0.1, 0.0), _gruppo.global_position.y, _caso.randf_range(0.75, 1.0))
 
 
 ## Una maglia ferma: chiazza, cerchi e nastro. Lo shader la mette al suo posto

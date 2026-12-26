@@ -53,10 +53,15 @@ static func separa(bestie: Array[Bestia], dt: float) -> void:
 			v = v.limit_length(1.5 * dt)
 			var wa: float = CORPI[b.specie][3]
 			var wb: float = CORPI[a.specie][3]
-			# chi è stato toccato resta dov'è: si spostano gli altri
+			# chi è stato toccato resta dov'è: si spostano gli altri. Così chi sta seduto o sdraiato: una gallina che gli
+			# camminava addosso lo portava a spasso per terra (26/12)
 			if a.fermo_per > 0.0:
 				wa = 0.0
 			elif b.fermo_per > 0.0:
+				wb = 0.0
+			elif a.ritta() < 0.5 and b.ritta() >= 0.5:
+				wa = 0.0
+			elif b.ritta() < 0.5 and a.ritta() >= 0.5:
 				wb = 0.0
 			var tutto := maxf(wa + wb, 0.001)
 			a.scosta(v * (wa / tutto))

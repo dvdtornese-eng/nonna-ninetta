@@ -53,6 +53,7 @@ const VERSATE := {
 	&"versa_acqua": [&"secchiata", 0.85, 3.5],  # al pozzo il secchio si svuota in 2,4 s
 }
 
+var _caso := RandomNumberGenerator.new()  ## suo: non sposta le scelte del gioco (le prove fissano il seme)
 var _varianti: Dictionary = {}  ## nome → Array[AudioStream]
 var _ultima: Dictionary = {}
 var _sacco: Dictionary = {}  ## nome → varianti ancora da suonare in questo giro
@@ -123,7 +124,7 @@ func suona(nome: StringName) -> void:
 	var p := _piani[_turno]
 	p.stream = stream
 	p.pitch_scale = _tono(nome)
-	p.volume_db = _db + randf_range(-VOLUME_DB, 0.0)
+	p.volume_db = _db + _caso.randf_range(-VOLUME_DB, 0.0)
 	p.play()
 
 
@@ -136,7 +137,7 @@ func suona_qui(nome: StringName, dove: Vector3, volume_db: float = 0.0) -> void:
 	var p := _nello_spazio[_turno3]
 	p.stream = stream
 	p.pitch_scale = _tono(nome)
-	p.volume_db = _db + volume_db + randf_range(-VOLUME_DB, 0.0)
+	p.volume_db = _db + volume_db + _caso.randf_range(-VOLUME_DB, 0.0)
 	p.position = dove
 	p.play()
 	Suoni.riflessi(stream, &"Effetti", p.volume_db, p.pitch_scale, dove)
@@ -199,7 +200,7 @@ func _process(delta: float) -> void:
 		p.set("pitch_scale", lerpf(0.92, 1.05, c.ora))  # più forte, un poco più chiaro
 		if not p.get("playing"):
 			# ogni volta da un punto diverso del ciclo, sennò attacca sempre uguale
-			p.call("play", randf() * maxf(0.0, (p.get("stream") as AudioStream).get_length() - 0.5))
+			p.call("play", _caso.randf() * maxf(0.0, (p.get("stream") as AudioStream).get_length() - 0.5))
 
 
 func gesto(nome: StringName, dove: Vector3) -> void:
@@ -262,7 +263,7 @@ func _tono(nome: StringName) -> float:
 	if nome in INTONATI:
 		return 1.0
 	var quanto := TONO_PASSI if nome.begins_with("passo_") else TONO
-	return randf_range(1.0 - quanto, 1.0 + quanto)
+	return _caso.randf_range(1.0 - quanto, 1.0 + quanto)
 
 
 ## La variante da suonare adesso (null = si tace); lascia in `_db` il suo livello
@@ -289,7 +290,11 @@ func _variante(nome: StringName, quante: int) -> int:
 	var sacco: Array = _sacco.get(nome, [])
 	if sacco.is_empty():
 		sacco = range(quante)
-		sacco.shuffle()
+		for j in range(quante - 1, 0, -1):  # mescolata col suo generatore (shuffle() usa quello comune)
+			var altro := _caso.randi_range(0, j)
+			var tenuta: int = sacco[j]
+			sacco[j] = sacco[altro]
+			sacco[altro] = tenuta
 		if quante > 1 and sacco.back() == _ultima.get(nome, -1):
 			sacco.reverse()
 		_sacco[nome] = sacco
