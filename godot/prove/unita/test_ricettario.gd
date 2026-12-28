@@ -388,7 +388,7 @@ func test_credito_di_una_illustrazione_in_una_riga() -> void:
 	var d := ParteRicetta.dati_credito({"titolo": "Pittule", "didascalia": "Pittule", "licenza": "Illustrazione IA · FLUX.2 klein (licenza Apache 2.0)",
 		"attribuzione": "Immagine generata con l'IA per Nonna Ninetta: non è una fotografia del piatto."})
 	assert_eq(d.didascalia, "")
-	assert_eq(d.testo, "Illustrazione IA · FLUX.2 klein (Apache 2.0): non è una foto del piatto")
+	assert_eq(d.testo, "Illustrazione", "nome del modello e licenza non servono a chi cucina")
 	var altra := ParteRicetta.dati_credito({"licenza": "Illustrazione", "attribuzione": "disegno di Anna"})
 	assert_eq(altra.testo, "Illustrazione · disegno di Anna")
 
@@ -856,7 +856,7 @@ func test_l_indice_accende_la_sezione_che_si_legge() -> void:
 	v.mostra("pasticciotto")
 	await wait_process_frames(4)
 	assert_eq(v.call("sezione_in_vista"), "", "in cima si legge la presentazione")
-	for nome: String in ["ingredienti", "procedimento", "storia", "fonti"]:
+	for nome: String in ["ingredienti", "procedimento", "storia"]:
 		v.call("vai_a_sezione", nome)
 		await wait_seconds(0.35)  # lo scorrimento è animato
 		assert_eq(v.call("sezione_in_vista"), nome)

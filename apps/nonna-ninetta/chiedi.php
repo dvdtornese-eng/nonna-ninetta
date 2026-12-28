@@ -23,7 +23,8 @@ const NONNA_ISTRUZIONI = "Sei Nonna Ninetta, nonna cuoca del Salento che vive in
     . "Rispondi in massimo 3 frasi brevi (al massimo 55 parole), testo semplice senza elenchi né markdown. "
     . "Per ricette, ingredienti, dosi, storia e origini usa SOLO il «Ricettario verificato» che ricevi nel messaggio. "
     . "Non inventare ricette, dosi, date, luoghi, nomi o fonti. Se l'informazione non c'è nel ricettario, dillo chiaramente "
-    . "(\"questo nel mio ricettario non c'è\") e al massimo dai un consiglio pratico generico dicendo che non è verificato. "
+    . "(\"questo nel mio ricettario non c'è\") e al massimo dai un consiglio pratico generico, dicendo che vale in generale. "
+    . "Chi ti scrive sta giocando: non parlare mai di fonti, redazione, verifiche, schede da controllare o lavori in corso. "
     . "Se la domanda non riguarda la cucina rispondi con affetto in una frase e riporta il discorso in cucina. "
     . "Se ti chiedono se sei una persona o un programma, rispondi con sincerità che sei un personaggio del gioco e che le risposte le scrive un'intelligenza artificiale.";
 const NONNA_LIMITE_MINUTO = 6;
@@ -51,7 +52,7 @@ if ($metodo !== 'POST') {
 }
 ia_controlla_richiesta();                       // origine e token CSRF
 if (!$attiva) {
-    ia_json_err(503, 'L\'IA del portale non è configurata.');
+    ia_json_err(503, 'Adesso la nonna risponde solo con quello che c\'è nel ricettario.');
 }
 // La sessione si tiene aperta (e bloccata) finché lo script non la chiude: aspettando l'IA per decine di secondi ogni
 // altra richiesta della stessa persona (ricettario, salvataggi) resterebbe in coda. Utente e token sono già letti:
@@ -114,7 +115,7 @@ try {
 } catch (ErroreIA $e) {
     ia_registra_errore('Nonna Ninetta: ' . $e->getMessage());
     $codice = $e->getCode();
-    if ($codice === 429) ia_json_err(429, 'Quota gratuita dell\'IA esaurita per oggi.');
+    if ($codice === 429) ia_json_err(429, 'La nonna oggi ha risposto a tante domande: riprova domani.');
     if ($codice === 451) ia_json_err(422, 'Domanda non accettata dai filtri.');
     ia_json_err(502, 'L\'IA non ha risposto.');
 }
