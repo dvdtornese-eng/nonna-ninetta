@@ -20,10 +20,7 @@
     for (const f of figli.flat()) if (f != null && f !== false && f !== "") e.append(f);
     return e;
   }
-  /* i «[DA VERIFICARE]» si vedono anche qui */
-  const segnato = t => String(t || "").split(/(\[DA VERIFICARE[^\]]*\])/i).map(p => /^\[DA VERIFICARE/i.test(p) ? el("mark", null, p) : p);
   const piano = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const web = u => /^https?:\/\//i.test(String(u || "")) ? u : "";
   const tempo = m => !m ? "" : m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) : "");
   const durata = s => s < 60 ? s + " s" : (s < 3600 ? Math.floor(s / 60) + " min" : tempo(Math.floor(s / 60))) + (s % 60 ? " " + (s % 60) + " s" : "");
   const minuti = r => (+r.tempo_preparazione || 0) + (+r.tempo_cottura || 0);
@@ -116,16 +113,9 @@
   $("cerca").addEventListener("submit", e => e.preventDefault());
 
   /* ---- scheda ---- */
-  const fonte = f => el("li", null,
-    web(f.url) ? el("a", { href: f.url, rel: "noopener noreferrer", target: "_blank" }, f.titolo) : f.titolo,
-    [f.autore, f.ente].filter(Boolean).length ? " · " + [f.autore, f.ente].filter(Boolean).join(", ") : "",
-    f.consultata ? " · consultata il " + String(f.consultata).slice(0, 10).split("-").reverse().join("/") : "",
-    f.supporta ? el("div", { class: "muto" }, "Sostiene: " + f.supporta) : null);
-  const blocco = (titolo, testo) => testo ? [el("h3", null, titolo), el("p", null, segnato(testo))] : null;
-  function credito(m) {
-    const testo = [m.didascalia, m.attribuzione, "Licenza: " + (m.licenza || "non indicata")].filter(Boolean).join(" · ");
-    return el("figcaption", null, (illustrazione(m) ? "Illustrazione · " : "") + testo);
-  }
+  const blocco = (titolo, testo) => testo ? [el("h3", null, titolo), el("p", null, testo)] : null;
+  /* un'illustrazione si dichiara; una foto vera tiene autore e licenza, che vanno detti */
+  const credito = m => el("figcaption", null, illustrazione(m) ? "Illustrazione" : [m.didascalia, m.attribuzione, m.licenza].filter(Boolean).join(" · "));
 
   function scheda(r) {
     const base = +r.porzioni || 4;
@@ -166,13 +156,12 @@
         preparata.disabled = false;
       });
     }
-    const storia = [r.consigli ? el("div", { class: "riquadro" }, el("strong", null, "Consiglio della nonna"), el("p", { class: "mano" }, segnato(r.consigli))) : null,
+    const storia = [r.consigli ? el("div", { class: "riquadro" }, el("strong", null, "Consiglio della nonna"), el("p", { class: "mano" }, r.consigli)) : null,
       blocco("Storia", r.storia), blocco("Origine", r.origine), blocco("Territorio", terre.join(", ")),
       blocco("Feste", (r.festivita || []).map(x => x.nome).join(", ")),
       (r.varianti || []).length ? [el("h3", null, "Varianti"), r.varianti.map(v => el("details", { class: "riquadro" },
         el("summary", null, (v.nome || v.titolo || "") + (v.comune ? " · " + v.comune : "")),
-        el("p", null, segnato(v.descrizione)), v.differenze ? el("p", { class: "muto" }, segnato(v.differenze)) : null,
-        el("ol", null, (v.fonti || []).map(fonte))))] : null].flat(3).filter(Boolean);
+        el("p", null, v.descrizione), v.differenze ? el("p", { class: "muto" }, v.differenze) : null))] : null].flat(3).filter(Boolean);
 
     $("scheda").replaceChildren(...[
       el("h1", { id: "titolo-ricetta", tabindex: "-1" }, r.titolo),
@@ -182,24 +171,21 @@
       el("figure", null, immagine(r, false), foto ? credito(foto) : el("figcaption", null, "Disegno: di questa ricetta non c'è una foto.")),
       uova ? riquadroUova(uova) : null,
       avvisoSicurezza(r) ? riquadroUova(avvisoSicurezza(r), "Attenzione") : null,
-      el("p", null, segnato(r.descrizione)),
+      el("p", null, r.descrizione),
       el("div", { class: "azioni" }, preparata, stampa, esito),
       el("h2", null, "Ingredienti"),
       el("div", { class: "porzioni", role: "group", "aria-label": "Porzioni" }, tasto("−", "Meno porzioni", -1), conta, tasto("+", "Più porzioni", 1)),
       el("ul", { class: "ingredienti" }, (r.ingredienti || []).map(i => {
         const q = el("b"); dosi.push([q, i]);
-        return el("li", null, el("span", null, i.nome + (i.facoltativo ? " (facoltativo)" : ""), i.nota ? el("small", null, segnato(i.nota)) : null), q);
+        return el("li", null, el("span", null, i.nome + (i.facoltativo ? " (facoltativo)" : ""), i.nota ? el("small", null, i.nota) : null), q);
       })),
       serve.length ? el("p", null, el("strong", null, "Serve anche: "), serve.join(", ")) : null,
       el("h2", null, "Procedimento"),
       (r.passi || []).length ? el("ol", { class: "passi" }, r.passi.map((p, i) => el("li", null,
-        el("p", null, segnato(p.testo)), i === dove ? riquadroUova(uova) : null, p.nota ? el("p", { class: "mano" }, segnato(p.nota)) : null,
+        el("p", null, p.testo), i === dove ? riquadroUova(uova) : null, p.nota ? el("p", { class: "mano" }, p.nota) : null,
         el("p", { class: "muto" }, [p.timer ? "Timer: " + durata(+p.timer) : "", DOVE[p.luogo] || ""].filter(Boolean).join(" · ")))))
-        : el("p", { class: "muto" }, "Il procedimento non è ancora scritto."),
-      storia.length ? el("h2", null, "Storia") : null, ...storia,
-      el("h2", null, "Fonti"),
-      el("ol", null, (r.fonti || []).length ? r.fonti.map(fonte) : el("li", null, "Nessuna fonte: questa ricetta non dovrebbe essere pubblicata.")),
-      r.verifica ? el("div", { class: "riquadro avviso" }, el("strong", null, "Stato di verifica"), el("p", null, segnato(r.verifica))) : null
+        : el("p", { class: "muto" }, "Di questa ricetta la nonna racconta solo gli ingredienti."),
+      storia.length ? el("h2", null, "Storia") : null, ...storia
     ].filter(Boolean));
     scrivi();
   }

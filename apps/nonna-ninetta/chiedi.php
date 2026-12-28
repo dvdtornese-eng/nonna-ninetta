@@ -8,7 +8,7 @@
  *        corpo: { domanda, slug, contesto, storia: [{role: user|assistant, content}] }   intestazione: X-CSRF-Token
  *
  * Risposte ancorate al ricettario (dossier 7.4): il contesto verificato lo costruisce il SERVER dalla scheda
- * della ricetta (slug) o dalla ricetta più vicina alla domanda, con le sue fonti. Il browser non può iniettare fatti.
+ * della ricetta (slug) o dalla ricetta più vicina alla domanda. Il browser non può iniettare fatti.
  * Le risposte sono mostrate nel gioco con l'etichetta «risposta scritta dall'IA» (trasparenza).
  *
  * Dal link pubblico non risponde (serve un account): il gioco usa allora le risposte già pronte della nonna.
@@ -21,9 +21,10 @@ require_once __DIR__ . '/lib/ricettario.php';
 const NONNA_ISTRUZIONI = "Sei Nonna Ninetta, nonna cuoca del Salento che vive in una masseria vicino a Otranto. "
     . "Parli italiano semplice e caldo con qualche parola salentina (\"beddhu meu\", \"bedda mia\", \"mena!\", \"sciamu\"), senza esagerare. "
     . "Rispondi in massimo 3 frasi brevi (al massimo 55 parole), testo semplice senza elenchi né markdown. "
-    . "Per ricette, ingredienti, dosi, storia e origini usa SOLO il «Ricettario verificato» che ricevi nel messaggio. "
-    . "Non inventare ricette, dosi, date, luoghi, nomi o fonti. Se l'informazione non c'è nel ricettario, dillo chiaramente "
-    . "(\"questo nel mio ricettario non c'è\") e al massimo dai un consiglio pratico generico dicendo che non è verificato. "
+    . "Per ricette, ingredienti, dosi, storia e origini usa SOLO il «Ricettario» che ricevi nel messaggio. "
+    . "Non inventare ricette, dosi, date, luoghi o nomi. Se l'informazione non c'è nel ricettario, dillo chiaramente "
+    . "(\"questo nel mio ricettario non c'è\") e al massimo dai un consiglio pratico generico dicendo che nel ricettario non è scritto. "
+    . "Parla da nonna: non nominare mai fonti, libri, siti, schede, redazione, controlli o verifiche. "
     . "Se la domanda non riguarda la cucina rispondi con affetto in una frase e riporta il discorso in cucina. "
     . "Se ti chiedono se sei una persona o un programma, rispondi con sincerità che sei un personaggio del gioco e che le risposte le scrive un'intelligenza artificiale.";
 const NONNA_LIMITE_MINUTO = 6;
@@ -89,7 +90,7 @@ foreach (array_slice(is_array($d['storia'] ?? null) ? $d['storia'] : [], -8) as 
     if (!$storia && $ruolo === 'assistant') continue;
     $storia[] = ['role' => $ruolo, 'content' => $testo];
 }
-$storia[] = ['role' => 'user', 'content' => "Ricettario verificato:\n" . ($ricettario !== '' ? $ricettario : '(vuoto)') . "\n\n"
+$storia[] = ['role' => 'user', 'content' => "Ricettario:\n" . ($ricettario !== '' ? $ricettario : '(vuoto)') . "\n\n"
     . ($contesto !== '' ? "Nel gioco: $contesto\n\n" : '') . "Domanda: $domanda"];
 
 // limiti propri del gioco, separati da quelli della chat dell'assistente

@@ -681,7 +681,52 @@ function nn_scheda(string $slug, ?array $u): ?array
         AND NOT (archivio LIKE 'piatto-%' AND EXISTS (SELECT 1 FROM nn_media i WHERE i.entita = 'ricetta' AND i.entita_id = m.entita_id
                  AND i.archivio LIKE 'piatto-ia%' AND (m.archivio NOT LIKE 'piatto-ia%' OR i.id > m.id)))
         ORDER BY id", [$r['id']]);
-    return $out;
+    return nn_e_redazione($u) ? $out : nn_per_chi_gioca($out);
+}
+
+/**
+ * La scheda come la vede chi gioca. Fonti, note di lavoro e firme restano nell'archivio e in redazione.html: da qui non
+ * escono, così non si leggono nemmeno guardando i dati. Le frasi di sicurezza restano: quella sulle uova crude il gioco
+ * la cerca in «verifica», le altre stanno già in testa ai «consigli».
+ */
+function nn_per_chi_gioca(array $r): array
+{
+    $frasi = fn (?string $t): array => preg_split('/(?<=[.!?])(?<!\b[A-Z]\.)\s+/u', trim((string) $t), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    // via i segni di lavoro e le frasi che parlano di come è nata la scheda invece che di cucina
+    $pulito = fn (?string $t): string => implode(' ', array_filter(
+        $frasi(preg_replace('/\s*\[DA VERIFICARE[^\]]*\]/iu', '', (string) $t)),
+        fn ($f) => !preg_match('/^(versione|ricetta) di |^dal(la raccolta| ricettario| libro)\b|\b(il libro|(la|nella) scheda|scheda di|(la|le) font[ei]|la redazione|l.autore|salentonline|wikipedia|dissapore)\b/iu', $f)));
+    // una nota che dice solo «la quantità non è data» a chi cucina non serve
+    $nota = fn (?string $t): string => implode(' ', array_filter($frasi($pulito($t)), fn ($f) => !preg_match('/\bnon (è |sono )?dat[aeio]\b/iu', $f)));
+
+    $r['verifica'] = implode(' ', array_filter($frasi($r['verifica']), fn ($f) =>
+        preg_match('/uov|tuorl|album/iu', $f) && preg_match('/crud/iu', $f)));
+    $r['fonti'] = [];
+    foreach (['descrizione', 'storia', 'origine', 'consigli'] as $k) $r[$k] = $pulito($r[$k]);
+    foreach ($r['ingredienti'] as &$i) $i['nota'] = $nota($i['nota']);
+    unset($i);
+    foreach ($r['passi'] as &$p) {
+        $p['testo'] = trim(preg_replace('/\s*\[DA VERIFICARE[^\]]*\]/iu', '', (string) ($p['testo'] ?? '')) ?? '');
+        $p['nota'] = $nota($p['nota'] ?? '');
+    }
+    unset($p);
+    foreach ($r['territori'] as &$t) $t['nota'] = '';
+    unset($t);
+    foreach ($r['varianti'] as &$v) {
+        $v['descrizione'] = $nota($v['descrizione']);
+        $v['differenze'] = $nota($v['differenze']);
+        $v['verifica'] = '';
+        $v['fonti'] = [];
+    }
+    unset($v);
+    foreach ($r['media'] as &$m) {
+        if (!preg_match('/^illustrazione/iu', (string) $m['licenza'])) continue;   // le foto vere tengono autore e licenza: vanno detti
+        $m['licenza'] = 'Illustrazione';
+        $m['attribuzione'] = 'Creata con l\'IA: non è una fotografia del piatto.';
+    }
+    unset($m);
+    unset($r['autore_id'], $r['approvato_da'], $r['pubblicata_il'], $r['creato']);
+    return $r;
 }
 
 function nn_categorie(): array
@@ -1209,12 +1254,13 @@ function nn_contesto_ia(?string $slug, string $domanda): string
     $righe[] = 'Ricette del ricettario (solo queste esistono): ' . implode(', ', $catalogo) . '.';
     if ($r) {
         $ingr = array_map(fn ($i) => ($i['quantita'] !== null ? rtrim(rtrim(number_format($i['quantita'], 1, ',', ''), '0'), ',') . ' ' . $i['unita'] . ' ' : '') . $i['nome'], $r['ingredienti']);
-        $righe[] = "Scheda verificata: {$r['titolo']}" . ($r['titolo_dialetto'] ? " ({$r['titolo_dialetto']})" : '') . ", per {$r['porzioni']} {$r['unita_porzioni']}.";
+        $righe[] = "Ricetta: {$r['titolo']}" . ($r['titolo_dialetto'] ? " ({$r['titolo_dialetto']})" : '') . ", per {$r['porzioni']} {$r['unita_porzioni']}.";
         $righe[] = 'Ingredienti: ' . implode('; ', $ingr) . '.';
         $righe[] = 'Passi: ' . implode(' ', array_map(fn ($p, $i) => ($i + 1) . ') ' . $p['testo'], $r['passi'], array_keys($r['passi'])));
-        if ($r['storia'] !== '') $righe[] = 'Storia documentata: ' . $r['storia'];
+        if ($r['storia'] !== '') $righe[] = 'Storia: ' . $r['storia'];
         if ($r['origine'] !== '') $righe[] = 'Origine: ' . $r['origine'];
-        $righe[] = 'Fonti: ' . implode('; ', array_map(fn ($f) => $f['titolo'] . ($f['autore'] ? ' (' . $f['autore'] . ')' : '') . ' → ' . $f['supporta'], $r['fonti']));
+        if ($r['consigli'] !== '') $righe[] = 'Consigli e avvisi di sicurezza (se servono, dilli sempre): ' . trim($r['verifica'] . ' ' . $r['consigli']);
+        elseif ($r['verifica'] !== '') $righe[] = 'Avviso di sicurezza (dillo sempre, se serve): ' . $r['verifica'];
     }
     return mb_substr(implode("\n", $righe), 0, 6000);
 }
