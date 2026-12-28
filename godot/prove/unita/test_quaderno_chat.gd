@@ -85,7 +85,10 @@ func test_scheda_storia_fonti_consigli() -> void:
 	_dice("come si mangiano le pittule?", ["servile calde"])
 	_dice("mi insegni a impastare?", ["impasta a mano"], "pittule")
 	_dice("un consiglio?", ["trenta secondi"], "frisa")
-	_dice("quante fonti hai?", ["fonti", "in fondo alla scheda"], "frisa")
+	_dice("quante fonti hai?", ["nel mio quaderno"], "frisa")
+	for domanda: String in ["quante fonti hai?", "chi lo dice?", "è verificata?"]:
+		var t := str(_chiedi(domanda, "frisa").testo).to_lower()
+		assert_false(t.contains("font") or t.contains("redazion") or t.contains("verific"), t)
 	_dice("come si chiama in dialetto?", ["frisedda"], "frisa")
 	_dice("ci sono varianti?", ["Pettole di Santa Cecilia"], "pittule")
 	_dice("parlami delle pittule", ["Pittule."])

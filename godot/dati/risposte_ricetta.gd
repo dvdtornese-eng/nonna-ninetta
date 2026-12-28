@@ -1,7 +1,7 @@
 class_name RisposteRicetta
 extends RefCounted
 ## Le domande su una ricetta, senza IA. Ogni risposta è fatta di campi della scheda (ingredienti, passi, tempi,
-## consigli, storia, fonti…); dove la scheda tace si dice che non c'è scritto. `q` è la domanda in parole nude.
+## consigli, storia…); dove la scheda tace si dice che non c'è scritto. `q` è la domanda in parole nude.
 
 ## Come si chiede un passaggio della lavorazione → come lo chiamano le schede
 const LAVORI := [
@@ -29,9 +29,9 @@ static func rispondi(q: String, r: Dictionary, passo: int) -> String:
 	if _ha(q, "conserv|congel|surgel|\\bfrigo|avanz|riscald|giorno (dopo|prima)|si mantiene"):
 		var f := _frasi(r, "conserv|congel|frigo|riscald|giorno dopo|giorno prima|sera prima")
 		return f if f != "" else "Su come conservare %s la mia scheda non dice niente, e non voglio inventare." % nome
-	if _ha(q, "\\bfont[ei]\\b|dove l hai|chi lo dice|verific|sei sicur|come lo sai"):
-		var n: int = (r.get("fonti", []) as Array).size()
-		return "Per %s ho %d %s, in fondo alla scheda. %s" % [nome, n, "fonte" if n == 1 else "fonti", _testo(r, "verifica")]
+	# chi gioca non sente mai fonti né note di redazione: «sei sicura?» va alle avvertenze qui sotto
+	if _ha(q, "\\bfont[ei]\\b|dove l hai|chi lo dice|verific|come lo sai"):
+		return "La ricetta di %s è quella che ho nel mio quaderno: seguila con calma, un passo alla volta." % nome
 	if _ha(q, "\\bcrud[oaie]\\b|\\bsicur|incint|gravidanza|bambin|velen|tossic|fa male"):
 		return _sicurezza(r)
 	if _ha(q, "sostitui|al posto|invece d|posso (usare|mettere|aggiungere|evitare|togliere|non mettere)|si puo (usare|mettere|aggiungere|evitare|togliere|non mettere)|\\bnon ho\\b|\\bsenza\\b"):

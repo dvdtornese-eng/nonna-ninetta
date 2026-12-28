@@ -234,3 +234,20 @@ func test_audio_ed_effetti_non_pescano_dal_caso_del_gioco() -> void:
 	Suoni.effetti._variante(&"prova_del_caso", 4)
 	Suoni.effetti._tono(&"passo_pietra")
 	assert_eq(randf(), atteso, "i suoni hanno spostato il caso del gioco")
+
+
+## Chi gioca non deve sentire niente di interno: né nelle frasi fisse né nelle risposte senza rete
+func test_la_nonna_non_dice_niente_di_interno() -> void:
+	var interno := RegEx.create_from_string("(?i)redazion|\\bfont[ei]\\b|da verificare|bozza")
+	var dette: Array = [Risposte.NON_VERIFICATO, Risposte.AIUTO, Risposte.CHI_SONO, Nonna.frase_festa("Oggi è Natale", ["Pittule"])]
+	var da_vedere: Array = [JSON.parse_string(FileAccess.get_file_as_string("res://dati/dialoghi.json"))]
+	while not da_vedere.is_empty():
+		var x: Variant = da_vedere.pop_back()
+		if x is Dictionary:
+			da_vedere.append_array((x as Dictionary).values())
+		elif x is Array:
+			da_vedere.append_array(x)
+		else:
+			dette.append(str(x))
+	assert_gt(dette.size(), 60, "non si leggono più i dialoghi")
+	assert_eq(dette.filter(func(t: String) -> bool: return interno.search(t) != null), [])
