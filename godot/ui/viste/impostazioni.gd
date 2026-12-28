@@ -9,15 +9,15 @@ const CANALI := [
 	["voce", "Voce della nonna", "Legge il fumetto ad alta voce. Senza, resta il fumetto."],
 ]
 const BRANI := [["auto", "Segue l'ora"], ["alba", "Alba in masseria"], ["pizzica", "Pizzica della nonna"], ["serenata", "Serenata sotto la pergola"], ["barchetta", "Barchetta al tramonto"], ["mare", "Seaside Village"], ["bossa", "Bossa Town"], ["villaggio", "Quiet Village"], ["casa", "A Place I Call Home"], ["calabrese", "Tarantella calabrese (1923)"], ["zampogna", "Tarantella con zampogna (1917)"]]
-## Che cosa usa il gioco e di chi è (dettagli in audio/CREDITI.md e nei CREDITS del gioco di prima)
+## Che cosa usa il gioco e di chi è: le voci che le licenze chiedono (dettagli in audio/CREDITI.md)
 const CREDITI := [
-	["Motore", "Godot Engine (MIT). Ripiego di decompressione fflate (MIT). Prove con GUT (MIT)."],
-	["Voce della nonna", "Voce sintetica, generata da un'intelligenza artificiale (VoxCPM2, Apache 2.0). Nasce da una descrizione scritta e non imita nessuna persona."],
+	["Motore", "Godot Engine (MIT). fflate (MIT)."],
+	["Voce della nonna", "Voce generata da un'intelligenza artificiale (VoxCPM2, Apache 2.0): non imita nessuna persona."],
 	["Musica", "«Alba in masseria», «Pizzica della nonna», «Serenata sotto la pergola» e «Barchetta al tramonto» composte per questo gioco, con gli strumenti di FluidR3 (licenza MIT). «Seaside Village» e «Bossa Town» di Karate Studios, «Quiet Village» di Holizna, «A Place I Call Home» di Tsorthan Grove (CC0, OpenGameArt.org). «Tarantella calabrese» (Verrecchia e Di Meo, 1923) e «Tarantella con zampogna» (Lentine e Papariello, 1917), dischi Victor di pubblico dominio: Library of Congress, National Jukebox."],
 	["Suoni", "Ambiente ed effetti sintetizzati per questo gioco."],
 	["Modelli 3D", "Nonna, case, Ape, bici, galline e oggetti: creati con Meshy. Cane e gatto di Quaternius, gallo di CDmir (CC0). Mobili e superfici della casa: Poly Haven (CC0). Terreno, piante, muretti e asino fatti per il gioco."],
 	["Caratteri", "Gloock, Figtree e Kalam (SIL Open Font License 1.1)."],
-	["Ricette e foto", "Le ricette vengono dalle fonti indicate in ogni scheda; le foto hanno autore e licenza sulla loro scheda."],
+	["Immagini dei piatti", "Le illustrazioni sono generate con un'intelligenza artificiale; le fotografie hanno autore e licenza sotto l'immagine."],
 ]
 
 ## la qualità con cui il gioco è partito: questa pagina si carica prima che la si possa cambiare
@@ -55,7 +55,7 @@ func mostra(_argomento: String) -> void:
 	_movimento()
 	_comandi()
 	_masseria()
-	_prima()
+	_esci()
 	_crediti()
 
 
@@ -268,11 +268,10 @@ func _crediti() -> void:
 	add_child(licenza)
 
 
-## Il gioco di prima resta online: si torna lì nella stessa scheda
-func _prima() -> void:
-	add_child(Pezzi.sezione("Il gioco di prima"))
-	add_child(Pezzi.largo(Pezzi.bottone("Torna alla versione di prima", func() -> void: vai(Rete.gioco("prima.html")), &"Velato", &"indietro")))
+## Chi è entrato dal sito ci torna da qui
+func _esci() -> void:
 	if not Rete.pubblico():
+		add_child(Pezzi.sezione("Esci"))
 		add_child(Pezzi.largo(Pezzi.bottone("Esci e torna a tornil", func() -> void: vai(Rete.sito("/dashboard")), &"Velato", &"casa")))
 
 

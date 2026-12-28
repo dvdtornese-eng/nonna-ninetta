@@ -256,7 +256,6 @@ func _momento() -> void:
 	add_child(Pezzi.griglia(carte))
 	if di_stagione.size() > MOSTRATE:
 		add_child(Pezzi.largo(Pezzi.bottone("Vedi tutte le %d di stagione" % di_stagione.size(), func() -> void: _tutte_di(stagione), &"Velato", &"avanti")))
-	add_child(Pezzi.testo("Le ricette sono curate dalla redazione e ognuna ha le sue fonti. Quello che non è verificato è segnato.", &"Muto"))
 
 
 ## Il ricettario già filtrato sulla stagione, col filtro aperto perché si veda (e si possa togliere)
