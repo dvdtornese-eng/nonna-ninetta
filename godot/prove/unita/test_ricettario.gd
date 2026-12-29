@@ -376,9 +376,7 @@ func test_senza_rete_chi_esclude_non_riceve_mai_quello_che_esclude() -> void:
 
 func test_le_parole_dei_cibi_sono_quelle_del_server() -> void:
 	var php := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../apps/nonna-ninetta/lib/ricettario.php"))
-	if not php.contains("const NN_CIBI"):
-		pass_test("il server non ha ancora NN_CIBI")
-		return
+	assert_string_contains(php, "const NN_CIBI")
 	var blocco := php.get_slice("const NN_CIBI = [", 1).get_slice("\n];", 0)
 	var voci := RegEx.create_from_string("'(\\w+)'\\s*=>\\s*'((?:[^'\\\\]|\\\\.)*)',").search_all(blocco)
 	assert_eq(voci.size(), Ricerca.CIBI.size())
