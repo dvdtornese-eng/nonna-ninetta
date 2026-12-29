@@ -238,6 +238,7 @@ def main():
     a.add_argument("--solo-mancanti", action="store_true",
                    help="tiene le registrazioni già nell'indice (anche senza cache/) e registra solo ciò che manca")
     a.add_argument("--rifai", default="", help="JSON con le chiavi delle frasi venute male: con --solo-mancanti si registrano di nuovo")
+    a.add_argument("--escludi", default="", help="ricettario di un altro giro in corso: con --parte si saltano le sue frasi")
     a.add_argument("--parte", type=int, default=-1, help="registra solo la parte N di --di, senza scrivere i file del gioco")
     a.add_argument("--di", type=int, default=1)
     arg = a.parse_args()
@@ -253,6 +254,11 @@ def main():
         tutte = [("", t) for t in fisse] + [(r["slug"], t) for r in sorted(elenco, key=lambda r: r["slug"]) for t in testi.frasi_ricetta(r, chiavi)]
         tutte = [t for nome, t in tutte if not any(c in prima and prima[c][0] == nome
                                                    for c in (testi.chiave(t), f"{testi.chiave(t)}@{nome}"))]
+        if arg.escludi:  # le frasi che un altro giro sta già registrando
+            altre = testi.ricette(arg.escludi)
+            fatte = {testi.chiave(t) for t in testi.frasi_fisse(altre)}
+            fatte |= {testi.chiave(t) for r in altre for t in testi.frasi_ricetta(r, fatte)}
+            tutte = [t for t in tutte if testi.chiave(t) not in fatte]
         mie = list({impronta(t): t for t in tutte}.values())[arg.parte::arg.di]
         for i, t in enumerate(mie):
             da = time.time()
