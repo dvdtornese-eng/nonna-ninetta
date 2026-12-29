@@ -7,6 +7,9 @@ extends RefCounted
 const Pulizia := preload("res://casa/pulizia.gd")  ## per percorso: la legge anche l'importatore del modello
 ## il forno vecchio nel guscio (mattoni piatti): questi triangoli non si tengono, al loro posto c'è interni-forno.glb
 const VECCHIO_FORNO := AABB(Vector3(-3.575, 0.015, -2.77), Vector3(1.735, 1.71, 1.75))
+## i due triangoli di pavimento nel vano della porta: presi per muro, mostravano l'intonaco stirato a strisce.
+## Al loro posto c'è la pietra della soglia (casa.gd)
+const VECCHIA_SOGLIA := AABB(Vector3(-0.75, -0.02, 2.81), Vector3(1.5, 0.04, 0.5))
 const SCARTATO := 255  ## in `prepara_guscio`: il triangolo non si disegna
 
 const CANTINA := &"cantina"
@@ -54,7 +57,7 @@ static func prepara_guscio(v: PackedVector3Array, ind: PackedInt32Array, t: Tran
 		var c := t * ((v[ind[i]] + v[ind[i + 1]] + v[ind[i + 2]]) / 3.0)
 		@warning_ignore("integer_division")
 		var n := i / 3
-		stanze[n] = SCARTATO if VECCHIO_FORNO.has_point(c) or rovinati.has(n) else ORDINE.find(di(c))
+		stanze[n] = SCARTATO if VECCHIO_FORNO.has_point(c) or VECCHIA_SOGLIA.has_point(c) or rovinati.has(n) else ORDINE.find(di(c))
 	var tipi := PackedByteArray()
 	tipi.resize(v.size())
 	var muri := Pulizia.tipi_muro(v, ind, t)
@@ -65,4 +68,4 @@ static func prepara_guscio(v: PackedVector3Array, ind: PackedInt32Array, t: Tran
 
 ## Se cambiano le scatole di ciò che si toglie (o il modello), ciò che sta nel modello non vale più
 static func chiave_guscio(punti: int, indici: int) -> int:
-	return hash([Pulizia.SCATOLE, VECCHIO_FORNO, punti, indici])
+	return hash([Pulizia.SCATOLE, VECCHIO_FORNO, VECCHIA_SOGLIA, punti, indici])

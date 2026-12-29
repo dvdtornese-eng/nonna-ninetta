@@ -157,6 +157,13 @@ func _fichi_india() -> void:
 ## Le piante della riva (macchia.gd) entrano nelle liste che ci sono; le foglie secche stanno sotto tutti gli ulivi
 ## della masseria in ogni stagione
 func _riva() -> void:
+	# l'agave del modello stava sul sentiero dal pozzo all'orto e la nonna ci passava in mezzo: un passo e mezzo più in là
+	var agavi: Array = _maglie["agave"][1]
+	for k in agavi.size():
+		var x: Transform3D = agavi[k]
+		if Vector2(x.origin.x + 4.3, x.origin.z - 3.9).length() < 0.5:
+			x.origin += Vector3(0.2, Campagna.quota(-4.1, 5.4) - Campagna.quota(-4.3, 3.9), 1.5)
+			agavi[k] = x
 	(_maglie["ulivo0_tronco"][1] as Array).append_array(Macchia.posti(Macchia.ULIVI))
 	(_maglie["ficoindia0_pale"][1] as Array).append_array(Macchia.posti(Macchia.FICHI))
 	(_maglie["agave"][1] as Array).append_array(Macchia.posti(Macchia.AGAVI))
