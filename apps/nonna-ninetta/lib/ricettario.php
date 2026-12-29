@@ -1655,7 +1655,8 @@ function nn_corr_composta_marroni(): string
  * Gli indirizzi (slug), la nota di verifica e le fonti non si toccano.
  */
 // i giri di correzioni, in ordine: segno in nn_meta => [versione, file]
-const NN_TESTI_GIOCO = ['testi_gioco' => ['2026-12-29a', 'testi-gioco.php'], 'testi_gioco_2' => ['2026-12-29b', 'testi-gioco-2.php']];
+const NN_TESTI_GIOCO = ['testi_gioco' => ['2026-12-29a', 'testi-gioco.php'], 'testi_gioco_2' => ['2026-12-29b', 'testi-gioco-2.php'],
+    'testi_gioco_3' => ['2026-12-29c', 'testi-gioco-3.php']];
 const NN_NOTA_INTERNA = '/DA VERIFICARE|\bfont[ei]\b|\blibro\b|\bscheda\b|redazion|Artusi|Salentonline|Wikipedia|ricetta n\.|Claude/iu';
 
 function nn_testi_gioco(): void
