@@ -11,6 +11,7 @@ const Tavola := preload("res://cucina/finale_tavola.gd")
 const PROPORZIONE := 0.9  ## alto / largo
 const QUOTA_STRETTO := 0.345  ## sul telefono al massimo questa parte dello schermo: col foglio a metà si vede tutto
 const QUOTA_LARGO := 0.46  ## nella colonna c'è più posto
+const QUOTA_TABLET := 0.29  ## tablet in piedi: il foglio è largo ma basso, e sotto ci stanno i tasti
 const ALTO_MINIMO := 170.0
 const BASSO_PT := 240.0  ## riquadro basso (telefono girato o piccolo): titolo su una riga, più piccolo
 const FESTA_S := 8.0
@@ -157,7 +158,7 @@ func _misura() -> void:
 	if size.x <= 1.0 or not is_inside_tree():
 		return
 	var schermo := get_viewport_rect().size
-	var quota := QUOTA_LARGO if schermo.x >= 600.0 else QUOTA_STRETTO
+	var quota := QUOTA_LARGO if Misure.colonna(schermo) else (QUOTA_TABLET if Misure.largo(schermo) else QUOTA_STRETTO)
 	var alto := floorf(clampf(size.x * PROPORZIONE, ALTO_MINIMO, maxf(ALTO_MINIMO, schermo.y * quota)))
 	custom_minimum_size.y = alto
 	# i punti dell'interfaccia non sono i punti dello schermo: si disegna alla misura vera, al massimo il doppio
