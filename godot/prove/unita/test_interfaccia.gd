@@ -906,7 +906,8 @@ func test_il_testo_della_ricetta_si_copia_tutto() -> void:
 	assert_string_contains(testo, "Per %d persone" % (int(r.porzioni) * 3))
 	assert_string_contains(testo, "Pomodorini: 900 g")
 	assert_string_contains(testo, "1. " + str(r.passi[0].testo))
-	assert_string_contains(testo, str(r.fonti[0].titolo))
+	assert_false(testo.contains(str(r.fonti[0].titolo)), "le fonti restano nei dati, non si incollano")
+	assert_false(testo.contains("verific"), "le note di lavoro non si incollano")
 	assert_false(testo.contains("<null>"))
 
 
@@ -1184,7 +1185,8 @@ func test_aiuti_del_passo_interi_sul_telefono_basso() -> void:
 				trovati += 1
 				if m.y < 720:
 					assert_true(zona.encloses(b.get_global_rect()), "%s: %s intero: %s in %s" % [m, nome, b.get_global_rect(), zona])
-		assert_eq(trovati, 2, "%s: tutti e due, una volta sola" % m)
+		var con_voce := not VoceNonna.cerca(str(_ricette[0].passi[0].testo), str(_ricette[0].slug)).is_empty()
+		assert_eq(trovati, 2 if con_voce else 1, "%s: una volta sola, «Leggimi» solo se c'è la registrazione" % m)
 		_finestra.queue_free()
 		await wait_process_frames(2)
 

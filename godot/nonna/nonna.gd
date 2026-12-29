@@ -43,7 +43,7 @@ const SBIECO := deg_to_rad(25.0)  ## non si pianta di fronte: resta un poco di t
 const VOLTA_DOPO := 5.0  ## s di lavoro prima di voltarsi la prima volta
 const VOLTA_OGNI := 12.0
 const VOLTA_STA := 3.0
-const ALZA_NELL_ORTO := 0.5  ## chinata sulla cicoria, da sopra di lei restava solo la crocchia (collaudo, giro 13)
+const ALZA_NELL_ORTO := 1.05  ## chinata sulla cicoria, da sopra di lei restava solo la crocchia (collaudo, giro 13)
 const SBIRCIA_DA := 1.0  ## rad: nell'orto, da quanto di lato rispetto a lei chi guarda la fa girare un poco
 const ALZA_AL_TAGLIO := 0.75  ## rad (ne arrivano quattro quinti: 34°)
 const RIPOSO_DOPO := 180.0  ## s senza un tocco prima di sedersi al belvedere
@@ -643,7 +643,7 @@ func _posa(dt: float) -> void:
 	if not _cammino.in_moto and _saluto.attivo() and not _saluto.in_corso.giri.is_empty():
 		rotation.y = _saluto.direzione()
 	_anim.applica()
-	_richiamo.applica()
+	_richiamo.applica(_occhio())
 	_oggetti.resta(gesti)
 	_oggetti.riponi(_anim.peso(&"Forno"))
 	_oggetti.sfoltisci()

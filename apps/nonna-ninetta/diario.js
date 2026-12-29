@@ -5,6 +5,7 @@
    riesce a scrivere, tace. */
 (function () {
   "use strict";
+  if (location.pathname.indexOf("/p/") === 0) return; // dal link pubblico non si annota niente: il servizio vuole l'accesso
   const godot = location.pathname.indexOf("/godot/") >= 0;
   const dove = new URL(godot ? "../diario.php" : "diario.php", location.href);
   const giro = Math.random().toString(36).slice(2, 7); // per tenere insieme le righe della stessa apertura

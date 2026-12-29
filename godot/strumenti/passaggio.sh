@@ -13,7 +13,8 @@ PROVE=("$RADICE/strumenti/prova-nonna-mondo.mjs" "$RADICE/strumenti/prova-nonna-
 if [ "$ANNULLA" = 1 ]; then
   [ -f "$G/prima.html" ] || { echo "✗ non c'è $G/prima.html: il passaggio non è stato fatto"; exit 1; }
   mv "$G/prima.html" "$G/index.html"
-  rm -f "$G/vai.js"
+  sed -i '/<script src="chiusa\.js">/d' "$G/index.html"
+  rm -f "$G/vai.js" "$G/chiusa.js"
   sed -i 's|href="\.\./prima\.html"|href="../"|' "$WEB"
   sed -i 's|Rete\.gioco("prima\.html")|Rete.gioco("")|' "$IMPOSTAZIONI"
   sed -i 's|/apps/nonna-ninetta/prima\.html?prova|/apps/nonna-ninetta/?prova|' "${PROVE[@]}"

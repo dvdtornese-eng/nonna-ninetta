@@ -296,22 +296,27 @@ def gallo(sorgente):
         curva = (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3
         for k in range(len(curva) - 1):
             giu, su = curva[k], curva[k + 1] + (curva[k + 1] - curva[k]) * 0.35
-            largo = 0.036 * (1.0 - k / 7.5)
+            largo = 0.042 * (1.0 - k / 9.0)
             colore = nero + (verde - nero) * (0.35 + 0.65 * np.sin(np.pi * (k + i % 3) / 7.0) ** 2)
-            a.penna(giu, su, largo, (1 if x >= 0 else -1, 0.25, 0), "Hip.001", colore, PIUME)
+            # la lama un poco voltata all'indietro: di taglio, vista da dietro, pareva un filo
+            a.penna(giu, su, largo, (0.7 if x >= 0 else -0.7, 0.35, -0.65), "Hip.001", colore, PIUME)
 
     def zampa(V, N):
         righe = 0.5 + 0.5 * np.sin(V[:, 1] * 700)
-        return tinta(V, rgb(178, 156, 96)) * (0.8 + 0.18 * righe + 0.14 * rumore(V, 200, 8))[:, None]
+        return tinta(V, rgb(192, 150, 62)) * (0.8 + 0.18 * righe + 0.14 * rumore(V, 200, 8))[:, None]
     for x, s in ((1, "L"), (-1, "R")):
         def osso(n, s=s):
             return a.ossa[a.indice(n % s)][2]
         caviglia = np.array((0.061 * x, 0.028, 0.003))
+        # la coscia piumata fino al garretto: nudo resta solo il tarso, sennò camminava sui trampoli
+        a.pezzo([(capsula((0.064 * x, 0.235, 0.034), osso("Leg_%s.001"), 0.03, 0.025), "Leg_%s.001" % s),
+                 (capsula(osso("Leg_%s.001"), osso("Leg_%s.002"), 0.024, 0.012), "Leg_%s.001" % s)],
+                0.0095, lambda V, N: sfuma(screzia(V, petto), nero, np.clip((0.2 - V[:, 1]) * 14, 0, 1)), 0.012, PIUME)
         a.pezzo([(capsula((0.065 * x, 0.232, 0.034), osso("Leg_%s.001"), 0.014, 0.011), "Leg_%s.001" % s),
                  (capsula(osso("Leg_%s.001"), osso("Leg_%s.002"), 0.011, 0.01), "Leg_%s.001" % s),
                  (capsula(osso("Leg_%s.002"), caviglia, 0.01, 0.0105), "Leg_%s.002" % s)], 0.0064, zampa, 0.006, NUDO)
-        a.filo([osso("Leg_%s.002") + (-0.006 * x, -0.04, -0.008), osso("Leg_%s.002") + (-0.012 * x, -0.028, -0.036)],
-               [0.0055, 0.0004], "Leg_%s.002" % s, rgb(206, 190, 148))  # lo sperone
+        a.filo([osso("Leg_%s.002") + (-0.006 * x, -0.052, -0.008), osso("Leg_%s.002") + (-0.01 * x, -0.042, -0.027)],
+               [0.0045, 0.0004], "Leg_%s.002" % s, rgb(120, 96, 56))  # lo sperone
         for catena, fine in ((("Finger_%s", "Finger_%s.004", "Finger_%s.005"), (0.061, 0.074)),
                              (("Finger_%s.001", "Finger_%s.006", "Finger_%s.007"), (0.105, 0.056)),
                              (("Finger_%s.002", "Finger_%s.008", "Finger_%s.009"), (0.015, 0.058)),

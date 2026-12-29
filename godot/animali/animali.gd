@@ -140,7 +140,7 @@ func _subito_notte() -> void:
 
 ## Al riparo e giù, di colpo (quando nessuno guarda); le chiocce vengono prima dei loro pulcini nell'elenco
 func _a_dormire(p: Pennuto) -> void:
-	var dove := p.riparo if p.chioccia == null else p.chioccia.piano() + p.posto.rotated(-p.chioccia.rotation.y) * 0.35
+	var dove := p.riparo if p.chioccia == null else p.accanto(p.chioccia)
 	# tutti col becco verso l'aia: di fianco l'uno all'altro non si toccano e nessuno deve spostarsi
 	p.metti(dove.x, dove.y, 0.0 if p.chioccia == null else p.chioccia.rotation.y)
 	p.velocita = 0.0  # se stava camminando muoveva ancora i passi, da ferma

@@ -25,8 +25,11 @@ func _disegna() -> void:
 	_lista("Preferite", mio.preferite, "Tocca «Preferita» in una ricetta per ritrovarla qui.")
 	_lista("Salvate per dopo", mio.salvate, "Nessuna ricetta salvata.")
 	_cronologia(mio.cronologia)
-	_collezione("Luoghi conosciuti", "territorio", "Aprendo le ricette conosci i posti da cui vengono.")
-	_collezione("Feste incontrate", "festa", "Alcune ricette sono legate a una festa: le trovi qui.")
+	# luoghi e feste solo se nel ricettario ce ne sono: sennò erano due pagine che non si riempiranno mai
+	if Ricettario.ricette.any(func(r: Dictionary) -> bool: return not (r.get("territori", []) as Array).is_empty()):
+		_collezione("Luoghi conosciuti", "territorio", "Aprendo le ricette conosci i posti da cui vengono.")
+	if Ricettario.ricette.any(func(r: Dictionary) -> bool: return not (r.get("festivita", []) as Array).is_empty()):
+		_collezione("Feste incontrate", "festa", "Alcune ricette sono legate a una festa: le trovi qui.")
 
 
 func _lista(nome: String, slug: Array, vuoto: String) -> void:
@@ -90,6 +93,8 @@ func _cronologia(voci: Array) -> void:
 		var meta := ParteRicetta._data(str(v.get("quando", "")))
 		if v.get("porzioni"):
 			meta += " · per %d %s" % [int(v.porzioni), r.get("unita_porzioni", "porzioni")]
+		if r.is_empty() and not Ricettario.ricette.is_empty():
+			meta += " · non è più nel ricettario"  # sennò una riga senza foto né collegamento pareva un guasto
 		c.add_child(Pezzi.testo("  " + meta, &"Piccolo"))
 		h.add_child(c)
 		col.add_child(h)

@@ -45,7 +45,7 @@
       if (fermato) { fermato = guasto = false; $("guasto").hidden = true; } // era solo lento: si riprende
     } else if (++fermo === FERMO_S && !guasto) {
       fermato = true;
-      fallito("La masseria non si apre", "Il caricamento si è fermato. Ricarica la pagina; se succede ancora, usa il gioco di prima.", true);
+      fallito("La masseria non si apre", "Il caricamento si è fermato. Ricarica la pagina; se succede ancora, leggi intanto le ricette senza 3D.", true);
     }
     $("attesa-dettagli").hidden = fermo < DETTAGLI_S; // la riga tecnica solo quando non si muove più niente
     if (fermo >= DETTAGLI_S) $("attesa-dettagli").textContent = dettagli();
@@ -54,7 +54,7 @@
   addEventListener("unhandledrejection", e => {
     if (partito || guasto) return;
     console.error(e.reason);
-    fallito("La masseria non si è aperta", "Il browser non è riuscito ad avviare il gioco. Ricarica la pagina; se succede ancora, usa il gioco di prima.", true);
+    fallito("La masseria non si è aperta", "Il browser non è riuscito ad avviare il gioco. Ricarica la pagina; se succede ancora, leggi intanto le ricette senza 3D.", true);
   });
   $("guasto-ricarica").addEventListener("click", () => location.reload());
   if (location.pathname.indexOf("/p/") === 0) $("guasto-casa").hidden = true; // dal link pubblico non c'è il sito

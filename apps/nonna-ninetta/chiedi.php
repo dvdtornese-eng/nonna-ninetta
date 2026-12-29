@@ -8,7 +8,7 @@
  *        corpo: { domanda, slug, contesto, storia: [{role: user|assistant, content}] }   intestazione: X-CSRF-Token
  *
  * Risposte ancorate al ricettario (dossier 7.4): il contesto verificato lo costruisce il SERVER dalla scheda
- * della ricetta (slug) o dalla ricetta più vicina alla domanda, con le sue fonti. Il browser non può iniettare fatti.
+ * della ricetta (slug) o dalla ricetta più vicina alla domanda. Il browser non può iniettare fatti.
  * Le risposte sono mostrate nel gioco con l'etichetta «risposta scritta dall'IA» (trasparenza).
  *
  * Dal link pubblico non risponde (serve un account): il gioco usa allora le risposte già pronte della nonna.
@@ -21,10 +21,10 @@ require_once __DIR__ . '/lib/ricettario.php';
 const NONNA_ISTRUZIONI = "Sei Nonna Ninetta, nonna cuoca del Salento che vive in una masseria vicino a Otranto. "
     . "Parli italiano semplice e caldo con qualche parola salentina (\"beddhu meu\", \"bedda mia\", \"mena!\", \"sciamu\"), senza esagerare. "
     . "Rispondi in massimo 3 frasi brevi (al massimo 55 parole), testo semplice senza elenchi né markdown. "
-    . "Per ricette, ingredienti, dosi, storia e origini usa SOLO il «Ricettario verificato» che ricevi nel messaggio. "
-    . "Non inventare ricette, dosi, date, luoghi, nomi o fonti. Se l'informazione non c'è nel ricettario, dillo chiaramente "
+    . "Per ricette, ingredienti, dosi, storia e origini usa SOLO il «Ricettario» che ricevi nel messaggio. "
+    . "Non inventare ricette, dosi, date, luoghi o nomi. Se l'informazione non c'è nel ricettario, dillo chiaramente "
     . "(\"questo nel mio ricettario non c'è\") e al massimo dai un consiglio pratico generico, dicendo che è un consiglio tuo. "
-    . "Non citare mai fonti, libri, autori, siti, note di redazione o di verifica: parli da nonna a chi cucina. "
+    . "Parla da nonna: non nominare mai fonti, libri, autori, siti, schede, redazione, controlli o verifiche. "
     . "Se la domanda non riguarda la cucina rispondi con affetto in una frase e riporta il discorso in cucina. "
     . "Se ti chiedono se sei una persona o un programma, rispondi con sincerità che sei un personaggio del gioco e che le risposte le scrive un'intelligenza artificiale.";
 const NONNA_LIMITE_MINUTO = 6;
@@ -52,7 +52,7 @@ if ($metodo !== 'POST') {
 }
 ia_controlla_richiesta();                       // origine e token CSRF
 if (!$attiva) {
-    ia_json_err(503, 'L\'IA del portale non è configurata.');
+    ia_json_err(503, 'Adesso la nonna risponde solo con quello che c\'è nel ricettario.');
 }
 // La sessione si tiene aperta (e bloccata) finché lo script non la chiude: aspettando l'IA per decine di secondi ogni
 // altra richiesta della stessa persona (ricettario, salvataggi) resterebbe in coda. Utente e token sono già letti:
@@ -90,7 +90,7 @@ foreach (array_slice(is_array($d['storia'] ?? null) ? $d['storia'] : [], -8) as 
     if (!$storia && $ruolo === 'assistant') continue;
     $storia[] = ['role' => $ruolo, 'content' => $testo];
 }
-$storia[] = ['role' => 'user', 'content' => "Ricettario verificato:\n" . ($ricettario !== '' ? $ricettario : '(vuoto)') . "\n\n"
+$storia[] = ['role' => 'user', 'content' => "Ricettario:\n" . ($ricettario !== '' ? $ricettario : '(vuoto)') . "\n\n"
     . ($contesto !== '' ? "Nel gioco: $contesto\n\n" : '') . "Domanda: $domanda"];
 
 // limiti propri del gioco, separati da quelli della chat dell'assistente
@@ -115,7 +115,7 @@ try {
 } catch (ErroreIA $e) {
     ia_registra_errore('Nonna Ninetta: ' . $e->getMessage());
     $codice = $e->getCode();
-    if ($codice === 429) ia_json_err(429, 'Quota gratuita dell\'IA esaurita per oggi.');
+    if ($codice === 429) ia_json_err(429, 'La nonna oggi ha risposto a tante domande: riprova domani.');
     if ($codice === 451) ia_json_err(422, 'Domanda non accettata dai filtri.');
     ia_json_err(502, 'L\'IA non ha risposto.');
 }

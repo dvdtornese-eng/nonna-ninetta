@@ -44,6 +44,9 @@ func _fai_idee() -> void:
 	_idee.add_child(Pezzi.testo("Oppure tocca un'idea:", &"Muto"))
 	var riga := Pezzi.riga()
 	for idea in IDEE:
+		# un'idea che non troverebbe niente («per una festa» senza ricette di festa) non si propone
+		if not Ricettario.ricette.is_empty() and not Ricerca.proponi(Ricettario.ricette, idea).trovate:
+			continue
 		riga.add_child(Pezzi.bottone(idea, func() -> void:
 			_campo.text = idea
 			proponi(), &"Chip"))
