@@ -123,6 +123,8 @@ static func tempi(r: Dictionary) -> String:
 static func tempo(m: int) -> String:
 	if m <= 0:
 		return ""
+	if m >= 2880:  # da due giorni in su le ore non dicono più niente: un nocino riposa 40 giorni, non 960 ore
+		return "%d giorni" % roundi(m / 1440.0)
 	if m < 60:
 		return "%d min" % m
 	@warning_ignore("integer_division")

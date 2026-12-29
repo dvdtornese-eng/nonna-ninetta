@@ -341,6 +341,51 @@ func test_proposta_senza_rete_capisce_veloce_dolce_stagione_e_festa() -> void:
 			assert_true(casi[domanda].call(Ricettario.ricetta(s)), "%s: %s" % [domanda, s])
 
 
+## ricette finte per le proposte senza rete
+func _piatti() -> Array:
+	var fa := func(slug: String, categoria: String, ingredienti: Array, minuti: int, attesa: int = 0, stagioni: Array = [], luogo := "focolare") -> Dictionary:
+		return {"slug": slug, "titolo": slug.capitalize(), "categoria": categoria, "tempo_preparazione": minuti, "tempo_attesa": attesa,
+			"stagioni": stagioni, "festivita": [], "passi": [{"testo": "Cuoci.", "luogo": luogo}],
+			"ingredienti": ingredienti.map(func(n: String) -> Dictionary: return {"nome": n})}
+	return [fa.call("agnello", "secondi", ["Agnello", "Olio extravergine d'oliva"], 20, 0, [], "forno"),
+		fa.call("frittata", "secondi", ["Uova", "Parmigiano"], 15),
+		fa.call("fave", "legumi", ["Fave secche", "Olio extravergine d'oliva"], 25, 0, ["inverno"]),
+		fa.call("ceci", "legumi", ["Ceci", "Olio extravergine d'oliva"], 25, 720, ["estate"]),
+		fa.call("nocino", "bevande", ["Noci", "Alcol", "Zucchero"], 15, 57600)]
+
+
+func test_senza_rete_chi_esclude_non_riceve_mai_quello_che_esclude() -> void:
+	var piatti := _piatti()
+	var casi := {
+		"sono vegetariano": ["frittata", "fave", "ceci", "nocino"], "piatto vegano": ["fave", "ceci", "nocino"],
+		"senza uova": ["agnello", "fave", "ceci", "nocino"], "senza carne né uova": ["fave", "ceci", "nocino"],
+		"non mangio formaggio e carne": ["fave", "ceci", "nocino"], "senza forno": ["frittata", "fave", "ceci", "nocino"],
+		"qualcosa di veloce": ["agnello", "frittata", "fave"], "veloce senza carne": ["frittata", "fave"],
+	}
+	for domanda: String in casi:
+		var p := Ricerca.proponi(piatti, domanda, "primavera")
+		assert_true(p.trovate, domanda)
+		for slug: String in p.ricette:
+			assert_has(casi[domanda], slug, domanda)
+	assert_eq(Ricerca.proponi(piatti, "ho dei ceci", "inverno").ricette, ["ceci"])
+	assert_eq(Ricerca.proponi(piatti, "legumi", "inverno").ricette, ["fave", "ceci"], "la stagione ordina e basta")
+	var niente := Ricerca.proponi(piatti, "vegano con la carne", "inverno")
+	assert_false(niente.trovate)
+	assert_does_not_have(niente.ricette, "agnello", "nemmeno fra le più vicine")
+
+
+func test_le_parole_dei_cibi_sono_quelle_del_server() -> void:
+	var php := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../apps/nonna-ninetta/lib/ricettario.php"))
+	if not php.contains("const NN_CIBI"):
+		pass_test("il server non ha ancora NN_CIBI")
+		return
+	var blocco := php.get_slice("const NN_CIBI = [", 1).get_slice("\n];", 0)
+	var voci := RegEx.create_from_string("'(\\w+)'\\s*=>\\s*'((?:[^'\\\\]|\\\\.)*)',").search_all(blocco)
+	assert_eq(voci.size(), Ricerca.CIBI.size())
+	for v: RegExMatch in voci:
+		assert_eq(str(Ricerca.CIBI.get(v.get_string(1), "")), v.get_string(2), v.get_string(1))
+
+
 func test_al_429_si_dice_la_frase_del_server() -> void:
 	_con_ricette()
 	Ricettario.ia_attiva = true
@@ -672,7 +717,10 @@ func test_tempi_che_la_scheda_non_dice() -> void:
 	var muta := {"slug": "muta", "titolo": "Muta", "tempo_preparazione": null, "tempo_cottura": null, "tempo_attesa": null}
 	var lenta := {"slug": "lenta", "titolo": "Lenta", "tempo_attesa": 2880}
 	assert_eq(Formati.tempi(muta), "")
-	assert_eq(Formati.tempi(lenta), "48 h di attesa")
+	assert_eq(Formati.tempi(lenta), "2 giorni di attesa")
+	assert_eq([Formati.tempo(960), Formati.tempo(2879), Formati.tempo(4320), Formati.tempo(34560), Formati.tempo(57600)],
+		["16 h", "47 h 59", "3 giorni", "24 giorni", "40 giorni"])
+	assert_false(Ricerca.veloce({"tempo_preparazione": 10, "tempo_attesa": 57600}), "col nocino non si fa in fretta")
 	var f := Ricerca.filtri_vuoti()
 	f.tempo = "30"
 	assert_eq(Ricerca.filtra([muta, lenta], f), [], "senza tempo scritto non si promette mezz'ora")

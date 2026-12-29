@@ -128,10 +128,12 @@ func _entra() -> void:
 	_sguarda = Gioco.nonna.testa()
 
 
-## Chi apre una ricetta vuole vedere lei subito: la discesa iniziale si chiude (o non parte nemmeno)
+## Chi apre una ricetta vuole vedere lei subito: la discesa iniziale si chiude (o non parte nemmeno). Anche a discesa
+## finita si va di taglio: girandole intorno dalla ripresa d'arrivo la camera passava dietro l'arco del pozzo
 func _chiudi_entrata() -> void:
 	_primo.chiudi()
-	if _arrivo.chiudi(true):
+	var in_ripresa := _arrivo.in_posa
+	if _arrivo.chiudi(true) or in_ripresa:
 		salta_dietro()
 
 
