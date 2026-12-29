@@ -269,7 +269,11 @@ async function leggi(indirizzo, lanciaSenzaGl) {
     const primo = () => p.locator('.ingredienti b').first().textContent();
     const prima = await primo();
     for (let i = 0; i < 4; i++) await p.click('[aria-label="Più porzioni"]');
-    esito((await primo()) !== prima && (await p.locator('#scheda h2').count()) >= 3, `scheda «${await p.textContent('#scheda h1')}»: porzioni ${prima} → ${await primo()}`);
+    const titoli = await p.locator('#scheda h2').allTextContents();
+    esito((await primo()) !== prima && ['Ingredienti', 'Procedimento'].every(t => titoli.includes(t)), `scheda «${await p.textContent('#scheda h1')}»: ${titoli.join(', ')}; porzioni ${prima} → ${await primo()}`);
+    // chi legge non vede il nostro lavoro interno (fonti, verifiche, note di redazione)
+    const interno = (await p.textContent('#scheda')).match(/\bfont[ei]\b|verificat|DA VERIFICARE|redazion/i);
+    esito(!interno, 'scheda senza testi interni' + (interno ? `: «${interno[0]}»` : ''));
     await p.screenshot({path: path.join(FOTO, 'leggi-scheda.png'), fullPage: true});
     await p.emulateMedia({media: 'print'});
     esito(await p.isHidden('.testata') && await p.isHidden('.azioni') && await p.isVisible('#scheda h1'), 'stampa: solo la ricetta');

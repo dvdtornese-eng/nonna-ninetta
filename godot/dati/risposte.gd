@@ -4,13 +4,13 @@ extends RefCounted
 ## schede. Nessuna frase qui aggiunge fatti: se la scheda non lo dice, la nonna dice che non lo sa.
 ## Le domande su una ricetta stanno in risposte_ricetta.gd, qui si capisce di che cosa si parla.
 
-const NON_VERIFICATO := "Questo non lo trovo nel mio ricettario, e non voglio inventare. Chiedi alla redazione di controllare."
+const NON_VERIFICATO := "Questo non lo trovo nel mio ricettario, e non voglio inventare."
 const SENZA_RETE := "Senza la rete posso dirti solo quello che c'è nel ricettario."
 const PIATTO_IGNOTO := "Quel piatto nel mio ricettario non c'è, e non voglio inventare. Guarda fra le ricette quelle che ho."
 const SALUTO := "Ciao! Siediti, scegli una ricetta e cuciniamo."
 const PREGO := "Di niente. Quando vuoi, sono qui."
 const CHI_SONO := "Sono Nonna Ninetta, un personaggio di questo gioco, non una persona. Adesso non uso l'intelligenza artificiale: ti dico quello che è scritto nel ricettario."
-const AIUTO := "Chiedimi di una ricetta: ingredienti e dosi, tempi, forno, passi, consigli, storia o fonti. Oppure dimmi cosa hai in casa e cerco cosa cucinare."
+const AIUTO := "Chiedimi di una ricetta: ingredienti e dosi, tempi, forno, passi, consigli o storia. Oppure dimmi cosa hai in casa e cerco cosa cucinare."
 ## Parole che da sole non dicono di quale piatto o ingrediente si parla
 const VUOTE := ["come", "cosa", "quali", "quale", "quando", "quanto", "quanta", "quanti", "quante", "della", "delle", "dello", "degli",
 	"alla", "allo", "alle", "nella", "ricetta", "ricette", "piatto", "piatti", "nonna", "ninetta", "faccio", "fare", "fanno", "preparo",

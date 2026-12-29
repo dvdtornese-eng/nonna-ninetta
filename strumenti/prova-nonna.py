@@ -5,7 +5,7 @@ Aggiunge una ricetta di prova e la lascia archiviata. Solo in locale: l'utente d
 
     TORNIL_UTENTE=prova TORNIL_PASSWORD=... python3 strumenti/prova-nonna.py [--base http://127.0.0.1:8000]
 """
-import argparse, http.cookiejar, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, http.cookiejar, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 ap = argparse.ArgumentParser(); ap.add_argument('--base', default='http://127.0.0.1:8000'); OPZ = ap.parse_args()
 if not any(x in OPZ.base for x in ('127.0.0.1', 'localhost')): sys.exit('Solo in locale.')
@@ -51,7 +51,12 @@ print('Letture')
 stato, t = G('tutte')
 ricette = t.get('ricette', [])
 verifica('il ricettario ha almeno sei ricette pubblicate', stato == 200 and len(ricette) >= 6, (stato, len(ricette)))
-verifica('ogni ricetta pubblicata ha almeno una fonte', all(r.get('fonti') for r in ricette), [r['slug'] for r in ricette if not r.get('fonti')])
+# chi gioca non riceve fonti, note di lavoro né firme (nn_per_chi_gioca); gli avvisi sulle uova crude invece sì
+interni = re.compile(r'DA VERIFICARE|redazione|Claude|Salentonline|Wikipedia|Gutenberg|FLUX|(la|nella) scheda|(la|le) font[ei]\b|il libro\b', re.I)
+sporche = [r['slug'] for r in ricette if r.get('fonti') or 'autore_id' in r or interni.search(json.dumps(r, ensure_ascii=False))]
+verifica('nessun testo interno arriva al gioco', not sporche, sporche)
+crude = {r['slug'] for r in ricette if 'crud' in (r.get('verifica') or '')}
+verifica('gli avvisi sulle uova crude ci sono', {'salsa-maionese', 'insalata-russa', 'salame-di-nutella'} <= crude, crude)
 verifica('ogni ricetta ha ingredienti e passi', all(r.get('ingredienti') and r.get('passi') for r in ricette))
 verifica('la redazione è riconosciuta', t.get('redazione') is True, t.get('redazione'))
 inverno = {r['slug'] for r in G('elenco', stagione='inverno')[1].get('ricette', [])}
@@ -61,7 +66,7 @@ verifica('filtro festa: Immacolata → pittule', 'pittule' in {r['slug'] for r i
 verifica('filtro difficoltà 1: niente ricette difficili', all(r['difficolta'] <= 1 for r in G('elenco', difficolta=1)[1].get('ricette', [])))
 verifica('ricerca per nome: «frisa»', [r['slug'] for r in G('elenco', q='frisa')[1].get('ricette', [])] == ['frisa'])
 stato, sc = G('scheda', slug='pasticciotto')
-verifica('scheda del pasticciotto con fonti', stato == 200 and sc['ricetta'].get('fonti'), stato)
+verifica('scheda del pasticciotto', stato == 200 and sc['ricetta'].get('passi'), stato)
 verifica('ricetta inventata → 404', G('scheda', slug='non-esiste')[0] == 404)
 verifica('proponi: tre ricette dal ricettario', 1 <= len(G('proponi')[1].get('ricette', [])) <= 3)
 
@@ -79,6 +84,7 @@ print('Redazione')
 cat = P('red.catalogo', {})[1]
 fonte = (cat.get('fonti') or [{}])[0].get('chiave')
 verifica('catalogo con fonti', bool(fonte), cat.get('fonti'))
+verifica('la redazione vede ancora le fonti di una ricetta', bool(P('red.ricetta', {'slug': 'pasticciotto'})[1].get('ricetta', {}).get('fonti')))
 nome = f'Prova automatica {int(time.time())}'
 bozza = {'titolo': nome, 'categoria': 'legumi', 'difficolta': 1, 'stagioni': ['inverno'],
          'ingredienti': [{'nome': "Olio extravergine d'oliva", 'quantita': 1, 'unita': 'cucchiaio'}],

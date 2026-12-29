@@ -7,7 +7,7 @@
 | `mappa_pianta.gd` | la pianta: un tasto per luogo dov'è davvero, il segno della nonna; `_disegna_*` per i colori |
 | `mappa_dati.gd` | scritto da `mappa_cuoci.gd`: edifici, muretti, scogli, piante e mobili presi dai modelli |
 | `carta_salento.gd` | lo schema disegnato a mano (approssimato, e lo dice) |
-| `impostazioni.gd` | grandezza del testo, quattro canali, grafica, movimento, tasti, crediti, gioco di prima |
+| `impostazioni.gd` | grandezza del testo, quattro canali, grafica, movimento, tasti, crediti, uscita |
 
 Se cambiano edifici, muri, scogliera, posti delle piante o mobili:
 `xvfb-run -a godot --path . --rendering-driver opengl3 -s res://ui/viste/mappa_cuoci.gd` (con `--headless` le piante escono a zero).

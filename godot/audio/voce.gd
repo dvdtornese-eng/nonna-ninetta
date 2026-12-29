@@ -1,8 +1,8 @@
 class_name VoceNonna
 extends Node
 ## La nonna che parla. Ogni testo ha una chiave (il suo hash): se c'è la registrazione fatta con voci/genera.py
-## si usa quella, altrimenti (chat, testi cambiati dalla redazione) la voce del browser. Mai una registrazione vecchia:
-## un testo cambiato ha un'altra chiave.
+## si usa quella, altrimenti (risposte della chat, testi cambiati dopo) resta scritto: la voce del telefono è di
+## un'altra persona e pareva un robot. Mai una registrazione vecchia: un testo cambiato ha un'altra chiave.
 
 const INDICE := preload("res://audio/indice_voce.gd")
 const FISSE := "res://audio/voci_fisse.mp3"
@@ -20,8 +20,6 @@ var _coda: Array = []  ## [AudioStreamMP3, voce dell'indice]
 var _bocca := ""
 var _tempo := 0.0  ## secondi dentro la frase in corso
 var _parla := false
-var _browser := false
-var _scadenza := 0.0  ## la voce del browser a volte non dice «fine»
 var _ripresa := -1.0  ## dove riprendere dopo una scheda nascosta
 var _ricetta := ""
 var _dati: Dictionary = {}  ## ricetta → byte del suo file ("" = frasi fisse)
@@ -124,10 +122,7 @@ func parla(testo: String) -> void:
 		var s := AudioStreamMP3.new()
 		s.data = dati.slice(v[1], v[1] + v[2])
 		coda.append([s, v])
-	if coda.is_empty():
-		_parla_browser(testo, giro)
-		return
-	_coda = coda
+	_coda = coda  # vuota (niente registrazione): _prossima chiude subito il discorso
 	_prossima()
 
 
@@ -141,9 +136,6 @@ func zitta() -> void:
 		_lettore.stop()
 	for e in _eco:
 		e.stop()
-	if _browser:
-		_browser = false
-		Ponte.zitta()
 
 
 func sta_parlando() -> bool:
@@ -153,8 +145,6 @@ func sta_parlando() -> bool:
 func bocca() -> float:
 	if not _parla or _ripresa >= 0.0:
 		return 0.0
-	if _browser:  # della voce del browser non si sente il volume: un movimento di sillabe
-		return 0.25 + 0.6 * absf(sin(_tempo * 11.0)) * (0.6 + 0.4 * sin(_tempo * 3.1))
 	var i := _tempo / PASSO_BOCCA_S
 	var a := int(i)
 	if a >= _bocca.length():
@@ -164,9 +154,7 @@ func bocca() -> float:
 
 
 func pausa(si: bool) -> void:
-	if _browser and si:
-		zitta()
-	elif si and _lettore.playing:
+	if si and _lettore.playing:
 		# in modalità «campioni» stream_paused non ferma il suono: si ferma e si riparte dal punto
 		_ripresa = _lettore.get_playback_position()
 		_lettore.stop()
@@ -207,23 +195,10 @@ func _riflesso(i: int, stream: AudioStream, giro: int) -> void:
 func _process(delta: float) -> void:
 	if not _parla or _ripresa >= 0.0:
 		return
-	_tempo += delta * (_lettore.pitch_scale if not _browser else 1.0)
-	if _browser and _tempo > _scadenza:
-		_browser = false
-		_parla = false
+	_tempo += delta * _lettore.pitch_scale
 
 
-func _parla_browser(testo: String, giro: int) -> void:
-	_browser = true
-	_tempo = 0.0
-	_scadenza = 4.0 + testo.length() * 0.09  # circa 11 lettere al secondo
-	Ponte.parla(normalizza(testo), float(Suoni.canali.voce.velocita), Suoni.livello("voce"), func(stato: Variant) -> void:
-		if giro == _giro and str(stato) != "inizio":
-			_browser = false
-			_parla = false)
-
-
-## I byte del file di un gruppo di frasi ("" = fisse). Vuoto se non si riesce: parlerà il browser
+## I byte del file di un gruppo di frasi ("" = fisse). Vuoto se non si riesce: il testo resta scritto
 func _byte(nome: String) -> PackedByteArray:
 	if _dati.has(nome):
 		return _dati[nome]

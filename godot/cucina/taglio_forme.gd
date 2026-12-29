@@ -47,7 +47,7 @@ const COSE := {
 	&"spinaci": [FOGLIE, 0.22, 0.042, "1f3f19", "3c6a27", "7ca455"],
 	&"cavolo": [FOGLIE, 0.22, 0.05, "35553c", "6f9466", "c7dab6"],
 	&"verza": [TONDA, 0.15, 0.066, "5f8c46", "d3e4a8", "eef2d0"],  # il cespo tondo: a mazzo di foglie pareva un cilindro
-	&"baccala": [PEZZO, 0.22, 0.042, "8a9094", "efeadb", "ddd3ba", 1.5, 0.62],
+	&"baccala": [PEZZO, 0.23, 0.042, "8a9491", "ede4cc", "dccfae", 1.65, 0.45],
 	&"pesce": [PEZZO, 0.22, 0.038, "6f8592", "f1e2d5", "e3c8b6", 1.25, 0.72],
 	&"carne": [PEZZO, 0.2, 0.048, "8c322b", "ab403a", "94302e", 1.25, 0.72],
 	&"carne_cotta": [PEZZO, 0.2, 0.048, "7a4c30", "c79f86", "b98c74", 1.15, 0.8],
@@ -223,7 +223,13 @@ static func _orlo(nome: StringName, x: float, meta: float, a: float, dentro: flo
 	if f == PEZZO or f == ROTOLO:
 		mezza = r_max * d[7]
 		var punta := 1.0 - 0.28 * pow(absf(t * 2.0 - 1.0), 3.0)
-		if f == PEZZO:
+		if nome == &"baccala":
+			# il filetto aperto: spalla larga, coda stretta, piatto, col solco della spina e l'orlo un po' sfrangiato
+			var largo := lerpf(1.06, 0.3, smoothstep(0.25, 1.0, t)) * (0.6 + 0.4 * smoothstep(0.0, 0.18, t))
+			var spesso := lerpf(1.0, 0.45, smoothstep(0.4, 1.0, t)) * (0.55 + 0.45 * smoothstep(0.0, 0.14, t))
+			z = signf(cos(a)) * pow(absf(cos(a)), 0.8) * r_max * d[6] * largo * (1.0 + 0.045 * sin(x * 140.0 + 1.7 * signf(cos(a))))
+			y = sin(a) * mezza * spesso * (1.0 - 0.18 * exp(-pow(cos(a) / 0.16, 2.0)) * float(sin(a) > 0.0))
+		elif f == PEZZO:
 			# un taglio di carne o di pesce: largo, basso, coi fianchi irregolari
 			var irregolare := 1.0 + 0.07 * sin(a * 3.0 + x * 55.0) + 0.045 * sin(a * 5.0 - x * 90.0)
 			z = signf(cos(a)) * pow(absf(cos(a)), 0.7) * r_max * d[6] * punta * irregolare
@@ -419,9 +425,13 @@ static func _colore_fuori(nome: StringName, p: Vector3, a: float) -> Color:
 			return base.darkened(clampf(sin(a * 3.0 - x * 35.0) * 0.2, 0.0, 0.2)).lerp(Color("cfe0a0"), costa * 0.8)
 		&"seppia":  # bianca, con un rosa appena accennato sul dorso
 			return polpa.darkened(0.04).lerp(Color("e2bcb6"), smoothstep(-0.1, 0.9, sopra) * 0.6)
-		&"baccala":  # grigio argento, che schiarisce verso la pancia; sotto, la polpa
-			var argento := Color("c9cdcd").lerp(buccia.darkened(0.06), smoothstep(-0.1, 0.9, sopra))
-			return polpa.darkened(0.05).lerp(_muovi(argento, n, 0.03), smoothstep(-0.45, -0.15, sopra))
+		&"baccala":  # ammollato, la polpa in su: scaglie a V color avorio, la pelle grigia solo sull'orlo e sotto
+			var c := cos(a)
+			var scaglia := smoothstep(0.35, 0.95, sin(x * 250.0 + absf(c) * 4.5))
+			var carne := polpa.darkened(0.01 + 0.13 * scaglia + 0.12 * (1.0 - smoothstep(0.04, 0.16, absf(c))))
+			carne = carne.lightened(punti * 0.3)  # il sale rimasto
+			var orlo := maxf(smoothstep(0.86, 0.95, absf(c)), smoothstep(0.0, -0.25, sopra))
+			return carne.lerp(_muovi(buccia, n, 0.14), orlo)
 		&"pesce":  # dorso scuro a onde, fianco d'argento
 			var pelle := buccia.darkened(0.3 * smoothstep(0.3, 0.95, sopra)).lerp(Color("c9d4d8"), smoothstep(0.55, 0.0, absf(sopra - 0.1)) * 0.6)
 			pelle = pelle.darkened(smoothstep(0.2, 1.0, sin(x * 190.0 + sin(a * 5.0) * 1.6)) * smoothstep(0.1, 0.8, sopra) * 0.12)
@@ -512,9 +522,9 @@ static func colore_faccia(nome: StringName, n: int, j: int, polpa: Color, cuore:
 			if n <= 2:
 				return Color("f6e8c4") if (j * 3 + n * 5) % 7 == 0 else cuore
 			return polpa
-		&"baccala", &"pesce":  # le lamelle della polpa
+		&"baccala", &"pesce":  # le lamelle della polpa; il baccalà ha la pelle sotto, il pesce intero sopra
 			if n == 6:
-				return Color(buccia) if sopra else polpa
+				return Color(buccia) if sopra == (nome == &"pesce") else polpa
 			return polpa if (n + int(j / 5.0)) % 2 == 0 else cuore
 		&"carne", &"carne_cotta", &"rigaglie":  # le fibre e le vene di grasso
 			if n == 6:
