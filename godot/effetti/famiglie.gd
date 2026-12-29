@@ -36,7 +36,7 @@ static func _crea() -> void:
 	_una(&"sasso", {"cella": 10, "vita": Vector2(0.5, 0.9), "misura": Vector2(0.022, 0.02), "colore": Color(0.72, 0.66, 0.56), "gravita": 8.0, "giro": 7.0, "esce": 0.75, "sul_suolo": true})
 	_una(&"seme", {"cella": 13, "vita": Vector2(1.3, 1.9), "misura": Vector2(0.022, 0.022), "colore": Color(0.86, 0.72, 0.4), "gravita": 6.0, "freno": 0.6, "giro": 6.0, "esce": 0.8, "sul_suolo": true})
 	_una(&"truciolo", {"cella": 10, "vita": Vector2(0.7, 1.2), "misura": Vector2(0.035, 0.03), "colore": Color(0.55, 0.36, 0.18), "colore2": Color(0.75, 0.55, 0.3), "gravita": 8.0, "giro": 10.0, "esce": 0.75, "sul_suolo": true})
-	_una(&"piuma", {"cella": 15, "vita": Vector2(1.6, 2.6), "misura": Vector2(0.07, 0.07), "colore": bianco, "colore2": Color(0.7, 0.45, 0.25), "gravita": 0.45, "freno": 2.4, "giro": 2.5, "esce": 0.7, "vento": 0.3, "sul_suolo": true})
+	_una(&"piuma", {"cella": 15, "vita": Vector2(1.6, 2.6), "misura": Vector2(0.08, 0.08), "colore": bianco, "colore2": Color(0.86, 0.6, 0.38), "gravita": 0.45, "freno": 2.4, "giro": 2.5, "esce": 0.7, "vento": 0.3, "sul_suolo": true})
 	# forno: caldo e bruno alla bocca, qualcuno già grigio
 	_una(&"fumo_forno", {"cella": 0, "fotogrammi": 8, "vita": Vector2(1.9, 2.8), "misura": Vector2(0.09, 0.56), "colore": Color(0.54, 0.43, 0.34), "colore2": Color(0.7, 0.67, 0.64), "alfa": 0.42, "gravita": -0.35, "freno": 1.2, "giro": 0.5, "entra": 0.2, "esce": 0.2})
 	_una(&"filo_vino", {"cella": 13, "vita": Vector2(0.1, 0.13), "misura": Vector2(0.036, 0.03), "colore": Color(0.5, 0.03, 0.09), "alfa": 0.95, "gravita": 9.8, "modo": 4, "entra": 0.01, "esce": 0.9})
