@@ -67,6 +67,8 @@ const POSTI := [
 	["ovest", &"vaso", -6.3, -9.38, SU, {}],
 	["ovest", &"vaso", -3.7, -9.38, SU, {"r": 0.22}],
 	["ovest", &"annaffiatoio", -2.9, -9.25, 0.9, {}],
+	["ovest", &"appeso", -6.9, -9.65, SU, {"che": &"pomodori", "h": 2.35}],
+	["ovest", &"appeso", -3.4, -9.65, SU, {"che": &"aglio", "h": 2.3}],
 	["ovest", &"appeso", -2.4, -9.65, SU, {"che": &"peperoni", "h": 2.35}],
 	["ovest", &"appeso", -1.85, -9.65, SU, {"che": &"aglio", "h": 2.25}],
 	["ovest", &"giara", -0.75, -9.22, SU, {"alta": 0.86}],
