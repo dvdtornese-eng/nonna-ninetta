@@ -1477,23 +1477,27 @@ function nn_corr_composta_marroni(): string
  * solo se è ancora quello di prima (impronta) o se contiene ancora una nota interna: un ritocco pulito della redazione resta.
  * Gli indirizzi (slug), la nota di verifica e le fonti non si toccano.
  */
-const NN_TESTI_GIOCO = '2026-12-29a';
+// i giri di correzioni, in ordine: segno in nn_meta => [versione, file]
+const NN_TESTI_GIOCO = ['testi_gioco' => ['2026-12-29a', 'testi-gioco.php'], 'testi_gioco_2' => ['2026-12-29b', 'testi-gioco-2.php']];
 const NN_NOTA_INTERNA = '/DA VERIFICARE|\bfont[ei]\b|\blibro\b|\bscheda\b|redazion|Artusi|Salentonline|Wikipedia|ricetta n\.|Claude/iu';
 
 function nn_testi_gioco(): void
 {
-    if (nn_marca('testi_gioco') === NN_TESTI_GIOCO) return;
-    try {
-        nn_scrittura_esclusiva(function () {
-            if (nn_marca('testi_gioco') === NN_TESTI_GIOCO) return;   // riletta dentro il blocco
-            $esito = ['saltati' => [], 'assenti' => []];
-            foreach (require __DIR__ . '/testi-gioco.php' as $slug => $voci) nn_testi_ricetta($slug, $voci, $esito);
-            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['testi_gioco_esito', nn_json($esito)]);
-            // se manca qualche ricetta (un lotto non ancora seminato) si riprova alla prossima richiesta
-            if (!$esito['assenti']) db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['testi_gioco', NN_TESTI_GIOCO]);
-        });
-    } catch (Throwable $e) {
-        error_log('Testi per chi gioca non applicati: ' . $e->getMessage());
+    foreach (NN_TESTI_GIOCO as $segno => [$versione, $file]) {
+        if (nn_marca($segno) === $versione) continue;
+        try {
+            nn_scrittura_esclusiva(function () use ($segno, $versione, $file) {
+                if (nn_marca($segno) === $versione) return;   // riletta dentro il blocco
+                $esito = ['saltati' => [], 'assenti' => []];
+                foreach (require __DIR__ . '/' . $file as $slug => $voci) nn_testi_ricetta($slug, $voci, $esito);
+                db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', [$segno . '_esito', nn_json($esito)]);
+                // se manca qualche ricetta (un lotto non ancora seminato) si riprova alla prossima richiesta
+                if (!$esito['assenti']) db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', [$segno, $versione]);
+            });
+        } catch (Throwable $e) {
+            error_log('Testi per chi gioca non applicati: ' . $e->getMessage());
+        }
+        if (nn_marca($segno) !== $versione) return;   // il giro dopo parte dal risultato di questo
     }
 }
 
@@ -1524,10 +1528,19 @@ function nn_testi_ricetta(string $slug, array $voci, array &$esito): void
         $passi = nn_dec($r['passi']) ?? [];
         foreach ($voci['p'] as $n => $cambi) {
             if (!isset($passi[$n])) { $esito['saltati'][] = "$slug.passo$n"; continue; }
-            foreach ($cambi as $k => $v) $passi[$n][$k] = nn_testo_nuovo((string) ($passi[$n][$k] ?? ''), $v, "$slug.passo$n.$k", $esito);
+            foreach ($cambi as $k => $v) {
+                $testo = nn_testo_nuovo((string) ($passi[$n][$k] ?? ''), $v, "$slug.passo$n.$k", $esito);
+                $passi[$n][$k] = $k === 'timer' ? ((int) $testo ?: null) : $testo;
+            }
         }
         $campi['passi'] = nn_json($passi);
     }
+    if (!empty($voci['P'])) {
+        [$impronta, $nuovi] = $voci['P'];
+        if (substr(md5(implode("\n", array_column(nn_dec($r['passi']) ?? [], 'testo'))), 0, 8) === $impronta) $campi['passi'] = nn_json($nuovi);
+        else $esito['saltati'][] = "$slug.passi";
+    }
+    if (!empty($voci['n']) && !str_contains((string) $r['verifica'], $voci['n'])) $campi['verifica'] = trim($r['verifica'] . ' ' . $voci['n']);
     if ($campi) {
         $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($campi)));
         db_esegui("UPDATE nn_ricette SET $set, aggiornato = datetime('now') WHERE id = ?", [...array_values($campi), $id]);
