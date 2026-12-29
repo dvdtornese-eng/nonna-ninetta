@@ -225,12 +225,18 @@ static func _verza(p: Vector3, caso: RandomNumberGenerator, f: C, s: C) -> void:
 
 static func _cavolfiore(p: Vector3, caso: RandomNumberGenerator, f: C, s: C) -> void:
 	_rosetta(f, caso, p + Vector3(0, 0.02, 0), CAVOLO, 10, 0.3, 0.2, 0.9, 0.22, Color(0.95, 1.05, 0.92))
-	var c := p + Vector3(0, 0.13, 0)
-	for i in 8: # la testa bianca, a cimette
+	# le foglie di dentro, ritte attorno alla testa
+	_rosetta(f, caso, p + Vector3(0, 0.05, 0), CAVOLO, 5, 0.19, 0.13, 2.6, 0.3, Color(1.02, 1.1, 0.9), 0.6)
+	# la testa: una cupola larga coperta di cimette fitte e piccole (poche e grosse parevano uova)
+	var c := p + Vector3(0, 0.125, 0)
+	s.palla(c, Vector3(0.082, 0.05, 0.082), 4, 8, Color(0.62, 0.62, 0.42, 0.8), Color(0.86, 0.83, 0.62, 0.8))
+	for i in 16:
 		var a := i * 2.39996
-		var d := 0.066 * sqrt((i + 0.5) / 8.0)
-		var q := c + Vector3(cos(a) * d, 0.035 - d * 0.45, sin(a) * d)
-		s.palla(q, Vector3.ONE * caso.randf_range(0.04, 0.05), 3, 6, Color(0.82, 0.8, 0.62, 0.8), Color(0.98, 0.96, 0.84, 0.8))
+		var d := 0.072 * sqrt((i + 0.5) / 16.0)
+		var alta := 0.048 * sqrt(maxf(0.0, 1.0 - pow(d / 0.084, 2.0)))
+		var chiaro := caso.randf_range(0.9, 1.0)
+		s.palla(c + Vector3(cos(a) * d, alta, sin(a) * d), Vector3(1.0, 0.75, 1.0) * caso.randf_range(0.019, 0.025), 2, 5,
+			Color(0.74, 0.71, 0.5, 0.8), Color(0.98, 0.94, 0.76, 0.8) * Color(chiaro, chiaro, chiaro, 1.0))
 
 
 static func _cima(p: Vector3, caso: RandomNumberGenerator, f: C, s: C, povera: bool) -> void:

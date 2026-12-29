@@ -36,6 +36,8 @@ static func vesti(materiale: Material) -> void:
 			continue
 		m.mesh = pala()
 		m.material_override = legno if legno != null else materiale
+		# appoggiata al ripiano, non dentro: il manico gli passava attraverso, 3 cm più in fuori (-Z è verso la stanza)
+		m.position -= m.transform.basis.z.normalized() * 0.03
 	# e l'impasto sulla spianatoia, che era mezzo uovo liscio
 	for n: Node in Gioco.nonna.find_children("og_pasta", "MeshInstance3D", true, false):
 		var m := n as MeshInstance3D
