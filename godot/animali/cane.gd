@@ -172,8 +172,9 @@ func _scena(dt: float) -> void:
 	v.seduto = 0.0 if scatto or in_scanso > 0.0 else 1.0
 	v.collo_gira = a * 0.65
 	v.testa_gira = a * 0.4
-	v.collo = -0.45 if scatto else -0.2
-	v.testa = -0.4 if scatto else -0.15
+	# seduto ha già il petto ritto: con la testa anche alzata restava col naso al cielo e il collo a tubo
+	v.collo = -0.45 if scatto else 0.35
+	v.testa = -0.4 if scatto else 0.3
 	v.orecchie = -0.5 if scatto else -0.2
 	v.coda_alza = 0.8 if scatto else 0.0
 	v.coda_onda = 0.6
@@ -182,8 +183,8 @@ func _scena(dt: float) -> void:
 	v.zampa = 1.0 if (t > 1.8 and t < 3.4) else 0.0
 	v.testa_inclina = (0.45 if _tocchi % 2 == 1 else -0.45) if (t > 3.5 and t < 4.6) else 0.0
 	if t > 4.7 and t < 5.9 and fmod(t - 4.7, 0.55) < 0.2:
-		v.testa = -0.6
-		v.collo = -0.35
+		v.testa = -0.15
+		v.collo = 0.1
 	corpo.morbido = 12.0 if t < 1.0 else 7.0
 
 

@@ -136,7 +136,7 @@ def asino():
         # dentro la bocca, scuro di sopra e di fondo, la lingua di sotto
         c = testa_c(V, N)
         taglio = np.clip(1.0 - np.abs(linea(V)) / 0.014, 0, 1) * (V[:, 2] > 1.0)
-        faccia = np.clip(verso * N[:, 1] * 2.5 - 0.6, 0, 1)
+        faccia = np.clip(verso * N[:, 1] * 5.0 - 3.0, 0, 1)  # solo il taglio: sul labbro di fuori restava una riga rosa
         return sfuma(c, rgb(128, 62, 66) if verso > 0 else rgb(74, 30, 32), taglio * faccia)
 
     lo, hi = np.min([q[0][1] for q in testa], 0), np.max([q[0][2] for q in testa], 0)
@@ -158,9 +158,9 @@ def asino():
     avorio = rgb(214, 200, 168)
     for i in range(6):
         x = (i - 2.5) * 0.0115
-        z = 1.11 - (x * x) * 9.0
+        z = 1.096 - (x * x) * 9.0  # un dito dietro le labbra: a filo restavano in vista e pareva sogghignasse
         y = 1.2 + (1.04 - z) * 0.42
-        a.filo([(x, y + 0.008, z), (x, y - 0.012, z + 0.002)], [0.0052, 0.0042], "testa", avorio, NUDO, 4)
+        a.filo([(x, y + 0.008, z), (x, y - 0.009, z + 0.002)], [0.0052, 0.0042], "testa", avorio, NUDO, 4)
         a.filo([(x, y - 0.012, z - 0.012), (x, y + 0.007, z - 0.009)], [0.005, 0.004], "mascella", avorio, NUDO, 4)
 
     for l, x in LATI:
