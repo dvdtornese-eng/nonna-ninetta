@@ -114,6 +114,7 @@ verifica('scoperta di tipo inventato → 422', P('scoperta', {'tipo': 'ricetta',
 m = G('mio')[1]
 verifica('il quaderno ha lo zabaione tra le preferite', 'zabaione' in json.dumps(m.get('preferite', [])), m.get('preferite'))
 verifica('vecchi progressi importati', P('importa_locale', {'fatte': ['zabaione', 'sconosciuta']})[1].get('importate') == 1)
+verifica('vecchi nomi corti portati alle ricette di oggi', P('importa_locale', {'fatte': ['frisa', 'sagne']})[1].get('importate') == 2)
 verifica('senza gettone anti-CSRF → 403', chiama(io, API + '?azione=preparata', {'slug': 'zabaione'})[0] == 403)
 
 print('Redazione')

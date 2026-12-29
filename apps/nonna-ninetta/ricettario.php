@@ -199,11 +199,11 @@ try {
         case 'importa_locale':
             // Le ricette finite salvate nel browser dalla versione precedente del gioco (localStorage «ninetta»).
             // I vecchi nomi corti diventano gli indirizzi nuovi; ciò che non si riconosce si ignora.
-            $vecchi = ['frisa' => 'frisa', 'fave' => 'fave-e-cicorie', 'pittule' => 'pittule', 'ciceri' => 'ciceri-e-tria',
-                       'sagne' => 'sagne-ncannulate', 'pasticciotto' => 'pasticciotto'];
+            $vecchi = ['frisa' => 'friselle-di-casa', 'fave' => 'fave-bianche-e-cicorie', 'pittule' => 'pittule-salentine',
+                       'ciceri' => 'ciceri-e-tria-salentini', 'sagne' => 'sagne-ncannulate-al-pomodoro', 'pasticciotto' => 'pasticciotto-leccese'];
             $fatte = 0;
             foreach (array_slice(is_array($d['fatte'] ?? null) ? $d['fatte'] : [], 0, 50) as $k) {
-                $slug = is_string($k) ? ($vecchi[$k] ?? nn_slug($k)) : '';   // una voce che non è un testo si ignora (prima: TypeError)
+                $slug = is_string($k) ? ($vecchi[$k] ?? nn_slug($k)) : '';   // una voce che non è un testo si ignora
                 $r = db_uno("SELECT id FROM nn_ricette WHERE slug = ? AND stato = 'pubblicata'", [$slug]);
                 if (!$r) continue;
                 db_esegui("INSERT OR IGNORE INTO nn_stato_utente (utente_id, ricetta_id, stato) VALUES (?, ?, 'preparata')", [$u['id'], $r['id']]);
