@@ -202,7 +202,7 @@ static func _proposta(q: String, parole: PackedStringArray, ricette: Array) -> D
 			return _esito("Dimmi cosa hai in casa, o che voglia hai: un dolce, una pasta, qualcosa di veloce.")
 		return _elenco("Di stagione adesso ho", di_ora.slice(0, 3))
 	if scelte.is_empty():
-		return _esito("Nel ricettario adesso non ho niente così.")
+		return _esito("Con quello che mi dici nel ricettario non trovo niente.")
 	return _elenco("Ti direi", scelte.slice(0, 3))
 
 

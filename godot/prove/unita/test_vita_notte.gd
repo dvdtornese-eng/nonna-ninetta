@@ -117,6 +117,15 @@ func test_i_fratelli_ammucchiati_non_si_spingono() -> void:
 		assert_lt((chiocciati[i] as Pennuto).piano().distance_to(prima[i]), 0.01, "pulcino %d" % i)
 
 
+## Visto in foto: il pulcino addormentato dentro la chioccia pareva una macchia gialla sulla gallina
+func test_i_pulcini_dormono_accanto_alla_chioccia_non_dentro() -> void:
+	_apri(DUE_DI_NOTTE)
+	_passa(3.0)
+	for b: Pennuto in _pennuti():
+		if b.chioccia:
+			assert_gt(b.piano().distance_to(b.chioccia.piano()), 0.145, "pulcino accanto, non dentro")
+
+
 func test_la_nonna_ferma_li_vicino_non_li_sveglia() -> void:
 	_apri(DUE_DI_NOTTE)
 	_passa(2.0)

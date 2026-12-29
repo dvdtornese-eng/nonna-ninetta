@@ -7,7 +7,9 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, fog_d
 uniform sampler2D atlante : source_color, filter_linear_mipmap, repeat_disable;
 
 varying vec2 cella;
+varying vec2 dentro;
 varying flat float modo;
+varying flat float solido; // foglia, oliva o seme rivolti a chi guarda
 
 void vertex() {
 	vec3 p = MODEL_MATRIX[3].xyz;
@@ -16,6 +18,8 @@ void vertex() {
 	modo = d.w;
 	float c = floor(d.x + 0.5);
 	cella = (vec2(mod(c, 4.0), floor(c / 4.0)) + UV) / 4.0;
+	dentro = UV;
+	solido = d.w < 0.5 && c > 11.5 && c < 13.5 ? 1.0 : 0.0;
 	vec2 q = VERTEX.xy * d.z;
 	vec4 vista = VIEW_MATRIX * vec4(p, 1.0);
 	if (modo > 1.5 && modo < 2.5) {
@@ -43,7 +47,13 @@ void fragment() {
 	if (a < 0.004) {
 		discard;
 	}
+	vec3 tinta = t.rgb * COLOR.rgb;
+	if (solido > 0.5) {
+		// un poco di volume: chiaro in alto, in ombra sotto, con un punto di luce
+		tinta *= mix(1.3, 0.75, dentro.y);
+		tinta += (COLOR.rgb + 0.2) * 0.3 * smoothstep(0.2, 0.0, distance(dentro, vec2(0.4, 0.4)));
+	}
 	// senza luce il renderer Compatibility scrive i colori così come sono (sRGB): alfa premoltiplicata diretta
-	ALBEDO = t.rgb * COLOR.rgb * a;
+	ALBEDO = tinta * a;
 	ALPHA = (modo > 0.5 && modo < 1.5) || (modo > 2.5 && modo < 3.5) ? 0.0 : a;
 }

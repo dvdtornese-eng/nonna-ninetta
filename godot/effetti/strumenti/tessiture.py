@@ -62,10 +62,21 @@ cella(12, liscio(0.0, 0.05, hw - np.abs(v)) * (np.abs(x) < 0.97), 0.8 + 0.25 * l
 cella(13, liscio(1.0, 0.85, np.hypot(x * 1.2, y * 2.4)), 0.85 - 0.3 * y)
 # anello degli spruzzi
 cella(14, liscio(0.5, 0.74, r) * liscio(0.94, 0.78, r) + liscio(0.7, 0.0, r) * 0.08)
-# piuma: rachide e barbe
-hw = 0.3 * np.clip(1 - x * x, 0, 1) ** 0.7
-barbe = 0.72 + 0.28 * np.sin((x * 2.2 - np.abs(y) * 1.3) * 26)
-cella(15, liscio(0.0, 0.08, hw - np.abs(y - 0.08 * x * x)) * barbe + liscio(0.035, 0.01, np.abs(y - 0.08 * x * x)) * (np.abs(x) < 0.95))
+# piuma: calamo nudo in basso, lamina curva e più larga da un lato, barbe sfrangiate con due spacchi, piumino alla base.
+# Da lontano deve leggersi la sagoma: un'ellisse rigata pareva un ritaglio di carta.
+v = y - (0.22 * x * x - 0.08)
+lato = np.where(v < 0, 1.25, 0.8)
+hw = 0.36 * lato * np.sqrt(np.clip((0.92 - x) / 1.4, 0, 1)) * np.clip((x + 0.62) / 0.4, 0, 1)
+for dove, su, quanto in ((-0.05, True, 0.85), (0.3, False, 0.8), (0.52, True, 0.6)):
+    spacco = np.exp(-((x - dove - np.abs(v) * 0.9) / 0.045) ** 2) * (v < 0 if su else v > 0)
+    hw = hw * (1 - quanto * spacco)
+q = np.abs(v) / np.maximum(hw, 1e-4)
+barbe = 0.86 + 0.14 * np.sin((x * 1.6 - np.abs(v) * 2.4) * 30 + 3 * rumore(6))
+lamina = liscio(1.2, 0.7, q + (rumore(14, 2.0) - 0.5) * 0.9) * barbe * (hw > 0.004)
+piumino = liscio(0.5, 0.85, rumore(10, 1.0, 3.0) + 0.25 * rumore(22)) * liscio(0.3, 0.08, np.hypot((x + 0.52) * 0.8, v * 1.1))
+grosso = 0.03 - 0.018 * np.clip((x + 0.9) / 1.7, 0, 1)
+rachide = liscio(grosso + 0.012, grosso - 0.008, np.abs(v)) * (x > -0.92) * (x < 0.8)
+cella(15, np.maximum.reduce([lamina, piumino * 0.75, rachide]), 0.72 + 0.2 * liscio(0.0, 1.0, x) + 0.28 * rachide + 0.12 * piumino)
 
 # il colore anche dove l'alfa è zero, sennò le mipmap scuriscono i bordi
 Image.fromarray((atlante * 255 + 0.5).astype(np.uint8), "RGBA").save(sys.argv[1], optimize=True)

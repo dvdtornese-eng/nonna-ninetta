@@ -251,3 +251,17 @@ func test_niente_sugo_ne_olio_dove_non_c_entrano() -> void:
 	assert_true(portata.call(&"ha_il_suo_piatto", {"titolo": "Purceddhruzzi"}))
 	assert_false(CucinaMani.si_puo({"azione": "plate", "testo": "Servi subito.", "ricetta": "Caffè in ghiaccio"}))
 	assert_true(CucinaMani.si_puo({"azione": "plate", "testo": "Servi subito.", "ricetta": "Pittule"}))
+
+
+## Il dito che va e viene in mezzo alla teglia, fra le due file, deve finire il lavoro come quello sui pezzi
+func test_si_rigira_anche_passando_fra_le_due_file() -> void:
+	var g := _comincia("knead", "Metti nella teglia l'agnello con aglio e cipolla. Rigira con le mani.", "agnello")
+	g.premi(Vector3(-0.17, g.piano, 0.0))
+	var passate := 0
+	while g.fatto < 1.0 and passate < 12:
+		for i in 35:
+			g.muovi(Vector3((-0.17 + 0.01 * i) * (1.0 if passate % 2 == 0 else -1.0), g.piano, 0.0))
+			g.call(&"_process", 0.05)
+		passate += 1
+	assert_eq(g.fatto, 1.0, "dopo %d passate nel mezzo" % passate)
+	assert_lt(passate, 9, "bastano poche passate")

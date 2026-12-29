@@ -5,6 +5,8 @@ extends Node3D
 ## «ricetta» delle ossa. Il nodo si muove nel mondo (posizione e rotazione y), la posa sta nello spazio del nodo
 ## (y in su, z in avanti).
 
+const GRATTA_DISTESA := 0.92  ## volte la gamba (coscia e stinco): quanto al massimo si allunga per grattarsi
+
 ## La posa che il comportamento chiede: ogni voce si raggiunge con dolcezza
 var voglio := {
 	"abbassa": 0.0,  ## quanto scende il corpo (m)
@@ -384,6 +386,12 @@ func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
 		var testa_p: Vector3 = _p[_nomi[StringName(_cfg.testa)]]
 		# dietro l'orecchio, non davanti al petto: la zampa ci arriva tutta (e la testa le va incontro)
 		var bersaglio := testa_p + Vector3(fine.x * 1.1, -0.01 + sin(_t * 24.0) * 0.035, -0.07)
+		# e non ci arriva tirandosi: si ferma prima, con la gamba ancora piegata
+		var anca_g: Vector3 = _p[ossa[0]]
+		var lontano: float = (bersaglio - anca_g).length()
+		var arriva: float = lun * GRATTA_DISTESA
+		if lontano > arriva:
+			bersaglio = anca_g + (bersaglio - anca_g) * (arriva / lontano)
 		piede = piede.lerp(bersaglio, gratta)
 	# saluta con la zampa davanti sinistra
 	var zampa: float = _adesso.zampa if davanti and fine.x > 0.0 else 0.0
@@ -422,6 +430,9 @@ func _gamba(g: Dictionary, sdr: float, sed: float) -> void:
 	if a_terra > 0.3 and _cfg.has("polo_sdraiato_davanti"):
 		var q: Vector3 = _cfg.polo_sdraiato_davanti if davanti else _cfg.polo_sdraiato_dietro
 		polo = Vector3(signf(fine.x) * q.x, q.y, q.z).normalized()
+	# grattandosi il ginocchio va in fuori, piegato: teso fino all'orecchio pareva un tubo di gomma
+	if not davanti and fine.x > 0.0 and gratta > 0.01:
+		polo = polo.lerp(Vector3(1.0, -0.3, 0.2), gratta).normalized()
 	polo = (polo - verso * polo.dot(verso)).normalized()
 	var a := (dist * dist + l1 * l1 - l2 * l2) / (2.0 * dist)
 	var h := sqrt(maxf(0.0, l1 * l1 - a * a))

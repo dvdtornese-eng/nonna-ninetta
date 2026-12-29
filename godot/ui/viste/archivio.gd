@@ -140,7 +140,19 @@ func _riquadro_filtri() -> void:
 
 
 func _gruppo(chiave: String, nome: String, voci: Dictionary) -> void:
-	if voci.is_empty():
+	# solo le scelte che trovano qualcosa; un gruppo senza scelte non c'è
+	var piene := {}
+	var tutte := false  # c'è una scelta che le prende tutte
+	for v: String in voci:
+		var solo := Ricerca.filtri_vuoti()
+		solo[chiave] = v
+		var quante := Ricerca.filtra(Ricettario.ricette, solo).size()
+		if Ricettario.filtri[chiave] == v or quante > 0:
+			piene[v] = voci[v]
+			tutte = tutte or quante == Ricettario.ricette.size()
+	voci = piene
+	# vuoto, o una scelta sola che non toglie niente (oggi «Tradizione: Tradizionale»)
+	if voci.is_empty() or (voci.size() == 1 and tutte and Ricettario.filtri[chiave] == ""):
 		return
 	_pannello_filtri.add_child(Pezzi.testo(nome, &"Muto"))
 	# una riga sola che scorre, come le categorie: a capo i cinque gruppi prendevano tutto lo schermo e non si vedeva

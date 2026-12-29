@@ -47,7 +47,7 @@ static func cane() -> Dictionary:
 		"seduta": 0.82, "seduta_giu": 0.05,
 		# steso da sfinge: le zampe davanti lunghe sul selciato (il piede si piega al polso, «polso_a_terra»), quelle
 		# dietro ripiegate di fianco alle cosce
-		"sdraiato_davanti": Vector3(1.15, 0.03, 0.1), "sdraiato_dietro": Vector3(1.8, 0.01, 0.1), "polso_a_terra": 1.4,
+		"sdraiato_davanti": Vector3(1.05, 0.03, 0.1), "sdraiato_dietro": Vector3(1.3, 0.01, 0.18), "polso_a_terra": 1.4,
 		"muso": Vector3(0, -0.02, 0.15), "inchino": Vector2(0.46, 0.55),
 		"seduto_davanti": Vector3(1.0, 0.095, -0.015), "seduto_dietro": Vector3(1.45, 0.012, 0.27), "piega_a_terra": 1.25,
-		"polo_sdraiato_davanti": Vector3(0.4, -0.15, -1.0), "polo_sdraiato_dietro": Vector3(1.0, 0.25, 0.7)}
+		"polo_sdraiato_davanti": Vector3(0.4, -0.15, -1.0), "polo_sdraiato_dietro": Vector3(1.0, -0.1, 0.9)}

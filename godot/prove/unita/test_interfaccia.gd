@@ -1185,7 +1185,8 @@ func test_aiuti_del_passo_interi_sul_telefono_basso() -> void:
 				trovati += 1
 				if m.y < 720:
 					assert_true(zona.encloses(b.get_global_rect()), "%s: %s intero: %s in %s" % [m, nome, b.get_global_rect(), zona])
-		assert_eq(trovati, 2, "%s: tutti e due, una volta sola" % m)
+		var con_voce := not VoceNonna.cerca(str(_ricette[0].passi[0].testo), str(_ricette[0].slug)).is_empty()
+		assert_eq(trovati, 2 if con_voce else 1, "%s: una volta sola, «Leggimi» solo se c'è la registrazione" % m)
 		_finestra.queue_free()
 		await wait_process_frames(2)
 

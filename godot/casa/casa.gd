@@ -137,13 +137,13 @@ func _accendi_lampade() -> void:
 
 
 func _accendi() -> void:
+	_soglia()
 	var brace := _brace()
 	for m in _modello.materiali:
 		m.set_shader_parameter("fuoco_pos", global_position + brace)
 		m.set_shader_parameter("pavimento_y", global_position.y)
 		m.set_shader_parameter("casa_origine", global_position)
 		m.set_shader_parameter("contatto_tex", _contatto)
-	_soglia()
 	add_child(ManiCasa.spianatoia(_modello.materiale_legno(Color(0.62, 0.45, 0.24))))
 	for d in _modello.arredi:
 		if _tolti.get(d.gruppo, false):  # tolti mentre si montava
@@ -158,18 +158,28 @@ func _brace() -> Vector3:
 	return _punto_locale("brace_cima", Vector3(0.09, 0.5, -2.25))
 
 
-## La pietra della soglia, nello spessore del muro della porta (lì il modello lascia un vuoto nero)
+## La soglia di pietra, nello spessore del muro della porta (fuori dalla stanza, perciò non sta fra i dettagli):
+## tre lastre chiare con le fughe
 func _soglia() -> void:
-	var q := PlaneMesh.new()
-	q.size = Vector2(1.5, 0.52)
+	var o := preload("res://casa/forme.gd").new()
+	var piana := func(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
+		o.quadro(Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(x1, y, z0), Vector3(x0, y, z0), o.LISCIO, c)
+	piana.call(-0.75, 0.75, 2.79, 3.31, -0.006, Color(0.6, 0.52, 0.4))  # il fondo, che si vede solo nelle fughe
+	for lastra: Array in [[-0.75, -0.285], [-0.277, 0.277], [0.285, 0.75]]:
+		for i in 4:
+			for k in 4:
+				var x: float = lerpf(lastra[0], lastra[1], i / 4.0)
+				var z := 2.79 + 0.13 * k
+				var c := Color(1.0, 0.95, 0.82).darkened(0.035 * RifattiCasa.caso(x * 9.0, z * 9.0) + 0.07 * RifattiCasa.caso(lastra[0], 3.0))
+				piana.call(x, x + (lastra[1] - lastra[0]) * 0.25, z, z + 0.13, 0.0, c)
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.62, 0.55, 0.43)
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
 	m.roughness = 0.95
 	var n := MeshInstance3D.new()
 	n.name = "Soglia"
-	n.mesh = q
+	n.mesh = o.maglia()
 	n.material_override = m
-	n.position = Vector3(0.0, -0.004, 3.05)
 	add_child(n)
 
 
@@ -433,8 +443,8 @@ func _aggiorna_materiali(cam: Camera3D, bersaglio: Vector3, delta: float, k_fuoc
 	var b := global_position + box.end
 	var volute := pareti_volute(cam.global_position, a, b)
 	for i in 4:
-		_pareti[i] = move_toward(_pareti[i], volute[i], delta * 5.0)
-	_volte = move_toward(_volte, float(cam.global_position.y > b.y), delta * 5.0)
+		_pareti[i] = move_toward(_pareti[i], volute[i], delta * 15.0)  # quasi di scatto: a mezza via il muro è a puntini
+	_volte = move_toward(_volte, float(cam.global_position.y > b.y), delta * 15.0)
 	for m in _modello.materiali:
 		m.set_shader_parameter("pareti_k", _pareti)
 		m.set_shader_parameter("volte_k", _volte)

@@ -1,13 +1,66 @@
 extends RefCounted
 ## Il verde d'inverno, senza immagini in più: le viti ad alberello pugliese (ceppo corto, tre braccia potate)
-## e la chioma nuda di fico, mandorlo e melograno: branche e rami di legno che partono dal tronco, e in punta a ogni
-## ramo un ciuffo di rametti (le carte delle foglie con un altro disegno). Tutto attaccato: senza il legno le carte
-## sole parevano matasse scure sospese.
+## e la chioma nuda di fico, mandorlo e melograno: branche di legno che partono dal tronco, da ogni branca i rami, da
+## ogni ramo i rametti e i getti corti. Tutto legno vero, attaccato: le carte con i rametti disegnati, da lontano,
+## si sbriciolavano in puntini staccati.
 
 const G := preload("res://mondo/verde/geometrie.gd")
 const C := preload("res://mondo/verde/costruttore.gd")
-const RAMETTI := Rect2(0.25, 0.75, 0.25, 0.25) ## la casella dei rametti in foglie.webp (atlante.py), piede in basso
-const BRUNO := Color(0.76, 0.72, 0.66) ## rametti grigio-bruni (il colore vivo lo toglie foglie.gdshader)
+## La casella di foglie.webp che dice a foglie.gdshader «questo è un rametto»: nelle UV dei nastri ci sta il mezzo
+## spessore (x) e il lato (y: -1, 0 sulla punta, +1); il disegno non si legge più
+const RAMETTI := Vector2(0.25, 0.875)
+
+
+## I rametti come nastri: due vertici per punto dell'asse, che foglie.gdshader allarga di fronte a chi guarda, mai più
+## stretti di un pixel (così restano interi anche da lontano). TANGENT è l'asse del rametto
+class Fili:
+	var v := PackedVector3Array()
+	var t := PackedFloat32Array()
+	var uv := PackedVector2Array()
+	var col := PackedColorArray()
+	var idx := PackedInt32Array()
+
+	func _vertice(p: Vector3, asse: Vector3, mezzo: float, lato: int, tinta: Color) -> void:
+		v.append(p)
+		t.append_array(PackedFloat32Array([asse.x, asse.y, asse.z, 1.0]))
+		uv.append(RAMETTI + Vector2(mezzo, lato * 0.0625))
+		col.append(tinta)
+
+	## Un filo lungo `punti`, mezzo spessore da r0 a r1. L'ultimo punto è la punta (un vertice solo); `continua`
+	## la lascia larga r1, per ciò che da lì prosegue (a punta, il rametto in cima restava staccato)
+	func filo(punti: PackedVector3Array, r0: float, r1: float, tinta: Color, continua := false) -> void:
+		var ultimo := punti.size() - 1
+		var primo := v.size()
+		for k in punti.size():
+			var asse := (punti[mini(k + 1, ultimo)] - punti[maxi(k - 1, 0)]).normalized()
+			var mezzo := lerpf(r0, r1, float(k) / ultimo)
+			if k == ultimo and not continua:
+				_vertice(punti[k], asse, mezzo, 0, tinta)
+			else:
+				_vertice(punti[k], asse, mezzo, -1, tinta)
+				_vertice(punti[k], asse, mezzo, 1, tinta)
+		for k in ultimo:
+			var q := primo + k * 2
+			if k < ultimo - 1 or continua:
+				idx.append_array(PackedInt32Array([q, q + 1, q + 3, q, q + 3, q + 2]))
+			else:
+				idx.append_array(PackedInt32Array([q, q + 1, q + 2]))
+
+	func maglia() -> ArrayMesh:
+		var su := PackedVector3Array()
+		su.resize(v.size())
+		su.fill(Vector3.UP) # la normale vera la fa lo shader
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_NORMAL] = su
+		arr[Mesh.ARRAY_TANGENT] = t
+		arr[Mesh.ARRAY_TEX_UV] = uv
+		arr[Mesh.ARRAY_COLOR] = col
+		arr[Mesh.ARRAY_INDEX] = idx
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		return m
 
 
 ## Al posto dei ceppi del modello, sottili e storti, tre forme di alberello (una per fila di posti del modello)
@@ -52,7 +105,7 @@ static func _tratto(st: SurfaceTool, da: Vector3, a: Vector3, r0: float, r1: flo
 			st.add_vertex(q[k][0])
 
 
-## La chioma nuda di un albero da frutto: [legno (branche e rami), carte dei rametti in punta]. `foglie` dice dove
+## La chioma nuda di un albero da frutto: [legno (branche), nastri (rami, rametti e getti)]. `foglie` dice dove
 ## stava la chioma: i suoi mazzi di carte diventano altrettante branche, una carta ogni `passo` un ramo
 static func nuda(tronco: Mesh, foglie: Mesh, seme: int, passo: int) -> Array:
 	var r := RandomNumberGenerator.new()
@@ -64,7 +117,7 @@ static func nuda(tronco: Mesh, foglie: Mesh, seme: int, passo: int) -> Array:
 	for k in pv.size() / 4:
 		centri.append((pv[k * 4] + pv[k * 4 + 1] + pv[k * 4 + 2] + pv[k * 4 + 3]) * 0.25)
 	var legno := C.new()
-	var carte := C.new()
+	var fili := Fili.new()
 	var mazzi := _mazzi(centri, clampi(int(centri.size() / 16.0), 6, 9))
 	for mazzo: PackedVector3Array in mazzi:
 		if mazzo.is_empty():
@@ -87,33 +140,54 @@ static func nuda(tronco: Mesh, foglie: Mesh, seme: int, passo: int) -> Array:
 		var gomito := piede.lerp(fine_branca, 0.3) + traverso + Vector3.UP * lungo * r.randf_range(0.14, 0.22)
 		var altro := piede.lerp(fine_branca, 0.68) - traverso + Vector3.UP * lungo * r.randf_range(0.0, 0.1)
 		var branca := C.curva(PackedVector3Array([piede, gomito, altro, fine_branca]), 8)
-		legno.tubo(branca, 0.065, 0.014, 5, Color.WHITE)  # in punta sottile: mozza pareva un palo
+		legno.tubo(branca, 0.065, 0.01, 5, Color.WHITE)  # in punta sottile: mozza pareva un palo
 		for k in range(0, mazzo.size(), passo):
 			var fine := mazzo[k]
 			var vicino := 2
 			for i in range(3, branca.size()):
 				if branca[i].distance_squared_to(fine) < branca[vicino].distance_squared_to(fine):
 					vicino = i
-			# non tutti dallo stesso nodo e non dritti: partivano a raggiera, come spuntoni
-			var da := branca[maxi(1, vicino - r.randi_range(0, 3))]
-			var punta := da.lerp(fine, 0.72)
+			# non tutti dallo stesso nodo e non dritti: partivano a raggiera, come spuntoni. Il primo continua la punta
+			var da := branca[maxi(1, vicino - r.randi_range(0, 3))] if k > 0 else branca[branca.size() - 1]
+			var punta := da.lerp(fine, 0.8)
 			var storta := Vector3(r.randf_range(-0.1, 0.1), r.randf_range(0.05, 0.14), r.randf_range(-0.1, 0.1))
 			var nodo := da.lerp(punta, 0.35) + storta
 			var secondo := da.lerp(punta, 0.7) + Vector3(-storta.x * 0.6, storta.y * 0.7, -storta.z * 0.6)
-			legno.tubo(PackedVector3Array([da, nodo, secondo, punta]), 0.018, 0.005, 3, Color.WHITE)
-			var su := ((punta - secondo).normalized() + Vector3.UP * 0.6).normalized()
-			var lato := su.cross(Vector3(r.randf_range(-1, 1), 0.2, r.randf_range(-1, 1))).normalized()
-			var mezza := r.randf_range(0.17, 0.25)
-			# due carte in croce col piede sulla punta del ramo, così di taglio non resta un moncone
-			for verso: Vector3 in [lato, lato.cross(su)]:
-				# la luce la prendono dal cielo: con la normale della carta, quelli girati dall'altra parte erano neri
-				carte.carta(punta + su * mezza * 0.9, verso * mezza * 0.85, su * mezza, Vector3.UP + verso.cross(su) * 0.25, RAMETTI, BRUNO)
+			_ramo(fili, r, PackedVector3Array([da, nodo, secondo, punta]))
 	# lo shader della corteccia vuole il fronte fuori, come nei tronchi del modello: i tubi di `costruttore` l'hanno dentro
 	for i in range(0, legno.idx.size(), 3):
 		var b := legno.idx[i + 1]
 		legno.idx[i + 1] = legno.idx[i + 2]
 		legno.idx[i + 2] = b
-	return [legno.maglia(), carte.maglia()]
+	return [legno.maglia(), fili.maglia()]
+
+
+## Un ramo (4 punti) con i suoi quattro rametti a gomito, ognuno col suo getto, e due getti corti: 24 triangoli.
+## Si aprono poco dal ramo e poi salgono: ad angolo retto parevano spine
+static func _ramo(fili: Fili, r: RandomNumberGenerator, asse: PackedVector3Array) -> void:
+	var tono := r.randf_range(0.82, 1.0)
+	fili.filo(asse, 0.017, 0.008, Color(tono, tono, tono), true)
+	var fianco := 1.0 if r.randf() < 0.5 else -1.0
+	# dove nasce ognuno (tratto, quanto): tre lungo il ramo, alternati, e uno che lo continua in cima
+	for dove: Vector2 in [Vector2(0, 0.7), Vector2(1, 0.55), Vector2(2, 0.3), Vector2(2, 1.0)]:
+		var i := int(dove.x)
+		var da := asse[i].lerp(asse[i + 1], dove.y)
+		var avanti := (asse[i + 1] - asse[i]).normalized()
+		var di_lato := avanti.cross(Vector3(r.randf_range(-0.6, 0.6), 1.0, r.randf_range(-0.6, 0.6))).normalized() * fianco
+		fianco = -fianco
+		var verso := (avanti * 0.8 + di_lato * r.randf_range(0.3, 0.7) + Vector3.UP * r.randf_range(0.1, 0.45)).normalized()
+		var quanto := r.randf_range(0.28, 0.44)
+		var gomito := da + verso * quanto * 0.55
+		var cima := gomito + (verso * 0.5 + Vector3.UP * 0.6 - di_lato * r.randf_range(0.0, 0.5)).normalized() * quanto * 0.55
+		var t := tono * r.randf_range(0.92, 1.08)
+		fili.filo(PackedVector3Array([da, gomito, cima]), 0.008, 0.005, Color(t, t, t))
+		var getto := (verso * 0.6 + di_lato * 0.45 + Vector3.UP * r.randf_range(0.1, 0.6)).normalized()
+		fili.filo(PackedVector3Array([da.lerp(gomito, r.randf_range(0.7, 1.0)), gomito + getto * r.randf_range(0.14, 0.24)]), 0.005, 0.003, Color(t, t, t))
+	for i in 2:
+		var da := asse[i].lerp(asse[i + 1], r.randf_range(0.3, 0.9))
+		var avanti := (asse[i + 1] - asse[i]).normalized()
+		var verso := (avanti * 0.7 + Vector3(r.randf_range(-0.7, 0.7), r.randf_range(0.3, 0.9), r.randf_range(-0.7, 0.7))).normalized()
+		fili.filo(PackedVector3Array([da, da + verso * r.randf_range(0.14, 0.24)]), 0.005, 0.003, Color(tono, tono, tono))
 
 
 ## I centri delle carte divisi in `quanti` mazzi vicini (k-medie, partendo dai più lontani fra loro)

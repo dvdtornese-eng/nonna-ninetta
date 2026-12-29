@@ -108,7 +108,7 @@ func test_cosa_cucino() -> void:
 	e = _chiedi("cosa preparo per natale")
 	assert_true((e.ricette as Array).has("pittule"), str(e.testo))
 	_dice("ho dei ricci di mare", ["non trovo niente"])
-	_dice("qualcosa di veloce con la carne", ["non ho niente così"])
+	_dice("qualcosa di veloce con la carne", ["non trovo niente"])
 	e = _chiedi("cosa mangio in estate?")
 	for slug: String in e.ricette:
 		assert_true((_r(slug).stagioni as Array).has("estate"), slug)

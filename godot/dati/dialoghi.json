@@ -3,21 +3,21 @@
   "mattina": [
    "Buongiorno! Il caffè è sul fuoco, siediti un momento.",
    "Bongiornu! Oggi la giornata è lunga, cominciamo con calma.",
-   "Ben svegliato. Io sono in piedi da un pezzo, sai?"
+   "Che bella mattina. Io sono in piedi da un pezzo, sai?"
   ],
   "pomeriggio": [
    "Eccoti! Il pomeriggio è il momento giusto per impastare.",
    "Buon pomeriggio. Vieni, che ti faccio vedere una cosa.",
-   "Ah, sei arrivato! Stavo giusto pensando a cosa cucinare."
+   "Ah, eccoti qua! Stavo giusto pensando a cosa cucinare."
   ],
   "sera": [
    "Buonasera! Si cena tardi qui, abbiamo tempo.",
-   "Bonasira. Il fuoco è acceso, mettiti comodo.",
+   "Bonasira. Il fuoco è acceso, accomodati.",
    "Eccoti, a quest'ora la masseria è più bella."
   ],
   "notte": [
    "È tardi, ma per una ricetta c'è sempre tempo.",
-   "A quest'ora dormono pure le galline. Tu che fai sveglio?",
+   "A quest'ora dormono pure le galline. E tu che fai ancora in piedi?",
    "Notte fonda. Parliamo piano, che il gatto dorme."
   ]
  },
@@ -123,7 +123,7 @@
    "Te lo rifaccio vedere."
   ],
   "timer": "Tempo! Vediamo come sta venendo.",
-  "fine": "Brava, brava! È venuta proprio bene."
+  "fine": "Che bellezza! Proprio un bel lavoro."
  },
  "nonVerificato": "Questo non lo trovo nel mio ricettario, e non voglio inventare.",
  "senzaRete": "Senza la rete posso dirti solo quello che c'è nel ricettario."

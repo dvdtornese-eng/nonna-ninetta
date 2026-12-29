@@ -179,6 +179,8 @@ func _testa(p: Dictionary, quanti: int) -> void:
 	riga.add_theme_constant_override(&"separation", 8)
 	riga.add_child(c)
 	for dato: Array in [[&"suono", "Leggimi il passo", _leggi], [&"occhio", "Fammi vedere: la nonna rifà il gesto di questo passo", _fammi_vedere]]:
+		if dato[0] == &"suono" and not _si_legge():
+			continue
 		var b := Pezzi.bottone_icona(dato[0], dato[1], dato[2], &"Velato")
 		b.custom_minimum_size = Vector2(44, 44)
 		riga.add_child(b)
@@ -190,10 +192,11 @@ func _aiuti(p: Dictionary) -> void:
 	_fai_tasto_mani(p)
 	if _stretta:  # stanno già nella testa del passo
 		return
-	var leggi := Pezzi.bottone("Leggimi il passo", _leggi, &"Velato", &"suono")
 	var vedi := Pezzi.bottone("Fammi vedere", _fammi_vedere, &"Velato", &"occhio")
 	vedi.accessibility_name = "Fammi vedere: la nonna rifà il gesto di questo passo"
-	var tasti: Array[Control] = [leggi, vedi]
+	var tasti: Array[Control] = [vedi]
+	if _si_legge():
+		tasti.push_front(Pezzi.bottone("Leggimi il passo", _leggi, &"Velato", &"suono"))
 	add_child(Pezzi.riga(tasti))
 
 
@@ -277,6 +280,11 @@ func _lascia_mani() -> void:
 	_mani = null
 	if is_instance_valid(m):
 		m.call(&"lascia")
+
+
+## Senza registrazione il tasto resterebbe muto: allora non c'è
+func _si_legge() -> bool:
+	return not VoceNonna.cerca(str(_ricetta.passi[_passo].testo), _slug).is_empty()
 
 
 func _leggi() -> void:

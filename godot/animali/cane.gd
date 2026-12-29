@@ -106,8 +106,8 @@ func entra() -> void:
 		&"gratta":
 			v.seduto = 1.0
 			v.gratta = 1.0
-			v.collo = 0.9  # la testa giù e di lato, verso la zampa che gratta
-			v.testa = 0.15
+			v.collo = 1.35  # la testa giù e di lato, incontro alla zampa che gratta
+			v.testa = 0.2
 			v.collo_gira = 1.9
 			v.testa_inclina = 0.6
 		&"annusa":
@@ -119,7 +119,7 @@ func entra() -> void:
 			v.seduto = 1.0
 			v.collo = 1.3
 			v.testa = -0.3
-			v.collo_gira = 0.25
+			v.collo_gira = 0.75  # raccolto da un lato, il muso verso le zampe
 			v.coda_alza = -1.0
 		&"scansa":
 			fermati()
@@ -172,8 +172,9 @@ func _scena(dt: float) -> void:
 	v.seduto = 0.0 if scatto or in_scanso > 0.0 else 1.0
 	v.collo_gira = a * 0.65
 	v.testa_gira = a * 0.4
-	v.collo = -0.45 if scatto else -0.2
-	v.testa = -0.4 if scatto else -0.15
+	# seduto ha già il petto ritto: con la testa anche alzata restava col naso al cielo e il collo a tubo
+	v.collo = -0.45 if scatto else 0.35
+	v.testa = -0.4 if scatto else 0.3
 	v.orecchie = -0.5 if scatto else -0.2
 	v.coda_alza = 0.8 if scatto else 0.0
 	v.coda_onda = 0.6
@@ -182,8 +183,8 @@ func _scena(dt: float) -> void:
 	v.zampa = 1.0 if (t > 1.8 and t < 3.4) else 0.0
 	v.testa_inclina = (0.45 if _tocchi % 2 == 1 else -0.45) if (t > 3.5 and t < 4.6) else 0.0
 	if t > 4.7 and t < 5.9 and fmod(t - 4.7, 0.55) < 0.2:
-		v.testa = -0.6
-		v.collo = -0.35
+		v.testa = -0.15
+		v.collo = 0.1
 	corpo.morbido = 12.0 if t < 1.0 else 7.0
 
 
@@ -284,7 +285,7 @@ func _vezzo(dt: float) -> void:
 			var g := sin(k * 1.8) * lato
 			posa = {"collo_gira": g * 0.6, "testa_gira": g * 0.55, "testa": -0.1, "testa_inclina": 0.0}
 		&"gratta":
-			posa = {"gratta": 1.0, "collo": 0.9, "testa": 0.15, "collo_gira": 1.9, "testa_inclina": 0.6, "occhi": 0.2}
+			posa = {"gratta": 1.0, "collo": 1.35, "testa": 0.2, "collo_gira": 1.9, "testa_inclina": 0.6, "occhi": 0.2}
 		&"annusa_aria":
 			posa = {"collo": -0.4, "testa": -0.45, "collo_gira": 0.25 * lato}
 			colpi = {"testa": sin(k * 15.0) * 0.07}

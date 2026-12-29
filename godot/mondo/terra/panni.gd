@@ -20,7 +20,7 @@ const CAPI := [
 var _panni: MeshInstance3D
 
 
-## Stende il filo fra due punti a terra; «pochi» = solo lenzuola (nel cortile si vede da lontano). Pali e corda
+## Stende il filo fra due punti a terra; «pochi» = quattro capi (nel cortile si vede da lontano). Pali e corda
 ## si aggiungono al banco «f» della zona (stesso materiale degli arredi: nessuna chiamata in più).
 func stendi(da: Vector2, a: Vector2, pochi: bool, f: F, vista: float) -> void:
 	var capo_a := Vector3(da.x, Quote.altezza(da.x, da.y) + ALTEZZA, da.y)
@@ -41,7 +41,8 @@ func stendi(da: Vector2, a: Vector2, pochi: bool, f: F, vista: float) -> void:
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ordine := [0, 0, 4, 0] if pochi else [1, 0, 3, 2, 4, 1]
+	# anche da lontano qualche panno colorato: di sole lenzuola parevano cartoncini bianchi
+	var ordine := [2, 0, 1, 4] if pochi else [1, 0, 3, 2, 4, 1]
 	var pieno := 0.0
 	for i: int in ordine:
 		pieno += CAPI[i][0]
