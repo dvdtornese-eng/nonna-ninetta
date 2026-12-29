@@ -9,6 +9,7 @@ extends Node3D
 ## tutto fermo e spento.
 
 ## punti di casa, in coordinate della stanza: valgono finché non c'è la casa; poi si leggono dal suo modello (`_allinea_casa`)
+const SOPRA_ASSE := 0.02  ## m: il coltello del taglio sopra i pezzetti posati sull'asse (og_asse_taglio)
 const PENTOLA := Vector3(0.1, 0.8, -2.25)
 const BRACE := Vector3(0.09, 0.53, -2.25)
 const BOCCA := Vector3(-2.29, 0.95, -1.2)
@@ -303,12 +304,13 @@ func gesto(nome: StringName, p: Vector3) -> void:
 			_scoppio(&"farina", p, 22, Vector3(0, -0.1, 0), Vector3(0.35, 0.3, 0.35), terra)
 			_scoppio(&"nube_farina", p, 3, Vector3(0, 0.08, 0), Vector3(0.16, 0.08, 0.16), -1.0e9, 0.04)
 		&"taglio":
-			if _tagliato.is_empty():
-				_scoppio(&"verdura", p, 5, Vector3(0, 0.9, 0.1), Vector3(0.55, 0.3, 0.5), terra)
-				_scoppio(&"pomodoro", p, 2, Vector3(0, 0.7, 0.1), Vector3(0.45, 0.3, 0.4), terra)
-			else:  # i pezzetti sono di ciò che si taglia: polpa, con qualche scheggia di buccia
-				_scoppio(&"verdura", p, 5, Vector3(0, 0.9, 0.1), Vector3(0.55, 0.3, 0.5), terra, 0.02, 1.0, _tagliato[0])
-				_scoppio(&"verdura", p, 2, Vector3(0, 0.7, 0.1), Vector3(0.45, 0.3, 0.4), terra, 0.02, 1.0, _tagliato[1])
+			# `p` è il coltello, poco sopra l'asse: i pezzetti saltano appena e restano sul legno, lontani dal grembiule
+			var asse := p.y - SOPRA_ASSE
+			var salto := Vector3(0.0, 0.32, -0.1)
+			var sparso := Vector3(0.38, 0.1, 0.2)  # la lama corre lungo z: di lato (x) escono da sotto
+			# di ciò che si taglia: polpa, con qualche scheggia di buccia (vuoto = verdure a caso)
+			_scoppio(&"verdura", p, 5, salto, sparso, asse, 0.015, 1.0, _tagliato[0] if not _tagliato.is_empty() else Color(0, 0, 0, 0))
+			_scoppio(&"pomodoro" if _tagliato.is_empty() else &"verdura", p, 2, salto, sparso, asse, 0.015, 1.0, _tagliato[1] if not _tagliato.is_empty() else Color(0, 0, 0, 0))
 		&"legna":
 			_scoppio(&"scintilla", p, 26, Vector3(0, 1.0, 0.1), Vector3(0.55, 0.6, 0.35), -1.0e9, 0.08)
 			_scoppio(&"truciolo", p, 7, Vector3(0, 0.9, 0.2), Vector3(0.7, 0.4, 0.5), terra, 0.08)
