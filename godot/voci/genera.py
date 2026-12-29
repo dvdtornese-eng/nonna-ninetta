@@ -244,21 +244,19 @@ def main():
     CACHE.mkdir(exist_ok=True)
     elenco = testi.ricette(arg.ricette)
     fisse = testi.frasi_fisse(elenco)
-    prima = leggi_indice() if arg.solo_mancanti else {}
-    if arg.rifai:
-        via = set(json.loads(Path(arg.rifai).read_text()))
-        prima = {k: v for k, v in prima.items() if k.split("@")[0] not in via}
     if arg.parte >= 0:
         chiavi = {testi.chiave(t) for t in fisse}
-        tutte = [("", t) for t in fisse] + [(r["slug"], t) for r in sorted(elenco, key=lambda r: r["slug"]) for t in testi.frasi_ricetta(r, chiavi)]
-        tutte = [t for nome, t in tutte if not any(c in prima and prima[c][0] == nome
-                                                   for c in (testi.chiave(t), f"{testi.chiave(t)}@{nome}"))]
+        tutte = fisse + [t for r in sorted(elenco, key=lambda r: r["slug"]) for t in testi.frasi_ricetta(r, chiavi)]
         mie = list({impronta(t): t for t in tutte}.values())[arg.parte::arg.di]
         for i, t in enumerate(mie):
             da = time.time()
             y = registra(t)
             print(f"  {i + 1}/{len(mie)}: {len(y) / T.FREQ:.1f} s di voce in {time.time() - da:.0f} s", flush=True)
         return
+    prima = leggi_indice() if arg.solo_mancanti else {}
+    if arg.rifai:
+        via = set(json.loads(Path(arg.rifai).read_text()))
+        prima = {k: v for k, v in prima.items() if k.split("@")[0] not in via}
     voci = gia_registrate(prima, fisse, AUDIO / "voci_fisse.mp3", "")
     if voci is None:
         voci = impacca(fisse, AUDIO / "voci_fisse.mp3", "", prima)
