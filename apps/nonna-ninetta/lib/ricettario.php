@@ -228,6 +228,7 @@ function nn_tabelle(): void
     nn_testi_gioco();
     nn_solo_ricette_libere();
     nn_foto_classici();
+    nn_attese_scritte();
 }
 
 /**
@@ -808,7 +809,7 @@ function nn_salva_ricetta(array $d, ?array $u, string $nota = ''): int
         'unita_porzioni' => in_array($d['unita_porzioni'] ?? '', ['persone', 'pezzi'], true) ? $d['unita_porzioni'] : 'persone',
         'tempo_preparazione' => nn_int($d['tempo_preparazione'] ?? null, 0, 10000),
         'tempo_cottura' => nn_int($d['tempo_cottura'] ?? null, 0, 10000),
-        'tempo_attesa' => nn_int($d['tempo_attesa'] ?? null, 0, 10000),
+        'tempo_attesa' => nn_int($d['tempo_attesa'] ?? null, 0, 525600),   // fino a un anno: i liquori aspettano mesi
         'difficolta' => nn_int($d['difficolta'] ?? 1, 1, 3) ?? 1,
         'stagioni' => nn_json($stagioni), 'festivita' => nn_json($festivita),
         'temperature' => nn_json(nn_lista($d['temperature'] ?? [], 10)),
@@ -1207,41 +1208,166 @@ function nn_mio(array $u): array
 
 /* ------------------------------------------------------------------ «Nonna, cosa preparo?» (dossier 5.6) */
 
+/** Che cosa è «carne», «pesce», «uova»… si riconosce dai nomi degli ingredienti (dall'inizio della parola). */
+const NN_CIBI = [
+    'carne'   => 'carne|carni|manzo|bue|vitell|maiale|suin|agnell|capretto|montone|pollo|polli|pollastr|gallin|cappon|tacchin|coniglio|piccion|fegat|rigagli|animelle|cervell|midollo|lingua|trippa|ossobuco|ossa|creste|bistecc|costolett|salsicc|salame|salami|mortadell|cotechin|zampon|prosciutt|pancett|guancial|speck|lardo|strutto|cotenn|brodo(?! vegetale| di verdur)|gelatina|colla di pesce',
+    'pesce'   => 'pesce|pesci|acciug|alici|tonno|baccal|merluzz|cozz|vongol|seppi|polpo|polipo|calamar|totan|gamber|scamp|aragost|ostric|anguill|sarda|sarde|sardin|trigli|sogliol|spigol|orata|cefalo|frutti di mare|ricci di mare|colla di pesce',
+    'maiale'  => 'maiale|suin|strutto|lardo|pancett|guancial|prosciutt|salsicc|salame|salami|mortadell|cotechin|zampon|cotenn|speck',
+    'uova'    => 'uov|tuorl|album|chiare|maionese|pan di spagna|savoiard|pasta frolla|crema',
+    'latte'   => 'latte(?! di mandorl)|burro(?! di cacao)|panna|formagg|cacio|parmigian|pecorin|ricott|mozzarell|mascarpon|provol|groviera|gruviera|scamorz|stracchin|raviggiol|besciamell|pasta frolla|pasta sfoglia|crema',
+    'formaggio' => 'formagg|cacio|parmigian|pecorin|ricott|mozzarell|mascarpon|provol|groviera|gruviera|scamorz|stracchin|raviggiol',
+    'glutine' => 'farin(?!a di riso|a di mais|a di patate)|semol|pane|panin|pangrattat|pasta(?! di mandorl)|maccheron|spaghett|orecchiett|tagliatell|pappardell|sagne|orzo|farro|grano|savoiard|biscott|pan di spagna|frisell|crusca|ostie|besciamell|birra|lievito \(pasta',
+    'alcol'   => 'alcol|(?<!aceto di )vino|marsala|rum|cognac|liquor|alchermes|alkermes|maraschino|acquavite|rosolio|birra|brandy|grappa',
+    'miele'   => 'miele',
+    'pasta'   => 'semol|maccheron|spaghett|orecchiett|tagliatell|pappardell|sagne|pasta(?! frolla| sfoglia| matta| di mandorl| di pane)',
+    'zucchero' => 'zucchero|pasta frolla|pan di spagna|savoiard|marmellata|confettura|confettini|candit|cotognata',
+];
+
+/** Parole della domanda che non dicono che cosa si cerca (senza accenti e apostrofi già tolti). */
+const NN_PAROLE_VUOTE = ['nonna', 'cosa', 'che', 'con', 'per', 'del', 'dei', 'della', 'delle', 'degli', 'dello', 'nel', 'nella', 'nelle',
+    'alla', 'alle', 'allo', 'agli', 'dal', 'dalla', 'sul', 'sulla', 'una', 'uno', 'gli', 'non', 'mio', 'mia', 'miei', 'anche', 'poco',
+    'molto', 'tanto', 'troppo', 'bene', 'come', 'quale', 'quali', 'quanto', 'quando', 'dove', 'questo', 'questa', 'quello', 'quella',
+    'sono', 'sei', 'abbiamo', 'avete', 'hai', 'voglio', 'vorrei', 'voglia', 'puoi', 'posso', 'devo', 'faccio', 'fare', 'fai', 'farei',
+    'preparo', 'prepara', 'preparare', 'preparazione', 'cucino', 'cucinare', 'cucina', 'mangio', 'mangiare', 'consigli', 'consiglia',
+    'consigliami', 'proponi', 'proponimi', 'dammi', 'dimmi', 'fammi', 'metto', 'mette', 'serve', 'usare', 'uso', 'qualcosa', 'qualche',
+    'piatto', 'piatti', 'ricetta', 'ricette', 'stasera', 'stamattina', 'oggi', 'domani', 'pranzo', 'cena', 'casa', 'frigo', 'avanzo',
+    'avanzi', 'buono', 'buona', 'semplice', 'facile', 'leggero', 'leggera', 'caldo', 'calda', 'fresco', 'fresca', 'sale', 'acqua',
+    'pepe', 'puo', 'cucini', 'deve', 'cuocere', 'cuoce', 'vuole', 'tempo', 'fretta', 'accendere', 'tutto', 'solo', 'magari', 'grazie', 'ciao', 'ospiti', 'bambini', 'famiglia', 'tradizione'];
+
+/** «primo», «contorno»… → le categorie del ricettario. */
+const NN_PORTATE = [
+    'primo' => ['pasta', 'minestre', 'risotti'], 'primi' => ['pasta', 'minestre', 'risotti'], 'secondo' => ['secondi'], 'secondi' => ['secondi'],
+    'contorno' => ['verdure'], 'contorni' => ['verdure'], 'verdura' => ['verdure'], 'verdure' => ['verdure'],
+    'antipasto' => ['antipasti'], 'antipasti' => ['antipasti'], 'minestra' => ['minestre'], 'minestre' => ['minestre'],
+    'risotto' => ['risotti'], 'risotti' => ['risotti'], 'fritto' => ['fritti'], 'fritti' => ['fritti'], 'fritta' => ['fritti'],
+    'legumi' => ['legumi'], 'conserva' => ['conserve'], 'conserve' => ['conserve'], 'bevanda' => ['bevande'], 'bevande' => ['bevande'],
+    'dolce' => ['dolci'], 'dolci' => ['dolci'], 'colazione' => ['dolci'], 'merenda' => ['dolci'],
+];
+
+/** Espressione che trova la parola al singolare o al plurale («ceci», «uova», «arancia»), e non le parole più lunghe. */
+function nn_cerca_parola(string $w): string
+{
+    $radice = rtrim($w, 'aeiou');
+    if (str_ends_with($radice, 'h')) $radice = substr($radice, 0, -1);
+    if (mb_strlen($radice) < 3) return '/\b' . preg_quote($w, '/') . '\b/u';
+    return '/\b' . preg_quote($radice, '/') . '(h?[aeiou]|ia|io|ie)\b/u';
+}
+
 /**
- * Propone ricette del catalogo partendo da una richiesta libera. Solo ricette pubblicate, mai inventate:
- * si contano le parole della richiesta che compaiono nella ricetta (titolo, ingredienti, festività, categoria),
- * più stagione e tempo se la richiesta li nomina.
+ * Le ricette che rispondono alla richiesta («veloce», «con i ceci», «senza forno», «vegetariano»…).
+ * «senza X», vegetariano e vegano scartano sempre; il resto deve esserci tutto. La stagione ordina soltanto.
+ * Se niente risponde, `trovate` è falso e si rendono le più vicine, mai una di quelle scartate.
  */
 function nn_proponi(string $richiesta, ?string $stagioneOggi = null, int $quante = 3): array
 {
     nn_tabelle();
-    $q = mb_strtolower(nn_testo($richiesta, 300));
-    $ricette = nn_elenco([]);
-    $parole = array_filter(preg_split('/[^\p{L}]+/u', $q) ?: [], fn ($w) => mb_strlen($w) > 3);
-    $veloce = preg_match('/veloc|presto|fretta|poco tempo|subito/u', $q) === 1;
-    $dolce = preg_match('/dolce|dolci|colazione|merenda/u', $q) === 1;
-    $festa = preg_match('/natal|immacolat|giuseppe|festa|pasqua/u', $q) === 1;
-    // i nomi degli ingredienti di tutte le ricette in una sola query (prima ce n'era una per ricetta)
-    $nomi = array_column(db_tutti("SELECT ri.ricetta_id, GROUP_CONCAT(i.nome, ' ') AS nomi FROM nn_ricetta_ingredienti ri
+    $senzaAccenti = ['à' => 'a', 'è' => 'e', 'é' => 'e', 'ì' => 'i', 'ò' => 'o', 'ù' => 'u', "'" => ' ', '’' => ' '];
+    $piano = fn (string $t): string => strtr(mb_strtolower($t), $senzaAccenti);
+    $q = ' ' . $piano(nn_testo($richiesta, 300)) . ' ';
+
+    // 1. quello che non si vuole: si toglie dalla domanda, così «niente dolci» non diventa «un dolce»
+    $vietati = [];
+    if (preg_match('/\bvegan/u', $q)) $vietati = ['carne', 'pesce', 'uova', 'latte', 'miele'];
+    elseif (preg_match('/\bvegetarian/u', $q)) $vietati = ['carne', 'pesce'];
+    $q = preg_replace('/\b(vegan|vegetarian)\w*/u', ' ', $q);
+    if (preg_match('/\bceliac/u', $q)) $vietati[] = 'glutine';
+    $q = preg_replace('/\bceliac\w*/u', ' ', $q);
+    $senzaFretta = preg_match('/\b(senza|nessuna|non ho|niente) fretta\b/u', $q) === 1;
+    $senzaTempo = preg_match('/\b(non ho|senza) (molto |tanto |troppo )?tempo\b/u', $q) === 1;
+    $q = preg_replace('/\b(senza|nessuna|non ho|niente) fretta\b|\b(non ho|senza) (molto |tanto |troppo )?tempo\b/u', ' ', $q);
+    $articoli = '(?:(?:il|lo|la|i|gli|le|l|un|uno|una|di|del|dello|della|dei|degli|delle|usare|accendere|mettere|mangiare) +)*';
+    $nega = '/\b(?:senza|niente|non (?:ho|mangio|voglio|uso|posso mangiare|posso usare)|(?:intoller|allerg)\w* +(?:a|al|alla|alle|agli|ai|all)) +' . $articoli . '([a-z]+)/u';
+    while (preg_match($nega, $q, $m, PREG_OFFSET_CAPTURE)) {
+        $vietati[] = $m[1][0];
+        $da = $m[0][1];
+        $a = $da + strlen($m[0][0]);
+        // «senza uova e burro», «senza carne né pesce»: anche le parole legate alla prima
+        while (preg_match('/\G(?: *, *| +(?:e|ne|o) +)' . $articoli . '([a-z]+)/u', $q, $altra, 0, $a)
+            && !in_array($altra[1], NN_PAROLE_VUOTE, true) && !isset(NN_PORTATE[$altra[1]])
+            && !preg_match('/^(veloc|presto|subito|di|senza|niente|stagion|fest)/', $altra[1])) {
+            $vietati[] = $altra[1];
+            $a += strlen($altra[0]);
+        }
+        $q = substr($q, 0, $da) . ' ' . substr($q, $a);
+    }
+
+    // 2. quello che si chiede
+    $veloce = $senzaTempo || (!$senzaFretta && preg_match('/\b(veloc\w*|presto|fretta|poco tempo|subito|svelt\w*|rapid\w*)\b/u', $q) === 1);
+    $stagione = null;
+    foreach (['primavera' => 'primaver', 'estate' => 'estate|estiv', 'autunno' => 'autunn', 'inverno' => 'invern'] as $nome => $re) {
+        if (preg_match("/\b($re)/u", $q)) $stagione = $nome;
+    }
+    if (!$stagione && preg_match('/\bstagion/u', $q)) $stagione = $stagioneOggi;
+    $feste = [];
+    foreach (['natale' => 'natal', 'pasqua' => 'pasqua', 'immacolata' => 'immacolat', 'san giuseppe' => 'giuseppe', 'san martino' => 'martino', 'carnevale' => 'carneval'] as $nome => $re) {
+        if (preg_match("/\b($re)/u", $q)) $feste[] = $nome;
+    }
+    $festa = !$feste && preg_match('/\bfest[ae]\b/u', $q) === 1;
+    $q = preg_replace('/\b(veloc\w*|presto|poco tempo|subito|svelt\w*|rapid\w*|primaver\w*|estate|estiv\w*|autunn\w*|invern\w*|stagion\w*|natal\w*|pasqua\w*|immacolat\w*|san giuseppe|san martino|carneval\w*|fest[ae]|secondo me)\b/u', ' ', $q);
+    $portate = [];
+    $parole = [];
+    foreach (preg_split('/[^a-z]+/', $q, -1, PREG_SPLIT_NO_EMPTY) as $w) {
+        if (isset(NN_PORTATE[$w])) $portate = array_merge($portate, NN_PORTATE[$w]);
+        elseif (strlen($w) >= 3 && !in_array($w, NN_PAROLE_VUOTE, true)) $parole[] = $w;
+    }
+    $parole = array_unique($parole);
+
+    // 3. le ricette, con i nomi degli ingredienti e quello che serve per «forno»
+    $nomi = array_column(db_tutti("SELECT ri.ricetta_id, GROUP_CONCAT(i.nome, ' ; ') AS nomi FROM nn_ricetta_ingredienti ri
                                    JOIN nn_ingredienti i ON i.id = ri.ingrediente_id JOIN nn_ricette r ON r.id = ri.ricetta_id
                                    WHERE r.stato = 'pubblicata' GROUP BY ri.ricetta_id"), 'nomi', 'ricetta_id');
-    $classifica = [];
-    foreach ($ricette as $r) {
-        $testo = mb_strtolower($r['titolo'] . ' ' . ($r['titolo_dialetto'] ?? '') . ' ' . $r['descrizione'] . ' ' . $r['categoria'] . ' '
-            . implode(' ', array_column($r['festivita'], 'nome')) . ' ' . ($nomi[$r['id']] ?? ''));
-        $punti = 0;
-        foreach ($parole as $w) if (str_contains($testo, mb_substr($w, 0, max(4, mb_strlen($w) - 2)))) $punti += 2;
-        $tempo = ($r['tempo_preparazione'] ?? 0) + ($r['tempo_cottura'] ?? 0);
-        if ($veloce && $tempo > 0 && $tempo <= 30) $punti += 3;
-        if ($dolce && $r['categoria'] === 'dolci') $punti += 3;
-        if ($festa && $r['festivita']) $punti += 1;
-        if ($stagioneOggi && in_array($stagioneOggi, $r['stagioni'], true)) $punti += 1;
-        $classifica[] = [$punti, $r];
+    $forno = [];
+    foreach (db_tutti("SELECT id, titolo, passi, utensili FROM nn_ricette WHERE stato = 'pubblicata'") as $r) {
+        $passi = nn_dec($r['passi']) ?? [];
+        $dice = $piano($r['titolo'] . ' ' . implode(' ', array_column($passi, 'testo')) . ' ' . implode(' ', nn_dec($r['utensili']) ?? []));
+        $forno[$r['id']] = in_array('forno', array_column($passi, 'luogo'), true) || preg_match('/\bforno\b|\binforn|\bsforn/u', $dice) === 1;
     }
-    usort($classifica, fn ($a, $b) => $b[0] <=> $a[0] ?: strcmp($a[1]['titolo'], $b[1]['titolo']));
-    $migliori = array_values(array_filter($classifica, fn ($x) => $x[0] > 0));
-    $scelte = array_slice($migliori ?: $classifica, 0, $quante);
-    return ['trovate' => (bool) $migliori, 'ricette' => array_map(fn ($x) => ['slug' => $x[1]['slug'], 'titolo' => $x[1]['titolo'], 'punti' => $x[0]], $scelte)];
+
+    $lista = [];
+    foreach (nn_elenco([]) as $r) {
+        $titolo = $piano($r['titolo'] . ' ' . ($r['titolo_dialetto'] ?? ''));
+        $cibo = $titolo . ' ; ' . $piano($nomi[$r['id']] ?? '');
+        foreach ($vietati as $v) {
+            $gruppo = ['uovo' => 'uova', 'latticini' => 'latte', 'lattosio' => 'latte', 'formaggi' => 'formaggio', 'alcool' => 'alcol'][$v] ?? $v;
+            $si = match (true) {
+                $v === 'forno' => $forno[$r['id']] ?? false,
+                $v === 'dolci' || $v === 'dolce' => $r['categoria'] === 'dolci',
+                isset(NN_CIBI[$gruppo]) => preg_match('/\b(' . NN_CIBI[$gruppo] . ')/u', $cibo) === 1,
+                default => preg_match(nn_cerca_parola($v), $cibo) === 1,
+            };
+            if ($si) continue 2;
+        }
+        $tempo = (int) $r['tempo_preparazione'] + (int) $r['tempo_cottura'];
+        $vuole = [];   // ogni richiesta riconosciuta: vera o falsa per questa ricetta
+        if ($veloce) $vuole[] = $tempo > 0 && $tempo + (int) $r['tempo_attesa'] <= 30;
+        if ($portate) $vuole[] = in_array($r['categoria'], $portate, true);
+        if ($stagione) $vuole[] = in_array($stagione, $r['stagioni'], true);
+        $sue = $piano(implode(' ', array_merge(array_column($r['festivita'], 'nome'), array_column($r['festivita'], 'chiave'))));
+        if ($festa) $vuole[] = (bool) $r['festivita'];
+        if ($feste) $vuole[] = (bool) array_filter($feste, fn ($f) => str_contains(str_replace('-', ' ', $sue), $f));
+        $nominate = 0;
+        $nelTitolo = 0;
+        foreach ($parole as $w) {
+            // «ho del pesce», «con la carne»: valgono tutti i pesci e le carni, non solo la parola (la colla di pesce no)
+            $re = in_array($w, ['carne', 'pesce', 'formaggio', 'pasta'], true) ? '/\b(' . NN_CIBI[$w] . ')/u' : nn_cerca_parola($w);
+            if (preg_match($re, str_replace('colla di pesce', 'gelatina', $cibo))) $nominate++;
+            if (preg_match($re, $titolo)) $nelTitolo++;
+        }
+        $lista[] = ['r' => $r, 'nominate' => $nominate, 'titolo' => $nelTitolo, 'chieste' => count(array_filter($vuole)),
+            'tutte' => !in_array(false, $vuole, true), 'ora' => $stagioneOggi && in_array($stagioneOggi, $r['stagioni'], true),
+            'pietanza' => in_array($r['categoria'], ['salse', 'conserve', 'bevande', 'pane'], true) ? 0 : ($r['categoria'] === 'dolci' ? 1 : 2)];
+    }
+    // prima chi risponde a più cose; a parità quelle di stagione e le pietanze, poi il titolo (l'elenco è già in ordine)
+    usort($lista, fn ($a, $b) => [$b['nominate'], $b['chieste'], $b['titolo'], $b['ora'], $b['pietanza']]
+        <=> [$a['nominate'], $a['chieste'], $a['titolo'], $a['ora'], $a['pietanza']]);
+    $buone = array_values(array_filter($lista, fn ($x) => $x['tutte'] && (!$parole || $x['nominate'] > 0)));
+    if ($parole && $buone) $buone = array_values(array_filter($buone, fn ($x) => $x['nominate'] === $buone[0]['nominate']));
+    // nessuna richiesta («cosa preparo?»): si propone quel che è di stagione
+    if (!$parole && !$vietati && !$veloce && !$portate && !$stagione && !$festa && !$feste) {
+        $buone = array_values(array_filter($buone, fn ($x) => $x['ora']));
+    }
+    return ['trovate' => (bool) $buone, 'ricette' => array_map(fn ($x) => ['slug' => $x['r']['slug'], 'titolo' => $x['r']['titolo'],
+        'punti' => $x['nominate'] + $x['chieste']], array_slice($buone ?: $lista, 0, $quante))];
 }
 
 /** Contesto verificato per l'IA: la scheda della ricetta con le sue fonti, in testo breve (dossier 7.4). */
@@ -1252,6 +1378,8 @@ function nn_contesto_ia(?string $slug, string $domanda): string
     $r = $slug ? nn_scheda($slug, null) : null;
     if (!$r) {
         $proposta = nn_proponi($domanda, null, 1);
+        // «la frittata si può fare senza uova?»: si parla proprio del piatto che «senza» scarterebbe
+        if (!$proposta['trovate']) $proposta = nn_proponi(preg_replace('/\b(senza|non ho|niente)\s+\w+/iu', ' ', $domanda), null, 1);
         if ($proposta['trovate']) $r = nn_scheda($proposta['ricette'][0]['slug'], null);
     }
     $catalogo = array_map(fn ($x) => $x['titolo'], nn_elenco([]));
@@ -1707,5 +1835,33 @@ function nn_foto_classici(): void
         });
     } catch (Throwable $e) {
         error_log('Foto dei classici non spostate: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Attese che i passi dicono e la scheda non riportava (minuti; il minimo detto: «uno o due giorni» è un giorno).
+ * «Diverse ore» (ciarlotta) e «qualche ora» (pasticcio di maccheroni) non hanno un numero: restano senza.
+ */
+const NN_ATTESE = '2026-12-29a';
+
+function nn_attese_scritte(): void
+{
+    if (nn_marca('attese_scritte') === NN_ATTESE) return;
+    try {
+        nn_scrittura_esclusiva(function () {
+            if (nn_marca('attese_scritte') === NN_ATTESE) return;   // riletta dentro il blocco
+            $attese = ['nocino' => 40 * 1440, 'rosolio-di-cedro' => 24 * 1440 /* 8 giorni + 1 + 15 */, 'conserva-di-aranci' => 3 * 1440,
+                'vitello-tonnato' => 1440, 'ciambelle-ossia-buccellati' => 16 * 60 /* due lievitate di 8 ore */, 'biscotti-teneri' => 1440,
+                'sapa' => 1440, 'pollo-alla-cacciatora' => 30];
+            $assenti = 0;
+            foreach ($attese as $slug => $minuti) {
+                if (!db_uno('SELECT id FROM nn_ricette WHERE slug = ?', [$slug])) { $assenti++; continue; }
+                // solo dove è vuoto: quello scritto a mano in redazione resta
+                db_esegui("UPDATE nn_ricette SET tempo_attesa = ?, aggiornato = datetime('now') WHERE slug = ? AND tempo_attesa IS NULL", [$minuti, $slug]);
+            }
+            if (!$assenti) db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['attese_scritte', NN_ATTESE]);
+        });
+    } catch (Throwable $e) {
+        error_log('Attese non scritte: ' . $e->getMessage());
     }
 }
