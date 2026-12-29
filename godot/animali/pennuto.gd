@@ -10,7 +10,7 @@ const COLLO := {&"gallina": {"Bone_018": 0.3, "Bone_017": 0.3, "Bone_016": 0.3},
 	&"pulcino": {"testa": 0.6}}
 const BECCO_GIU := {&"gallina": 0.55, &"gallo": 0.55, &"pulcino": 0.35}  ## rad
 ## di quanto scende il corpo accovacciandosi (m, alla misura 1): il gallo ha le gambe lunghe e restava in piedi
-const SI_ABBASSA := {&"gallina": 0.11, &"gallo": 0.19, &"pulcino": 0.03}
+const SI_ABBASSA := {&"gallina": 0.14, &"gallo": 0.19, &"pulcino": 0.03}
 
 var chioccia: Pennuto
 var posto := Vector2.ZERO  ## del pulcino attorno alla chioccia
@@ -282,9 +282,16 @@ func _occhiate(dt: float) -> void:
 
 
 ## Il pulcino sta al suo posto dietro la chioccia; corre se resta indietro, becca quando lei becca, sotto di lei di notte
+## Dove dorme il pulcino: accanto alla chioccia, non dentro (due ai fianchi e il terzo dietro)
+func accanto(c: Pennuto) -> Vector2:
+	var lato := signf(posto.x)
+	var q := Vector2(lato * 0.15, -0.04) if lato != 0.0 else Vector2(0.0, -0.25)
+	return c.piano() + q.rotated(-c.rotation.y)
+
+
 func _segui() -> void:
 	var c := chioccia
-	var dove := c.piano() + posto.rotated(-c.rotation.y) * (0.35 if c.stato == &"dorme" else 1.0)
+	var dove := accanto(c) if c.stato == &"dorme" else c.piano() + posto.rotated(-c.rotation.y)
 	var d := dove.distance_to(piano())
 	if d > (0.06 if c.stato == &"dorme" else 0.18):
 		if not in_cammino() or fmod(_t, 0.4) < 0.034:
