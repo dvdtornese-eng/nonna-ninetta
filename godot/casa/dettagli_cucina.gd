@@ -100,8 +100,19 @@ static func _mensola(o: F, l: F) -> void:
 	o.appoggia(-1000.0)
 
 
-## Lo zerbino di cocco davanti alla porta, con le frange ai due capi
+## La soglia di pietra nello spessore del muro della porta (tre lastre, consumate al centro) e lo zerbino di cocco
+## davanti, con le frange ai due capi
 static func _soglia(o: F) -> void:
+	var piana := func(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
+		o.quadro(Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(x1, y, z0), Vector3(x0, y, z0), F.LISCIO, c)
+	piana.call(-0.75, 0.75, 2.79, 3.31, -0.004, Color(0.5, 0.42, 0.3))  # il fondo, che si vede solo nelle fughe
+	for lastra: Array in [[-0.75, -0.285], [-0.277, 0.277], [0.285, 0.75]]:
+		for i in 4:
+			for k in 4:
+				var x: float = lerpf(lastra[0], lastra[1], i / 4.0)
+				var z := 2.79 + 0.13 * k
+				var c := Color(1.0, 0.93, 0.76).darkened(0.035 * RifattiCasa.caso(x * 9.0, z * 9.0) + 0.07 * RifattiCasa.caso(lastra[0], 3.0))
+				piana.call(x, x + (lastra[1] - lastra[0]) * 0.25, z, z + 0.13, 0.0, c)
 	o.quadro(Vector3(-0.6, 0.026, 2.62), Vector3(0.6, 0.026, 2.62), Vector3(0.6, 0.026, 2.28), Vector3(-0.6, 0.026, 2.28), F.ZERBINO, Color(0.95, 0.92, 0.86))
 	for s: Array in [[Vector3(0, 0.013, 2.62), Vector3(1.2, 0.026, 0.004)], [Vector3(0, 0.013, 2.28), Vector3(1.2, 0.026, 0.004)],
 			[Vector3(-0.6, 0.013, 2.45), Vector3(0.004, 0.026, 0.34)], [Vector3(0.6, 0.013, 2.45), Vector3(0.004, 0.026, 0.34)]]:

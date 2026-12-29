@@ -143,7 +143,6 @@ func _accendi() -> void:
 		m.set_shader_parameter("pavimento_y", global_position.y)
 		m.set_shader_parameter("casa_origine", global_position)
 		m.set_shader_parameter("contatto_tex", _contatto)
-	_soglia()
 	add_child(ManiCasa.spianatoia(_modello.materiale_legno(Color(0.62, 0.45, 0.24))))
 	for d in _modello.arredi:
 		if _tolti.get(d.gruppo, false):  # tolti mentre si montava
@@ -156,21 +155,6 @@ func _accendi() -> void:
 
 func _brace() -> Vector3:
 	return _punto_locale("brace_cima", Vector3(0.09, 0.5, -2.25))
-
-
-## La pietra della soglia, nello spessore del muro della porta (lì il modello lascia un vuoto nero)
-func _soglia() -> void:
-	var q := PlaneMesh.new()
-	q.size = Vector2(1.5, 0.52)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.62, 0.55, 0.43)
-	m.roughness = 0.95
-	var n := MeshInstance3D.new()
-	n.name = "Soglia"
-	n.mesh = q
-	n.material_override = m
-	n.position = Vector3(0.0, -0.004, 3.05)
-	add_child(n)
 
 
 func _materiale(nome: StringName) -> ShaderMaterial:
@@ -433,8 +417,8 @@ func _aggiorna_materiali(cam: Camera3D, bersaglio: Vector3, delta: float, k_fuoc
 	var b := global_position + box.end
 	var volute := pareti_volute(cam.global_position, a, b)
 	for i in 4:
-		_pareti[i] = move_toward(_pareti[i], volute[i], delta * 5.0)
-	_volte = move_toward(_volte, float(cam.global_position.y > b.y), delta * 5.0)
+		_pareti[i] = move_toward(_pareti[i], volute[i], delta * 15.0)  # quasi di scatto: a mezza via il muro è a puntini
+	_volte = move_toward(_volte, float(cam.global_position.y > b.y), delta * 15.0)
 	for m in _modello.materiali:
 		m.set_shader_parameter("pareti_k", _pareti)
 		m.set_shader_parameter("volte_k", _volte)
