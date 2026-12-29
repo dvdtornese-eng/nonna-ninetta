@@ -13,7 +13,11 @@ var _in_corso: Array = []  ## per ogni timer avviato: [tasto, TimerCucina, «ric
 func mostra(_argomento: String) -> void:
 	svuota()
 	titolo = titolo_per(Ambiente.ora)  # il saluto fa da titolo: una riga sola, più spazio al resto
-	_oggi()
+	# chi non ha ancora portato niente in tavola legge che cosa si fa qui, al posto della data
+	if (Ricettario.mio.preparate as Array).is_empty():
+		add_child(Pezzi.testo("Scegli un piatto: lo cuciniamo insieme.", &"Forte"))
+	else:
+		_oggi()
 	if Ricettario.rete == &"errore":
 		_rete()
 	_timer_accesi()
@@ -79,7 +83,7 @@ static func titolo_per(ora_del_giorno: float) -> String:
 		return "Buongiorno!"
 	if h >= 12 and h < 18:
 		return "Buon pomeriggio!"
-	return "Buonasera!" if h >= 18 and h < 23 else "È tardi…"
+	return "Buonasera!" if h >= 18 and h < 23 else "Buonanotte!"
 
 
 static func data_scritta(d: Dictionary) -> String:
