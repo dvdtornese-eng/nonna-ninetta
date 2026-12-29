@@ -5,6 +5,7 @@ extends MultiMeshInstance3D
 
 const PASSI := 20  ## float per istanza nel buffer: 12 trasformazione, 4 colore, 4 dati
 const ATLANTE := "res://effetti/tessiture/atlante.png"
+const CHIARO_COSE := 0.35  ## quanto le cose solide restano chiare quando la luce cala
 
 var _caso := RandomNumberGenerator.new()  ## suo: non sposta le scelte del gioco (le prove fissano il seme)
 var massimo := 0
@@ -146,7 +147,11 @@ func _process(delta: float) -> void:
 		var a := r.alfa * minf(1.0, _eta[i] / r.entra) * (1.0 - smoothstep(r.esce, 1.0, f))
 		var c := _col[i]
 		if r.modo != 1 and r.modo != 3:
-			c *= luce_dentro if p.y < -100.0 else luce_fuori
+			var luce := luce_dentro if p.y < -100.0 else luce_fuori
+			# foglie, olive e semi sono cose solide: tinte come il fumo, la sera parevano ritagli neri
+			if r.modo == 0 and (r.cella == 12 or r.cella == 13):
+				luce = luce.lerp(Color.WHITE, CHIARO_COSE)
+			c *= luce
 		var k := i * PASSI
 		_buf[k] = v.x
 		_buf[k + 3] = p.x
