@@ -155,6 +155,12 @@ static func chiede_cosa_cucinare(q: String) -> bool:
 
 ## Scelta fra le ricette: per tipo, tempo, difficoltà, stagione, festa o ingredienti
 static func _proposta(q: String, parole: PackedStringArray, ricette: Array) -> Dictionary:
+	# «vegetariano», «senza uova»: decide Ricerca.proponi, che quelle non le fa passare mai
+	if not Ricerca.vietati(q).is_empty():
+		var p := Ricerca.proponi(ricette, q)
+		if not p.trovate:
+			return _esito("Con quello che mi dici nel ricettario non trovo niente.")
+		return _elenco("Ti direi", ricette.filter(func(r: Dictionary) -> bool: return (p.ricette as Array).has(str(r.slug))))
 	var scelte := ricette.duplicate()
 	var filtri := 0
 	const TIPI := {"dolce": "dolci", "dolci": "dolci", "pasta": "pasta", "legumi": "legumi", "fritto": "fritti", "fritti": "fritti",
