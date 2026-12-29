@@ -24,7 +24,7 @@ const AMMOLLO := "(ammollo|bagno\\b|sciacqu|giorn|notte|ore\\b)"
 const SI_SPALMA := "(ungi|ungile|distendi|spalm|farcisc|riemp|stampo|forma scannellata|strato|strati|savoiard|doratel|ricopri|srotola|rivestil)"
 const IN_PENTOLA := "((nella|in) (padella|pignata|pentola)|nel (sugo|tegame)|a (metà|fine) cottura|cottura del sugo|^spegni, aggiung|sul fuoco|^aggiungi qua|legateli)"
 ## passi che nessun gesto racconta: meglio nessun «Lo faccio io» che le orecchiette al posto di un tappo
-const SENZA_GESTO := {&"shape": "(tura\\b|tappi|legate la carne|stecca\\b|battete|spianali|avvolgetele|dallo staccio|buchi del ferro)",
+const SENZA_GESTO := {&"shape": "(tura\\b|tappi|legate la carne|stecca\\b|battete|spianali|avvolgetele|dallo staccio|al setaccio|buchi del ferro)",
 	&"pick": "(setaccio|filtra)",
 	# arrotolare il rotolo nel canovaccio non è stendere col mattarello
 	&"roll": "^(?!.*(stendi|mattarello|sfoglia)).*arrotol"}
