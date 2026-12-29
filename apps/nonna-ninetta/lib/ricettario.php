@@ -225,6 +225,7 @@ function nn_tabelle(): void
     nn_pubblica_lotti();
     nn_semina_foto_piatti();
     nn_testi_gioco();
+    nn_solo_ricette_libere();
 }
 
 /**
@@ -1590,5 +1591,31 @@ function nn_testi_ricetta(string $slug, array $voci, array &$esito): void
                 db_esegui("UPDATE nn_varianti SET $k = ? WHERE id = ?", [nn_testo_nuovo((string) $varianti[$n][$k], $v, "$slug.variante$n.$k", $esito), $varianti[$n]['id']]);
             }
         }
+    }
+}
+
+/* ------------------------------------------------------------------ solo ricette da fonti libere */
+
+const NN_SOLO_LIBERE = '2026-12-29a';
+
+/** Mette in archivio, una volta sola, le ricette di lib/ricette-nascoste.php: il gioco e l'IA vedono solo le pubblicate. */
+function nn_solo_ricette_libere(): void
+{
+    if (nn_marca('solo_libere') === NN_SOLO_LIBERE) return;
+    try {
+        nn_scrittura_esclusiva(function () {
+            if (nn_marca('solo_libere') === NN_SOLO_LIBERE) return;   // riletta dentro il blocco
+            $assenti = 0;
+            foreach (require __DIR__ . '/ricette-nascoste.php' as $slug) {
+                $r = db_uno('SELECT id, stato FROM nn_ricette WHERE slug = ?', [$slug]);
+                if (!$r) { $assenti++; continue; }
+                if ($r['stato'] === 'archiviata') continue;
+                db_esegui("UPDATE nn_ricette SET stato = 'archiviata', aggiornato = datetime('now') WHERE id = ?", [$r['id']]);
+                nn_revisione('ricetta', (int) $r['id'], ['stato' => 'archiviata', 'da' => $r['stato']], null, 'Fonte non libera: esce dal gioco.');
+            }
+            if (!$assenti) db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['solo_libere', NN_SOLO_LIBERE]);
+        });
+    } catch (Throwable $e) {
+        error_log('Ricette non libere non messe in archivio: ' . $e->getMessage());
     }
 }
