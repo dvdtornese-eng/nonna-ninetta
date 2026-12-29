@@ -224,6 +224,7 @@ function nn_tabelle(): void
     nn_avvisi_uova_crude();
     nn_pubblica_lotti();
     nn_semina_foto_piatti();
+    nn_testi_gioco();
 }
 
 /**
@@ -1512,4 +1513,115 @@ function nn_corr_composta_marroni(): string
     if (db_uno('SELECT 1 FROM nn_ingredienti WHERE slug = ?', ['composta-di-marroni'])) return 'saltato';
     db_esegui('UPDATE nn_ingredienti SET slug = ?, nome = ? WHERE id = ?', ['composta-di-marroni', 'Composta di marroni', $vecchio['id']]);
     return 'ok';
+}
+
+/* ----------------------------------------- testi per chi gioca (lib/testi-gioco.php) */
+
+/**
+ * Chi gioca non deve leggere rimandi alle fonti né note di lavoro, e i nomi devono essere quelli di oggi. Una volta sola
+ * (nn_meta.testi_gioco), dopo semine e correzioni: database nuovi e in uso arrivano agli stessi testi. Un valore cambia
+ * solo se è ancora quello di prima (impronta) o se contiene ancora una nota interna: un ritocco pulito della redazione resta.
+ * Gli indirizzi (slug), la nota di verifica e le fonti non si toccano.
+ */
+const NN_TESTI_GIOCO = '2026-12-29a';
+const NN_NOTA_INTERNA = '/DA VERIFICARE|\bfont[ei]\b|\blibro\b|\bscheda\b|redazion|Artusi|Salentonline|Wikipedia|ricetta n\.|Claude/iu';
+
+function nn_testi_gioco(): void
+{
+    if (nn_marca('testi_gioco') === NN_TESTI_GIOCO) return;
+    try {
+        nn_scrittura_esclusiva(function () {
+            if (nn_marca('testi_gioco') === NN_TESTI_GIOCO) return;   // riletta dentro il blocco
+            $esito = ['saltati' => [], 'assenti' => []];
+            foreach (require __DIR__ . '/testi-gioco.php' as $slug => $voci) nn_testi_ricetta($slug, $voci, $esito);
+            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['testi_gioco_esito', nn_json($esito)]);
+            // se manca qualche ricetta (un lotto non ancora seminato) si riprova alla prossima richiesta
+            if (!$esito['assenti']) db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['testi_gioco', NN_TESTI_GIOCO]);
+        });
+    } catch (Throwable $e) {
+        error_log('Testi per chi gioca non applicati: ' . $e->getMessage());
+    }
+}
+
+/** Il valore nuovo se quello attuale è ancora quello di prima (o ha una nota interna), altrimenti quello attuale. */
+function nn_testo_nuovo(string $attuale, array $voce, string $dove, array &$esito): string
+{
+    [$impronta, $nuovo] = $voce;
+    if (substr(md5($attuale), 0, 8) === $impronta || preg_match(NN_NOTA_INTERNA, $attuale)) return $nuovo;
+    if ($attuale !== $nuovo) $esito['saltati'][] = $dove;
+    return $attuale;
+}
+
+function nn_testi_ricetta(string $slug, array $voci, array &$esito): void
+{
+    $r = db_uno('SELECT * FROM nn_ricette WHERE slug = ?', [$slug]);
+    if (!$r) { $esito['assenti'][] = $slug; return; }
+    $id = (int) $r['id'];
+    $titoloPrima = (string) $r['titolo'];
+
+    $campi = [];
+    foreach ($voci['c'] ?? [] as $k => $v) $campi[$k] = nn_testo_nuovo((string) $r[$k], $v, "$slug.$k", $esito);
+    if (($campi['titolo_dialetto'] ?? null) === '') $campi['titolo_dialetto'] = null;
+    foreach ($voci['l'] ?? [] as $k => [$impronta, $nuovo]) {
+        if (substr(md5(nn_json(nn_dec($r[$k]) ?? [])), 0, 8) === $impronta) $campi[$k] = nn_json($nuovo);
+        else $esito['saltati'][] = "$slug.$k";
+    }
+    if (!empty($voci['p'])) {
+        $passi = nn_dec($r['passi']) ?? [];
+        foreach ($voci['p'] as $n => $cambi) {
+            if (!isset($passi[$n])) { $esito['saltati'][] = "$slug.passo$n"; continue; }
+            foreach ($cambi as $k => $v) $passi[$n][$k] = nn_testo_nuovo((string) ($passi[$n][$k] ?? ''), $v, "$slug.passo$n.$k", $esito);
+        }
+        $campi['passi'] = nn_json($passi);
+    }
+    if ($campi) {
+        $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($campi)));
+        db_esegui("UPDATE nn_ricette SET $set, aggiornato = datetime('now') WHERE id = ?", [...array_values($campi), $id]);
+    }
+
+    // le immagini generate prendono titolo e testo alternativo dal nome della ricetta
+    if (isset($campi['titolo']) && $campi['titolo'] !== $titoloPrima) {
+        db_esegui("UPDATE nn_media SET titolo = REPLACE(titolo, ?, ?), didascalia = REPLACE(didascalia, ?, ?), alt = REPLACE(alt, ?, ?)
+                   WHERE entita = 'ricetta' AND entita_id = ? AND archivio LIKE 'piatto-ia%'",
+            [$titoloPrima, $campi['titolo'], $titoloPrima, $campi['titolo'], $titoloPrima, $campi['titolo'], $id]);
+    }
+
+    $righe = db_tutti('SELECT ri.*, i.nome FROM nn_ricetta_ingredienti ri JOIN nn_ingredienti i ON i.id = ri.ingrediente_id
+                       WHERE ri.ricetta_id = ? ORDER BY ri.ordine', [$id]);
+    $impronta = fn (array $g) => substr(md5($g['nome'] . '|' . $g['unita'] . '|' . $g['nota']), 0, 8);
+    $ingrediente = function (string $nome): int {
+        $g = db_uno('SELECT id FROM nn_ingredienti WHERE slug = ?', [nn_slug($nome)])
+            ?: db_uno('SELECT id FROM nn_ingredienti WHERE nome = ? COLLATE NOCASE', [$nome]);
+        return $g ? (int) $g['id'] : nn_salva_ingrediente(['slug' => nn_slug($nome), 'nome' => $nome], null);
+    };
+    foreach ($voci['i'] ?? [] as $n => [$prima, $nuova]) {
+        $g = $righe[$n] ?? null;
+        if (!$g || ($impronta($g) !== $prima && !preg_match(NN_NOTA_INTERNA, $g['nome'] . ' ' . $g['nota']))) { $esito['saltati'][] = "$slug.ingrediente$n"; continue; }
+        db_esegui('UPDATE nn_ricetta_ingredienti SET ingrediente_id = ?, quantita = ?, unita = ?, nota = ? WHERE ricetta_id = ? AND ordine = ?',
+            [isset($nuova['nome']) ? $ingrediente($nuova['nome']) : $g['ingrediente_id'],
+             array_key_exists('quantita', $nuova) ? $nuova['quantita'] : $g['quantita'],
+             $nuova['unita'] ?? $g['unita'], $nuova['nota'] ?? $g['nota'], $id, $g['ordine']]);
+    }
+    foreach ($voci['togli'] ?? [] as $n => $prima) {
+        $g = $righe[$n] ?? null;
+        if ($g && $impronta($g) === $prima) db_esegui('DELETE FROM nn_ricetta_ingredienti WHERE ricetta_id = ? AND ordine = ?', [$id, $g['ordine']]);
+        else $esito['saltati'][] = "$slug.togli$n";
+    }
+    foreach ($voci['a'] ?? [] as $g) {
+        $iid = $ingrediente($g['nome']);
+        if (db_uno('SELECT 1 FROM nn_ricetta_ingredienti WHERE ricetta_id = ? AND ingrediente_id = ?', [$id, $iid])) continue;
+        $ordine = 1 + (int) db_uno('SELECT COALESCE(MAX(ordine), -1) AS m FROM nn_ricetta_ingredienti WHERE ricetta_id = ?', [$id])['m'];
+        db_esegui('INSERT INTO nn_ricetta_ingredienti (ricetta_id, ordine, ingrediente_id, quantita, unita, nota) VALUES (?, ?, ?, ?, ?, ?)',
+            [$id, $ordine, $iid, $g['quantita'], $g['unita'], $g['nota']]);
+    }
+
+    if (!empty($voci['v'])) {
+        $varianti = db_tutti('SELECT * FROM nn_varianti WHERE ricetta_id = ? ORDER BY id', [$id]);
+        foreach ($voci['v'] as $n => $cambi) {
+            if (!isset($varianti[$n])) { $esito['saltati'][] = "$slug.variante$n"; continue; }
+            foreach ($cambi as $k => $v) {
+                db_esegui("UPDATE nn_varianti SET $k = ? WHERE id = ?", [nn_testo_nuovo((string) $varianti[$n][$k], $v, "$slug.variante$n.$k", $esito), $varianti[$n]['id']]);
+            }
+        }
+    }
 }
