@@ -223,9 +223,11 @@ function nn_tabelle(): void
     nn_correggi_salento_2();
     nn_avvisi_uova_crude();
     nn_pubblica_lotti();
+    nn_semina_classici();   // prima delle foto: una foto aggiunta per un classico deve trovarlo
     nn_semina_foto_piatti();
     nn_testi_gioco();
     nn_solo_ricette_libere();
+    nn_foto_classici();
 }
 
 /**
@@ -1617,5 +1619,47 @@ function nn_solo_ricette_libere(): void
         });
     } catch (Throwable $e) {
         error_log('Ricette non libere non messe in archivio: ' . $e->getMessage());
+    }
+}
+
+/** Classici salentini riscritti da fonti libere (lib/semi-classici.php): entrano già pubblicati, una volta sola. */
+const NN_SEMI_CLASSICI = '2026-12-29a';
+function nn_semina_classici(): void
+{
+    try {
+        nn_semina_lotto('semi-classici.php', 'semi_classici', NN_SEMI_CLASSICI);
+    } catch (Throwable $e) {
+        error_log('Classici non caricati: ' . $e->getMessage());
+    }
+}
+
+/**
+ * I classici nuovi ereditano la foto del piatto identico uscito dal gioco (nuovo => vecchio), una volta sola. La riga di
+ * nn_media si sposta, perché una foto si vede solo se è di una ricetta pubblicata. Chi ha già una foto non si tocca.
+ */
+const NN_FOTO_CLASSICI = '2026-12-29a';
+function nn_foto_classici(): void
+{
+    if (nn_marca('foto_classici') === NN_FOTO_CLASSICI) return;
+    try {
+        nn_scrittura_esclusiva(function () {
+            if (nn_marca('foto_classici') === NN_FOTO_CLASSICI) return;   // riletta dentro il blocco
+            $da = ['pittule-salentine' => 'pittule', 'purceddhruzzi-di-natale' => 'purceddhruzzi', 'pasticciotto-leccese' => 'pasticciotto',
+                'mustazzoli' => 'mustaccioli', 'cuddhura-con-l-uovo' => 'puddhiche-cu-loe', 'ciceri-e-tria-salentini' => 'ciceri-e-tria',
+                'fave-bianche-e-cicorie' => 'fave-e-cicorie', 'sagne-ncannulate-al-pomodoro' => 'sagne-ncannulate', 'polpo-alla-pignatta' => 'polpo-a-pignata',
+                'zuppa-gallipolina' => 'zuppa-di-pesce-gallipoli', 'agnello-al-forno-alla-leccese' => 'agnello-patate-forno', 'friselle-di-casa' => 'frisa',
+                'taralli-al-vino-bianco' => 'taralli-finocchio'];
+            foreach ($da as $nuovo => $vecchio) {
+                $n = db_uno('SELECT id, immagine_id FROM nn_ricette WHERE slug = ?', [$nuovo]);
+                $v = db_uno('SELECT id, immagine_id FROM nn_ricette WHERE slug = ?', [$vecchio]);
+                if (!$n || !$v || $n['immagine_id'] !== null || $v['immagine_id'] === null) continue;
+                db_esegui("UPDATE nn_media SET entita_id = ? WHERE id = ? AND entita = 'ricetta'", [$n['id'], $v['immagine_id']]);
+                db_esegui('UPDATE nn_ricette SET immagine_id = ? WHERE id = ?', [$v['immagine_id'], $n['id']]);
+                db_esegui('UPDATE nn_ricette SET immagine_id = NULL WHERE id = ?', [$v['id']]);
+            }
+            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['foto_classici', NN_FOTO_CLASSICI]);
+        });
+    } catch (Throwable $e) {
+        error_log('Foto dei classici non spostate: ' . $e->getMessage());
     }
 }
