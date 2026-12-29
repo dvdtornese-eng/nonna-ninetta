@@ -643,6 +643,21 @@ func _rotella(dove: Vector2) -> void:
 	get_tree().root.push_input(e, true)
 
 
+## finita la discesa d'arrivo, aprendo una ricetta la camera va al posto del passo senza passare dietro l'arco
+func test_dall_arrivo_alla_ricetta_l_arco_non_le_copre_il_viso() -> void:
+	libero = Rect2(0, 52, 390, 248)
+	camera.inquadra_libero(libero)
+	_arriva()
+	_avanti(CameraNonna.Arrivo.DURA_S + 1.0)
+	Eventi.vista_cambiata.emit(&"cucina", "prova")
+	var coperta := 0
+	for i in 90:
+		nonna.passo_mondo(DT)
+		camera.passo_camera(DT)
+		coperta += int(camera.ostacoli.arco_in_mezzo(nonna.testa(), camera.global_position))
+	assert_eq(coperta, 0, "fotogrammi col ferro davanti")
+
+
 ## aprendo una ricetta al pozzo lei parte, e il ferro del pozzo non le passa sul viso (MAC-11)
 func test_partendo_dal_pozzo_l_arco_non_le_copre_il_viso() -> void:
 	get_tree().root.size = Vector2i(1440, 900)

@@ -71,6 +71,34 @@ nascoste = set(re.findall(r"'([a-z0-9-]+)'", open(os.path.join(os.path.dirname(_
 verifica('le ricette di altri autori non sono nel gioco', len(nascoste) >= 70 and not nascoste & {r['slug'] for r in ricette}, len(nascoste))
 verifica('ricetta inventata → 404', G('scheda', slug='non-esiste')[0] == 404)
 verifica('proponi: tre ricette dal ricettario', 1 <= len(G('proponi')[1].get('ricette', [])) <= 3)
+# «Nonna, cosa preparo?» rispetta quello che si chiede (ricontrollo del 29/12)
+per_slug = {r['slug']: r for r in ricette}
+def proponi(q):
+    d = G('proponi', q=q)[1]
+    return bool(d.get('trovate')), [per_slug[x['slug']] for x in d.get('ricette', []) if x['slug'] in per_slug]
+def cibi(r): return ' ; '.join([r['titolo']] + [i['nome'] for i in r['ingredienti']])
+CARNE = r'carne|manzo|vitell|maiale|agnell|pollo|cappon|coniglio|lardo|strutto|prosciutt|pancett|brodo|acciug|tonno|cozz|polpo|seppi|pesce|baccal|trigli'
+ANIMALI = CARNE + r'|uov|tuorl|album|latte|burro|formagg|cacio|parmigian|pecorin|ricott|mozzarell|panna|miele|maionese'
+def nel_forno(r): return re.search(r'\bforno\b|\binforn|\bsforn', ' '.join([r['titolo'], *[p['testo'] for p in r['passi']], *r.get('utensili', [])]), re.I)
+def minuti(r): return (r['tempo_preparazione'] or 0) + (r['tempo_cottura'] or 0)
+for q, sbagliata in [('vegetariano', lambda r: re.search(CARNE, cibi(r), re.I)),
+                     ('vegano', lambda r: re.search(ANIMALI, cibi(r), re.I)),
+                     ('un primo vegetariano', lambda r: r['categoria'] not in ('pasta', 'minestre', 'risotti') or re.search(CARNE, cibi(r), re.I)),
+                     ('senza forno', nel_forno),
+                     ('un dolce senza forno', lambda r: r['categoria'] != 'dolci' or nel_forno(r)),
+                     ('senza uova e burro', lambda r: re.search(r'uov|tuorl|album|burro|sfoglia|frolla', cibi(r), re.I)),
+                     ('sono celiaco', lambda r: re.search(r'farina(?! di patate)|semol|\bpane\b|pangrattat|maccheron|spaghett|orecchiett|savoiard|frolla|sfoglia', cibi(r), re.I)),
+                     ('Con i ceci', lambda r: not re.search(r'\bceci\b', cibi(r), re.I)),
+                     ('Qualcosa di veloce', lambda r: not (minuti(r) > 0 and minuti(r) + (r['tempo_attesa'] or 0) <= 30))]:
+    trovate, scelte = proponi(q)
+    verifica(f'proponi «{q}»: trova e rispetta la richiesta', trovate and scelte and not any(sbagliata(r) for r in scelte), (trovate, [r['slug'] for r in scelte]))
+for q in ('con i gamberi vegano', 'un dolce veloce', 'xyz'):
+    trovate, scelte = proponi(q)
+    verifica(f'proponi «{q}»: dice che non trova, ma mostra qualcosa', not trovate and scelte, (trovate, [r['slug'] for r in scelte]))
+attese = {'nocino': 57600, 'rosolio-di-cedro': 34560, 'conserva-di-aranci': 4320, 'vitello-tonnato': 1440,
+          'ciambelle-ossia-buccellati': 960, 'biscotti-teneri': 1440, 'sapa': 1440, 'pollo-alla-cacciatora': 30}
+corte = {s: per_slug.get(s, {}).get('tempo_attesa') for s, m in attese.items() if per_slug.get(s, {}).get('tempo_attesa') != m}
+verifica('le attese scritte nei passi sono nella scheda', not corte, corte)
 
 print('Dati personali')
 verifica('preferita', P('stato', {'slug': 'zabaione', 'stato': 'preferita', 'attivo': True})[0] == 200)
