@@ -162,7 +162,7 @@ static func territorio(t: Dictionary) -> String:
 	for k: String in ["comune", "localita", "provincia"]:
 		if str(t.get(k, "")) != "" and t.get(k) != null:
 			return str(t[k])
-	return str(t.get("slug", ""))
+	return str(t.get("slug", "")).capitalize()
 
 
 static func _numero(v: Variant) -> float:

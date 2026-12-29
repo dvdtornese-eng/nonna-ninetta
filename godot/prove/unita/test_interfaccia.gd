@@ -906,7 +906,8 @@ func test_il_testo_della_ricetta_si_copia_tutto() -> void:
 	assert_string_contains(testo, "Per %d persone" % (int(r.porzioni) * 3))
 	assert_string_contains(testo, "Pomodorini: 900 g")
 	assert_string_contains(testo, "1. " + str(r.passi[0].testo))
-	assert_string_contains(testo, str(r.fonti[0].titolo))
+	assert_false(testo.contains(str(r.fonti[0].titolo)), "le fonti restano nei dati, non si incollano")
+	assert_false(testo.contains("verific"), "le note di lavoro non si incollano")
 	assert_false(testo.contains("<null>"))
 
 

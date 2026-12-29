@@ -1,6 +1,7 @@
 class_name ParteRicetta
 extends RefCounted
-## I blocchi lunghi della scheda: ingredienti e passi, storia, fonti, immagini. Mostrano solo ciò che la scheda dice.
+## I blocchi lunghi della scheda: ingredienti e passi, storia, immagini. Mostrano solo ciò che interessa a chi cucina: le
+## fonti e le note di lavoro restano nei dati, a schermo non vanno (di «verifica» si legge solo l'avviso sulle uova)
 
 const FOTO_PROPORZIONE := 0.66
 const FOTO_QUOTA_SCHERMO := 0.45  ## col telefono girato la foto non si mangia tutto il pannello
@@ -77,16 +78,11 @@ static func dati_credito(m: Dictionary) -> Dictionary:
 	if licenza == "":
 		licenza = "non indicata"
 	if illustrazione(m):
-		# una riga sola: la licenza comincia già con «Illustrazione», e la didascalia ripeteva il nome della ricetta
-		if testo.begins_with("Immagine generata con l'IA"):
-			testo = licenza.replace("(licenza ", "(") + ": non è una foto del piatto"
-		elif testo != "":
-			testo = licenza + " · " + testo.trim_prefix("Illustrazione · ")
-		else:
-			testo = licenza
-		if didascalia == _testo(m, "titolo"):
-			didascalia = ""
-	elif not testo.to_lower().contains(licenza.to_lower()):
+		# quelle fatte per il gioco: basta dire che non è una fotografia. Se le ha disegnate qualcuno, il nome resta
+		var autore := testo.trim_prefix("Illustrazione · ")
+		var nome := "" if autore == "" or autore.begins_with("Immagine generata") else " · " + autore
+		return {"didascalia": "", "testo": "Illustrazione" + nome, "collegamenti": []}
+	if not testo.to_lower().contains(licenza.to_lower()):
 		testo += ("" if testo == "" else " · ") + "Licenza: " + licenza
 	var collegamenti: Array = []
 	var con_licenza := false
@@ -181,7 +177,7 @@ static func procedimento(r: Dictionary) -> Control:
 	var passi: Array = r.get("passi", [])
 	var crudo := passo_con_uova(r)
 	if passi.is_empty():
-		c.add_child(Pezzi.testo("Il procedimento non è ancora scritto.", &"Muto"))
+		c.add_child(Pezzi.testo("Di questa ricetta ci sono solo gli ingredienti.", &"Muto"))
 	for i in passi.size():
 		var p: Dictionary = passi[i]
 		var box := Pezzi.riquadro()
@@ -203,7 +199,7 @@ static func procedimento(r: Dictionary) -> Control:
 	return c
 
 
-## La ricetta in testo semplice, da incollare in un messaggio: dosi per le porzioni scelte, avvisi e fonti compresi
+## La ricetta in testo semplice, da incollare in un messaggio: dosi per le porzioni scelte e avvisi compresi
 static func testo_da_copiare(r: Dictionary, porzioni: int) -> String:
 	var righe := PackedStringArray([str(r.get("titolo", ""))])
 	var fattore := float(porzioni) / maxf(1.0, float(r.get("porzioni") if r.get("porzioni") else 1))
@@ -228,11 +224,6 @@ static func testo_da_copiare(r: Dictionary, porzioni: int) -> String:
 			righe.append("   " + _testo(p, "nota"))
 	if _testo(r, "consigli") != "":
 		righe.append_array(["", "Consiglio: " + _testo(r, "consigli")])
-	righe.append_array(["", "FONTI"])
-	for f: Dictionary in r.get("fonti", []):
-		righe.append("- " + (_testo(f, "titolo") + " " + _testo(f, "url")).strip_edges())
-	if _testo(r, "verifica") != "":
-		righe.append("Stato di verifica: " + _testo(r, "verifica"))
 	return "\n".join(righe)
 
 
@@ -245,8 +236,8 @@ static func storia(r: Dictionary) -> Control:
 		Pezzi.colonna(box).add_child(Pezzi.testo("Consiglio della nonna", &"Forte"))
 		Pezzi.colonna(box).add_child(Pezzi.testo(str(r.consigli), &"Mano"))
 		c.add_child(box)
-	var territori: Array = (r.get("territori", []) as Array).map(func(t: Dictionary) -> String:
-		return Formati.territorio(t) + (" (%s)" % str(t.legame).replace("_", " ") if _testo(t, "legame") != "" else ""))
+	# solo il luogo: il tipo di legame («diffusione», «origine attribuita») è un'etichetta d'archivio
+	var territori: Array = (r.get("territori", []) as Array).map(func(t: Dictionary) -> String: return Formati.territorio(t))
 	var feste: Array = (r.get("festivita", []) as Array).map(func(x: Dictionary) -> String: return str(x.nome))
 	for coppia: Array in [["Storia", _testo(r, "storia")], ["Origine", _testo(r, "origine")], ["Territorio", ", ".join(territori)], ["Feste", ", ".join(feste)]]:
 		if coppia[1] != "":
@@ -285,51 +276,9 @@ static func _variante(v: Dictionary) -> Control:
 	dentro.add_child(Pezzi.testo(_testo(v, "descrizione")))
 	if _testo(v, "differenze") != "":
 		dentro.add_child(Pezzi.testo(_testo(v, "differenze"), &"Muto"))
-	for f: Dictionary in v.get("fonti", []):
-		dentro.add_child(_fonte(f))
 	return box
 
 
-## Le fonti (ogni titolo con indirizzo web si apre) e lo stato di verifica
-static func fonti(r: Dictionary) -> Control:
-	var c := VBoxContainer.new()
-	c.add_theme_constant_override(&"separation", 10)
-	var elenco: Array = r.get("fonti", [])
-	if elenco.is_empty():
-		c.add_child(Pezzi.testo("Nessuna fonte: questa ricetta non dovrebbe essere pubblicata."))
-	for f: Dictionary in elenco:
-		c.add_child(_fonte(f))
-	if _testo(r, "verifica") != "":
-		var box := Pezzi.riquadro(&"Avviso")
-		Pezzi.colonna(box).add_child(Pezzi.testo("Stato di verifica", &"Forte"))
-		Pezzi.colonna(box).add_child(Pezzi.testo(str(r.verifica), &"Muto"))
-		c.add_child(box)
-	return c
-
-
-static func _fonte(f: Dictionary) -> Control:
-	var c := VBoxContainer.new()
-	c.add_theme_constant_override(&"separation", 2)
-	var url := _testo(f, "url")
-	if url.begins_with("http://") or url.begins_with("https://"):
-		var b := Pezzi.bottone(str(f.titolo), func() -> void: Ponte.apri(url), &"Link")
-		Pezzi.largo(b)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.accessibility_name = "Apri la fonte: %s" % f.titolo
-		c.add_child(b)
-	else:
-		c.add_child(Pezzi.testo(str(f.titolo), &"Forte"))
-	var chi := ", ".join([_testo(f, "autore"), _testo(f, "ente")].filter(func(x: String) -> bool: return x != ""))
-	var quando := "consultata il %s" % _data(_testo(f, "consultata")) if _testo(f, "consultata") != "" else ""
-	var meta := " · ".join([chi, quando].filter(func(x: String) -> bool: return x != ""))
-	if meta != "":
-		c.add_child(Pezzi.testo(meta, &"Piccolo"))
-	if _testo(f, "supporta") != "":
-		c.add_child(Pezzi.testo("Sostiene: " + _testo(f, "supporta"), &"Muto"))
-	return c
-
-
-## «2026-12-06» → «06/12/2026»
 static func _data(iso: String) -> String:
 	var p := iso.left(10).split("-")
 	return "%s/%s/%s" % [p[2], p[1], p[0]] if p.size() == 3 else iso

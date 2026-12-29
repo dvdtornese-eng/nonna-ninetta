@@ -352,7 +352,7 @@ static func frase_festa(oggi: String, titoli: Array) -> String:
 	if titoli.is_empty():
 		return oggi + "."
 	var verbo := "c'è" if titoli.size() == 1 else "ci sono"
-	return "%s. Nel ricettario %s %s, che le fonti legano a questa festa." % [oggi, verbo, " e ".join(titoli)]
+	return "%s. Per questa festa nel ricettario %s %s." % [oggi, verbo, " e ".join(titoli)]
 
 
 ## Il saluto dell'arrivo (ora, stagione, tempo, festa: vedi nonna.js saluto())

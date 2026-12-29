@@ -12,9 +12,9 @@ on:
         type: boolean
         default: false
       pubblicazione:
-        description: Numero della corsa di «Pubblica su Aruba» da confrontare con il server
+        description: Numero della corsa di «Pubblica su Aruba» da confrontare con il server (vuoto = non si confronta; i file durano pochi giorni)
         type: string
-        default: '50998914813'
+        default: ''
 
 permissions:
   contents: read
@@ -140,6 +140,7 @@ jobs:
 
   # ciò che sta davvero sul server, confrontato con ciò che è stato compilato (solo lettura)
   server:
+    if: inputs.pubblicazione != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -150,7 +151,7 @@ jobs:
         with:
           name: godot-web
           path: compilati
-          run-id: ${{ inputs.pubblicazione || '50998914813' }}
+          run-id: ${{ inputs.pubblicazione }}
           github-token: ${{ github.token }}
       - env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}

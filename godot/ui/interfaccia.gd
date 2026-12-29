@@ -389,7 +389,7 @@ func _monta(verso: float) -> void:
 func _mancante() -> Vista:
 	var v := Vista.new()
 	v.titolo = "Un momento"
-	v.add_child(Pezzi.testo("Questa pagina non è ancora pronta. Torna fra poco: intanto la masseria è aperta.", &"Testo"))
+	v.add_child(Pezzi.testo("Questa pagina non si è aperta. Torna a casa e riprova.", &"Testo"))
 	v.add_child(Pezzi.bottone("Torna a casa", func() -> void: apri(&"casa"), &"Pieno", &"casa"))
 	return v
 

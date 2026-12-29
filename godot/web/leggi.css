@@ -39,7 +39,6 @@ figcaption{font-size:.875rem;color:#62523a}
 .mano{font-style:italic;color:#62523a;margin:.3em 0}
 .riquadro{background:#fffaec;border:1px solid #e0cc9a;border-radius:16px;padding:10px 16px;margin:12px 0}
 .avviso{background:#fbe6dc;border-color:#e3b29c}
-mark{background:#fff0c2;color:inherit;border-bottom:2px dashed #a8492a;font-weight:700}
 .porzioni{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .porzioni button{min-width:44px}
 .ingredienti{list-style:none;padding:0}

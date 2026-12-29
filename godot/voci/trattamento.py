@@ -82,6 +82,27 @@ def pareggia(x, obiettivo=LUFS):
     return x
 
 
+def tono(x) -> float:
+    """L'altezza mediana della voce (Hz), dall'autocorrelazione delle finestre in cui si sente; 0 se non si trova."""
+    n, passo, trovati = int(0.04 * FREQ), int(0.02 * FREQ), []
+    for i in range(0, len(x) - n, passo):
+        f = x[i:i + n] - np.mean(x[i:i + n])
+        if np.sqrt(np.mean(f * f)) < 0.02:
+            continue
+        a = np.fft.irfft(np.abs(np.fft.rfft(f, 2 * n)) ** 2)[:n]
+        da = FREQ // 500
+        k = da + int(np.argmax(a[da:FREQ // 90]))
+        if a[k] > 0.45 * a[0]:
+            trovati.append(FREQ / k)
+    return float(np.median(trovati)) if trovati else 0.0
+
+
+def finale(x) -> float:
+    """Quanto sono forti gli ultimi 60 ms rispetto a tutta la frase (dB): vicino a 0 vuol dire parola mozzata."""
+    n = int(0.06 * FREQ)
+    return float(10 * np.log10((np.mean(x[-n:] ** 2) + 1e-12) / (np.mean(x ** 2) + 1e-12)))
+
+
 def inviluppo_bocca(x, passo=0.05) -> str:
     """Una cifra 0…9 ogni 50 ms: quanto è aperta la bocca."""
     n = int(passo * FREQ)

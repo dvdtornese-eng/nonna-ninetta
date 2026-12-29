@@ -389,7 +389,8 @@ func _naviga(ultimo: bool) -> void:
 	# da un passo all'altro, sotto il dito di chi tocca «Avanti» di fila
 	var prima := Pezzi.bottone_icona(&"indietro", "Indietro", indietro, &"Velato")
 	prima.disabled = _passo == 0
-	var dopo := Pezzi.bottone("Servi in tavola" if ultimo else "Avanti", avanti, &"Pieno")
+	# se il passo si può fare con le mani, il tasto pieno è quello: «Avanti» resta, ma non gli fa concorrenza
+	var dopo := Pezzi.bottone("Servi in tavola" if ultimo else "Avanti", avanti, &"Velato" if _mani_tasto and not ultimo else &"Pieno")
 	dopo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	riga.add_child(prima)
 	if _mani_tasto:

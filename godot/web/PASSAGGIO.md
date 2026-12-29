@@ -14,8 +14,9 @@
 |---|---|
 | `apps/nonna-ninetta/index.html` | pagina piccola che porta a `godot/` (con due collegamenti se lo script non parte) |
 | `apps/nonna-ninetta/vai.js` (nuovo) | `location.replace("godot/" + search + hash)`: segnalibri `#ricetta/<slug>`, `#quaderno`… e `?qualita=` arrivano al gioco |
-| `apps/nonna-ninetta/prima.html` (nuovo) | il vecchio `index.html`, identico: il gioco three.js resta apribile da lì |
-| `godot/web/index.html`, `godot/ui/viste/impostazioni.gd` | «Gioco di prima» (attesa, avviso di guasto, impostazioni) porta a `../prima.html` |
+| `apps/nonna-ninetta/prima.html` (nuovo) | il vecchio `index.html`: dal 29/12/2026 non è più per chi gioca, `chiusa.js` porta al gioco nuovo (si apre solo con `?prova=1`, per le sue prove) |
+
+I collegamenti «Gioco di prima» non ci sono più: chi non ha WebGL2 va alla versione da leggere (`leggi.html`).
 
 Il gioco Godot **resta nella cartella `godot/`**: così `Rete.gioco()` (un livello sopra la pagina), `leggi.html`
 (`../ricettario.php`), i percorsi da `/p/<token>/`, il manifest e il passo FTP di `pubblica.yml` non cambiano.
@@ -36,7 +37,7 @@ anche a Godot. Da rivedere a mano solo il nodo della mappa (dispositivi e comand
 
 ## Tornare indietro
 
-`godot/strumenti/passaggio.sh --annulla`, commit e push: la pubblicazione FTP rimette `index.html` e toglie `prima.html` e `vai.js`.
+`godot/strumenti/passaggio.sh --annulla`, commit e push: la pubblicazione FTP rimette `index.html` e toglie `prima.html`, `vai.js` e `chiusa.js`.
 
 ## Più avanti (non ora)
 

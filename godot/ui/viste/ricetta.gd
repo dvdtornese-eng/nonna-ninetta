@@ -60,11 +60,9 @@ func _disegna() -> void:
 	var storia := ParteRicetta.storia(_ricetta)
 	if storia:
 		_sezione("storia", "Storia", storia)
-	var fonti := ParteRicetta.fonti(_ricetta)
 	var immagini := ParteRicetta.immagini(_ricetta)
 	if immagini:
-		fonti.add_child(immagini)
-	_sezione("fonti", "Fonti", fonti)
+		add_child(immagini)
 	_scrivi_quantita()
 	_scrivi_presi()
 	_fissa_pezzi()
@@ -268,7 +266,7 @@ func _aggiorna_segni() -> void:
 
 func _indice() -> Control:
 	var voci: Array[Control] = []
-	for coppia: Array in [["ingredienti", "Ingredienti"], ["procedimento", "Procedimento"], ["storia", "Storia"], ["fonti", "Fonti"]]:
+	for coppia: Array in [["ingredienti", "Ingredienti"], ["procedimento", "Procedimento"], ["storia", "Storia"]]:
 		var chiave: String = coppia[0]
 		if chiave == "storia" and not ParteRicetta.ha_storia(_ricetta):
 			continue
