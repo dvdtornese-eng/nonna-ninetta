@@ -99,6 +99,9 @@ attese = {'nocino': 57600, 'rosolio-di-cedro': 34560, 'conserva-di-aranci': 4320
           'ciambelle-ossia-buccellati': 960, 'biscotti-teneri': 1440, 'sapa': 1440, 'pollo-alla-cacciatora': 30}
 corte = {s: per_slug.get(s, {}).get('tempo_attesa') for s, m in attese.items() if per_slug.get(s, {}).get('tempo_attesa') != m}
 verifica('le attese scritte nei passi sono nella scheda', not corte, corte)
+vino = [i['quantita'] for i in per_slug['purceddhruzzi-di-natale']['ingredienti'] if i['nome'] == 'Vino bianco']
+verifica('numeri e avvisi corretti nelle salentine', vino == [100] and 'raffreddare' in per_slug['zeppole-di-san-giuseppe']['consigli']
+         and 'rimaste chiuse' in per_slug['zuppa-gallipolina']['consigli'], vino)
 
 print('Dati personali')
 verifica('preferita', P('stato', {'slug': 'zabaione', 'stato': 'preferita', 'attivo': True})[0] == 200)
