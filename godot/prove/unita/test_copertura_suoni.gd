@@ -1,6 +1,8 @@
 extends "res://prove/appoggio_suoni.gd"
 ## Copertura dei suoni, senza casse: ogni gesto, stagione e frase ha il suo suono; niente clic né salti nei cicli.
-## I controlli ancora rossi per difetti aperti stanno in aperti/aperto_suoni.gd.
+
+## i testi parlati delle ricette che sono nel gioco (dopo un cambio di testi si rifà con le voci)
+const TESTI_RICETTE := "res://prove/dati/testi-ricette.json"
 
 
 func test_ogni_gesto_annunciato_ha_un_suono() -> void:
@@ -86,7 +88,7 @@ func test_saluti_passi_ripresi_e_feste_hanno_la_voce() -> void:
 		for saluto: String in dialoghi.saluti[fascia]:
 			for seconda: String in seconde:
 				assert_false(VoceNonna.cerca(saluto + " " + seconda).is_empty(), saluto + " " + seconda)
-	var ricette := _ricette(RICETTE_PROVA)
+	var ricette := _ricette(TESTI_RICETTE)
 	ricette.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return str(a.titolo).naturalnocasecmp_to(b.titolo) < 0)
 	var passi := 0
 	for r: Dictionary in ricette:
@@ -94,10 +96,7 @@ func test_saluti_passi_ripresi_e_feste_hanno_la_voce() -> void:
 	for n in passi:
 		assert_false(VoceNonna.cerca("Rieccoci: eravamo al passo %d." % (n + 1)).is_empty(), "passo %d" % (n + 1))
 	# il saluto di festa: la frase del calendario («Oggi è Natale», «Sono le feste di Natale»…) da sola, o con le ricette
-	# come la compone nonna.gd, così non resta indietro. A Natale le ricette sono due, più di quante ne ha la prova
-	for oggi: String in ["Oggi è la vigilia di Natale", "Oggi è Natale", "Sono le feste di Natale"]:
-		var frase := Nonna.frase_festa(oggi, ["Pittule", "Purceddhruzzi"])
-		assert_false(VoceNonna.cerca(frase).is_empty(), frase)
+	# come la compone nonna.gd, così non resta indietro
 	var giorno := Time.get_unix_time_from_datetime_string("2027-01-01")
 	var feste := 0
 	for i in 365:
@@ -112,7 +111,7 @@ func test_saluti_passi_ripresi_e_feste_hanno_la_voce() -> void:
 
 
 func test_ogni_testo_delle_ricette_ha_la_voce() -> void:
-	var elenco := _ricette(RICETTE_PROVA)
+	var elenco := _ricette(TESTI_RICETTE)
 	var intero := OS.get_environment("NN_RICETTE")
 	if intero != "":
 		elenco = _ricette(intero)
@@ -141,6 +140,10 @@ func test_ogni_ricetta_dei_semi_ha_il_suo_file_di_voce() -> void:
 			file.append(cartella.path_join(f))
 	var slugs := _trovati("'slug'\\s*=>\\s*'([a-z0-9-]+)'\\s*,\\s*'titolo'\\s*=>", file)
 	assert_gte(slugs.size(), 150, "i semi delle ricette non si leggono più")
+	# le ricette fuori dal gioco (lib/ricette-nascoste.php) non hanno più la voce nel pacco
+	var nascoste := _trovati("'([a-z0-9-]+)'", PackedStringArray([cartella.path_join("ricette-nascoste.php")]))
+	assert_gt(nascoste.size(), 0, "l'elenco delle ricette nascoste non si legge più")
+	slugs = slugs.filter(func(s: String) -> bool: return not nascoste.has(s))
 	var senza := slugs.filter(func(s: String) -> bool:
 		return not INDICE.VERSIONI.has(s) or not FileAccess.file_exists("res://voci/ricette/%s.mp3" % s))
 	assert_eq(senza.size(), 0, "%d ricette su %d senza voce, p. es. %s" % [senza.size(), slugs.size(), senza.slice(0, 6)])
@@ -251,3 +254,64 @@ func test_la_nonna_non_dice_niente_di_interno() -> void:
 			dette.append(str(x))
 	assert_gt(dette.size(), 60, "non si leggono più i dialoghi")
 	assert_eq(dette.filter(func(t: String) -> bool: return interno.search(t) != null), [])
+
+
+func test_nessun_file_audio_resta_inutilizzato() -> void:
+	var usati := _chiesti()
+	for s: StringName in EffettiSonori.SUOLI:
+		usati.append(StringName("passo_" + s))
+	for s: StringName in AmbienteSonoro.CICLI:
+		usati.append(StringName("amb_" + s))
+	usati.append_array(AmbienteSonoro.SPARSE.keys())
+	var mai: Array[String] = []
+	var numero := RegEx.create_from_string("(_\\d+)?\\.ogg$")
+	for f: String in DirAccess.get_files_at(EFFETTI):
+		if f.ends_with(".ogg"):
+			var nome := numero.sub(f, "")
+			if not usati.has(StringName(nome)) and not mai.has(nome):
+				mai.append(nome)
+	assert_eq(mai, [] as Array[String], "file che nessuno suona mai")
+
+
+# ---------- che cosa suona davvero ----------
+
+
+func test_ogni_terreno_fa_il_suo_passo() -> void:
+	# [posizione, in casa, stagione, tempo]: il belvedere è il posto della ghiaia
+	var casi := {
+		&"cotto": [Vector3(0, Quote.INTERNI_Y, 0), true, &"estate", &"sereno"],
+		&"bagnato": [Vector3(10, 0, 10), false, &"estate", &"pioggia"],
+		&"pietra": [Vector3(2, 0, 2), false, &"estate", &"sereno"],
+		&"ghiaia": [Vector3(5, 0, 31.5), false, &"estate", &"sereno"],
+		&"foglie": [Vector3(10, 0, 10), false, &"autunno", &"sereno"],
+		&"erba": [Vector3(-15, 0, 10), false, &"estate", &"sereno"],
+		&"terra": [Vector3(10, 0, 10), false, &"estate", &"sereno"],
+	}
+	assert_eq(casi.size(), EffettiSonori.SUOLI.size())
+	for s: StringName in casi:
+		var c: Array = casi[s]
+		Ambiente.stagione = c[2]
+		Ambiente.tempo = c[3]
+		assert_eq(EffettiSonori.suolo(c[0], c[1], c[2], c[3]), s)
+		Suoni.effetti._quando.clear()
+		var prima: int = Suoni.effetti._turno3
+		Suoni.effetti.passo(c[0], c[1])
+		assert_ne(Suoni.effetti._turno3, prima, "il passo su «%s» non suona" % s)
+
+
+# Il ponte col browser non si può eseguire qui: si guarda il sorgente per l'errore che ha zittito la musica sul web.
+# `.call(&"get", …)` arriva al metodo JavaScript solo se chi lo riceve è tipizzato JavaScriptObject; su un valore
+# senza tipo (a[0].qualcosa) il browser cerca un metodo «call», non lo trova, e la richiamata si interrompe.
+func test_le_chiamate_javascript_per_nome_hanno_un_ricevente_tipizzato() -> void:
+	var guai := _trovati("(\\w+\\[\\d+\\](?:\\.\\w+)*\\.call\\(&\"\\w+\")", PackedStringArray(["res://audio/musica_web.gd"]))
+	assert_eq(guai, [] as Array[String], "nel browser falliscono: mettere il valore in una var: JavaScriptObject")
+
+
+# ---------- la voce ----------
+
+
+func test_ogni_frase_fissa_del_codice_ha_la_voce() -> void:
+	var frasi := _frasi_del_codice()
+	assert_gt(frasi.size(), 8, "la ricerca delle frasi nel codice non trova più niente")
+	var senza := frasi.filter(func(f: String) -> bool: return VoceNonna.cerca(f).is_empty())
+	assert_eq(senza, [], "%d frasi senza voce registrata (vanno in voci/testi.py e rigenerate)" % senza.size())
