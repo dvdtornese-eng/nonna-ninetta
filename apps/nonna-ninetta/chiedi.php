@@ -1,6 +1,6 @@
 <?php
 /**
- * Nonna Ninetta risponde alle domande con l'IA del portale (Google Gemini, la stessa chiave dell'assistente).
+ * Nonna Ninetta risponde alle domande con l'IA del portale (la stessa dell'assistente: Groq se c'è la sua chiave, sennò Gemini).
  * Viene eseguita da gate.php solo dopo l'accesso (le funzioni del nucleo sono già caricate).
  *
  *   GET  /apps/nonna-ninetta/chiedi.php        → { ok, attiva }  (attiva = chiave IA configurata)
