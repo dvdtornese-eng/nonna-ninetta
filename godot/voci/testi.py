@@ -19,6 +19,8 @@ DAL_CODICE = [
     "Piano piano, mi gira la testa!",
     "Ciao! Siediti, scegli una ricetta e cuciniamo.",
     "Nel ricettario non trovo niente che corrisponda proprio. Intanto guarda queste.",
+    "Con quello che mi dici nel ricettario non trovo niente.",
+    "Dimmi cosa hai in casa, o che voglia hai: un dolce, una pasta, qualcosa di veloce.",
     # cucina con le mani: cucina/cucina_mani.gd (FRASI) e cucina/gesti/assaggia.gd
     "Brava gente, chi mette le mani in cucina!",
     "Così, con calma. La fretta lasciala fuori dalla porta.",

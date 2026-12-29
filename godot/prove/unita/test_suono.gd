@@ -238,6 +238,18 @@ func test_voce_parla_con_bocca_e_si_zittisce() -> void:
 	Suoni.canali = prima
 
 
+# Ciò che non è registrato (le risposte della chat) resta scritto: niente voce del telefono al posto di quella di lei.
+func test_una_frase_non_registrata_resta_muta() -> void:
+	var prima: Dictionary = Suoni.canali.duplicate(true)
+	Suoni.canali.voce.on = true
+	Suoni.sbloccato = true
+	Suoni.parla("Questa risposta non è mai stata registrata da nessuno.")
+	await wait_process_frames(2)
+	assert_false(Suoni.sta_parlando())
+	assert_eq(Suoni.bocca(), 0.0)
+	Suoni.canali = prima
+
+
 func test_voce_di_una_ricetta() -> void:
 	var slug := ""
 	var chiave := ""
