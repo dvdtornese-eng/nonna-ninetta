@@ -15,6 +15,8 @@ const PIATTI := [
 	["fav", "d8c46c", [[&"cicoria", 8, 0.62]], "olio", &"coccio"],
 	["sagn", "a8341a", [[&"sagne", 13, 0.92]], "formaggio", &"piatto"],
 	["gnocch", "a8341a", [[&"gnocchi", 20, 0.95]], "formaggio", &"piatto"],
+	# con le cime di rapa sono verdi e senza pomodoro: olio, niente formaggio
+	["orecchiett.*rapa", "", [[&"orecchietta", 24, 0.95], [&"cicoria", 24, 0.46]], "olio", &"piatto"],
 	["orecchiett", "a8341a", [[&"orecchietta", 26, 0.95]], "formaggio", &"piatto"],
 	["grano", "", [[&"grano", 170, 1.0], [&"ceci", 16, 1.0], [&"peperone", 10, 0.8]], "prezzemolo", &"coccio"],
 	["zuppa di ceci", "b7843a", [[&"ceci", 46, 1.0], [&"pomodoro", 3, 0.7], [&"sedano", 3, 0.5]], "olio", &"coccio"],
@@ -45,6 +47,11 @@ const PIATTI := [
 	["piselli alla francese", "7fa032", [[&"cipolla_cotta", 5, 0.6]], "", &"coccio"],
 	["cavolo nero", "33521c", [[&"cicoria", 9, 0.6]], "", &"piatto"],
 	["vitello tonnato", "d9c79a", [[&"alloro", 2, 0.5]], "", &"piatto"],
+	# i classici senza foto, che in tavola arrivavano come un disco qualunque
+	["zeppol", "", [[&"pittula", 6, 1.35]], "zucchero", &"piatto"],
+	["tiella.*riso", "d9b45a", [[&"patata_rosolata", 9, 0.9], [&"cozza", 11, 0.95], [&"pomodoro", 5, 0.6]], "formaggio", &"coccio"],
+	["rustico", "", [[&"pasticciotto", 2, 1.5]], "", &"piatto"],
+	["scattarisciat", "8a2410", [[&"pomodoro", 18, 0.85]], "olio", &"coccio"],
 ]
 ## Quello che in tavola arriva sempre cotto: nel piatto e sulla paletta si usa la maglia di dopo il fuoco
 ## La piramide dei purceddhruzzi: [quanti, raggio, quota] di ogni giro, dal basso; fuori la buccia, dentro il ripieno senza buchi
@@ -95,7 +102,7 @@ static func riga_di(nome: String, testo: String, ingredienti: String) -> Array:
 
 ## cose che nessun piatto di qui sa mostrare: con questi nomi in tavola si porta la foto anche se la riga c'è
 ## (le orecchiette col polpo senza polpo, il riso con le fave fatto crema)
-const SOLO_IN_FOTO := "(pesce|polp[oi]\\b|sepp|ricci di mare|frutti di mare|gamber|cozz|asparag|riso\\b|frittata|pasticcio di macch|olive|budino|latte br|composta|acetosa|fagi(uo|o)li|uova stracciate|fiorentina|bistecca|milanese|alla francese|cavolo nero|tonnato)"
+const SOLO_IN_FOTO := "(pesce|polp[oi]\\b|sepp|ricci di mare|frutti di mare|gamber|cozz|asparag|riso\\b|frittata|pasticcio di macch|olive|budino|latte br|composta|acetosa|fagi(uo|o)li|uova stracciate|fiorentina|bistecca|milanese|alla francese|cavolo nero|tonnato|zeppol|rustico|scattarisciat)"
 
 
 ## Vero solo se il piatto in tre dimensioni è davvero quello della ricetta (riga di PIATTI dal nome); per tutte le
@@ -287,9 +294,13 @@ static func _metti(padre: Node3D, riga: Array, nome: StringName, quanti: int, gr
 				dove.y = su(riga, largo * k) + 0.0012
 				base = Basis(Vector3.UP, i * 4.1)
 			&"cicoria":
-				# le foglie di lato, come si servono
+				# le foglie di lato, come si servono; le cime di rapa invece stanno mescolate alle orecchiette
 				dove = Vector3(0.048 + 0.012 * sin(i * 2.0), su(riga, 0.05) + 0.004 + 0.0022 * i, -0.05 + i * 0.013)
 				base = Basis(Vector3.UP, 1.1 + 0.6 * sin(i * 3.0))
+				if riga[0] == "orecchiett.*rapa":
+					dove = Vector3(cos(a + 1.3) * 0.078 * k, su(riga, 0.078 * k) + 0.011 + 0.0016 * (i % 4), sin(a + 1.3) * 0.078 * k)
+					base = Basis(Vector3.UP, i * 2.6) * Basis(Vector3.RIGHT, 0.3 * sin(i * 4.7))
+					mm.set_instance_color(i, Color(0.62, 0.7, 0.46))  # verde scuro, non di cicoria chiara
 			&"carne":
 				var ang := i * TAU / quanti + 0.6
 				dove = Vector3(cos(ang) * 0.044, 0.028, sin(ang) * 0.044)
