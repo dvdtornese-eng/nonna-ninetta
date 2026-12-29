@@ -137,6 +137,7 @@ func _accendi_lampade() -> void:
 
 
 func _accendi() -> void:
+	_soglia()
 	var brace := _brace()
 	for m in _modello.materiali:
 		m.set_shader_parameter("fuoco_pos", global_position + brace)
@@ -155,6 +156,31 @@ func _accendi() -> void:
 
 func _brace() -> Vector3:
 	return _punto_locale("brace_cima", Vector3(0.09, 0.5, -2.25))
+
+
+## La soglia di pietra, nello spessore del muro della porta (fuori dalla stanza, perciò non sta fra i dettagli):
+## tre lastre chiare con le fughe
+func _soglia() -> void:
+	var o := preload("res://casa/forme.gd").new()
+	var piana := func(x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
+		o.quadro(Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(x1, y, z0), Vector3(x0, y, z0), o.LISCIO, c)
+	piana.call(-0.75, 0.75, 2.79, 3.31, -0.006, Color(0.6, 0.52, 0.4))  # il fondo, che si vede solo nelle fughe
+	for lastra: Array in [[-0.75, -0.285], [-0.277, 0.277], [0.285, 0.75]]:
+		for i in 4:
+			for k in 4:
+				var x: float = lerpf(lastra[0], lastra[1], i / 4.0)
+				var z := 2.79 + 0.13 * k
+				var c := Color(1.0, 0.95, 0.82).darkened(0.035 * RifattiCasa.caso(x * 9.0, z * 9.0) + 0.07 * RifattiCasa.caso(lastra[0], 3.0))
+				piana.call(x, x + (lastra[1] - lastra[0]) * 0.25, z, z + 0.13, 0.0, c)
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.roughness = 0.95
+	var n := MeshInstance3D.new()
+	n.name = "Soglia"
+	n.mesh = o.maglia()
+	n.material_override = m
+	add_child(n)
 
 
 func _materiale(nome: StringName) -> ShaderMaterial:
