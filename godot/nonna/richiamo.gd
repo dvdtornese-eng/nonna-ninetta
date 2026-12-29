@@ -11,6 +11,8 @@ const SALE_S := 0.4
 const SCENDE_S := 0.45
 const PRESA_M := 0.08  ## m dal polso: una cosa spostata dal suo posto più vicina di così è in quella mano
 const SPOSTATA_M := 0.03  ## m: meno di tanto è ancora dove stava (il tavolo, la pentola)
+const FUORI_DAL_VISO_M := 0.22  ## m: visto da chi gioca, il polso alzato sta almeno tanto discosto dal viso
+const VISO_M := 0.08  ## m: il mezzo del viso, sopra l'osso della testa
 
 var lato := -1  ## 0 sinistra, 1 destra, −1 = non sta salutando
 
@@ -18,6 +20,7 @@ var _sk: Skeleton3D
 var _ossa: Array = [[], []]  ## per lato: indici delle ossa dalla spalla alle dita
 var _braccio: Array[int] = [-1, -1]  ## l'osso alto del braccio
 var _mano: Array[int] = [-1, -1]
+var _testa := -1
 var _catena: Array = [[], []]  ## dal bacino al braccio: serve a sapere come sta il braccio nella clip, col busto dritto
 var _clip: Array = [null, null]
 var _tracce: Array = [{}, {}]  ## osso → traccia di rotazione nella clip
@@ -31,6 +34,7 @@ var _fine := 0.0
 func prepara(sk: Skeleton3D, modello: Node3D, anim: RefCounted, saluto: RefCounted) -> void:
 	_sk = sk
 	_saluto = saluto
+	_testa = sk.find_bone("mixamorig_Head")
 	for n: MeshInstance3D in modello.find_children("og_*", "MeshInstance3D", true, false):
 		_cose.append({"n": n, "posto": n.position})
 	for i in 2:
@@ -120,7 +124,8 @@ func avanza(dt: float) -> void:
 		lato = -1
 
 
-func applica() -> void:
+## occhio: da dove guarda chi gioca, nel mondo
+func applica(occhio: Vector3) -> void:
 	var w := peso()
 	if w <= 0.0:
 		return
@@ -133,6 +138,27 @@ func applica() -> void:
 				dritto *= _nella_clip(c)
 			meta = padre.inverse() * dritto
 		_sk.set_bone_pose_rotation(osso, _sk.get_bone_pose_rotation(osso).slerp(meta.normalized(), w))
+	_scosta(occhio, w)
+
+
+## Con la schiena china e chi gioca di fianco, la mano alzata finiva davanti al viso: si porta più in là
+func _scosta(occhio: Vector3, w: float) -> void:
+	var unita := _sk.global_transform.basis.get_scale().x
+	var viso := _sk.get_bone_global_pose(_testa).origin + Vector3.UP * (VISO_M / unita)
+	var raggio := (viso - _sk.global_transform.affine_inverse() * occhio).normalized()
+	var mano := _sk.get_bone_global_pose(_mano[lato]).origin
+	var v := mano - viso
+	var fianco := v - raggio * v.dot(raggio)  # quanto se ne discosta, visto da là
+	var davanti := clampf((0.1 / unita - v.dot(raggio)) / (0.1 / unita), 0.0, 1.0)  # dietro la testa non copre
+	var manca := (FUORI_DAL_VISO_M / unita - fianco.length()) * davanti
+	if manca <= 0.0:
+		return
+	var braccio: int = _braccio[lato]
+	var a := mano - _sk.get_bone_global_pose(braccio).origin
+	var verso := (fianco.normalized() + Vector3.UP * 0.4).normalized()  # di lato e un poco in su
+	var gira := Quaternion(a.normalized(), (a + verso * manca * w).normalized())
+	var padre := _sk.get_bone_global_pose(_sk.get_bone_parent(braccio)).basis.get_rotation_quaternion()
+	_sk.set_bone_pose_rotation(braccio, (padre.inverse() * gira * padre * _sk.get_bone_pose_rotation(braccio)).normalized())
 
 
 func _nella_clip(osso: int) -> Quaternion:

@@ -137,8 +137,17 @@ func _posa_invito() -> void:
 	if is_instance_valid(_invito):
 		var cima := barra.fondo() + 6.0
 		var r := _fuori_dalla_tacca(libero())
-		_invito.visible = r.end.y - cima > 150.0  # a foglio pieno non si mette sopra le ricette
-		_invito.posa(Rect2(r.position.x, cima, r.size.x, r.end.y - cima - (8.0 if pannello.largo() else 24.0)))
+		var sopra_il_foglio := r.end.y - cima < _invito.get_combined_minimum_size().y + 32.0  # la domanda e il suo margine
+		# col foglio alto non resta nascosto (il gioco taceva finché non si tornava in Casa): va sopra di lui,
+		# in basso ma senza coprire i tasti fermi
+		var padre: Control = self if sopra_il_foglio else _scena
+		if _invito.get_parent() != padre:
+			_invito.reparent(padre, false)
+		if sopra_il_foglio:
+			var tutto := _fuori_dalla_tacca(Rect2(Vector2.ZERO, size))
+			_invito.posa(Rect2(tutto.position.x, cima, tutto.size.x, tutto.end.y - cima - 76.0))
+		else:
+			_invito.posa(Rect2(r.position.x, cima, r.size.x, r.end.y - cima - (8.0 if pannello.largo() else 24.0)))
 
 
 ## La parte di un rettangolo dello schermo che non finisce nella tacca di lato o sulla barra di casa

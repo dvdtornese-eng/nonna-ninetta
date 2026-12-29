@@ -80,7 +80,34 @@ func prepara(modello: Node3D, scala: float) -> void:
 		if n is MeshInstance3D:
 			(n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if Preferenze.leggera() else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_versa_meglio()
+	_riempi_bicchiere()
 	_monta_corda()
+
+
+## Il bicchiere del brindisi era solo vetro quasi invisibile: con un dito di vino si vede che cosa ha in mano
+func _riempi_bicchiere() -> void:
+	var bicchiere := _nodi.get("og_bicchiere") as MeshInstance3D
+	if not bicchiere:
+		return
+	var vetro := bicchiere.get_active_material(0).duplicate() as StandardMaterial3D
+	vetro.albedo_color.a = 0.45
+	bicchiere.set_surface_override_material(0, vetro)
+	var forma := CylinderMesh.new()
+	forma.top_radius = 0.033
+	forma.bottom_radius = 0.03
+	forma.height = 0.045
+	forma.radial_segments = 16
+	forma.rings = 0
+	var tinta := StandardMaterial3D.new()
+	tinta.albedo_color = Color(0.36, 0.03, 0.07)
+	tinta.roughness = 0.2
+	forma.material = tinta
+	var vino := MeshInstance3D.new()
+	vino.name = "vino"
+	vino.mesh = forma
+	vino.position.y = 0.028  # il fondo del vetro sta a 0
+	vino.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bicchiere.add_child(vino)
 
 
 ## Il getto del modello è un cilindro dritto e uguale (IP-N3: pareva una stecca grigia): al suo posto un filo che si
