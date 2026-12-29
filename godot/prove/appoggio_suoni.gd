@@ -83,8 +83,10 @@ func _chiesti() -> Array[StringName]:
 	for clip: StringName in momenti:
 		for m: Array in momenti[clip]:
 			nomi.append(m[1])
-	for s: String in _trovati("(?:gesto\\.emit|momento|suono|continuo|effetto)\\(\\s*&\"([a-z_]+)\"", _sorgenti()):
+	for s: String in _trovati("(?:gesto\\.emit|momento|suono|suona|suona_qui|continuo|effetto)\\(\\s*&\"([a-z_]+)\"", _sorgenti()):
 		nomi.append(StringName(s))
+	for v: Array in (_costante("res://audio/effetti_sonori.gd", "VERSATE") as Dictionary).values():  # il getto che accompagna un gesto
+		nomi.append(v[0])
 	for specie: StringName in _costante("res://animali/animali.gd", "MACCHIE"):
 		nomi.append(specie)
 	var out: Array[StringName] = []
