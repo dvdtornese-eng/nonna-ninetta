@@ -21,7 +21,7 @@ export const servito = {byte: 0, richieste: [], rifiutati: [], svelti: 0};
 /* il ricettario finto: nella CI non c'è PHP (e il file .php non si deve mai servire com'è) */
 const FINTO = {ok: true, account: false, redazione: false, categorie: [{slug: 'dolci', nome: 'Dolci'}, {slug: 'pane', nome: 'Pane'}], ricette: [
   {slug: 'crema-di-prova', titolo: 'Crema di prova', categoria: 'dolci', classificazione: 'moderna', porzioni: 4, difficolta: 1,
-    verifica: 'I tuorli restano crudi.', descrizione: 'Solo per la prova [DA VERIFICARE].', colori: ['#e8c25a'], media: [],
+    verifica: 'I tuorli restano crudi.', descrizione: 'Solo per la prova.', colori: ['#e8c25a'], media: [],
     ingredienti: [{nome: 'Tuorli', quantita: 4, unita: ''}, {nome: 'Zucchero', quantita: 100, unita: 'g'}], passi: [{testo: 'Monta i tuorli.', timer: 90}],
     fonti: [{titolo: 'Fonte di prova', url: 'https://example.org/'}]},
   {slug: 'pane-di-prova', titolo: 'Pane di prova', categoria: 'pane', classificazione: 'tradizionale', porzioni: 2, ingredienti: [{nome: 'Farina', quantita: 500, unita: 'g'}], passi: [], fonti: []}]};

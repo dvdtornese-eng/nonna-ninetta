@@ -24,7 +24,7 @@ const AMMOLLO := "(ammollo|bagno\\b|sciacqu|giorn|notte|ore\\b)"
 const SI_SPALMA := "(ungi|ungile|distendi|spalm|farcisc|riemp|stampo|forma scannellata|strato|strati|savoiard|doratel|ricopri|srotola|rivestil)"
 const IN_PENTOLA := "((nella|in) (padella|pignata|pentola)|nel (sugo|tegame)|a (metà|fine) cottura|cottura del sugo|^spegni, aggiung|sul fuoco|^aggiungi qua|legateli)"
 ## passi che nessun gesto racconta: meglio nessun «Lo faccio io» che le orecchiette al posto di un tappo
-const SENZA_GESTO := {&"shape": "(tura\\b|tappi|legate la carne|stecca\\b|battete|spianali|avvolgetele|dallo staccio|buchi del ferro)",
+const SENZA_GESTO := {&"shape": "(tura\\b|tappi|legate la carne|stecca\\b|battete|spianali|avvolgetele|dallo staccio|al setaccio|buchi del ferro)",
 	&"pick": "(setaccio|filtra)",
 	# arrotolare il rotolo nel canovaccio non è stendere col mattarello
 	&"roll": "^(?!.*(stendi|mattarello|sfoglia)).*arrotol"}
@@ -80,6 +80,8 @@ var _esci: Button
 var _camera: Camera3D
 var _prima: Camera3D
 var _banco: Node3D
+var _quinta: MeshInstance3D  ## la foto della masseria dietro il lavoro
+var _oltre: MeshInstance3D  ## la spianatoia allungata dietro, finché dura il gesto
 var _stato_pannello: StringName = &""
 var _tastiera := false
 var _t_tasto := 0.0
@@ -280,6 +282,7 @@ func comincia(passo: Dictionary, finito: Callable) -> void:
 	if not RenderingServer.frame_pre_draw.is_connected(_zittisci_disegno):
 		RenderingServer.frame_pre_draw.connect(_zittisci_disegno)
 	_inquadra(_posto != &"")
+	_allunga_piano()
 	if _posto != &"":
 		_nascondi_casa(true)
 		if Gioco.nonna:
@@ -345,19 +348,24 @@ func _fai_penombra() -> void:
 
 ## Oltre il tavolo si vedevano pavimento e muro chiari, a quadri, che parevano quelli di un bagno e tiravano
 ## l'occhio. In alto ci sta la masseria fuori fuoco (foto del gioco sfocate: camino e rami, cantina, sala, orto),
-## come in una foto col fuoco sul tavolo, con un filo d'ombra dove si unisce al piano
+## come in una foto col fuoco sul tavolo, con un filo d'ombra dove si unisce al piano. La foto sta in scena, alla
+## profondità del fondo del tavolo: ciò che è più vicino (mani, braccia, cibo) le passa davanti
 func _sfuma_il_fondo(scuro: Color) -> void:
-	var foto := TextureRect.new()
-	foto.name = "Cucina"
+	var m := ShaderMaterial.new()
+	m.shader = load("res://cucina/fondo.gdshader")
+	m.render_priority = -1  # farina e vapore si disegnano dopo, sopra
 	# il passo dice dove siamo: in cantina, in sala o fuori, dietro non c'è il camino
-	foto.texture = load("res://cucina/fondo_%s.webp" % FONDI.get(str(gesto.passo.get("luogo", "")), "cucina"))
-	foto.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	foto.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	foto.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	foto.anchor_right = 1.0
-	foto.anchor_bottom = QUANTO_FONDO
-	foto.clip_contents = true
-	_penombra.add_child(foto)
+	m.set_shader_parameter(&"foto", load("res://cucina/fondo_%s.webp" % FONDI.get(str(gesto.passo.get("luogo", "")), "cucina")))
+	m.set_shader_parameter(&"quanto", QUANTO_FONDO)
+	_quinta = MeshInstance3D.new()
+	_quinta.name = "Cucina"
+	_quinta.mesh = QuadMesh.new()
+	_quinta.material_override = m
+	_quinta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_quinta)
+	if not gesto.calmo:
+		m.set_shader_parameter(&"velo", 0.0)
+		_quinta.create_tween().tween_method(func(v: float) -> void: m.set_shader_parameter(&"velo", v), 0.0, 1.0, 0.6)
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.24, 0.32, 0.42])
 	g.colors = PackedColorArray([Color(scuro, 0.22), Color(scuro, 0.14), Color(scuro, 0.24), Color(scuro, 0.0)])
@@ -414,9 +422,11 @@ func lascia() -> void:
 	set_process_input(false)
 	gesto.queue_free()
 	gesto = null
-	for n: Node in [_strato, _penombra, _banco, _camera]:
+	for n: Node in [_strato, _penombra, _banco, _camera, _quinta, _oltre]:
 		if is_instance_valid(n):
 			n.queue_free()
+	_quinta = null
+	_oltre = null
 	_strato = null
 	_penombra = null
 	_banco = null
@@ -512,6 +522,40 @@ func _riinquadra(durata: float) -> void:
 		Gioco.camera.mani(_sguardo(), _campo, durata)
 	elif is_instance_valid(_camera):
 		_camera.global_transform = _sguardo()
+	_posa_quinta()
+
+
+## La foto sta dove lo sguardo, in fondo al suo riquadro (lì è già trasparente), incontra il piano di lavoro
+func _posa_quinta() -> void:
+	if not is_instance_valid(_quinta) or not gesto:
+		return
+	var t := _sguardo()
+	var mezzo := tan(deg_to_rad((CAMPO if _posto == &"" else _campo) / 2.0))
+	var su := (0.5 - QUANTO_FONDO * 0.95) * 2.0 * mezzo
+	var avanti := -t.basis.z
+	var calo := -(avanti.y + su * t.basis.y.y)  # quanto scende quel raggio per ogni metro in avanti
+	var lontano := (t.origin.y - gesto.global_position.y) / maxf(0.15, calo)
+	var schermo := get_viewport().get_visible_rect().size
+	var alta := 2.0 * lontano * mezzo
+	_quinta.global_transform = Transform3D(t.basis.scaled_local(Vector3(alta * schermo.x / schermo.y * 1.4, alta * 1.4, 1.0)), t.origin + avanti * lontano)
+
+
+## La spianatoia di casa è corta: oltre i suoi bordi si vedeva il tavolo scuro, due fasce a taglio netto. Sotto ne va
+## una più profonda, dello stesso legno: la venatura è stesa sul mondo e continua senza giunte
+func _allunga_piano() -> void:
+	if _posto != &"SPIANATOIA" or Casa.attiva == null:
+		return
+	var piano := Casa.attiva.find_child("Spianatoia", true, false) as MeshInstance3D
+	if piano == null:
+		return
+	var tavola := BoxMesh.new()
+	tavola.size = Vector3(0.62, 0.022, 1.42)
+	_oltre = MeshInstance3D.new()
+	_oltre.mesh = tavola
+	_oltre.material_override = piano.material_override
+	_oltre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_oltre.position = Vector3(0, -0.0002, 0)
+	piano.add_child(_oltre)
 
 
 func _inquadra(nel_mondo: bool) -> void:
@@ -519,6 +563,7 @@ func _inquadra(nel_mondo: bool) -> void:
 	if nel_mondo and Gioco.camera:
 		gesto.mostra_mani(gesto.calmo)
 		Gioco.camera.mani(t, _campo, 0.0 if gesto.calmo else 0.7)
+		_posa_quinta()
 		return
 	_prima = get_viewport().get_camera_3d()
 	_camera = Camera3D.new()
@@ -537,6 +582,7 @@ func _inquadra(nel_mondo: bool) -> void:
 	add_child(_camera)
 	_camera.global_transform = t
 	_camera.current = true
+	_posa_quinta()
 
 
 ## La camera sopra il lavoro, abbastanza lontana perché il gesto stia nella parte libera (in piedi o sdraiato)

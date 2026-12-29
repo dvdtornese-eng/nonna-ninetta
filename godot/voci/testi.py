@@ -19,6 +19,8 @@ DAL_CODICE = [
     "Piano piano, mi gira la testa!",
     "Ciao! Siediti, scegli una ricetta e cuciniamo.",
     "Nel ricettario non trovo niente che corrisponda proprio. Intanto guarda queste.",
+    "Con quello che mi dici nel ricettario non trovo niente.",
+    "Dimmi cosa hai in casa, o che voglia hai: un dolce, una pasta, qualcosa di veloce.",
     # cucina con le mani: cucina/cucina_mani.gd (FRASI) e cucina/gesti/assaggia.gd
     "Brava gente, chi mette le mani in cucina!",
     "Così, con calma. La fretta lasciala fuori dalla porta.",
@@ -84,7 +86,7 @@ def frasi_fisse(elenco: list) -> list:
     for f in feste.values():
         testi.append(f"Oggi è {f['nome']}.")
         verbo = "c'è" if len(f["titoli"]) == 1 else "ci sono"  # come nonna.gd, frase_festa()
-        testi.append(f"Nel ricettario {verbo} {' e '.join(f['titoli'])}, che le fonti legano a questa festa.")
+        testi.append(f"Per questa festa nel ricettario {verbo} {' e '.join(f['titoli'])}.")
     testi += [f"Questa è {r['titolo']}." for r in elenco if not r.get("frase_inizio")]
     return _senza_doppioni(testi)
 

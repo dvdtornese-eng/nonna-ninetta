@@ -95,7 +95,9 @@ def sintetizza(testo: str, seme: int) -> np.ndarray:
 
 
 BASTA = 0.85        # quanta parte del testo deve ritrovare l'ascolto
-TENTATIVI = 3
+TENTATIVI = 6
+ACUTA_HZ = 304      # la voce sta sui 228 Hz: cinque semitoni sopra è uno strillo, non più la nonna
+MOZZA_DB = -12.0    # finale più forte di così: l'ultima parola è tagliata
 _orecchio = None
 
 
@@ -121,11 +123,12 @@ def somiglianza(detto: str, atteso: str) -> float:
 
 
 def di_pezzo(pezzo: str, seme: int) -> np.ndarray:
-    """Il pezzo detto e riascoltato: se non si capisce si rifà con un altro seme e si tiene il migliore."""
+    """Il pezzo detto e riascoltato: se non si capisce, strilla o finisce mozzato si rifà con un altro seme
+    e si tiene il migliore."""
     meglio = (-1.0, None)
     for n in range(TENTATIVI):
         y = T.rifila(sintetizza(pezzo, seme + 1000 * n))
-        voto = somiglianza(trascrivi(y), pezzo)
+        voto = somiglianza(trascrivi(y), pezzo) - 0.25 * (T.finale(y) > MOZZA_DB) - 0.2 * (T.tono(y) > ACUTA_HZ)
         if voto > meglio[0]:
             meglio = (voto, y)
         if voto >= BASTA:
@@ -234,6 +237,7 @@ def main():
     a.add_argument("--solo", default="", help="slug di una sola ricetta (l'indice delle altre si perde)")
     a.add_argument("--solo-mancanti", action="store_true",
                    help="tiene le registrazioni già nell'indice (anche senza cache/) e registra solo ciò che manca")
+    a.add_argument("--rifai", default="", help="JSON con le chiavi delle frasi venute male: con --solo-mancanti si registrano di nuovo")
     a.add_argument("--parte", type=int, default=-1, help="registra solo la parte N di --di, senza scrivere i file del gioco")
     a.add_argument("--di", type=int, default=1)
     arg = a.parse_args()
@@ -250,6 +254,9 @@ def main():
             print(f"  {i + 1}/{len(mie)}: {len(y) / T.FREQ:.1f} s di voce in {time.time() - da:.0f} s", flush=True)
         return
     prima = leggi_indice() if arg.solo_mancanti else {}
+    if arg.rifai:
+        via = set(json.loads(Path(arg.rifai).read_text()))
+        prima = {k: v for k, v in prima.items() if k.split("@")[0] not in via}
     voci = gia_registrate(prima, fisse, AUDIO / "voci_fisse.mp3", "")
     if voci is None:
         voci = impacca(fisse, AUDIO / "voci_fisse.mp3", "", prima)

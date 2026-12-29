@@ -24,7 +24,7 @@ const PIATTI := [
 	# nel «mucchio di quello che si nomina» e in tavola c'erano le cosce
 	["polpett", "a8341a", [[&"polpetta", 13, 1.0]], "formaggio", &"piatto"],
 	["brodo ripieno", "c99a3a", [[&"polpetta", 16, 0.55], [&"sedano", 4, 0.45]], "prezzemolo", &"coccio"],
-	["^brodo$", "c99a3a", [[&"sedano", 5, 0.55]], "prezzemolo", &"coccio"],
+	["^brodo( di carne)?$", "c99a3a", [[&"sedano", 5, 0.55]], "prezzemolo", &"coccio"],
 	["sugo di carne", "7a2410", [[&"cipolla_cotta", 9, 0.8]], "", &"coccio"],
 	["(maccheron|pizzarieddh|pasticcio di macch)", "a8341a", [[&"gnocchi", 22, 0.9]], "formaggio", &"piatto"],
 	["spinaci", "466f22", [[&"cicoria", 11, 0.6]], "formaggio", &"piatto"],

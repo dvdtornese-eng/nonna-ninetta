@@ -9,7 +9,7 @@ const ManiNonna := preload("res://cucina/mani_nonna.gd")
 const BILANCIO_US := 4000  ## quanto lavoro per fotogramma (uno script o una maglia vanno interi)
 const RESPIRO := 8  ## fotogrammi liberi per ogni lavoro lungo: sedici script di fila erano un secondo a scatti
 ## gli shader dei gesti
-const SHADER := ["acqua", "olio", "bollore", "liquido", "pasta", "fiamma_bassa"]
+const SHADER := ["acqua", "olio", "bollore", "liquido", "pasta", "fiamma_bassa", "fondo"]
 ## tutti i gesti, anche quelli scelti dalle parole del passo
 const GESTI := ["impasta", "rigira", "taglia", "mescola", "versa", "stendi", "forma", "cucchiaio", "stampini", "impiatta",
 	"forno", "friggi", "monda", "assaggia", "lessa", "riscalda", "spalma"]
