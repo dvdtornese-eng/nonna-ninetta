@@ -107,12 +107,18 @@ static func _passa(r: Dictionary, f: Dictionary, cercate: PackedStringArray) -> 
 	return true
 
 
+## L'acqua per ammollare, lessare o sciacquare non è quella dell'elenco: lì sta la dose dell'impasto o dello sciroppo
+const ACQUA_DI_SERVIZIO := "(ammollo (in |nell.)acqua|a bagno[^.]*?acqua|cambiando l.acqua|secondi nell.acqua|acqua (salata|nuova|fresca|bollente|di mare|di cottura|raccolta|delle cozze|in ammollo))"
+
+
 ## Gli ingredienti nominati in un passo (solo quelli che la scheda elenca): il passo non li dichiara, si riconoscono
 ## dal nome. Si confronta la radice della prima parola utile («ceci» vale «cece») per non confondere «olio» e «olive».
 ## Se la scheda ha due volte la stessa cosa (lo zucchero della frolla e quello della crema) resta quella della parte
 ## di cui parla il passo: la parte è la prima parola della nota, e la dicono gli altri ingredienti nominati.
 static func ingredienti_del_passo(r: Dictionary, testo: String) -> Array:
 	var dette := parole(testo)
+	var di_servizio := RegEx.create_from_string(ACQUA_DI_SERVIZIO)
+	var senza := parole(di_servizio.sub(testo.to_lower(), " ", true))  # ciò che resta tolta l'acqua di servizio
 	var ingredienti: Array = r.get("ingredienti", [])
 	var trovati: Array = []
 	var chi: Array[String] = []  ## prima parola del nome di ognuno
@@ -123,7 +129,7 @@ static func ingredienti_del_passo(r: Dictionary, testo: String) -> Array:
 		var sua := parole("" if nota == null else str(nota).get_slice(";", 0))
 		chi.append("" if nome.is_empty() else nome[0])
 		parte.append(sua[0] if sua.size() == 1 else "")  # «frolla» è una parte, «per il ripieno» no
-		if not nome.is_empty() and _nominato(nome[0], dette):
+		if not nome.is_empty() and _nominato(nome[0], senza if nome[0] == "acqua" else dette):
 			trovati.append(k)
 	# quanto il passo parla di ogni parte: il suo nome detto, più gli ingredienti che stanno solo lì
 	var voti := {}

@@ -805,6 +805,15 @@ func test_in_questo_passo_la_parte_giusta_del_dolce() -> void:
 	assert_eq(Ricerca.ingredienti_del_passo(due, "Per la crema, sbatti lo zucchero."), [1])
 
 
+func test_l_acqua_di_ammollo_non_prende_la_dose_dell_impasto() -> void:
+	var r := {"ingredienti": [{"nome": "Ceci secchi"}, {"nome": "Acqua", "nota": "tiepida, per la pasta"}]}
+	assert_eq(Ricerca.ingredienti_del_passo(r, "Metti i ceci in ammollo in acqua fredda per dodici ore."), [0])
+	assert_eq(Ricerca.ingredienti_del_passo(r, "Scolali e mettili nella pignata con acqua nuova."), [])
+	assert_eq(Ricerca.ingredienti_del_passo(r, "Lessa il resto della pasta in acqua salata."), [])
+	assert_eq(Ricerca.ingredienti_del_passo(r, "Impasta semola, acqua tiepida e un pizzico di sale."), [1])
+	assert_eq(Ricerca.ingredienti_del_passo(r, "Quanta acqua ci vuole?"), [1])
+
+
 func test_senza_rete_la_scheda_d_errore_se_ne_va_da_sola() -> void:
 	var cache: Variant = Memoria.leggi(Ricettario.CACHE)
 	Memoria.togli(Ricettario.CACHE)
