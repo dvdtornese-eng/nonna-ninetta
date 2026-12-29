@@ -84,14 +84,11 @@ func prepara(modello: Node3D, scala: float) -> void:
 	_monta_corda()
 
 
-## Il bicchiere del brindisi era solo vetro quasi invisibile: con un dito di vino si vede che cosa ha in mano
+## Il bicchiere del brindisi (il vetro è materiali/comuni/vetro): con un dito di vino si vede che cosa ha in mano
 func _riempi_bicchiere() -> void:
 	var bicchiere := _nodi.get("og_bicchiere") as MeshInstance3D
 	if not bicchiere:
 		return
-	var vetro := bicchiere.get_active_material(0).duplicate() as StandardMaterial3D
-	vetro.albedo_color.a = 0.45
-	bicchiere.set_surface_override_material(0, vetro)
 	var forma := CylinderMesh.new()
 	forma.top_radius = 0.033
 	forma.bottom_radius = 0.03
