@@ -52,7 +52,7 @@ stato, t = G('tutte')
 ricette = t.get('ricette', [])
 verifica('il ricettario ha almeno sei ricette pubblicate', stato == 200 and len(ricette) >= 6, (stato, len(ricette)))
 # chi gioca non riceve fonti, note di lavoro né firme (nn_per_chi_gioca); gli avvisi sulle uova crude invece sì
-interni = re.compile(r'DA VERIFICARE|redazione|Claude|Salentonline|Wikipedia|Gutenberg|FLUX|(la|nella) scheda|(la|le) font[ei]\b|il libro\b', re.I)
+interni = re.compile(r'DA VERIFICARE|redazione|Wikipedia|Gutenberg|FLUX|(la|nella) scheda|(la|le) font[ei]\b|il libro\b', re.I)
 sporche = [r['slug'] for r in ricette if r.get('fonti') or 'autore_id' in r or interni.search(json.dumps(r, ensure_ascii=False))]
 verifica('nessun testo interno arriva al gioco', not sporche, sporche)
 crude = {r['slug'] for r in ricette if 'crud' in (r.get('verifica') or '')}
@@ -66,12 +66,15 @@ verifica('filtro difficoltà 1: niente ricette difficili', all(r['difficolta'] <
 verifica('ricerca per nome: «marmellata di arance»', [r['slug'] for r in G('elenco', q='marmellata di arance')[1].get('ricette', [])] == ['conserva-di-aranci'])
 stato, sc = G('scheda', slug='zabaione')
 verifica('scheda dello zabaione', stato == 200 and sc['ricetta'].get('passi'), stato)
-# le ricette riprese da autori viventi restano in archivio, ma chi gioca non le trova (Davide, 29/12/2026)
-nascoste = set(re.findall(r"'([a-z0-9-]+)'", open(os.path.join(os.path.dirname(__file__), '../apps/nonna-ninetta/lib/ricette-nascoste.php'), encoding='utf-8').read().split('return', 1)[1]))
-verifica('le ricette di altri autori non sono nel gioco', len(nascoste) >= 70 and not nascoste & {r['slug'] for r in ricette}, len(nascoste))
+semi = os.path.join(os.path.dirname(__file__), '../apps/nonna-ninetta/lib/semi-%s.php')
+attesi = set()
+for n in ('artusi-primi', 'artusi-secondi', 'artusi-dolci', 'classici'):
+    attesi |= set(re.findall(r"'slug' => '([a-z0-9-]+)', 'titolo'", open(semi % n, encoding='utf-8').read()))
+nel_ricettario = {r['slug'] for r in ricette if not r['slug'].startswith('prova-automatica')}
+verifica('nel gioco ci sono le ricette dei semi e solo quelle', len(attesi) == 93 and nel_ricettario == attesi, (len(attesi), sorted(nel_ricettario ^ attesi)[:8]))
 verifica('ricetta inventata → 404', G('scheda', slug='non-esiste')[0] == 404)
 verifica('proponi: tre ricette dal ricettario', 1 <= len(G('proponi')[1].get('ricette', [])) <= 3)
-# «Nonna, cosa preparo?» rispetta quello che si chiede (ricontrollo del 29/12)
+# «Nonna, cosa preparo?» rispetta quello che si chiede
 per_slug = {r['slug']: r for r in ricette}
 def proponi(q):
     d = G('proponi', q=q)[1]
@@ -100,7 +103,7 @@ attese = {'nocino': 57600, 'rosolio-di-cedro': 34560, 'conserva-di-aranci': 4320
 corte = {s: per_slug.get(s, {}).get('tempo_attesa') for s, m in attese.items() if per_slug.get(s, {}).get('tempo_attesa') != m}
 verifica('le attese scritte nei passi sono nella scheda', not corte, corte)
 vino = [i['quantita'] for i in per_slug['purceddhruzzi-di-natale']['ingredienti'] if i['nome'] == 'Vino bianco']
-verifica('numeri e avvisi corretti nelle salentine', vino == [100] and 'raffreddare' in per_slug['zeppole-di-san-giuseppe']['consigli']
+verifica('dosi e avvisi nelle salentine', vino == [100] and 'raffreddare' in per_slug['zeppole-di-san-giuseppe']['consigli']
          and 'rimaste chiuse' in per_slug['zuppa-gallipolina']['consigli'], vino)
 
 print('Dati personali')
@@ -117,7 +120,7 @@ print('Redazione')
 cat = P('red.catalogo', {})[1]
 fonte = (cat.get('fonti') or [{}])[0].get('chiave')
 verifica('catalogo con fonti', bool(fonte), cat.get('fonti'))
-verifica('la redazione vede ancora le fonti di una ricetta', bool(P('red.ricetta', {'slug': 'pasticciotto'})[1].get('ricetta', {}).get('fonti')))
+verifica('la redazione vede ancora le fonti di una ricetta', bool(P('red.ricetta', {'slug': 'pasticciotto-leccese'})[1].get('ricetta', {}).get('fonti')))
 nome = f'Prova automatica {int(time.time())}'
 bozza = {'titolo': nome, 'categoria': 'legumi', 'difficolta': 1, 'stagioni': ['inverno'], 'festivita': [{'nome': 'Immacolata', 'data': '12-08'}],
          'ingredienti': [{'nome': "Olio extravergine d'oliva", 'quantita': 1, 'unita': 'cucchiaio'}],

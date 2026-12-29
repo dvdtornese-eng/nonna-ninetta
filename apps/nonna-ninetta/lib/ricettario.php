@@ -4,10 +4,9 @@
  *
  * Sta in lib/: gate.php non esegue mai i file di questa cartella da soli, li carica solo ricettario.php e chiedi.php.
  * Le tabelle hanno il prefisso nn_ e nascono da sole (CREATE TABLE IF NOT EXISTS), come quelle degli altri moduli:
- * nessuna migrazione numerata in db.php, niente tocca le tabelle esistenti. Per toglierle: DROP TABLE nn_* (vedi
- * docs/nonna-ninetta/06_ARCHITETTURA_E_DATABASE.md, «Ritorno indietro»).
+ * nessuna migrazione numerata in db.php, niente tocca le tabelle esistenti. Per toglierle: DROP TABLE nn_*.
  *
- * Chi può fare cosa (decisione del dossier, 4.9): leggono tutti le ricette pubblicate (anche dal link pubblico);
+ * Chi può fare cosa: leggono tutti le ricette pubblicate (anche dal link pubblico);
  * scrive, revisiona e pubblica solo l'amministratore; lo stato personale (preferite, salvate, cronologia) lo vede e lo
  * cambia solo il suo proprietario.
  */
@@ -29,7 +28,7 @@ const NN_MINIATURA_MAX_PIXEL = 12_000_000; // oltre i 12 milioni di pixel GD non
 
 /**
  * La tabella delle scoperte (storie, oggetti, feste e territori trovati da chi gioca). Una sola definizione, usata dal
- * database nuovo e dalla correzione una tantum dei database già in uso: così il risultato è lo stesso.
+ * database nuovo e dalla modifica dei database già in uso: così il risultato è lo stesso.
  */
 const NN_SQL_SCOPERTE = <<<'SQL'
     nn_scoperte (
@@ -215,25 +214,14 @@ function nn_tabelle(): void
     SQL);
     db()->exec('CREATE TABLE IF NOT EXISTS ' . NN_SQL_SCOPERTE);
     nn_correggi_scoperte();
-    nn_semina();
-    nn_semina_aggiunte();
-    nn_semina_salento_2();
-    nn_semina_artusi();
-    nn_correggi_artusi();
-    nn_correggi_salento_2();
-    nn_avvisi_uova_crude();
-    nn_pubblica_lotti();
-    nn_semina_classici();   // prima delle foto: una foto aggiunta per un classico deve trovarlo
+    nn_semina_ricette();   // prima delle foto: una foto deve trovare la sua ricetta
     nn_semina_foto_piatti();
-    nn_testi_gioco();
-    nn_solo_ricette_libere();
-    nn_foto_classici();
-    nn_attese_scritte();
+    nn_allinea_schede();
 }
 
 /**
  * Esegue $f in una transazione che prende subito il blocco di scrittura (BEGIN IMMEDIATE). Serve alle funzioni «una
- * tantum» (semine e correzioni): dopo una pubblicazione due richieste simultanee le trovano entrambe da fare; con una
+ * tantum»: dopo una pubblicazione due richieste simultanee le trovano entrambe da fare; con una
  * transazione normale la seconda scopre il blocco solo alla prima scrittura e salta fuori SQLITE_BUSY (errore 500).
  * Così la seconda aspetta (fino a 15 secondi) e poi, riletta la marca dentro $f, non trova più niente da fare.
  * Se una transazione è già aperta (la redazione che salva) $f gira dentro quella, che resta di chi l'ha aperta.
@@ -272,7 +260,7 @@ function nn_marca(string $chiave): ?string
     return $r ? (string) $r['valore'] : null;
 }
 
-/** Marca della correzione di nn_scoperte (16/12): la tabella accetta anche il tipo «territorio». */
+/** Segno della modifica di nn_scoperte: la tabella accetta anche il tipo «territorio». */
 const NN_CORREZIONE_SCOPERTE = '1';
 
 /**
@@ -301,89 +289,55 @@ function nn_correggi_scoperte(): void
     });
 }
 
-/** Prima volta: categorie, fonti, territori, ingredienti e ricette iniziali (lib/semi.php). Non riscrive mai ciò che c'è. */
-function nn_semina(): void
+/** Categorie, fonti, territori e ingredienti di lib/semi-base.php: entra solo ciò che manca. */
+function nn_semina_base(): void
 {
-    if (db_uno('SELECT 1 FROM nn_categorie LIMIT 1')) return;
-    nn_scrittura_esclusiva(function () {
-        if (db_uno('SELECT 1 FROM nn_categorie LIMIT 1')) return;   // riletto dentro il blocco: un'altra richiesta può averla fatta
-        $semi = require __DIR__ . '/semi.php';
-        foreach ($semi['categorie'] as $i => [$slug, $nome]) {
-            db_esegui('INSERT INTO nn_categorie (slug, nome, ordine) VALUES (?, ?, ?)', [$slug, $nome, $i]);
-        }
-        foreach ($semi['fonti'] as $f) nn_salva_fonte($f, null);
-        foreach ($semi['territori'] as $t) nn_salva_territorio($t, null);
-        foreach ($semi['ingredienti'] as $g) nn_salva_ingrediente($g, null);
-        foreach ($semi['ricette'] as $r) {
-            $id = nn_salva_ricetta($r, null, 'Ricetta iniziale (lib/semi.php)');
-            db_esegui("UPDATE nn_ricette SET stato = ?, pubblicata_il = CASE WHEN ? = 'pubblicata' THEN datetime('now') END WHERE id = ?",
-                [$r['stato'], $r['stato'], $id]);
-        }
-    });
+    $base = require __DIR__ . '/semi-base.php';
+    $ordine = (int) (db_uno('SELECT COALESCE(MAX(ordine), -1) AS m FROM nn_categorie')['m'] ?? -1);
+    foreach ($base['categorie'] as [$slug, $nome]) {
+        if (!db_uno('SELECT 1 FROM nn_categorie WHERE slug = ?', [$slug])) db_esegui('INSERT INTO nn_categorie (slug, nome, ordine) VALUES (?, ?, ?)', [$slug, $nome, ++$ordine]);
+    }
+    foreach ($base['fonti'] as $f) if (!db_uno('SELECT 1 FROM nn_fonti WHERE chiave = ?', [$f['chiave']])) nn_salva_fonte($f, null);
+    foreach ($base['territori'] as $t) if (!db_uno('SELECT 1 FROM nn_territori WHERE slug = ?', [$t['slug']])) nn_salva_territorio($t, null);
+    foreach ($base['ingredienti'] as $g) {
+        if (!db_uno('SELECT 1 FROM nn_ingredienti WHERE slug = ? OR nome = ? COLLATE NOCASE', [$g['slug'], $g['nome']])) nn_salva_ingrediente($g, null);
+    }
 }
 
+/** I file delle ricette in lib/ => segno in nn_meta e sua versione. Alzare la versione fa entrare le ricette aggiunte al file. */
+const NN_SEMI = [
+    'semi-artusi-primi.php' => ['semi_artusi_primi', '2026-12-16a'],
+    'semi-artusi-secondi.php' => ['semi_artusi_secondi', '2026-12-16a'],
+    'semi-artusi-dolci.php' => ['semi_artusi_dolci', '2026-12-16a'],
+    'semi-classici.php' => ['semi_classici', '2026-12-29a'],
+];
 
-/**
- * Ricette aggiunte dopo la prima semina (lib/semi-salento.php). Entra solo ciò che manca: una ricetta, fonte,
- * territorio o categoria con lo stesso slug o la stessa chiave resta com'è, così le modifiche della redazione
- * non vengono mai riscritte. Gira una volta per versione del file (nn_meta.semi_salento).
- */
-const NN_SEMI_SALENTO = '2026-12-06a';
-function nn_semina_aggiunte(): void
+/** Carica le ricette, già pubblicate. Entra solo ciò che manca (per slug): ciò che la redazione ha scritto non si tocca. */
+function nn_semina_ricette(): void
 {
-    if (nn_marca('semi_salento') === NN_SEMI_SALENTO) return;
-    nn_scrittura_esclusiva(function () {
-        if (nn_marca('semi_salento') === NN_SEMI_SALENTO) return;   // riletta dentro il blocco
-        $semi = require __DIR__ . '/semi-salento.php';
-        $ordine = (int) (db_uno('SELECT COALESCE(MAX(ordine), 0) AS m FROM nn_categorie')['m'] ?? 0);
-        foreach ($semi['categorie'] as [$slug, $nome]) {
-            if (!db_uno('SELECT 1 FROM nn_categorie WHERE slug = ?', [$slug])) db_esegui('INSERT INTO nn_categorie (slug, nome, ordine) VALUES (?, ?, ?)', [$slug, $nome, ++$ordine]);
+    foreach (NN_SEMI as $file => [$segno, $versione]) {
+        if (nn_marca($segno) === $versione) continue;
+        try {
+            nn_scrittura_esclusiva(function () use ($file, $segno, $versione) {
+                if (nn_marca($segno) === $versione) return;   // riletta dentro la transazione
+                nn_semina_base();
+                foreach (require __DIR__ . '/' . $file as $r) {
+                    if (db_uno('SELECT 1 FROM nn_ricette WHERE slug = ?', [$r['slug']])) continue;
+                    $id = nn_salva_ricetta($r, null, 'Ricetta iniziale');
+                    db_esegui("UPDATE nn_ricette SET stato = 'pubblicata', pubblicata_il = datetime('now') WHERE id = ?", [$id]);
+                }
+                db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', [$segno, $versione]);
+            });
+        } catch (Throwable $e) {
+            error_log('Ricette non caricate (' . $file . '): ' . $e->getMessage());
         }
-        foreach ($semi['fonti'] as $f) if (!db_uno('SELECT 1 FROM nn_fonti WHERE chiave = ?', [$f['chiave']])) nn_salva_fonte($f, null);
-        foreach ($semi['territori'] as $t) if (!db_uno('SELECT 1 FROM nn_territori WHERE slug = ?', [$t['slug']])) nn_salva_territorio($t, null);
-        foreach ($semi['ricette'] as $r) {
-            if (db_uno('SELECT 1 FROM nn_ricette WHERE slug = ?', [$r['slug']])) continue;
-            $id = nn_salva_ricetta($r, null, 'Ricetta aggiunta (lib/semi-salento.php)');
-            db_esegui("UPDATE nn_ricette SET stato = ?, pubblicata_il = CASE WHEN ? = 'pubblicata' THEN datetime('now') END WHERE id = ?",
-                [$r['stato'], $r['stato'], $id]);
-        }
-        db_esegui("INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES ('semi_salento', ?)", [NN_SEMI_SALENTO]);
-    });
+    }
 }
 
 /**
- * Un lotto di ricette aggiunte dopo la semina (blocco B8): un file con le schede, tutte in «revisione».
- * Entra solo ciò che manca (per slug o chiave): nulla di ciò che la redazione ha scritto viene toccato.
- * Il marcatore (nn_meta, chiave $chiave) fa girare ogni lotto una volta sola per versione del file.
- */
-function nn_semina_lotto(string $file, string $chiave, string $marca): void
-{
-    if (nn_marca($chiave) === $marca) return;
-    nn_scrittura_esclusiva(function () use ($file, $chiave, $marca) {
-        if (nn_marca($chiave) === $marca) return;   // riletta dentro il blocco
-        $semi = require __DIR__ . '/' . $file;
-        $ordine = (int) (db_uno('SELECT COALESCE(MAX(ordine), 0) AS m FROM nn_categorie')['m'] ?? 0);
-        foreach ($semi['categorie'] as [$slug, $nome]) {
-            if (!db_uno('SELECT 1 FROM nn_categorie WHERE slug = ?', [$slug])) db_esegui('INSERT INTO nn_categorie (slug, nome, ordine) VALUES (?, ?, ?)', [$slug, $nome, ++$ordine]);
-        }
-        foreach ($semi['fonti'] as $f) if (!db_uno('SELECT 1 FROM nn_fonti WHERE chiave = ?', [$f['chiave']])) nn_salva_fonte($f, null);
-        foreach ($semi['territori'] as $t) if (!db_uno('SELECT 1 FROM nn_territori WHERE slug = ?', [$t['slug']])) nn_salva_territorio($t, null);
-        foreach ($semi['ricette'] as $r) {
-            if (db_uno('SELECT 1 FROM nn_ricette WHERE slug = ?', [$r['slug']])) continue;
-            $id = nn_salva_ricetta($r, null, 'Ricetta aggiunta (lib/' . $file . ')');
-            // lo stato resta quello scritto nel file («revisione»): la pubblicazione dei lotti sta in nn_pubblica_lotti()
-            db_esegui("UPDATE nn_ricette SET stato = ?, pubblicata_il = CASE WHEN ? = 'pubblicata' THEN datetime('now') END WHERE id = ?",
-                [$r['stato'], $r['stato'], $id]);
-        }
-        db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', [$chiave, $marca]);
-    });
-}
-
-/**
- * Foto dei piatti (B6.6, D-96): una foto per ricetta, solo per il piatto esatto (lib/foto-piatti.php). Ogni foto va
- * nella cartella dei media con la sua riga in nn_media (licenza e attribuzione sempre presenti) e diventa la foto
- * principale se la ricetta non ne ha una. Il marcatore (nn_meta, chiave foto_piatti) la fa girare una volta per versione:
- * ogni volta aggiunge solo le foto dei giri nuovi (campo «giro», 1 se manca), così quelle tolte dalla redazione non tornano.
+ * Le immagini dei piatti (lib/foto-piatti.php). Ognuna va nella cartella dei media con la sua riga in nn_media (licenza e
+ * attribuzione sempre presenti) e diventa la foto principale se la ricetta non ne ha una. Il segno (nn_meta, chiave
+ * foto_piatti) la fa girare una volta per versione.
  */
 const NN_VERSIONE_FOTO_PIATTI = '8';
 
@@ -394,9 +348,7 @@ function nn_semina_foto_piatti(): void
         nn_scrittura_esclusiva(function () {
             if (nn_marca('foto_piatti') === NN_VERSIONE_FOTO_PIATTI) return;   // riletta dentro il blocco
             $pdo = db();
-            $fatto = (int) nn_marca('foto_piatti');
             foreach (require __DIR__ . '/foto-piatti.php' as $f) {
-                if (($f['giro'] ?? 1) <= $fatto) continue;
                 $ricetta = db_uno('SELECT id, titolo, immagine_id FROM nn_ricette WHERE slug = ?', [$f['ricetta']]);
                 if (!$ricetta) { error_log('Foto dei piatti: ricetta assente, ' . $f['ricetta']); continue; }
                 $nome = 'piatto-' . $f['file'];
@@ -407,7 +359,7 @@ function nn_semina_foto_piatti(): void
                 $id = (int) $pdo->lastInsertId();
                 // la copia viene dopo la riga: se fallisce, il rollback toglie anche la riga
                 if (!copy(__DIR__ . '/../foto-piatti/' . $f['file'], nn_cartella_media() . '/' . $nome)) throw new RuntimeException('copia non riuscita: ' . $f['file']);
-                // l'immagine generata (giri 4-8) prende il posto della foto vera messa qui dal gioco, non di una caricata dalla redazione
+                // l'immagine generata prende il posto di una foto messa qui dal gioco, non di una caricata dalla redazione
                 $da_cambiare = $ricetta['immagine_id'] === null || (str_starts_with($nome, 'piatto-ia')
                     && db_uno("SELECT 1 FROM nn_media WHERE id = ? AND archivio LIKE 'piatto-%'", [$ricetta['immagine_id']]));
                 if ($da_cambiare) db_esegui('UPDATE nn_ricette SET immagine_id = ? WHERE id = ?', [$id, $ricetta['id']]);
@@ -418,112 +370,6 @@ function nn_semina_foto_piatti(): void
         // una foto mancante non deve fermare il ricettario: la transazione è annullata, si riprova alla richiesta successiva
         error_log('Foto dei piatti non salvate: ' . $e->getMessage());
     }
-}
-
-/** Secondo lotto (B8, lib/semi-salento-2.php): 25 schede di Salentonline.it. */
-const NN_SEMI_SALENTO_2 = '2026-12-15a';
-function nn_semina_salento_2(): void
-{
-    nn_semina_lotto('semi-salento-2.php', 'semi_salento_2', NN_SEMI_SALENTO_2);
-}
-
-/** Lotti 2-4 (B8): 75 ricette da «La scienza in cucina» di Artusi, 25ª ed. 1922 (lib/semi-artusi-aiuti.php). */
-const NN_SEMI_ARTUSI = '2026-12-16a';
-function nn_semina_artusi(): void
-{
-    nn_semina_lotto('semi-artusi-primi.php', 'semi_artusi_primi', NN_SEMI_ARTUSI);
-    nn_semina_lotto('semi-artusi-secondi.php', 'semi_artusi_secondi', NN_SEMI_ARTUSI);
-    nn_semina_lotto('semi-artusi-dolci.php', 'semi_artusi_dolci', NN_SEMI_ARTUSI);
-}
-
-/* ----------------------------------------- correzione una tantum dei lotti Artusi */
-
-/** Marca della correzione sul database esistente (16/12, PR #172). Cambiarla la rifa una volta. */
-const NN_CORREZIONE_ARTUSI = '2026-12-16b';
-
-/**
- * Il caricatore non riscrive le ricette già presenti (salta gli slug esistenti), quindi le tre correzioni
- * del 16/12 si applicano qui. Ogni voce scatta solo se il testo è ancora quello del seme e la ricetta è
- * in «revisione»: se la redazione l'ha già cambiato, non si tocca. L'esito va in nn_meta.
- */
-function nn_correggi_artusi(): void
-{
-    if (nn_marca('correzione_artusi') === NN_CORREZIONE_ARTUSI) return;
-    nn_scrittura_esclusiva(function () {
-        if (nn_marca('correzione_artusi') === NN_CORREZIONE_ARTUSI) return;   // riletta dentro il blocco
-        $esito = [
-            'torta-di-ricotta' => nn_corr_torta_ricotta(),
-            'torta-di-zucca-gialla' => nn_corr_torta_zucca(),
-            'scaloppine-alla-livornese' => nn_corr_scaloppine(),
-        ];
-        db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_artusi_esito', nn_json($esito)]);
-        db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_artusi', NN_CORREZIONE_ARTUSI]);
-    });
-}
-
-/** Cambia un campo solo se vale ancora il testo del seme. Ritorna 'ok', 'gia' (già nuovo) o 'saltato'. */
-function nn_corr_campo(mixed &$contenitore, string $campo, string $vecchio, string $nuovo): string
-{
-    $attuale = (string) ($contenitore[$campo] ?? '');
-    if ($attuale === $vecchio) {
-        $contenitore[$campo] = $nuovo;
-        return 'ok';
-    }
-    return $attuale === $nuovo ? 'gia' : 'saltato';
-}
-
-/** La ricetta, se esiste ed è ancora in revisione; altrimenti null (non si tocca nulla). */
-function nn_corr_ricetta(string $slug): ?array
-{
-    $r = db_uno('SELECT id, stato, passi, verifica FROM nn_ricette WHERE slug = ?', [$slug]);
-    return $r && $r['stato'] === 'revisione' ? $r : null;
-}
-
-/** Torta di ricotta (639): il composto ha il procedimento del libro (663) e la verifica non dice più «va completato». */
-function nn_corr_torta_ricotta(): array|string
-{
-    $r = nn_corr_ricetta('torta-di-ricotta');
-    if (!$r) return 'assente o non in revisione';
-    $passi = nn_dec($r['passi']) ?? [];
-    if (!isset($passi[0])) return 'passi diversi dal seme';
-    $campi = ['verifica' => (string) $r['verifica']];
-    $esito = [
-        'testo' => nn_corr_campo($passi[0], 'testo',
-            'Prepara il composto come per il Budino di ricotta del libro (ricetta 663). Prima pesta le mandorle con una chiara d\'uovo e passale al setaccio.',
-            'Pesta le mandorle con una chiara d\'uovo e passale al setaccio. Passa la ricotta allo staccio se è dura o a grumi e mescolala con le mandorle. Aggiungi lo zucchero e le uova frullate a parte.'),
-        'nota' => nn_corr_campo($passi[0], 'nota',
-            '[DA VERIFICARE] il procedimento del composto è nella ricetta 663, non qui.', ''),
-        'verifica' => nn_corr_campo($campi, 'verifica',
-            'Fonte: Artusi, La scienza in cucina (25ª ed., 1922), ricetta n. 639, dal testo digitale Project Gutenberg (ebook 59047), letto il 16/12/2026. Testo riscritto, dosi del libro. Porzioni provvisorie se il libro non le dà. Revisione della redazione da fare. Il libro dice di preparare il composto come il Budino di ricotta (ricetta 663) e di usare la pasta matta (ricetta 153): quelle ricette non sono in questa scheda, quindi il procedimento del composto e le dosi della pasta vanno completati [DA VERIFICARE].',
-            'Fonte: Artusi, La scienza in cucina (25ª ed., 1922), ricetta n. 639, dal testo digitale Project Gutenberg (ebook 59047), letto il 16/12/2026. Testo riscritto, dosi del libro. Porzioni provvisorie se il libro non le dà. Revisione della redazione da fare. Il procedimento del composto viene dal Budino di ricotta (ricetta 663 del libro) ed è ora riportato nella scheda. Il libro dà la pasta matta (ricetta 153) solo come «farina, acqua e sale in proporzione»: dosi non date [DA VERIFICARE].'),
-    ];
-    if (in_array('ok', $esito, true)) {
-        db_esegui('UPDATE nn_ricette SET passi = ?, verifica = ? WHERE id = ?', [nn_json($passi), $campi['verifica'], $r['id']]);
-    }
-    return $esito;
-}
-
-/** Torta di zucca (640): il rimando «come la Torta di ricotta» è del libro, quindi il marcatore esce. */
-function nn_corr_torta_zucca(): string
-{
-    $r = nn_corr_ricetta('torta-di-zucca-gialla');
-    if (!$r) return 'assente o non in revisione';
-    $passi = nn_dec($r['passi']) ?? [];
-    if (!isset($passi[4])) return 'passi diversi dal seme';
-    $esito = nn_corr_campo($passi[4], 'nota', '[DA VERIFICARE] vedi ricetta 639.', '');
-    if ($esito === 'ok') db_esegui('UPDATE nn_ricette SET passi = ? WHERE id = ?', [nn_json($passi), $r['id']]);
-    return $esito;
-}
-
-/** Scaloppine (302): la nota della braciola dice quello che il libro scrive davvero («di carne grossa»). */
-function nn_corr_scaloppine(): string
-{
-    $r = nn_corr_ricetta('scaloppine-alla-livornese');
-    if (!$r) return 'assente o non in revisione';
-    $vecchia = 'Il libro non dà il tipo di carne né il peso. [DA VERIFICARE]';
-    $nuova = 'Il libro dice solo «di carne grossa»: il peso non è dato. [DA VERIFICARE]';
-    if (db_esegui('UPDATE nn_ricetta_ingredienti SET nota = ? WHERE ricetta_id = ? AND nota = ?', [$nuova, $r['id'], $vecchia]) > 0) return 'ok';
-    return db_uno('SELECT 1 FROM nn_ricetta_ingredienti WHERE ricetta_id = ? AND nota = ?', [$r['id'], $nuova]) ? 'gia' : 'saltato';
 }
 
 /* ------------------------------------------------------------------ aiuti */
@@ -597,7 +443,7 @@ function nn_revisione(string $entita, int $id, array $dati, ?array $u, string $n
 
 /* ------------------------------------------------------------------ lettura */
 
-/** Le ricette in elenco, con i filtri del dossier (4.8). $tutte = anche bozze e archiviate (solo redazione). */
+/** Le ricette in elenco, con i filtri. $tutte = anche bozze e archiviate (solo redazione). */
 function nn_elenco(array $f, bool $tutte = false): array
 {
     nn_tabelle();
@@ -625,7 +471,7 @@ function nn_elenco(array $f, bool $tutte = false): array
         $dove[] = '(IFNULL(r.tempo_preparazione,0) + IFNULL(r.tempo_cottura,0)) <= ?';
         $par[] = $t;
     }
-    // Ricerca per ingrediente e per comune: il database la regge, l'interfaccia non la mostra (dossier 4.8, documento 11).
+    // Ricerca per ingrediente e per comune: il database la regge, l'interfaccia non la mostra.
     if (!empty($f['ingrediente'])) {
         $dove[] = 'EXISTS (SELECT 1 FROM nn_ricetta_ingredienti ri JOIN nn_ingredienti i ON i.id = ri.ingrediente_id WHERE ri.ricetta_id = r.id AND (i.slug = ? OR i.nome LIKE ?))';
         array_push($par, nn_testo($f['ingrediente'], 60), '%' . nn_testo($f['ingrediente'], 60) . '%');
@@ -700,7 +546,7 @@ function nn_per_chi_gioca(array $r): array
     // via i segni di lavoro e le frasi che parlano di come è nata la scheda invece che di cucina
     $pulito = fn (?string $t): string => implode(' ', array_filter(
         $frasi(preg_replace('/\s*\[DA VERIFICARE[^\]]*\]/iu', '', (string) $t)),
-        fn ($f) => !preg_match('/^(versione|ricetta) di |^dal(la raccolta| ricettario| libro)\b|\b(il libro|(la|nella) scheda|scheda di|(la|le) font[ei]|la redazione|l.autore|salentonline|wikipedia|dissapore)\b/iu', $f)));
+        fn ($f) => !preg_match('/^(versione|ricetta) di |^dal(la raccolta| ricettario| libro)\b|\b(il libro|(la|nella) scheda|scheda di|(la|le) font[ei]|la redazione|l.autore|wikipedia)\b/iu', $f)));
     // una nota che dice solo «la quantità non è data» a chi cucina non serve
     $nota = fn (?string $t): string => implode(' ', array_filter($frasi($pulito($t)), fn ($f) => !preg_match('/\bnon (è |sono )?dat[aeio]\b/iu', $f)));
 
@@ -834,7 +680,7 @@ function nn_salva_ricetta(array $d, ?array $u, string $nota = ''): int
         db_esegui("INSERT INTO nn_ricette ($col) VALUES ($seg)", array_values($campi));
         $id = (int) db()->lastInsertId();
     }
-    // ingredienti: per slug (catalogo unico, dossier 4.6); un ingrediente nuovo nasce con il solo nome
+    // ingredienti: per slug (catalogo unico); un ingrediente nuovo nasce con il solo nome
     if (array_key_exists('ingredienti', $d)) {
         db_esegui('DELETE FROM nn_ricetta_ingredienti WHERE ricetta_id = ?', [$id]);
         $ordine = 0;
@@ -843,7 +689,7 @@ function nn_salva_ricetta(array $d, ?array $u, string $nota = ''): int
             $nome = nn_testo($i['nome'] ?? '', 80);
             $islug = nn_slug(nn_testo($i['slug'] ?? '', 80) ?: $nome);
             if ($islug === 'voce' && $nome === '') continue;
-            // prima per indirizzo, poi per nome: il catalogo non deve avere doppioni (dossier 4.6)
+            // prima per indirizzo, poi per nome: il catalogo non deve avere doppioni
             $riga = db_uno('SELECT id FROM nn_ingredienti WHERE slug = ?', [$islug])
                 ?: ($nome !== '' ? db_uno('SELECT id FROM nn_ingredienti WHERE nome = ? COLLATE NOCASE', [$nome]) : null);
             $iid = $riga ? (int) $riga['id'] : nn_salva_ingrediente(['slug' => $islug, 'nome' => $nome ?: $islug], $u);
@@ -888,8 +734,8 @@ function nn_tabelle_senza_semi(): void
 }
 
 /**
- * Passaggi di stato (dossier 4.9: revisione → approvazione → pubblicazione → archiviazione).
- * Per pubblicare servono almeno una fonte e la nota di verifica: una ricetta senza fonti non esce (dossier 4.5).
+ * Passaggi di stato (revisione → approvazione → pubblicazione → archiviazione).
+ * Per pubblicare servono almeno una fonte e la nota di verifica: una ricetta senza fonti non esce.
  */
 function nn_cambia_stato(int $id, string $stato, array $u, string $nota = ''): void
 {
@@ -921,7 +767,7 @@ function nn_salva_ingrediente(array $d, ?array $u): int
         'provenienza' => nn_testo($d['provenienza'] ?? '', 500), 'caratteristiche' => nn_testo($d['caratteristiche'] ?? '', 1000),
         'sostituzioni' => nn_testo($d['sostituzioni'] ?? '', 1000),
     ];
-    // Un ingrediente non si duplica sotto un altro nome (dossier 4.6): stesso nome o alias già usato = errore.
+    // Un ingrediente non si duplica sotto un altro nome: stesso nome o alias già usato = errore.
     $doppione = db_uno('SELECT id, slug FROM nn_ingredienti WHERE (slug = ? OR nome = ? COLLATE NOCASE) AND slug <> ?', [$slug, $nome, nn_testo($d['slug_originale'] ?? $slug, 80)]);
     $esiste = db_uno('SELECT id FROM nn_ingredienti WHERE slug = ?', [nn_testo($d['slug_originale'] ?? $slug, 80)]);
     if ($doppione && (!$esiste || (int) $doppione['id'] !== (int) $esiste['id'])) nn_errore('Questo ingrediente esiste già: ' . $doppione['slug']);
@@ -1030,7 +876,7 @@ function nn_cartella_media(): string
     return cartella_dati('nonna-ninetta/media');
 }
 
-/** Salva un'immagine caricata. Licenza e attribuzione sono obbligatorie (dossier 4.7 e 7.2, tabella Media). */
+/** Salva un'immagine caricata. Licenza e attribuzione sono obbligatorie. */
 function nn_carica_media(array $file, array $d, array $u): int
 {
     nn_tabelle();
@@ -1045,7 +891,7 @@ function nn_carica_media(array $file, array $d, array $u): int
         nn_errore('Immagine troppo grande: ' . $misure[0] . '×' . $misure[1] . ' pixel. Al massimo 24 milioni di pixel (circa 5500×4400): riducila e riprova.');
     }
     $licenza = nn_testo($d['licenza'] ?? '', 120);
-    // illustrazione fatta con l'IA (scelta di Davide del 12/12, regole in B6.6 della specifica): il gioco la riconosce
+    // illustrazione fatta con l'IA: il gioco la riconosce
     // dalla licenza che comincia con «Illustrazione» e la scrive sotto l'immagine. Caricarla è l'approvazione della redazione.
     if (!empty($d['illustrazione']) && $licenza !== '' && stripos($licenza, 'illustrazione') !== 0) $licenza = nn_testo('Illustrazione IA · ' . $licenza, 120);
     $attribuzione = nn_testo($d['attribuzione'] ?? '', 300);
@@ -1085,7 +931,7 @@ function nn_nome_miniatura(string $file): string
 }
 
 /**
- * Miniatura larga 400 px in WebP per le carte del gioco (blocco 6, B6.6). Si fa la prima volta che serve e poi si
+ * Miniatura larga 400 px in WebP per le carte del gioco. Si fa la prima volta che serve e poi si
  * riusa. Torna null (e si serve l'originale) se il server non ha GD con WebP o se l'immagine è troppo grande da aprire
  * in memoria: oltre 12 milioni di pixel (NN_MINIATURA_MAX_PIXEL) GD userebbe più di 48 MB e con memory_limit 128M
  * un'immagine più grande può far finire lo script in errore fatale.
@@ -1170,7 +1016,7 @@ function nn_imposta_stato(array $u, int $rid, string $stato, bool $attivo): void
     }
 }
 
-/** Una preparazione finita: entra nella cronologia (dossier 6.1). Al massimo una ogni 10 minuti per ricetta, per non gonfiarla. */
+/** Una preparazione finita: entra nella cronologia. Al massimo una ogni 10 minuti per ricetta, per non gonfiarla. */
 function nn_registra_preparazione(array $u, int $rid, ?int $porzioni): bool
 {
     nn_tabelle();
@@ -1206,7 +1052,7 @@ function nn_mio(array $u): array
     ];
 }
 
-/* ------------------------------------------------------------------ «Nonna, cosa preparo?» (dossier 5.6) */
+/* ------------------------------------------------------------------ «Nonna, cosa preparo?» */
 
 /** Che cosa è «carne», «pesce», «uova»… si riconosce dai nomi degli ingredienti (dall'inizio della parola). */
 const NN_CIBI = [
@@ -1370,7 +1216,7 @@ function nn_proponi(string $richiesta, ?string $stagioneOggi = null, int $quante
         'punti' => $x['nominate'] + $x['chieste']], array_slice($buone ?: $lista, 0, $quante))];
 }
 
-/** Contesto verificato per l'IA: la scheda della ricetta con le sue fonti, in testo breve (dossier 7.4). */
+/** Contesto verificato per l'IA: la scheda della ricetta con le sue fonti, in testo breve. */
 function nn_contesto_ia(?string $slug, string $domanda): string
 {
     nn_tabelle();
@@ -1397,472 +1243,43 @@ function nn_contesto_ia(?string $slug, string $domanda): string
     return mb_substr(implode("\n", $righe), 0, 6000);
 }
 
-/* ----------------------------------------- correzione una tantum del lotto 1 (fedeltà alle schede) */
-
-/** Marca della correzione di fedeltà del lotto 1 (16/12): sette ricette rilette con le loro schede Salentonline. */
-const NN_CORREZIONE_SALENTO_2 = '2026-12-16c';
+/* ------------------------------------------------------------------ ricettari già in uso */
 
 /**
- * Il caricatore salta le ricette già presenti: le correzioni del lotto 1 si applicano qui, una volta sola.
- * Ogni voce scatta solo se il testo è ancora quello del seme (o è già quello nuovo): se la redazione l'ha
- * cambiato, non si tocca. L'esito va in nn_meta.
+ * Un ricettario nato con ricette e testi più vecchi si porta a quelli dei semi: le schede prendono i testi nuovi e le
+ * ricette iniziali che non ci sono più vanno in archivio. Ciò che la redazione ha creato o ritoccato resta com'è.
+ * Su un ricettario nuovo o già aggiornato non fa niente.
  */
-function nn_correggi_salento_2(): void
+function nn_allinea_schede(): void
 {
-    if (nn_marca('correzione_salento_2') === NN_CORREZIONE_SALENTO_2) return;
+    $vecchio = fn (): bool => nn_marca('semi_salento') !== null   // il segno c'è solo nei ricettari nati prima
+        && (nn_marca('testi_gioco_3') === null || nn_marca('attese_scritte') === null);
+    if (!$vecchio()) return;
     try {
-        nn_scrittura_esclusiva(function () {
-            if (nn_marca('correzione_salento_2') === NN_CORREZIONE_SALENTO_2) return;   // riletta dentro il blocco
-            $esito = ['composta-di-castagne' => nn_corr_composta_marroni()];
-            foreach (nn_corr_salento_2_voci() as $slug => $voci) {
-                $esito[$slug] = nn_corr_salento_2_ricetta($slug, $voci);
-            }
-            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_salento_2_esito', nn_json($esito)]);
-            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['correzione_salento_2', NN_CORREZIONE_SALENTO_2]);
-        });
-    } catch (Throwable $e) {
-        // una correzione di testi non deve fermare il ricettario: la transazione è annullata, si riprova alla richiesta successiva
-        error_log('Correzione del lotto 1 non applicata: ' . $e->getMessage());
-    }
-}
-
-/** Marca degli avvisi sulle uova crude (21/12). */
-const NN_UOVA_CRUDE = '2026-12-21a';
-
-/**
- * Tre dolci usano uova che non si cuociono e la nota deve dirlo a chi mangia. Al salame di Nutella l'avviso l'aveva tolto
- * per sbaglio la correzione del 16/12 (la scheda non lo dice, ma l'impasto resta crudo); agli altri due mancava. Si aggiunge
- * una volta sola, in qualunque stato sia la ricetta, dopo la frase del seme: se la redazione ha riscritto la nota, o già
- * parla di crudo, non si tocca.
- */
-function nn_avvisi_uova_crude(): void
-{
-    if (nn_marca('uova_crude') === NN_UOVA_CRUDE) return;
-    $avvisi = [   // slug => [frase del seme, avviso]
-        'salame-di-nutella' => ['Non dice quanto cioccolato si scioglie e quanto si taglia a pezzi.', 'Le uova nell\'impasto sono crude.'],
-        'salame-cioccolato-freddo' => ['Il burro è nell\'elenco della scheda ma non compare nel procedimento.', 'I tuorli nell\'impasto sono crudi.'],
-        'ciambella-ripiena' => ['il tempo di preparazione non è dato.', 'I tuorli nella crema di ricotta sono crudi.'],
-    ];
-    try {
-        nn_scrittura_esclusiva(function () use ($avvisi) {
-            if (nn_marca('uova_crude') === NN_UOVA_CRUDE) return;   // riletta dentro il blocco
-            foreach ($avvisi as $slug => [$frase, $avviso]) {
-                $r = db_uno('SELECT id, verifica FROM nn_ricette WHERE slug = ?', [$slug]);
-                if (!$r || str_contains($r['verifica'], 'crud') || !str_contains($r['verifica'], $frase)) continue;
-                db_esegui("UPDATE nn_ricette SET verifica = ?, aggiornato = datetime('now') WHERE id = ?",
-                    [str_replace($frase, "$frase $avviso", $r['verifica']), $r['id']]);
-            }
-            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['uova_crude', NN_UOVA_CRUDE]);
-        });
-    } catch (Throwable $e) {
-        error_log('Avvisi sulle uova crude non salvati: ' . $e->getMessage());
-    }
-}
-
-/** Marca della pubblicazione dei lotti 2-4 (D-114). */
-const NN_PUBBLICAZIONE_LOTTI = '2026-12-22a';
-
-/**
- * Le 100 ricette dei lotti Salento 2 e Artusi, nate in «revisione», diventano pubblicate: scelta dell'amministratore del
- * 22/12/2026 (D-114). Una volta sola, dopo le correzioni dei testi. Valgono le stesse condizioni di nn_cambia_stato()
- * (almeno una fonte e la nota di verifica). Bozze e archiviate restano come sono, e una ricetta che poi la redazione
- * rimette in revisione non torna fuori da sola.
- * Nella stessa transazione, così nessuna esce senza, si aggiungono gli avvisi per chi cucina davvero (nn_avvisi_lotti()).
- */
-function nn_pubblica_lotti(): void
-{
-    if (nn_marca('pubblicazione_lotti') === NN_PUBBLICAZIONE_LOTTI) return;
-    // prima le correzioni dei testi (agiscono solo su ricette in revisione) e gli avvisi sulle uova: se una non è riuscita, si riprova quella
-    if (nn_marca('correzione_artusi') !== NN_CORREZIONE_ARTUSI || nn_marca('correzione_salento_2') !== NN_CORREZIONE_SALENTO_2
-        || nn_marca('uova_crude') !== NN_UOVA_CRUDE) return;
-    try {
-        nn_scrittura_esclusiva(function () {
-            if (nn_marca('pubblicazione_lotti') === NN_PUBBLICAZIONE_LOTTI) return;   // riletta dentro il blocco
-            nn_avvisi_lotti();
-            foreach (['semi-salento-2.php', 'semi-artusi-primi.php', 'semi-artusi-secondi.php', 'semi-artusi-dolci.php'] as $file) {
-                foreach ((require __DIR__ . '/' . $file)['ricette'] as $s) {
-                    $r = db_uno("SELECT id, verifica FROM nn_ricette WHERE slug = ? AND stato = 'revisione'", [$s['slug']]);
-                    if (!$r) continue;
-                    if (trim((string) $r['verifica']) === '' || !db_uno('SELECT 1 FROM nn_ricetta_fonti WHERE ricetta_id = ?', [$r['id']])) {
-                        error_log('Pubblicazione dei lotti: senza fonte o nota di verifica, ' . $s['slug']);
-                        continue;
-                    }
-                    db_esegui("UPDATE nn_ricette SET stato = 'pubblicata', pubblicata_il = datetime('now'), aggiornato = datetime('now') WHERE id = ?", [$r['id']]);
-                    nn_revisione('ricetta', (int) $r['id'], ['stato' => 'pubblicata', 'da' => 'revisione'], null,
-                        'Pubblicazione dei lotti 2-4 scelta dall\'amministratore il 22/12/2026');
+        nn_scrittura_esclusiva(function () use ($vecchio) {
+            if (!$vecchio()) return;   // riletta dentro la transazione
+            nn_semina_base();
+            $ritoccata = fn (int $id): bool => (bool) db_uno("SELECT 1 FROM nn_revisioni WHERE entita = 'ricetta' AND entita_id = ? AND autore_id IS NOT NULL", [$id]);
+            $nostre = [];
+            foreach (array_keys(NN_SEMI) as $file) {
+                foreach (require __DIR__ . '/' . $file as $s) {
+                    $nostre[$s['slug']] = true;
+                    $r = db_uno('SELECT id, titolo FROM nn_ricette WHERE slug = ?', [$s['slug']]);
+                    if (!$r || $ritoccata((int) $r['id'])) continue;
+                    nn_salva_ricetta(['id' => (int) $r['id']] + $s, null, 'Testi aggiornati');
+                    // le immagini che portavano il nome di prima della ricetta prendono quello nuovo
+                    db_esegui("UPDATE nn_media SET titolo = ?, didascalia = ?, alt = ? WHERE entita = 'ricetta' AND entita_id = ? AND titolo = ? AND archivio LIKE 'piatto-ia%'",
+                        [$s['titolo'], $s['titolo'], $s['titolo'], $r['id'], $r['titolo']]);
                 }
             }
-            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['pubblicazione_lotti', NN_PUBBLICAZIONE_LOTTI]);
-        });
-    } catch (Throwable $e) {
-        error_log('Pubblicazione dei lotti non riuscita: ' . $e->getMessage());
-    }
-}
-
-/**
- * Avvisi di sicurezza che il libro e le schede non danno. Le uova crude si dicono nella nota di verifica, con una frase
- * sola («I tuorli … sono crudi.»): la versione Godot la cerca lì. Gli altri vanno in testa ai consigli, subito dopo il
- * procedimento. Se il campo parla già della cosa (la parola della seconda colonna) non si tocca.
- * Fonti: baccalà, D.M. Salute 17/7/2013 (96 ore a −18 °C); mandorle amare, parere EFSA sui glicosidi cianogenici (2019);
- * pomodoro, linee guida dell'Istituto Superiore di Sanità sulle conserve fatte in casa.
- */
-function nn_avvisi_lotti(): void
-{
-    $mandorle = 'Usa solo mandorle dolci, con un po\' di aroma di mandorla se vuoi. Le mandorle amare liberano cianuro, soprattutto crude, e nessuno ha verificato che la dose di questa ricetta sia sicura, meno che mai per i bambini.';
-    $voci = [   // slug, parola che dice che c'è già, campo, avviso
-        ['salsa-maionese', 'crud', 'verifica', 'I due tuorli della salsa sono crudi.'],
-        ['insalata-russa', 'crud', 'verifica', 'I tuorli della maionese sono crudi.'],
-        ['pesce-lesso', 'crud', 'verifica', 'Nella versione decorata i tuorli della maionese sono crudi.'],
-        ['carpaccio-baccala-morsello', '96 ore', 'consigli', 'Qui il baccalà resta crudo e il limone non elimina i parassiti: se non è già stato congelato, tienilo prima almeno 96 ore nel congelatore a −18 °C.'],
-        ['gnocchi-polpa-ricci', 'crud', 'consigli', 'I ricci qui restano crudi: servono freschissimi e comprati da un rivenditore.'],
-        ['amaretti', 'cianuro', 'consigli', $mandorle],
-        ['ricciarelli-di-siena', 'cianuro', 'consigli', $mandorle],
-        ['torta-di-ricotta', 'cianuro', 'consigli', $mandorle],
-        ['latte-di-mandorle', 'cianuro', 'consigli', $mandorle],   // del primo lotto: era già pubblicata, senza avviso
-        ['conserva-di-pomodoro-senza-sale', 'Istituto Superiore', 'consigli', 'Non rifare questo metodo in casa: è quello del libro, di più di cent\'anni fa, con la caldaia di rame e i tappi di sughero. Per la tua conserva segui le linee guida dell\'Istituto Superiore di Sanità: vasetti con il tappo nuovo, chiusi e poi bolliti coperti d\'acqua per i minuti che indicano; una volta aperti, in frigorifero per circa una settimana. Un vasetto gonfio non si assaggia. Da qui parla il libro.'],
-    ];
-    foreach ($voci as [$slug, $parola, $campo, $avviso]) {
-        $r = db_uno('SELECT id, verifica, consigli FROM nn_ricette WHERE slug = ?', [$slug]);
-        if (!$r || str_contains((string) $r[$campo], $parola)) continue;
-        $testo = trim($campo === 'verifica' ? "{$r[$campo]} $avviso" : "$avviso {$r[$campo]}");
-        db_esegui("UPDATE nn_ricette SET $campo = ?, aggiornato = datetime('now') WHERE id = ?", [$testo, $r['id']]);
-    }
-    // frasi del seme che contraddicono gli avvisi: si cambiano solo se sono ancora quelle
-    $frasi = [   // slug, campo, da, a
-        ['latte-di-mandorle', 'consigli', ' Le mandorle amare vanno usate in poche unità, come dice la ricetta.', ''],
-        ['conserva-di-pomodoro-senza-sale', 'consigli', 'da consumare presto: aperte durano anche 12 o 13 giorni.', 'da consumare presto.'],
-        ['conserva-di-pomodoro-senza-sale', 'verifica', 'casalinga va controllata prima di pubblicare la scheda [DA VERIFICARE]', 'casalinga non è verificata [DA VERIFICARE]'],
-    ];
-    foreach ($frasi as [$slug, $campo, $da, $a]) db_esegui("UPDATE nn_ricette SET $campo = replace($campo, ?, ?) WHERE slug = ?", [$da, $a, $slug]);
-}
-
-/** Le voci per ricetta: 'da' è il testo del seme, 'a' quello corretto. Passi: 'passo' => true cerca il testo tra i passi. */
-function nn_corr_salento_2_voci(): array
-{
-    return [
-        'carpaccio-baccala-morsello' => [
-            ['campo' => 'consigli', 'da' => 'Il baccalà dev\'essere già ammollato e senza sale in eccesso: assaggia prima di salare. Servi ben freddo.',
-             'a' => 'Il baccalà dev\'essere già bagnato e morbido: assaggia per vedere se è abbastanza salato e, se serve, regola di sale. Prima di servire, lascialo marinare almeno 4 ore in frigorifero.'],
-            ['passo' => true, 'da' => 'Spina il baccalà e ricava i filetti.', 'a' => 'Spina il baccalà, ricava i filetti e risciacquali.'],
-        ],
-        'zuppa-gamberoni-minestrina' => [
-            ['campo' => 'titolo', 'da' => 'Zuppa di gamberoni come brodo per la minestrina', 'a' => 'Zuppa di gamberoni come brodo per minestrina'],
-            ['campo' => 'stagioni', 'da' => ['estate'], 'a' => []],
-        ],
-        'pastina-brodo-gallina' => [
-            ['passo' => true, 'da' => 'Grattugia l\'impasto sulla grattugia: si sbriciola in pezzetti. Lasciali asciugare per 4-5 ore.',
-             'a' => 'Stacca dei pezzettini d\'impasto, comprimili su una grattugia e lasciali sbriciolare. Lasciali riposare per 4-5 ore.'],
-            ['passo' => true, 'da' => 'Cuoci la gallina in acqua fredda con cipolla, sedano, carota, patata e prezzemolo, schiumando.',
-             'a' => 'Taglia la gallina a pezzi e cuocila in acqua fredda con cipolla, sedano, carota, patata e prezzemolo, schiumando. A cottura finita togli la gallina e le verdure dal brodo.'],
-            ['passo' => true, 'da' => 'Filtra il brodo con un telo di lino e riportalo a bollore.',
-             'a' => 'Filtra il brodo prima con il passino e poi con il telo di lino, e riportalo a bollore.'],
-        ],
-        'dolcetti-con-cioccolato' => [
-            ['passo' => true, 'da' => 'Togli dal fuoco, incorpora la farina e, piano piano, il burro fuso.',
-             'a' => 'Togli dal fuoco e, continuando a frustare, aggiungi lentamente la farina e il burro fuso senza far smontare il composto.'],
-        ],
-        'cioccolatini-gianduia' => [
-            ['passo' => true, 'da' => 'Versa negli stampini e batti leggermente per far uscire le bolle.',
-             'a' => 'Versa subito nello stampo, meglio appoggiato su un vassoio, e batti in modo da far uscire le bolle d\'aria.'],
-            ['passo' => true, 'da' => 'Lascia rapprendere a temperatura ambiente, sforma e conserva in luogo fresco, non in frigo.',
-             'a' => 'Lascia rapprendere a temperatura ambiente, sforma e conserva in una scatola in un luogo fresco.'],
-        ],
-        'salame-di-nutella' => [
-            ['campo' => 'utensili', 'da' => ['carta forno', 'bagnomaria', 'ciotola'], 'a' => ['carta forno']],
-            ['campo' => 'consigli', 'da' => 'La scheda suggerisce di servirlo con crema fredda.', 'a' => 'La scheda suggerisce di servirlo con crema pasticcera fredda.'],
-            ['campo' => 'frase_fine', 'da' => 'Con una crema fredda accanto.', 'a' => 'Con una crema pasticcera fredda accanto.'],
-            ['passo' => true, 'da' => 'Sbriciola finemente i biscotti tenuti da parte e spargili su un foglio di carta forno.',
-             'a' => 'Sbriciola finemente i biscotti tenuti da parte e spargili su un foglio di carta da forno o alluminio.'],
-        ],
-        'buche-de-noel' => [
-            ['campo' => 'descrizione', 'da' => 'Rotolo di pasta biscotto al limone ripieno di panna e composta di castagne al Grand Marnier.',
-             'a' => 'Rotolo di pasta biscotto al limone ripieno di panna e composta di marroni al Grand Marnier.'],
-            ['campo' => 'storia', 'da' => 'Ricetta di Clarissa Quarta pubblicata da Salentonline: la scheda la dice equivalente del nostro tronchetto di Natale, con ripieno di crema di castagne.',
-             'a' => 'Ricetta di Clarissa Quarta pubblicata da Salentonline: la scheda la dice equivalente del nostro tronchetto di Natale, con ripieno di crema di marroni.'],
-            ['campo' => 'frase_fine', 'da' => 'Decorato con la panna rimasta.', 'a' => 'Decorato con ciuffetti di panna montata.'],
-            ['passo' => true, 'da' => 'Rovescia su un panno umido, arrotola e lascia raffreddare circa 40 minuti.',
-             'a' => 'Rovescia su un canovaccio umido, arrotola e mettilo in frigorifero per circa 40 minuti.'],
-            ['passo' => true, 'da' => 'Monta la panna e unisci la composta di castagne mescolata con il Grand Marnier.',
-             'a' => 'Monta la panna e unisci la composta di marroni mescolata con il Grand Marnier.'],
-            ['passo' => true, 'da' => 'Srotola, spalma, riarrotola; copri con la panna rimasta o taglia in 2-3 pezzi e decora.',
-             'a' => 'Srotola, spalma, riarrotola; copri con la crema rimasta o taglia in 2-3 pezzi per traverso e ricopri con la crema. In tutti e due i casi decora con ciuffetti di panna montata.'],
-        ],
-    ];
-}
-
-/** Cambia un valore solo se è ancora quello del seme. Ritorna 'ok', 'gia' (già nuovo) o 'saltato'. */
-function nn_corr_valore(mixed &$valore, mixed $da, mixed $a): string
-{
-    if ($valore === $da) { $valore = $a; return 'ok'; }
-    if ($valore === $a) return 'gia';
-    return 'saltato';
-}
-
-/** Applica le voci a una ricetta ancora in revisione. Scrive solo se almeno una voce è 'ok'. */
-function nn_corr_salento_2_ricetta(string $slug, array $voci): array|string
-{
-    $r = db_uno('SELECT id, stato, passi, verifica, titolo, descrizione, storia, consigli, frase_inizio, frase_fine, utensili, stagioni FROM nn_ricette WHERE slug = ?', [$slug]);
-    if (!$r || $r['stato'] !== 'revisione') return 'assente o non in revisione';
-    $c = [
-        'titolo' => (string) $r['titolo'], 'descrizione' => (string) $r['descrizione'], 'storia' => (string) $r['storia'],
-        'consigli' => (string) $r['consigli'], 'frase_inizio' => (string) $r['frase_inizio'], 'frase_fine' => (string) $r['frase_fine'],
-        'verifica' => (string) $r['verifica'], 'utensili' => nn_dec($r['utensili']) ?? [], 'stagioni' => nn_dec($r['stagioni']) ?? [],
-        'passi' => nn_dec($r['passi']) ?? [],
-    ];
-    $esito = [];
-    foreach ($voci as $n => $v) {
-        if (!empty($v['passo'])) {
-            $trovati = array_keys(array_filter($c['passi'], fn ($p) => ($p['testo'] ?? null) === $v['da']));
-            if (count($trovati) === 1) {
-                $c['passi'][$trovati[0]]['testo'] = $v['a'];
-                $esito[$n] = 'ok';
-            } else {
-                $nuovo = array_filter($c['passi'], fn ($p) => ($p['testo'] ?? null) === $v['a']);
-                $esito[$n] = $nuovo ? 'gia' : 'saltato';
-            }
-            continue;
-        }
-        $esito[$n] = nn_corr_valore($c[$v['campo']], $v['da'], $v['a']);
-    }
-    if (in_array('ok', $esito, true)) {
-        db_esegui(
-            'UPDATE nn_ricette SET titolo = ?, descrizione = ?, storia = ?, consigli = ?, frase_inizio = ?, frase_fine = ?, verifica = ?, utensili = ?, stagioni = ?, passi = ? WHERE id = ?',
-            [$c['titolo'], $c['descrizione'], $c['storia'], $c['consigli'], $c['frase_inizio'], $c['frase_fine'], $c['verifica'],
-             nn_json($c['utensili']), nn_json($c['stagioni']), nn_json($c['passi']), $r['id']]
-        );
-    }
-    return $esito;
-}
-
-/** Composta di castagne → di marroni (scheda 144). Cambia nome e slug dell'ingrediente, non i suoi collegamenti (per id). */
-function nn_corr_composta_marroni(): string
-{
-    $vecchio = db_uno('SELECT id, nome FROM nn_ingredienti WHERE slug = ?', ['composta-di-castagne']);
-    if (!$vecchio) return 'assente';
-    if ($vecchio['nome'] !== 'Composta di castagne') return 'saltato';   // nome cambiato dalla redazione
-    if (!nn_corr_ricetta('buche-de-noel')) return 'saltato';             // ricetta non più in revisione: il testo resta com'è
-    if (db_uno('SELECT 1 FROM nn_ingredienti WHERE slug = ?', ['composta-di-marroni'])) return 'saltato';
-    db_esegui('UPDATE nn_ingredienti SET slug = ?, nome = ? WHERE id = ?', ['composta-di-marroni', 'Composta di marroni', $vecchio['id']]);
-    return 'ok';
-}
-
-/* ----------------------------------------- testi per chi gioca (lib/testi-gioco.php) */
-
-/**
- * Chi gioca non deve leggere rimandi alle fonti né note di lavoro, e i nomi devono essere quelli di oggi. Una volta sola
- * (nn_meta.testi_gioco), dopo semine e correzioni: database nuovi e in uso arrivano agli stessi testi. Un valore cambia
- * solo se è ancora quello di prima (impronta) o se contiene ancora una nota interna: un ritocco pulito della redazione resta.
- * Gli indirizzi (slug), la nota di verifica e le fonti non si toccano.
- */
-// i giri di correzioni, in ordine: segno in nn_meta => [versione, file]
-const NN_TESTI_GIOCO = ['testi_gioco' => ['2026-12-29a', 'testi-gioco.php'], 'testi_gioco_2' => ['2026-12-29b', 'testi-gioco-2.php'],
-    'testi_gioco_3' => ['2026-12-29c', 'testi-gioco-3.php']];
-const NN_NOTA_INTERNA = '/DA VERIFICARE|\bfont[ei]\b|\blibro\b|\bscheda\b|redazion|Artusi|Salentonline|Wikipedia|ricetta n\.|Claude/iu';
-
-function nn_testi_gioco(): void
-{
-    foreach (NN_TESTI_GIOCO as $segno => [$versione, $file]) {
-        if (nn_marca($segno) === $versione) continue;
-        try {
-            nn_scrittura_esclusiva(function () use ($segno, $versione, $file) {
-                if (nn_marca($segno) === $versione) return;   // riletta dentro il blocco
-                $esito = ['saltati' => [], 'assenti' => []];
-                foreach (require __DIR__ . '/' . $file as $slug => $voci) nn_testi_ricetta($slug, $voci, $esito);
-                db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', [$segno . '_esito', nn_json($esito)]);
-                // se manca qualche ricetta (un lotto non ancora seminato) si riprova alla prossima richiesta
-                if (!$esito['assenti']) db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', [$segno, $versione]);
-            });
-        } catch (Throwable $e) {
-            error_log('Testi per chi gioca non applicati: ' . $e->getMessage());
-        }
-        if (nn_marca($segno) !== $versione) return;   // il giro dopo parte dal risultato di questo
-    }
-}
-
-/** Il valore nuovo se quello attuale è ancora quello di prima (o ha una nota interna), altrimenti quello attuale. */
-function nn_testo_nuovo(string $attuale, array $voce, string $dove, array &$esito): string
-{
-    [$impronta, $nuovo] = $voce;
-    if (substr(md5($attuale), 0, 8) === $impronta || preg_match(NN_NOTA_INTERNA, $attuale)) return $nuovo;
-    if ($attuale !== $nuovo) $esito['saltati'][] = $dove;
-    return $attuale;
-}
-
-function nn_testi_ricetta(string $slug, array $voci, array &$esito): void
-{
-    $r = db_uno('SELECT * FROM nn_ricette WHERE slug = ?', [$slug]);
-    if (!$r) { $esito['assenti'][] = $slug; return; }
-    $id = (int) $r['id'];
-    $titoloPrima = (string) $r['titolo'];
-
-    $campi = [];
-    foreach ($voci['c'] ?? [] as $k => $v) $campi[$k] = nn_testo_nuovo((string) $r[$k], $v, "$slug.$k", $esito);
-    if (($campi['titolo_dialetto'] ?? null) === '') $campi['titolo_dialetto'] = null;
-    foreach ($voci['l'] ?? [] as $k => [$impronta, $nuovo]) {
-        if (substr(md5(nn_json(nn_dec($r[$k]) ?? [])), 0, 8) === $impronta) $campi[$k] = nn_json($nuovo);
-        else $esito['saltati'][] = "$slug.$k";
-    }
-    if (!empty($voci['p'])) {
-        $passi = nn_dec($r['passi']) ?? [];
-        foreach ($voci['p'] as $n => $cambi) {
-            if (!isset($passi[$n])) { $esito['saltati'][] = "$slug.passo$n"; continue; }
-            foreach ($cambi as $k => $v) {
-                $testo = nn_testo_nuovo((string) ($passi[$n][$k] ?? ''), $v, "$slug.passo$n.$k", $esito);
-                $passi[$n][$k] = $k === 'timer' ? ((int) $testo ?: null) : $testo;
-            }
-        }
-        $campi['passi'] = nn_json($passi);
-    }
-    if (!empty($voci['P'])) {
-        [$impronta, $nuovi] = $voci['P'];
-        if (substr(md5(implode("\n", array_column(nn_dec($r['passi']) ?? [], 'testo'))), 0, 8) === $impronta) $campi['passi'] = nn_json($nuovi);
-        else $esito['saltati'][] = "$slug.passi";
-    }
-    if (!empty($voci['n']) && !str_contains((string) $r['verifica'], $voci['n'])) $campi['verifica'] = trim($r['verifica'] . ' ' . $voci['n']);
-    if ($campi) {
-        $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($campi)));
-        db_esegui("UPDATE nn_ricette SET $set, aggiornato = datetime('now') WHERE id = ?", [...array_values($campi), $id]);
-    }
-
-    // le immagini generate prendono titolo e testo alternativo dal nome della ricetta
-    if (isset($campi['titolo']) && $campi['titolo'] !== $titoloPrima) {
-        db_esegui("UPDATE nn_media SET titolo = REPLACE(titolo, ?, ?), didascalia = REPLACE(didascalia, ?, ?), alt = REPLACE(alt, ?, ?)
-                   WHERE entita = 'ricetta' AND entita_id = ? AND archivio LIKE 'piatto-ia%'",
-            [$titoloPrima, $campi['titolo'], $titoloPrima, $campi['titolo'], $titoloPrima, $campi['titolo'], $id]);
-    }
-
-    $righe = db_tutti('SELECT ri.*, i.nome FROM nn_ricetta_ingredienti ri JOIN nn_ingredienti i ON i.id = ri.ingrediente_id
-                       WHERE ri.ricetta_id = ? ORDER BY ri.ordine', [$id]);
-    $impronta = fn (array $g) => substr(md5($g['nome'] . '|' . $g['unita'] . '|' . $g['nota']), 0, 8);
-    $ingrediente = function (string $nome): int {
-        $g = db_uno('SELECT id FROM nn_ingredienti WHERE slug = ?', [nn_slug($nome)])
-            ?: db_uno('SELECT id FROM nn_ingredienti WHERE nome = ? COLLATE NOCASE', [$nome]);
-        return $g ? (int) $g['id'] : nn_salva_ingrediente(['slug' => nn_slug($nome), 'nome' => $nome], null);
-    };
-    foreach ($voci['i'] ?? [] as $n => [$prima, $nuova]) {
-        $g = $righe[$n] ?? null;
-        if (!$g || ($impronta($g) !== $prima && !preg_match(NN_NOTA_INTERNA, $g['nome'] . ' ' . $g['nota']))) { $esito['saltati'][] = "$slug.ingrediente$n"; continue; }
-        db_esegui('UPDATE nn_ricetta_ingredienti SET ingrediente_id = ?, quantita = ?, unita = ?, nota = ? WHERE ricetta_id = ? AND ordine = ?',
-            [isset($nuova['nome']) ? $ingrediente($nuova['nome']) : $g['ingrediente_id'],
-             array_key_exists('quantita', $nuova) ? $nuova['quantita'] : $g['quantita'],
-             $nuova['unita'] ?? $g['unita'], $nuova['nota'] ?? $g['nota'], $id, $g['ordine']]);
-    }
-    foreach ($voci['togli'] ?? [] as $n => $prima) {
-        $g = $righe[$n] ?? null;
-        if ($g && $impronta($g) === $prima) db_esegui('DELETE FROM nn_ricetta_ingredienti WHERE ricetta_id = ? AND ordine = ?', [$id, $g['ordine']]);
-        else $esito['saltati'][] = "$slug.togli$n";
-    }
-    foreach ($voci['a'] ?? [] as $g) {
-        $iid = $ingrediente($g['nome']);
-        if (db_uno('SELECT 1 FROM nn_ricetta_ingredienti WHERE ricetta_id = ? AND ingrediente_id = ?', [$id, $iid])) continue;
-        $ordine = 1 + (int) db_uno('SELECT COALESCE(MAX(ordine), -1) AS m FROM nn_ricetta_ingredienti WHERE ricetta_id = ?', [$id])['m'];
-        db_esegui('INSERT INTO nn_ricetta_ingredienti (ricetta_id, ordine, ingrediente_id, quantita, unita, nota) VALUES (?, ?, ?, ?, ?, ?)',
-            [$id, $ordine, $iid, $g['quantita'], $g['unita'], $g['nota']]);
-    }
-
-    if (!empty($voci['v'])) {
-        $varianti = db_tutti('SELECT * FROM nn_varianti WHERE ricetta_id = ? ORDER BY id', [$id]);
-        foreach ($voci['v'] as $n => $cambi) {
-            if (!isset($varianti[$n])) { $esito['saltati'][] = "$slug.variante$n"; continue; }
-            foreach ($cambi as $k => $v) {
-                db_esegui("UPDATE nn_varianti SET $k = ? WHERE id = ?", [nn_testo_nuovo((string) $varianti[$n][$k], $v, "$slug.variante$n.$k", $esito), $varianti[$n]['id']]);
-            }
-        }
-    }
-}
-
-/* ------------------------------------------------------------------ solo ricette da fonti libere */
-
-const NN_SOLO_LIBERE = '2026-12-29a';
-
-/** Mette in archivio, una volta sola, le ricette di lib/ricette-nascoste.php: il gioco e l'IA vedono solo le pubblicate. */
-function nn_solo_ricette_libere(): void
-{
-    if (nn_marca('solo_libere') === NN_SOLO_LIBERE) return;
-    try {
-        nn_scrittura_esclusiva(function () {
-            if (nn_marca('solo_libere') === NN_SOLO_LIBERE) return;   // riletta dentro il blocco
-            $assenti = 0;
-            foreach (require __DIR__ . '/ricette-nascoste.php' as $slug) {
-                $r = db_uno('SELECT id, stato FROM nn_ricette WHERE slug = ?', [$slug]);
-                if (!$r) { $assenti++; continue; }
-                if ($r['stato'] === 'archiviata') continue;
+            foreach (db_tutti("SELECT id, slug FROM nn_ricette WHERE stato <> 'archiviata' AND autore_id IS NULL") as $r) {
+                if (isset($nostre[$r['slug']]) || $ritoccata((int) $r['id'])) continue;
                 db_esegui("UPDATE nn_ricette SET stato = 'archiviata', aggiornato = datetime('now') WHERE id = ?", [$r['id']]);
-                nn_revisione('ricetta', (int) $r['id'], ['stato' => 'archiviata', 'da' => $r['stato']], null, 'Fonte non libera: esce dal gioco.');
+                nn_revisione('ricetta', (int) $r['id'], ['stato' => 'archiviata'], null, 'Esce dal gioco.');
             }
-            if (!$assenti) db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['solo_libere', NN_SOLO_LIBERE]);
+            foreach (['testi_gioco_3', 'attese_scritte'] as $segno) db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', [$segno, '1']);
         });
     } catch (Throwable $e) {
-        error_log('Ricette non libere non messe in archivio: ' . $e->getMessage());
-    }
-}
-
-/** Classici salentini riscritti da fonti libere (lib/semi-classici.php): entrano già pubblicati, una volta sola. */
-const NN_SEMI_CLASSICI = '2026-12-29a';
-function nn_semina_classici(): void
-{
-    try {
-        nn_semina_lotto('semi-classici.php', 'semi_classici', NN_SEMI_CLASSICI);
-    } catch (Throwable $e) {
-        error_log('Classici non caricati: ' . $e->getMessage());
-    }
-}
-
-/**
- * I classici nuovi ereditano la foto del piatto identico uscito dal gioco (nuovo => vecchio), una volta sola. La riga di
- * nn_media si sposta, perché una foto si vede solo se è di una ricetta pubblicata. Chi ha già una foto non si tocca.
- */
-const NN_FOTO_CLASSICI = '2026-12-29a';
-function nn_foto_classici(): void
-{
-    if (nn_marca('foto_classici') === NN_FOTO_CLASSICI) return;
-    try {
-        nn_scrittura_esclusiva(function () {
-            if (nn_marca('foto_classici') === NN_FOTO_CLASSICI) return;   // riletta dentro il blocco
-            $da = ['pittule-salentine' => 'pittule', 'purceddhruzzi-di-natale' => 'purceddhruzzi', 'pasticciotto-leccese' => 'pasticciotto',
-                'mustazzoli' => 'mustaccioli', 'cuddhura-con-l-uovo' => 'puddhiche-cu-loe', 'ciceri-e-tria-salentini' => 'ciceri-e-tria',
-                'fave-bianche-e-cicorie' => 'fave-e-cicorie', 'sagne-ncannulate-al-pomodoro' => 'sagne-ncannulate', 'polpo-alla-pignatta' => 'polpo-a-pignata',
-                'zuppa-gallipolina' => 'zuppa-di-pesce-gallipoli', 'agnello-al-forno-alla-leccese' => 'agnello-patate-forno', 'friselle-di-casa' => 'frisa',
-                'taralli-al-vino-bianco' => 'taralli-finocchio'];
-            foreach ($da as $nuovo => $vecchio) {
-                $n = db_uno('SELECT id, immagine_id FROM nn_ricette WHERE slug = ?', [$nuovo]);
-                $v = db_uno('SELECT id, immagine_id FROM nn_ricette WHERE slug = ?', [$vecchio]);
-                if (!$n || !$v || $n['immagine_id'] !== null || $v['immagine_id'] === null) continue;
-                db_esegui("UPDATE nn_media SET entita_id = ? WHERE id = ? AND entita = 'ricetta'", [$n['id'], $v['immagine_id']]);
-                db_esegui('UPDATE nn_ricette SET immagine_id = ? WHERE id = ?', [$v['immagine_id'], $n['id']]);
-                db_esegui('UPDATE nn_ricette SET immagine_id = NULL WHERE id = ?', [$v['id']]);
-            }
-            db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['foto_classici', NN_FOTO_CLASSICI]);
-        });
-    } catch (Throwable $e) {
-        error_log('Foto dei classici non spostate: ' . $e->getMessage());
-    }
-}
-
-/**
- * Attese che i passi dicono e la scheda non riportava (minuti; il minimo detto: «uno o due giorni» è un giorno).
- * «Diverse ore» (ciarlotta) e «qualche ora» (pasticcio di maccheroni) non hanno un numero: restano senza.
- */
-const NN_ATTESE = '2026-12-29a';
-
-function nn_attese_scritte(): void
-{
-    if (nn_marca('attese_scritte') === NN_ATTESE) return;
-    try {
-        nn_scrittura_esclusiva(function () {
-            if (nn_marca('attese_scritte') === NN_ATTESE) return;   // riletta dentro il blocco
-            $attese = ['nocino' => 40 * 1440, 'rosolio-di-cedro' => 24 * 1440 /* 8 giorni + 1 + 15 */, 'conserva-di-aranci' => 3 * 1440,
-                'vitello-tonnato' => 1440, 'ciambelle-ossia-buccellati' => 16 * 60 /* due lievitate di 8 ore */, 'biscotti-teneri' => 1440,
-                'sapa' => 1440, 'pollo-alla-cacciatora' => 30];
-            $assenti = 0;
-            foreach ($attese as $slug => $minuti) {
-                if (!db_uno('SELECT id FROM nn_ricette WHERE slug = ?', [$slug])) { $assenti++; continue; }
-                // solo dove è vuoto: quello scritto a mano in redazione resta
-                db_esegui("UPDATE nn_ricette SET tempo_attesa = ?, aggiornato = datetime('now') WHERE slug = ? AND tempo_attesa IS NULL", [$minuti, $slug]);
-            }
-            if (!$assenti) db_esegui('INSERT OR REPLACE INTO nn_meta (chiave, valore) VALUES (?, ?)', ['attese_scritte', NN_ATTESE]);
-        });
-    } catch (Throwable $e) {
-        error_log('Attese non scritte: ' . $e->getMessage());
+        error_log('Schede non aggiornate: ' . $e->getMessage());
     }
 }
