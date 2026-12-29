@@ -56,29 +56,31 @@ interni = re.compile(r'DA VERIFICARE|redazione|Claude|Salentonline|Wikipedia|Gut
 sporche = [r['slug'] for r in ricette if r.get('fonti') or 'autore_id' in r or interni.search(json.dumps(r, ensure_ascii=False))]
 verifica('nessun testo interno arriva al gioco', not sporche, sporche)
 crude = {r['slug'] for r in ricette if 'crud' in (r.get('verifica') or '')}
-verifica('gli avvisi sulle uova crude ci sono', {'salsa-maionese', 'insalata-russa', 'salame-di-nutella'} <= crude, crude)
+verifica('gli avvisi sulle uova crude ci sono', {'salsa-maionese', 'insalata-russa', 'pesce-lesso'} <= crude, crude)
 verifica('ogni ricetta ha ingredienti e passi', all(r.get('ingredienti') and r.get('passi') for r in ricette))
 verifica('la redazione è riconosciuta', t.get('redazione') is True, t.get('redazione'))
 inverno = {r['slug'] for r in G('elenco', stagione='inverno')[1].get('ricette', [])}
-verifica('filtro inverno: ciceri e tria, fave e cicorie, pittule', {'ciceri-e-tria', 'fave-e-cicorie', 'pittule'} <= inverno, inverno)
-verifica('filtro estate: la frisa sì, le pittule no', (lambda e: 'frisa' in e and 'pittule' not in e)({r['slug'] for r in G('elenco', stagione='estate')[1].get('ricette', [])}))
-verifica('filtro festa: Immacolata → pittule', 'pittule' in {r['slug'] for r in G('elenco', festivita='immacolata')[1].get('ricette', [])})
+verifica('filtro inverno: cavolo nero e cappelletti', {'cavolo-nero-per-contorno', 'cappelletti-all-uso-di-romagna'} <= inverno, inverno)
+verifica('filtro estate: le melanzane sì, il cavolo nero no', (lambda e: 'petonciani-in-umido' in e and 'cavolo-nero-per-contorno' not in e)({r['slug'] for r in G('elenco', stagione='estate')[1].get('ricette', [])}))
 verifica('filtro difficoltà 1: niente ricette difficili', all(r['difficolta'] <= 1 for r in G('elenco', difficolta=1)[1].get('ricette', [])))
-verifica('ricerca per nome: «frisa»', [r['slug'] for r in G('elenco', q='frisa')[1].get('ricette', [])] == ['frisa'])
-stato, sc = G('scheda', slug='pasticciotto')
-verifica('scheda del pasticciotto', stato == 200 and sc['ricetta'].get('passi'), stato)
+verifica('ricerca per nome: «marmellata di arance»', [r['slug'] for r in G('elenco', q='marmellata di arance')[1].get('ricette', [])] == ['conserva-di-aranci'])
+stato, sc = G('scheda', slug='zabaione')
+verifica('scheda dello zabaione', stato == 200 and sc['ricetta'].get('passi'), stato)
+# le ricette riprese da autori viventi restano in archivio, ma chi gioca non le trova (Davide, 29/12/2026)
+nascoste = set(re.findall(r"'([a-z0-9-]+)'", open(os.path.join(os.path.dirname(__file__), '../apps/nonna-ninetta/lib/ricette-nascoste.php'), encoding='utf-8').read().split('return', 1)[1]))
+verifica('le ricette di altri autori non sono nel gioco', len(nascoste) >= 70 and not nascoste & {r['slug'] for r in ricette}, len(nascoste))
 verifica('ricetta inventata → 404', G('scheda', slug='non-esiste')[0] == 404)
 verifica('proponi: tre ricette dal ricettario', 1 <= len(G('proponi')[1].get('ricette', [])) <= 3)
 
 print('Dati personali')
-verifica('preferita', P('stato', {'slug': 'frisa', 'stato': 'preferita', 'attivo': True})[0] == 200)
-verifica('preparazione registrata', P('preparata', {'slug': 'frisa', 'porzioni': 2})[0] == 200)
+verifica('preferita', P('stato', {'slug': 'zabaione', 'stato': 'preferita', 'attivo': True})[0] == 200)
+verifica('preparazione registrata', P('preparata', {'slug': 'zabaione', 'porzioni': 2})[0] == 200)
 verifica('scoperta di un territorio', P('scoperta', {'tipo': 'territorio', 'chiave': 'salento'})[0] == 200)
 verifica('scoperta di tipo inventato → 422', P('scoperta', {'tipo': 'ricetta', 'chiave': 'x'})[0] == 422)
 m = G('mio')[1]
-verifica('il quaderno ha la frisa tra le preferite', 'frisa' in json.dumps(m.get('preferite', [])), m.get('preferite'))
-verifica('vecchi progressi importati', P('importa_locale', {'fatte': ['fave', 'sconosciuta']})[1].get('importate') == 1)
-verifica('senza gettone anti-CSRF → 403', chiama(io, API + '?azione=preparata', {'slug': 'frisa'})[0] == 403)
+verifica('il quaderno ha lo zabaione tra le preferite', 'zabaione' in json.dumps(m.get('preferite', [])), m.get('preferite'))
+verifica('vecchi progressi importati', P('importa_locale', {'fatte': ['zabaione', 'sconosciuta']})[1].get('importate') == 1)
+verifica('senza gettone anti-CSRF → 403', chiama(io, API + '?azione=preparata', {'slug': 'zabaione'})[0] == 403)
 
 print('Redazione')
 cat = P('red.catalogo', {})[1]
@@ -86,7 +88,7 @@ fonte = (cat.get('fonti') or [{}])[0].get('chiave')
 verifica('catalogo con fonti', bool(fonte), cat.get('fonti'))
 verifica('la redazione vede ancora le fonti di una ricetta', bool(P('red.ricetta', {'slug': 'pasticciotto'})[1].get('ricetta', {}).get('fonti')))
 nome = f'Prova automatica {int(time.time())}'
-bozza = {'titolo': nome, 'categoria': 'legumi', 'difficolta': 1, 'stagioni': ['inverno'],
+bozza = {'titolo': nome, 'categoria': 'legumi', 'difficolta': 1, 'stagioni': ['inverno'], 'festivita': [{'nome': 'Immacolata', 'data': '12-08'}],
          'ingredienti': [{'nome': "Olio extravergine d'oliva", 'quantita': 1, 'unita': 'cucchiaio'}],
          'passi': [{'testo': 'Prova: mescola.', 'luogo': 'focolare', 'azione': 'stir'}]}
 stato, r = P('red.salva_ricetta', {'ricetta': bozza, 'nota': 'prova automatica'})
@@ -102,6 +104,7 @@ bozza.update({'id': rid, 'fonti': [{'chiave': fonte, 'supporta': 'prova automati
 verifica('fonte aggiunta', P('red.salva_ricetta', {'ricetta': bozza, 'nota': 'aggiungo la fonte'})[0] == 200)
 verifica('pubblicata con una fonte', P('red.stato', {'id': rid, 'stato': 'pubblicata'})[0] == 200)
 verifica('ora è nel gioco', nel_gioco())
+verifica('filtro festa: Immacolata', slug in {r['slug'] for r in G('elenco', festivita='immacolata')[1].get('ricette', [])})
 verifica('archiviata', P('red.stato', {'id': rid, 'stato': 'archiviata'})[0] == 200)
 verifica('archiviata non è più nel gioco', not nel_gioco())
 verifica('le revisioni restano', len(P('red.revisioni', {'entita': 'ricetta', 'id': rid})[1].get('revisioni', [])) >= 4)
