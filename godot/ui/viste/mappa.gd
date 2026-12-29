@@ -71,8 +71,13 @@ func mostra(argomento: String) -> void:
 	_stato = null
 	titolo = "La mappa"
 	foglio = StringName(argomento) if argomento in ["masseria", "salento"] else _ultimo
+	# il foglio del Salento c'è solo se qualche scheda dice un luogo (mentre il ricettario arriva, chi l'ha chiesto aspetta)
+	var c_e := not luoghi_di(Ricettario.ricette).is_empty()
+	if not c_e and not (Ricettario.ricette.is_empty() and Ricettario.rete == &"attesa"):
+		foglio = &"masseria"
 	_ultimo = foglio
-	_linguette()
+	if c_e:
+		_linguette()
 	if foglio == &"salento":
 		_salento()
 	else:
@@ -153,7 +158,7 @@ func _salento() -> void:
 	carta.scelto.connect(_vai_a)
 	add_child(Pezzi.testo("Schema disegnato a mano, non una carta geografica: costa e punti sono approssimati. Ogni punto è una zona indicata nelle schede.", &"Muto"))
 	if luoghi.is_empty():
-		add_child(Pezzi.testo("Sto aprendo il quaderno delle ricette…" if Ricettario.rete == &"attesa" else "Non ci sono ancora luoghi da mostrare.", &"Mano"))
+		add_child(Pezzi.testo("Sto aprendo il quaderno delle ricette…", &"Mano"))
 	for p: Dictionary in luoghi:
 		var testa := Pezzi.sezione(str(p.nome))
 		add_child(testa)
