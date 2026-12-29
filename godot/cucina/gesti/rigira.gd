@@ -5,6 +5,7 @@ extends GestoMani
 const PEZZI := 8
 const VOLTE := 2
 const LARGO := Vector2(0.17, 0.12)  ## mezza teglia
+const DITO := 0.066  ## fin dove arriva il dito: anche passando fra le due file si prendono i pezzi
 
 var _carne: MultiMesh
 var _giri := PackedInt32Array()
@@ -108,11 +109,15 @@ func muovi(p: Vector3) -> void:
 
 
 func _volta(p: Vector3) -> void:
+	# fra quelli vicini al dito tocca al più indietro, e a parità al più vicino
 	var sotto := -1
+	var meglio := INF
 	for i in PEZZI:
-		if Vector2(p.x - posto(i).x, p.z - posto(i).z).length() < 0.038:
+		var d := Vector2(p.x - posto(i).x, p.z - posto(i).z).length()
+		if d < DITO and _giri[i] < VOLTE and _giri[i] + d < meglio:
+			meglio = _giri[i] + d
 			sotto = i
-	if sotto >= 0 and sotto != _sotto and _giri[sotto] < VOLTE and _salto[sotto] <= 0.0:
+	if sotto >= 0 and sotto != _sotto and _salto[sotto] <= 0.0:
 		_giri[sotto] += 1
 		_salto[sotto] = 0.35
 		if modo == &"strati":

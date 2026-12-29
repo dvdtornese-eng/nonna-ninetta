@@ -6,40 +6,45 @@ extends RefCounted
 const Cibo := preload("res://cucina/cibo.gd")
 
 
-## Un pezzo di agnello o di coniglio con l'osso: cruda è rosa scuro col grasso, `cotta` è rosolata e laccata
+## Un pezzo di agnello o di coniglio con l'osso: cruda è rosa scuro col grasso, `cotta` è rosolata e laccata.
+## Il pezzo è tagliato a tocchi, e l'osso segato spunta appena: lungo e col nodo in punta pareva una coscia di pollo.
 static func carne(cotta: bool) -> ArrayMesh:
-	var forma := Cibo._rumore(11, 30.0)
+	var forma := Cibo._rumore(11, 36.0)
 	var chiazze := Cibo._rumore(12, 48.0)
 	var punto := func(i: int, a: float) -> Vector3:
 		# i poli del pezzo stanno ai capi (lungo x), sennò in cima si vedeva la stella delle facce
-		var t := -PI / 2.0 + PI * i / 12.0
+		var t := -PI / 2.0 + PI * i / 14.0
 		var q := Vector3(sin(t), cos(t) * sin(a), cos(t) * cos(a))
-		q = Vector3(signf(q.x) * pow(absf(q.x), 0.84), signf(q.y) * pow(absf(q.y), 0.84), signf(q.z) * pow(absf(q.z), 0.84))
-		var p := q * Vector3(0.028, 0.019, 0.023)
-		return p * (1.0 + forma.get_noise_3dv(p) * 0.25 + chiazze.get_noise_3dv(p * 1.6) * 0.05)
+		q = Vector3(signf(q.x) * pow(absf(q.x), 0.62), signf(q.y) * pow(absf(q.y), 0.7), signf(q.z) * pow(absf(q.z), 0.66))
+		var p := q * Vector3(0.027, 0.018, 0.023)
+		return p * (1.0 + forma.get_noise_3dv(p) * 0.22 + chiazze.get_noise_3dv(p * 1.6) * 0.05)
 	var tinta := func(p: Vector3) -> Color:
 		var k := clampf(0.5 + forma.get_noise_3dv(p * 1.5) * 1.4, 0.0, 1.0)
+		var grasso := clampf((p.z - 0.0165 + forma.get_noise_3dv(p * 3.0) * 0.008) * 260.0, 0.0, 1.0)  # la falda su un fianco
 		if cotta:
 			# rosolata: bruno caldo, più dorata sopra, con le macchie scure dove ha toccato il fondo
-			var c := Color("6e2f14").lerp(Color("a5592a"), k)
-			c = c.lerp(Color("cd8f4a"), clampf(p.y * 34.0 + chiazze.get_noise_3dv(p) * 1.8 - 0.35, 0.0, 0.85))
+			var c := Color("4f1d0c").lerp(Color("86391a"), k)
+			c = c.lerp(Color("b06a30"), clampf(p.y * 30.0 + chiazze.get_noise_3dv(p) * 1.8 - 0.45, 0.0, 0.8))
+			c = c.lerp(Color("d3a467"), grasso * 0.8)
 			return c.lerp(Color("3a1606"), clampf(-chiazze.get_noise_3dv(p * 1.4) * 4.0 - 0.7, 0.0, 0.75))
 		var cruda := Color("8a3a34").lerp(Color("bd6a60"), k)
+		cruda = cruda.lerp(Color("efdcc8"), grasso)
 		return cruda.lerp(Color("e6cfc0"), clampf(absf(chiazze.get_noise_3dv(p)) * -8.0 + 0.9, 0.0, 0.7))
 	var st := SurfaceTool.new()
-	st.append_from(Cibo._solido(13, 20, punto, tinta), 0, Transform3D.IDENTITY)
-	# l'osso: un fusto che esce da un capo e finisce col nodo
+	st.append_from(Cibo._solido(15, 20, punto, tinta), 0, Transform3D.IDENTITY)
+	# l'osso: una sezione corta, schiacciata, col taglio piatto e il midollo scuro
 	var osso := Color("d9bd8c") if cotta else Color("efe4d2")
-	var scuro := Color("8a5a2a") if cotta else Color("c9a796")
-	var profilo := [Vector2(0.016, 0.0064), Vector2(0.029, 0.0046), Vector2(0.041, 0.0042), Vector2(0.047, 0.0062),
-		Vector2(0.052, 0.0078), Vector2(0.056, 0.0062), Vector2(0.0578, 0.0003)]
+	var midollo := Color("6b351c") if cotta else Color("8e463c")
+	var profilo := [Vector2(0.012, 0.0072), Vector2(0.035, 0.0074), Vector2(0.0385, 0.007), Vector2(0.0388, 0.004),
+		Vector2(0.039, 0.0038), Vector2(0.0391, 0.0002)]
 	var fusto := func(i: int, a: float) -> Vector3:
 		var v: Vector2 = profilo[i]
-		# il nodo in punta ha due gobbe: senza, pareva uno stecco
-		var gobbe := 1.0 + (0.35 * absf(cos(a)) if i >= 3 and i <= 5 else 0.0)
-		return Vector3(v.x, sin(a) * v.y + 0.001 + (v.x - 0.016) * 0.12, cos(a) * v.y * gobbe)
-	var avorio := func(p: Vector3) -> Color: return scuro.lerp(osso, clampf((p.x - 0.022) * 90.0, 0.0, 1.0))
-	st.append_from(Cibo._solido(profilo.size(), 10, fusto, avorio), 0, Transform3D.IDENTITY)
+		return Vector3(v.x, sin(a) * v.y * 0.66 + 0.001, cos(a) * v.y * 1.34 - 0.004)
+	var avorio := func(p: Vector3) -> Color:
+		if p.x > 0.0387:  # la faccia segata
+			return midollo if Vector2((p.y - 0.001) / 0.66, (p.z + 0.004) / 1.34).length() < 0.0041 else osso
+		return Color("8a5a2a" if cotta else "c9a796").lerp(osso, clampf((p.x - 0.02) * 110.0, 0.0, 1.0))
+	st.append_from(Cibo._solido(profilo.size(), 12, fusto, avorio), 0, Transform3D.IDENTITY)
 	return st.commit()
 
 
